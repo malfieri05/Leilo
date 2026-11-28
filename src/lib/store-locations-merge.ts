@@ -1,4 +1,4 @@
-import { stableId } from "@/lib/sources/fields";
+import { doorMatchKey, normalizeDoorAddress, normalizeDoorLabel } from "@/lib/door-match-keys";
 import type { StoreLocation } from "@/lib/store-locations";
 
 export type SheetLocationRow = Omit<StoreLocation, "lat" | "lng"> & { lat?: number; lng?: number };
@@ -9,8 +9,8 @@ export function mergeSheetLocationsWithSnapshot(
 ): StoreLocation[] {
   const index = new Map<string, StoreLocation>();
   for (const door of snapshot) {
-    index.set(matchKey(door.name, door.address), door);
-    index.set(matchKey("", door.address), door);
+    index.set(doorMatchKey(door.name, door.address), door);
+    index.set(doorMatchKey("", door.address), door);
   }
 
   const merged: StoreLocation[] = [];
@@ -18,7 +18,7 @@ export function mergeSheetLocationsWithSnapshot(
     let lat = row.lat ?? NaN;
     let lng = row.lng ?? NaN;
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      const hit = index.get(matchKey(row.name, row.address)) ?? index.get(matchKey("", row.address));
+      const hit = index.get(doorMatchKey(row.name, row.address)) ?? index.get(doorMatchKey("", row.address));
       if (hit) {
         lat = hit.lat;
         lng = hit.lng;
@@ -41,23 +41,4 @@ export function mergeSheetLocationsWithSnapshot(
     });
   }
   return merged;
-}
-
-function matchKey(name: string, address: string) {
-  const street = normalizeAddress(address);
-  const label = normalizeLabel(name);
-  return stableId([label, street].filter(Boolean));
-}
-
-function normalizeLabel(value: string) {
-  return value.toLowerCase().replace(/\r/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-}
-
-function normalizeAddress(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/\r/g, "")
-    .replace(/\b(suite|ste|unit|untie|#)\b/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 }

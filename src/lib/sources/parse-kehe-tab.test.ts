@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { splitCsv } from "@/lib/sources/fields";
-import { isKeheLtlOrderId, ltlShipmentsFromRecords } from "@/lib/sources/ltl/parse-kehe-tab";
+import { isLtlB2bOrderId, ltlShipmentsFromRecords } from "@/lib/sources/ltl/parse-kehe-tab";
 import { POS_TAG_REGEX, SAMPLE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 
 function records(text: string) {
@@ -18,14 +18,15 @@ function records(text: string) {
   });
 }
 
-describe("Kehe LTL tab", () => {
-  it("keeps #B- orders and drops bare B- ids", () => {
+describe("LTL BOLs tab", () => {
+  it("keeps B- and #B- orders and drops other ids", () => {
     const text = readFileSync("fixtures/ltl-kehe-sample.csv", "utf8");
     const shipments = ltlShipmentsFromRecords(records(text));
     const ids = shipments.map((row) => row.orderExternalId);
-    assert.deepEqual(ids, ["#B-3335", "#B-9001"]);
-    assert.equal(isKeheLtlOrderId("B-1155"), false);
-    assert.equal(isKeheLtlOrderId("#B-3335"), true);
+    assert.deepEqual(ids, ["#B-3335", "#B-1155", "#B-9001"]);
+    assert.equal(isLtlB2bOrderId("B-1155"), true);
+    assert.equal(isLtlB2bOrderId("#B-3335"), true);
+    assert.equal(isLtlB2bOrderId("FBA16T26PJG0"), false);
   });
 
   it("stores the tracking URL and a 21-day window after a delivered ship date", () => {
@@ -56,5 +57,6 @@ describe("tracking tags", () => {
     assert.doesNotMatch("sample", pos);
     assert.doesNotMatch("possible", pos);
     assert.doesNotMatch("sampler", sample);
+    assert.doesNotMatch("FBA16T26PJG0", sample);
   });
 });

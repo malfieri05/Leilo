@@ -5,7 +5,7 @@ export function BrandKitView() {
   const links = brandKitDriveLinks();
 
   return (
-    <Panel title="Kit" action="Google Drive">
+    <Panel title="Sales assets" action="Google Drive">
       <p className="mb-5 max-w-3xl text-sm text-muted">
         Assets live in the company Google Drive. Open a shelf below in a new tab; sign in with your Leilo Google account if
         Drive asks. These links do not sync into Sales HQ yet—they are hand-offs for the sales team.
@@ -18,17 +18,27 @@ export function BrandKitView() {
           >
             <p className="font-medium text-heading">{item.title}</p>
             <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{item.description}</p>
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex w-fit items-center gap-2 rounded-lg border border-line bg-paper px-4 py-2 text-sm font-medium text-heading transition hover:border-lagoon hover:bg-foam"
-            >
-              {item.kind === "folder" ? "Open folder in Drive" : "Open file in Drive"}
-              <span aria-hidden className="text-muted">
-                ↗
+            {item.disabled || !item.url ? (
+              <span className="mt-4 inline-flex w-fit items-center rounded-lg border border-line bg-sand px-4 py-2 text-sm font-medium text-muted">
+                Link coming soon
               </span>
-            </a>
+            ) : (
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex w-fit items-center gap-2 rounded-lg border border-line bg-paper px-4 py-2 text-sm font-medium text-heading transition hover:border-lagoon hover:bg-foam"
+              >
+                {item.kind === "sheet"
+                  ? "Open sheet"
+                  : item.kind === "folder"
+                    ? "Open folder in Drive"
+                    : "Open file in Drive"}
+                <span aria-hidden className="text-muted">
+                  ↗
+                </span>
+              </a>
+            )}
           </li>
         ))}
       </ul>

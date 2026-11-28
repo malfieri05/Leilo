@@ -9,7 +9,7 @@ import { ResultsFade } from "@/components/results-fade";
 import { loadPromos } from "@/lib/sources/promo-overview";
 import { parsePromoQuery, promoEventsInWindow, type PromoQuery } from "@/lib/sources/promo-model";
 
-export const metadata: Metadata = { title: "Promotion calendar" };
+export const metadata: Metadata = { title: "Marketing" };
 
 const chromeFallbackQuery: PromoQuery = {
   year: 2026,

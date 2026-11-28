@@ -14,5 +14,13 @@ export default function MapPage() {
 async function MapBody() {
   await connection();
   const bundle = await loadStoreLocations();
-  return <StoreMap locations={bundle.locations} source={bundle.source} syncedAt={bundle.syncedAt} />;
+  const orderActivityAsOf = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  return (
+    <StoreMap
+      locations={bundle.locations}
+      source={bundle.source}
+      syncedAt={bundle.syncedAt}
+      orderActivityAsOf={orderActivityAsOf}
+    />
+  );
 }

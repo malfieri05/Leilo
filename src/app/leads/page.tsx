@@ -10,7 +10,7 @@ import { listAccounts } from "@/lib/sources/accounts";
 import { loadLeads } from "@/lib/sources/leads-overview";
 import { parseSalesQuery, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
-export const metadata: Metadata = { title: "Lead Generation" };
+export const metadata: Metadata = { title: "New Business" };
 
 const chromeFallbackQuery: SalesQuery = {
   channel: "all",

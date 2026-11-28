@@ -1,5 +1,6 @@
 import snapshot from "./leilo-stores.json";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId } from "@/lib/db";
+import { attachLastShipToLocations, loadAccountLastShipIndex } from "@/lib/door-order-activity";
 import { mergeSheetLocationsWithSnapshot } from "@/lib/store-locations-merge";
 
 /** Door on the map or in the locator table. */
@@ -16,6 +17,8 @@ export type StoreLocation = {
   phone?: string | null;
   hours?: string | null;
   lastUpdated?: string | null;
+  /** Latest paid Shopify order ship date when the door matches a synced account name or address. */
+  lastShip?: string | null;
 };
 
 export type StoreLocationBundle = {
@@ -66,7 +69,9 @@ export async function loadStoreLocations(): Promise<StoreLocationBundle> {
     if (merged.length === 0) {
       return { locations: jsonLocations, source: "snapshot", syncedAt, total: jsonLocations.length };
     }
-    return { locations: merged, source: "sheet", syncedAt, total: sheetRows.length };
+    const index = await loadAccountLastShipIndex(sql, organizationId);
+    const withActivity = attachLastShipToLocations(merged, index);
+    return { locations: withActivity, source: "sheet", syncedAt, total: sheetRows.length };
   } catch {
     return { locations: jsonLocations, source: "snapshot", syncedAt: null, total: jsonLocations.length };
   }

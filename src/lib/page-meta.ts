@@ -17,9 +17,9 @@ const pages: { href: string; title: string; description: string }[] = [
   },
   {
     href: "/leads",
-    title: "Lead Generation",
+    title: "New Business",
     description:
-      "At Risk, Past, and upsell lists for KEHE, Direct, and DSD. Health is as of today. Competitor lookalikes wait on store lists.",
+      "At Risk, Past, and upsell lists for KEHE, Direct, and DSD. Outbound LinkedIn (HeyReach, Sales Navigator) and Outbound Callers (Symbo, Ivee folder) are scaffolded. Health is as of today.",
   },
   {
     href: "/spins",
@@ -29,7 +29,7 @@ const pages: { href: string; title: string; description: string }[] = [
   },
   {
     href: "/brand",
-    title: "Marketing Kit",
+    title: "Sales Assets",
     description:
       "The files the sales team hands a buyer. This shelf is for assets, not orders. Each section opens the live Google Drive folder or file the marketing team maintains.",
   },
@@ -41,14 +41,15 @@ const pages: { href: string; title: string; description: string }[] = [
   },
   {
     href: "/promos",
-    title: "Promotion Calendar",
-    description: "KEHE and UNFI promotions in a two-month calendar, agenda list, or full matrix.",
+    title: "Marketing",
+    description:
+      "Promotion calendar for KEHE, UNFI, DSD, and Direct in calendar, agenda, or matrix view. Promotion forms and sampling files open below.",
   },
   {
     href: "/tracking",
     title: "Sample / Order Tracking",
     description:
-      "POS, merch, and sample orders from ShipStation, plus LTL freight from the Kehe sheet. A shipment stays on this tab until 21 days after it is delivered.",
+      "Sample tracking lists every Shopify order tagged Sample. POS and merch shipments stay on ShipStation until 21 days after delivery. LTL freight comes from the BOLs for TLs sheet.",
   },
   {
     href: "/locator",
@@ -72,7 +73,7 @@ const pages: { href: string; title: string; description: string }[] = [
     href: "/map",
     title: "Map",
     description:
-      "Doors from the Leilo locations sheet when synced. Pins borrow Closeby coordinates until lat/lng live on the sheet. Default view is the full United States.",
+      "Doors from the Leilo locations sheet when synced. Filter pins to accounts that ordered within 90 or 150 days. Default view is the full United States.",
   },
   {
     href: "/pipeline",

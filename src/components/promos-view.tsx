@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { MarketingResourceShelves } from "@/components/marketing-resource-shelves";
 import { Panel } from "@/components/panel";
+import { ScrollRegion } from "@/components/scroll-region";
 import { PromoCalendarMonths } from "@/components/promo-calendar-months";
 import { channelMatches, monthName, parseMonthLabel, type PromoQuery } from "@/lib/sources/promo-model";
 import type { PromoOverview } from "@/lib/sources/promo-overview";
@@ -18,7 +20,9 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
       </p>
 
       {query.view === "calendar" ? (
-        <PromoCalendarMonths events={report.yearAgenda} query={query} />
+        <Panel title="Promotion calendar" action={`${query.year}`}>
+          <PromoCalendarMonths events={report.yearAgenda} query={query} />
+        </Panel>
       ) : null}
 
       {query.view === "matrix" ? (
@@ -68,31 +72,33 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
           {report.agenda.length === 0 ? (
             <p className="text-sm text-muted">No promotions in this month and channel. Try All months, or upload the calendar on Sources.</p>
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.14em] text-muted">
-                <tr>
-                  <th className="py-2 font-medium">Account</th>
-                  <th className="py-2 font-medium">Distributor</th>
-                  <th className="py-2 font-medium">Dates</th>
-                  <th className="py-2 font-medium">Summary</th>
-                  <th className="py-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.agenda.map((row) => (
-                  <tr key={row.eventKey} className="border-t border-line align-top">
-                    <td className="py-2 pr-3 text-heading">
-                      {row.account}
-                      <span className="block text-xs text-muted">{row.accountType}</span>
-                    </td>
-                    <td className="py-2 pr-3 text-muted">{row.distributor}</td>
-                    <td className="py-2 pr-3 text-muted">{dates(row.startDate, row.endDate, row.monthLabel)}</td>
-                    <td className="py-2 pr-3 text-heading">{row.summary}</td>
-                    <td className="py-2 text-xs uppercase tracking-[0.12em] text-heading">{row.status}</td>
+            <ScrollRegion tall>
+              <table className="w-full min-w-[48rem] text-left text-sm">
+                <thead className="text-xs uppercase tracking-[0.14em] text-muted">
+                  <tr>
+                    <th className="py-2 font-medium">Account</th>
+                    <th className="py-2 font-medium">Distributor</th>
+                    <th className="py-2 font-medium">Dates</th>
+                    <th className="py-2 font-medium">Summary</th>
+                    <th className="py-2 font-medium">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {report.agenda.map((row) => (
+                    <tr key={row.eventKey} className="border-t border-line align-top">
+                      <td className="py-2 pr-3 text-heading">
+                        {row.account}
+                        <span className="block text-xs text-muted">{row.accountType}</span>
+                      </td>
+                      <td className="py-2 pr-3 text-muted">{row.distributor}</td>
+                      <td className="py-2 pr-3 text-muted">{dates(row.startDate, row.endDate, row.monthLabel)}</td>
+                      <td className="py-2 pr-3 text-heading">{row.summary}</td>
+                      <td className="py-2 text-xs uppercase tracking-[0.12em] text-heading">{row.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollRegion>
           )}
         </Panel>
       ) : null}
@@ -105,6 +111,8 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
           <li>Hold — paused, including when it may conflict with a cancelled KEHE OI.</li>
         </ul>
       </Panel>
+
+      <MarketingResourceShelves />
     </div>
   );
 }

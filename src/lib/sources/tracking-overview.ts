@@ -11,7 +11,19 @@ export type TrackingRow = {
   relevantUntil: string | null;
 };
 
+export type SampleOrderRow = {
+  reference: string;
+  account: string | null;
+  shipDate: string | null;
+  items: string | null;
+  carrier: string | null;
+  shipmentStatus: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+};
+
 export type TrackingLane = { rows: TrackingRow[]; total: number };
+export type SampleOrdersLane = { rows: SampleOrderRow[]; total: number };
 
 export type TrackingOverview =
   | { state: "no-database" }
@@ -19,7 +31,7 @@ export type TrackingOverview =
   | {
       state: "ready";
       pos: TrackingLane;
-      sample: TrackingLane;
+      sampleOrders: SampleOrdersLane;
       ltl: TrackingLane;
       shopifySyncedAt: string | null;
       shipstationSyncedAt: string | null;
@@ -39,16 +51,16 @@ export async function loadTrackingOverview(): Promise<TrackingOverview> {
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const [pos, sample, ltl, syncs] = await Promise.all([
+    const [pos, sampleOrders, ltl, syncs] = await Promise.all([
       taggedLane(sql, organizationId, POS_TAG_REGEX, SAMPLE_TAG_REGEX),
-      taggedLane(sql, organizationId, SAMPLE_TAG_REGEX, ""),
+      sampleOrdersLane(sql, organizationId),
       ltlLane(sql, organizationId),
       syncTimes(sql, organizationId),
     ]);
     return {
       state: "ready",
       pos,
-      sample,
+      sampleOrders,
       ltl,
       shopifySyncedAt: syncs.shopify,
       shipstationSyncedAt: syncs.shipstation,
@@ -57,6 +69,92 @@ export async function loadTrackingOverview(): Promise<TrackingOverview> {
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
+}
+
+async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<SampleOrdersLane> {
+  const rows = asRows(
+    await sql.query(
+      `WITH tagged AS (
+         SELECT
+           o.id,
+           COALESCE(NULLIF(btrim(o.reference), ''), o.external_id) AS reference,
+           a.name AS account,
+           o.ship_date
+         FROM orders o
+         LEFT JOIN accounts a ON a.id = o.account_id
+         WHERE o.organization_id = $1
+           AND o.source = 'shopify'
+           AND o.tags ~* $2
+       ),
+       line_totals AS (
+         SELECT
+           l.order_id,
+           COALESCE(NULLIF(btrim(l.sku), ''), NULLIF(btrim(l.product_type), ''), 'Item') AS label,
+           SUM(COALESCE(l.quantity, 0)) AS quantity
+         FROM order_lines l
+         WHERE l.order_id IN (SELECT id FROM tagged)
+         GROUP BY l.order_id, 2
+       ),
+       line_summary AS (
+         SELECT
+           order_id,
+           string_agg(
+             trim(both ' ' FROM
+               label
+               || CASE
+                    WHEN quantity IS NOT NULL AND quantity <> 0 THEN
+                      ' × ' || trim(trailing '.' from trim(trailing '0' from quantity::text))
+                    ELSE ''
+                  END
+             ),
+             ', '
+             ORDER BY label
+           ) AS items
+         FROM line_totals
+         GROUP BY order_id
+       )
+       SELECT
+         t.reference,
+         t.account,
+         t.ship_date,
+         ls.items,
+         ship.carrier,
+         ship.status AS shipment_status,
+         ship.tracking_number,
+         ship.tracking_url,
+         COUNT(*) OVER ()::int AS total
+       FROM tagged t
+       LEFT JOIN line_summary ls ON ls.order_id = t.id
+       LEFT JOIN LATERAL (
+         SELECT s.carrier, s.status, s.tracking_number, s.tracking_url
+         FROM shipments s
+         WHERE s.organization_id = $1
+           AND s.source = 'shipstation'
+           AND s.status IS DISTINCT FROM 'voided'
+           AND btrim(coalesce(s.order_external_id, '')) <> ''
+           AND lower(regexp_replace(btrim(t.reference), '^#+', ''))
+             = lower(regexp_replace(btrim(s.order_external_id), '^#+', ''))
+         ORDER BY s.delivered_at DESC NULLS LAST, s.updated_at DESC
+         LIMIT 1
+       ) ship ON true
+       ORDER BY t.ship_date DESC NULLS LAST, t.reference DESC
+       LIMIT 500`,
+      [organizationId, SAMPLE_TAG_REGEX],
+    ),
+  );
+  return {
+    total: rows.length === 0 ? 0 : num(rows[0]?.total),
+    rows: rows.map((row) => ({
+      reference: text(row.reference) || "—",
+      account: text(row.account) || null,
+      shipDate: dateOnly(row.ship_date),
+      items: text(row.items) || null,
+      carrier: text(row.carrier) || null,
+      shipmentStatus: text(row.shipment_status) || null,
+      trackingNumber: text(row.tracking_number) || null,
+      trackingUrl: text(row.tracking_url) || null,
+    })),
+  };
 }
 
 async function taggedLane(sql: Sql, organizationId: string, include: string, exclude: string): Promise<TrackingLane> {

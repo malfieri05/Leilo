@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { LeadsCompetitorForm } from "@/components/leads-competitor-form";
+import { NewBusinessOutboundScaffold } from "@/components/new-business-outbound";
 import { Panel } from "@/components/panel";
+import { ScrollRegion } from "@/components/scroll-region";
 import type { AccountList } from "@/lib/sources/accounts";
 import type { LeadChannel, LeadCohort, LeadsOverview, UpsellAccount } from "@/lib/sources/leads-overview";
 import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -23,6 +25,8 @@ export function LeadsView({
         competitor store locators comes later.
       </p>
 
+      <NewBusinessOutboundScaffold />
+
       <CohortPanel title="At Risk" note="Last order 90–150 days ago" cohorts={report.atRisk} />
       <CohortPanel title="Past" note="Last order more than 150 days ago" cohorts={report.past} />
 
@@ -38,13 +42,15 @@ export function LeadsView({
 
       <Panel title="Competitor names" action="No locator scrape yet">
         <LeadsCompetitorForm />
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {report.competitors.map((name) => (
-            <li key={name} className="rounded-full border border-line px-3 py-1 text-sm text-heading">
-              {name}
-            </li>
-          ))}
-        </ul>
+        <ScrollRegion compact className="mt-4">
+          <ul className="flex flex-wrap gap-2">
+            {report.competitors.map((name) => (
+              <li key={name} className="rounded-full border border-line px-3 py-1 text-sm text-heading">
+                {name}
+              </li>
+            ))}
+          </ul>
+        </ScrollRegion>
       </Panel>
 
       <Panel title="Lookalikes" action="Waiting on doors">
@@ -79,27 +85,29 @@ function ChannelTable({ channel, cohort }: { channel: LeadChannel; cohort: LeadC
       {cohort.total === 0 ? (
         <EmptyChannel channel={channel} />
       ) : (
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase tracking-[0.14em] text-muted">
-            <tr>
-              <th className="py-2 font-medium">Account</th>
-              <th className="py-2 font-medium">Last order</th>
-              <th className="py-2 text-right font-medium">Revenue</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cohort.rows.map((row) => (
-              <tr key={row.name} className="border-t border-line">
-                <td className="py-2 pr-2 text-heading">
-                  {row.name}
-                  <span className="block text-xs text-muted">{row.industry}</span>
-                </td>
-                <td className="py-2 text-muted">{row.lastShip ?? "—"}</td>
-                <td className="py-2 text-right tabular-nums text-heading">{money(row.revenue)}</td>
+        <ScrollRegion>
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-[0.14em] text-muted">
+              <tr>
+                <th className="py-2 font-medium">Account</th>
+                <th className="py-2 font-medium">Last order</th>
+                <th className="py-2 text-right font-medium">Revenue</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {cohort.rows.map((row) => (
+                <tr key={row.name} className="border-t border-line">
+                  <td className="py-2 pr-2 text-heading">
+                    {row.name}
+                    <span className="block text-xs text-muted">{row.industry}</span>
+                  </td>
+                  <td className="py-2 text-muted">{row.lastShip ?? "—"}</td>
+                  <td className="py-2 text-right tabular-nums text-heading">{money(row.revenue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
       )}
     </div>
   );
@@ -111,19 +119,23 @@ function UpsellPanel({ channel, rows, total }: { channel: LeadChannel; rows: Ups
       {total === 0 ? (
         <EmptyChannel channel={channel} />
       ) : (
-        <ul className="flex flex-col gap-3">
-          {rows.map((row) => (
-            <li key={row.name} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold text-heading">{row.name}</p>
-                <p className="text-sm tabular-nums text-heading">{money(row.revenue)}</p>
-              </div>
-              <p className="text-xs text-muted">{row.industry}</p>
-              {row.highVolume ? <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-heading">Display shipper</p> : null}
-              <p className="mt-1 text-xs text-muted">Missing {row.missing.join(", ")}</p>
-            </li>
-          ))}
-        </ul>
+        <ScrollRegion>
+          <ul className="flex flex-col gap-3">
+            {rows.map((row) => (
+              <li key={row.name} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-sm font-semibold text-heading">{row.name}</p>
+                  <p className="text-sm tabular-nums text-heading">{money(row.revenue)}</p>
+                </div>
+                <p className="text-xs text-muted">{row.industry}</p>
+                {row.highVolume ? (
+                  <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-heading">Display shipper</p>
+                ) : null}
+                <p className="mt-1 text-xs text-muted">Missing {row.missing.join(", ")}</p>
+              </li>
+            ))}
+          </ul>
+        </ScrollRegion>
       )}
     </Panel>
   );
@@ -142,26 +154,28 @@ function ProspectTable({ prospects }: { prospects: AccountList }) {
   return (
     <>
       <p className="mb-3 text-xs uppercase tracking-[0.14em] text-muted">{shown(prospects.rows.length, prospects.total)}</p>
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs uppercase tracking-[0.14em] text-muted">
-          <tr>
-            <th className="py-2 font-medium">Company</th>
-            <th className="py-2 font-medium">Source</th>
-            <th className="py-2 font-medium">Industry</th>
-            <th className="py-2 font-medium">Region</th>
-          </tr>
-        </thead>
-        <tbody>
-          {prospects.rows.map((row) => (
-            <tr key={row.externalId} className="border-t border-line">
-              <td className="py-2 text-heading">{row.name}</td>
-              <td className="py-2 text-muted">{sourceLabel(row.source)}</td>
-              <td className="py-2 text-muted">{row.industryType || "Needs a type"}</td>
-              <td className="py-2 text-muted">{row.region || "—"}</td>
+      <ScrollRegion tall>
+        <table className="w-full min-w-[28rem] text-left text-sm">
+          <thead className="text-xs uppercase tracking-[0.14em] text-muted">
+            <tr>
+              <th className="py-2 font-medium">Company</th>
+              <th className="py-2 font-medium">Source</th>
+              <th className="py-2 font-medium">Industry</th>
+              <th className="py-2 font-medium">Region</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {prospects.rows.map((row) => (
+              <tr key={row.externalId} className="border-t border-line">
+                <td className="py-2 text-heading">{row.name}</td>
+                <td className="py-2 text-muted">{sourceLabel(row.source)}</td>
+                <td className="py-2 text-muted">{row.industryType || "Needs a type"}</td>
+                <td className="py-2 text-muted">{row.region || "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
     </>
   );
 }

@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LayerGroup, Map as LeafletMap, CircleMarker } from "leaflet";
 import { doorPopupHtml } from "@/components/door-detail-card";
+import { InfoTip } from "@/components/info-tip";
+import { SlideToggle } from "@/components/slide-toggle";
+import { filterByOrderActivity, type OrderActivityWindow } from "@/lib/door-order-activity";
 import { storeRegionsFrom, type StoreLocation } from "@/lib/store-locations";
 import "leaflet/dist/leaflet.css";
 
@@ -38,10 +41,13 @@ export function StoreMap({
   locations,
   source = "snapshot",
   syncedAt = null,
+  orderActivityAsOf,
 }: {
   locations: StoreLocation[];
   source?: "sheet" | "snapshot";
   syncedAt?: string | null;
+  /** YYYY-MM-DD in America/New_York — anchor for 90 / 150 day windows. */
+  orderActivityAsOf: string;
 }) {
   const storeRegions = storeRegionsFrom(locations);
   const mapElementRef = useRef<HTMLDivElement>(null);
@@ -56,6 +62,7 @@ export function StoreMap({
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState("all");
   const [showDoors, setShowDoors] = useState(true);
+  const [orderActivity, setOrderActivity] = useState<OrderActivityWindow>("all");
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
 
   const geocoded = useMemo(
@@ -63,10 +70,28 @@ export function StoreMap({
     [locations],
   );
 
+  const withOrderWindow = useMemo(
+    () => filterByOrderActivity(geocoded, orderActivity, orderActivityAsOf),
+    [geocoded, orderActivity, orderActivityAsOf],
+  );
+
+  const matchedOrderCount = useMemo(
+    () => geocoded.filter((store) => store.lastShip).length,
+    [geocoded],
+  );
+
+  const orderActivityHelp = useMemo(() => {
+    const matchLine =
+      matchedOrderCount > 0
+        ? `${matchedOrderCount.toLocaleString()} of ${geocoded.length.toLocaleString()} pins matched a synced account.`
+        : "Sync Shopify on Sources to enable activity filters.";
+    return `Matches each door to a synced Shopify account by store name or address, then uses the latest paid order ship date (same rules as Sales Overview health). As of ${formatAsOf(orderActivityAsOf)}. ${matchLine}`;
+  }, [geocoded.length, matchedOrderCount, orderActivityAsOf]);
+
   const filtered = useMemo(() => {
     if (!showDoors) return [];
     const needle = query.trim().toLowerCase();
-    return geocoded.filter((store) => {
+    return withOrderWindow.filter((store) => {
       if (region !== "all" && store.region !== region) return false;
       if (!needle) return true;
       return (
@@ -76,7 +101,7 @@ export function StoreMap({
         store.region.toLowerCase().includes(needle)
       );
     });
-  }, [geocoded, query, region, showDoors]);
+  }, [withOrderWindow, query, region, showDoors]);
 
   const preview = filtered.slice(0, LIST_LIMIT);
   selectedIdRef.current = selectedId;
@@ -194,50 +219,29 @@ export function StoreMap({
 
   return (
     <div className="space-y-4">
-      <fieldset
-        disabled
-        className="rounded-2xl border border-line bg-paper px-4 py-3 sm:px-5 sm:py-4"
-      >
-        <legend className="text-xs uppercase tracking-[0.14em] text-muted">Sales</legend>
-        <div className="mt-2 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 lg:max-w-md">
-            <p className="text-xs leading-relaxed text-muted">
-              Date range, source, and metric will layer on the map once Shopify and distributor feeds are
-              connected.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-full border border-line px-2.5 py-1 text-muted">Shopify orders</span>
-              <span className="rounded-full border border-line px-2.5 py-1 text-muted">Distributor</span>
+      <div className="rounded-2xl border border-line bg-paper px-4 py-3 sm:px-5 sm:py-4">
+        <div className="flex flex-col items-start gap-2.5">
+          <div className="flex items-center gap-2">
+            <p className="text-xs uppercase tracking-[0.14em] text-muted">Order activity</p>
+            <InfoTip text={orderActivityHelp} />
+          </div>
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            <p className="text-xs text-muted">Ordered in past:</p>
+            <div className="overflow-x-auto">
+              <SlideToggle
+                label="Ordered in past"
+                value={orderActivity}
+                options={[
+                  { id: "all", label: "All" },
+                  { id: "90", label: "90 days" },
+                  { id: "150", label: "150 days" },
+                ]}
+                onChange={setOrderActivity}
+              />
             </div>
           </div>
-          <div className="grid w-full min-w-0 gap-3 sm:grid-cols-2 lg:max-w-2xl lg:grid-cols-4">
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs text-muted">From</span>
-              <input type="date" className={fieldClass} />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs text-muted">To</span>
-              <input type="date" className={fieldClass} />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs text-muted">Source</span>
-              <select className={fieldClass} defaultValue="all">
-                <option value="all">All sources</option>
-                <option value="shopify">Shopify</option>
-                <option value="distributor">Distributor</option>
-              </select>
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs text-muted">Metric</span>
-              <select className={fieldClass} defaultValue="cases">
-                <option value="cases">Cases</option>
-                <option value="revenue">Revenue</option>
-                <option value="velocity">Velocity</option>
-              </select>
-            </label>
-          </div>
         </div>
-      </fieldset>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <aside className="order-2 flex h-[70vh] min-h-[520px] flex-col rounded-2xl border border-line bg-paper lg:order-1">
@@ -298,6 +302,7 @@ export function StoreMap({
                     <span className="block text-sm font-medium">{store.name}</span>
                     <span className="block text-xs text-muted">
                       {[store.city, store.region].filter(Boolean).join(", ")}
+                      {store.lastShip ? ` · Last order ${formatAsOf(store.lastShip)}` : null}
                     </span>
                   </button>
                 </li>
@@ -322,4 +327,10 @@ export function StoreMap({
       </div>
     </div>
   );
+}
+
+function formatAsOf(iso: string) {
+  const date = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }

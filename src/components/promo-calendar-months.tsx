@@ -87,10 +87,10 @@ function MonthGrid({
 
 function DayCell({ day, events }: { day: number | null; events: PromoAgendaRow[] }) {
   if (!day) {
-    return <div className="min-h-[5.5rem] bg-paper" aria-hidden />;
+    return <div className="min-h-[6.75rem] bg-paper" aria-hidden />;
   }
   return (
-    <div className="flex min-h-[5.5rem] flex-col gap-1 bg-paper p-1.5">
+    <div className="flex min-h-[6.75rem] flex-col gap-1 bg-paper p-1.5">
       <span className="text-[11px] font-semibold tabular-nums text-muted">{day}</span>
       <DayList events={events} />
     </div>
@@ -113,14 +113,16 @@ function DayList({ events }: { events: PromoAgendaRow[] }) {
 
 function PromoChip({ event, compact = false }: { event: PromoAgendaRow; compact?: boolean }) {
   const tone = statusTone(event.status);
+  const detail = [event.distributor, event.summary].filter(Boolean).join(" · ");
   return (
-    <p
-      title={`${event.account} · ${event.summary}`}
-      className={`truncate rounded-[6px] border px-1.5 py-0.5 text-[10px] leading-snug ${tone} ${compact ? "max-w-full" : ""}`}
+    <div
+      title={`${event.account} · ${detail} · ${event.status}`}
+      className={`rounded-[6px] border px-1.5 py-0.5 text-[10px] leading-snug ${tone} ${compact ? "max-w-full" : ""}`}
     >
-      <span className="font-semibold">{event.account}</span>
-      {!compact ? <span className="text-muted"> — {event.summary}</span> : null}
-    </p>
+      <p className="truncate font-semibold">{event.account}</p>
+      <p className={`truncate text-muted ${compact ? "text-[9px]" : ""}`}>{detail || event.monthLabel}</p>
+      <p className="mt-0.5 truncate text-[9px] uppercase tracking-[0.08em] text-muted">{event.status}</p>
+    </div>
   );
 }
 

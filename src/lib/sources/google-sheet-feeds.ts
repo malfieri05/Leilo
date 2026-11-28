@@ -28,7 +28,8 @@ export const GOOGLE_SHEET_FEEDS: GoogleSheetFeed[] = [
     name: "LTL bill of lading (Google Sheet)",
     syncLabel: "LTL bill of lading",
     sheetEnv: "GOOGLE_SHEET_LTL_ID",
-    method: "KeHE tab · #B- order ids",
+    gidEnv: "GOOGLE_SHEET_LTL_GID",
+    method: "BOLs for TLs tab · B- or #B- order ids",
   },
   {
     id: "locator",

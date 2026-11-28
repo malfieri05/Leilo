@@ -8,13 +8,15 @@ ShipStation shipments joined to Shopify orders on the order name (`#B-…`, with
 
 ## Sample tracking
 
-Same join. The Shopify tag is `sample`.
+A running list of every synced Shopify wholesale order whose tags include `sample` as a whole tag (case-insensitive). Rows sort by ship date, newest first. Line items come from synced order lines. When ShipStation has a shipment for the same order name, carrier, status, and tracking are shown; otherwise the row still appears with Shopify data only.
 
 ## LTL tracking
 
-Google Sheets sync reads `GOOGLE_SHEET_LTL_ID`. The tab name is `GOOGLE_SHEET_LTL_TAB`, which defaults to **Kehe**. Only column A / Order # values that start with `#B-` are stored. Bare `B-` rows are left out.
+Google Sheets sync reads the [LTL workbook](https://docs.google.com/spreadsheets/d/1viANVX4mkdJvGksUwdufslMZlLgyKTGj39HYR2V96Zo/edit?gid=1098478317#gid=1098478317). Only the **BOLs for TLs** tab is used (`GOOGLE_SHEET_LTL_ID`, optional `GOOGLE_SHEET_LTL_GID` / `GOOGLE_SHEET_LTL_TAB`). The **KEHE POs** tab is ignored.
 
-Status `Delivered` uses the Ship date as the delivery date and sets the 21-day window from that date. The Tracking cell is the link when it is a URL. PRO, then BOL, is the tracking number when the Tracking cell is a URL or blank.
+From column A (**Order #**), rows are kept when the id is a B2B wholesale order: `B-…` or `#B-…` (case-insensitive). FBA ids and other references are skipped. Stored ids normalize to `#B-…` for display.
+
+Status `Delivered` uses the **Ship** date, or **Land** when Ship is blank, as the delivery date and sets the 21-day window from that date. The **Tracking** cell is the link when it is a URL. **PRO**, then **BOL**, is the tracking number when the Tracking cell is a URL or blank. **To** is the destination.
 
 ## Sync
 

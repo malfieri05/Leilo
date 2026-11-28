@@ -2,6 +2,7 @@ import { a1Range, resolveSheetTitle, valuesToCsv } from "@/lib/sources/google-sh
 import { GOOGLE_SCOPE, googleAccessToken, readServiceAccount } from "@/lib/sources/google/service-account";
 import { recordsFromValues } from "@/lib/sources/google/sheet-records";
 import { emptyPull } from "@/lib/sources/persist";
+import { ltlSheetId, ltlTabHint } from "@/lib/sources/ltl/sheet-config";
 import { ltlShipmentsFromRecords } from "@/lib/sources/ltl/parse-kehe-tab";
 import { parseLocatorSheet } from "@/lib/sources/locator/parse-locator-sheet";
 import { parsePromoCalendar } from "@/lib/sources/promo/parse-calendar";
@@ -14,7 +15,7 @@ const SHEETS = sheetConnectorJobs();
 
 export async function pullGoogleSheets(): Promise<PullResult> {
   const account = readServiceAccount();
-  const configured = SHEETS.filter((sheet) => process.env[sheet.env]?.trim());
+  const configured = SHEETS.filter((sheet) => sheetIdFor(sheet).length > 0);
   if (configured.length === 0) {
     return emptyPull(
       "The service account is set. Add sheet ids such as GOOGLE_SHEET_SKU_ID, GOOGLE_SHEET_LTL_ID, GOOGLE_SHEET_LOCATOR_ID, and GOOGLE_SHEET_PROMO_ID for documents shared to that account.",
@@ -27,7 +28,7 @@ export async function pullGoogleSheets(): Promise<PullResult> {
   const notes: string[] = [];
 
   for (const sheet of configured) {
-    const id = process.env[sheet.env]?.trim() ?? "";
+    const id = sheetIdFor(sheet);
     if (sheet.kind === "promo") {
       const tab = await resolveSheetTitle(token, id, promoTabHint());
       const values = await readSheet(token, id, account.client_email, sheet.label, a1Range(tab, "AZ"));
@@ -50,7 +51,11 @@ export async function pullGoogleSheets(): Promise<PullResult> {
       continue;
     }
 
-    const range = sheet.kind === "shipment" ? ltlRange() : "A:Z";
+    let ltlTab = "";
+    const range =
+      sheet.kind === "shipment"
+        ? a1Range((ltlTab = await resolveSheetTitle(token, id, ltlTabHint())), "Z")
+        : "A:Z";
     const values = await readSheet(token, id, account.client_email, sheet.label, range);
     const records = recordsFromValues(values);
     const kept = records.slice(0, 2000);
@@ -64,7 +69,7 @@ export async function pullGoogleSheets(): Promise<PullResult> {
       const shipments = ltlShipmentsFromRecords(records);
       result.shipments.push(...shipments);
       notes.push(
-        `${sheet.label}: ${records.length} rows on the ${ltlTabName()} tab, ${shipments.length} kept because the order id starts with #B-.`,
+        `${sheet.label}: ${records.length} rows on the ${ltlTab || "BOLs for TLs"} tab, ${shipments.length} kept with order ids B- or #B-.`,
       );
     } else {
       notes.push(`${sheet.label}: ${records.length} rows stored as reference data.`);
@@ -96,13 +101,9 @@ function promoTabHint() {
   };
 }
 
-function ltlTabName() {
-  return process.env.GOOGLE_SHEET_LTL_TAB?.trim() || "Kehe";
-}
-
-function ltlRange() {
-  const tab = ltlTabName().replace(/'/g, "''");
-  return `'${tab}'!A:Z`;
+function sheetIdFor(sheet: (typeof SHEETS)[number]) {
+  if (sheet.kind === "shipment") return ltlSheetId();
+  return process.env[sheet.env]?.trim() ?? "";
 }
 
 async function readSheet(token: string, id: string, email: string, label: string, range: string) {

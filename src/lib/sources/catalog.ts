@@ -1,3 +1,4 @@
+import { ltlSheetId } from "@/lib/sources/ltl/sheet-config";
 import { spinsSourceConfigured } from "@/lib/sources/spins/spins-connection";
 
 export type SourceKind = "api" | "file" | "hybrid";
@@ -112,9 +113,10 @@ export function sourceConfigured(spec: SourceSpec) {
 }
 
 export function sheetIdsConfigured() {
+  const ltl = ltlSheetId();
   return [
     "GOOGLE_SHEET_SKU_ID",
-    "GOOGLE_SHEET_LTL_ID",
+    ...(ltl ? ["GOOGLE_SHEET_LTL_ID"] : []),
     "GOOGLE_SHEET_LOCATOR_ID",
     "GOOGLE_SHEET_PROMO_ID",
     "GOOGLE_SHEET_KEHE_SALES_ID",
