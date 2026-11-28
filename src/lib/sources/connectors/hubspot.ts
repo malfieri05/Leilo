@@ -19,6 +19,7 @@ const COMPANY_PROPERTIES = [
   "address",
   "city",
   "state",
+  "distributor_territory",
 ];
 
 type HubSpotPage = {
@@ -47,6 +48,7 @@ export async function pullHubSpot(): Promise<PullResult> {
       industryType: hubspotResolvedIndustryType(properties),
       customerType: blankToNull(properties.type) ?? blankToNull(properties.customer_type),
       orderingMethod: blankToNull(methodText),
+      distributorTerritory: blankToNull(properties.distributor_territory),
     });
     result.raw.push({ kind: "reference", externalId: company.id, payload: company });
   }
@@ -108,11 +110,20 @@ async function listObjects(token: string, object: string, properties: string[]) 
     if (response.status === 401 || response.status === 403) {
       throw new Error(`HubSpot refused the ${object} read (${response.status}).`);
     }
-    if (response.status === 400 && activeProperties.some((name) => name === "industry_type")) {
-      droppedIndustry = true;
-      activeProperties = ["name", "industry", "address", "city", "state"];
-      page -= 1;
-      continue;
+    if (response.status === 400) {
+      const territory = activeProperties.includes("distributor_territory");
+      const industry = activeProperties.includes("industry_type");
+      if (territory && !industry) {
+        activeProperties = activeProperties.filter((name) => name !== "distributor_territory");
+        page -= 1;
+        continue;
+      }
+      if (industry) {
+        droppedIndustry = true;
+        activeProperties = ["name", "industry", "address", "city", "state"];
+        page -= 1;
+        continue;
+      }
     }
     if (response.status === 404 || response.status === 403) {
       throw new Error(`HubSpot ${object} are not available (${response.status}).`);

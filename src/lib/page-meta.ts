@@ -19,7 +19,7 @@ const pages: { href: string; title: string; description: string }[] = [
     href: "/leads",
     title: "New Business",
     description:
-      "At Risk, Past, and upsell lists for KEHE, Direct, and DSD. Outbound LinkedIn (HeyReach, Sales Navigator) and Outbound Callers (Symbo, Ivee folder) are scaffolded. Health is as of today.",
+      "Past customers and upsell gaps by KEHE, Direct, and DSD, ranked highest revenue first. At Risk and outbound LinkedIn / caller tools are here too. Health is as of today.",
   },
   {
     href: "/spins",
@@ -46,10 +46,16 @@ const pages: { href: string; title: string; description: string }[] = [
       "Promotion calendar for KEHE, UNFI, DSD, and Direct in calendar, agenda, or matrix view. Promotion forms and sampling files open below.",
   },
   {
+    href: "/finance",
+    title: "Finance",
+    description:
+      "Grocery ROI parameters workbook and placeholders for DSD promotion inputs, Glimpse billbacks, and QuickBooks. Retailer grocery spend calculator is planned.",
+  },
+  {
     href: "/tracking",
     title: "Sample / Order Tracking",
     description:
-      "Sample tracking lists every Shopify order tagged Sample. POS and merch shipments stay on ShipStation until 21 days after delivery. LTL freight comes from the BOLs for TLs sheet.",
+      "Sample, POS or merch, and in-transit B2B LTL tracking. ShipStation for Shopify-tagged orders; BOLs for TLs for B- and #B- rows. Lines drop off 21 days after delivery.",
   },
   {
     href: "/locator",
@@ -73,7 +79,7 @@ const pages: { href: string; title: string; description: string }[] = [
     href: "/map",
     title: "Map",
     description:
-      "Doors from the Leilo locations sheet when synced. Filter pins to accounts that ordered within 90 or 150 days. Default view is the full United States.",
+      "Retail doors from the Leilo locations sheet plus a DSD coverage map from HubSpot Distributor Territory. Filter retail pins to accounts that ordered within 90 or 150 days.",
   },
   {
     href: "/pipeline",

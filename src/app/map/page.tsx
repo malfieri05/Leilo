@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { StoreMap } from "@/components/store-map";
+import { MapPageView } from "@/components/map-page-view";
+import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map";
 import { loadStoreLocations } from "@/lib/store-locations";
 
 export const metadata: Metadata = { title: "Map" };
@@ -13,14 +14,7 @@ export default function MapPage() {
 
 async function MapBody() {
   await connection();
-  const bundle = await loadStoreLocations();
+  const [retail, dsd] = await Promise.all([loadStoreLocations(), loadDsdTerritoryMap()]);
   const orderActivityAsOf = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  return (
-    <StoreMap
-      locations={bundle.locations}
-      source={bundle.source}
-      syncedAt={bundle.syncedAt}
-      orderActivityAsOf={orderActivityAsOf}
-    />
-  );
+  return <MapPageView retail={retail} dsd={dsd} orderActivityAsOf={orderActivityAsOf} />;
 }

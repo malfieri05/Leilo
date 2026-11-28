@@ -19,7 +19,7 @@ export type ThroughSalesTotals = {
   latestShip: string | null;
 };
 
-export type ThroughSkuRow = { sku: string; revenue: number; pods: number };
+export type ThroughSkuRow = { sku: string; title: string; revenue: number; pods: number };
 
 export type ThroughSkuCuts = {
   skus: ThroughSkuRow[];
@@ -141,7 +141,7 @@ export async function skuCuts(
     families.set(family, (families.get(family) ?? 0) + sku.revenue);
   }
   return {
-    skus: skus.map((sku) => ({ sku: sku.sku, revenue: sku.revenue, pods: sku.pods })),
+    skus: skus.map((sku) => ({ sku: sku.sku, title: sku.title, revenue: sku.revenue, pods: sku.pods })),
     families: [...families.entries()].map(([family, revenue]) => ({ family, revenue })),
   };
 }

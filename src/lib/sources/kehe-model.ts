@@ -25,5 +25,5 @@ export function industryBucket(value: string | null | undefined) {
 /** Cans and drink mixes. Flakes and extract stay off the upsell list. */
 export function isKeheUpsellSku(sku: string | null, title: string | null) {
   const family = productFamily(sku, title);
-  return family === "RTDs/Cans" || family === "Unmapped";
+  return family === "RTDs/Cans" || family === "Kava Powders";
 }

@@ -1,25 +1,28 @@
 import type { Sql } from "@/lib/db";
 import { normalizeDoorAddress, normalizeDoorLabel } from "@/lib/door-match-keys";
+import type { DoorCommerceSnapshot } from "@/lib/door-commerce";
 import type { StoreLocation } from "@/lib/store-locations";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
 import { addDays } from "@/lib/sources/sales-overview-model";
 
-export type AccountLastShipIndex = {
-  byName: Map<string, string>;
-  byAddress: Map<string, string>;
+export type DoorAccountMatch = { accountId: string; lastShip: string };
+
+export type AccountDoorIndex = {
+  byName: Map<string, DoorAccountMatch>;
+  byAddress: Map<string, DoorAccountMatch>;
 };
+
+/** @deprecated Use {@link AccountDoorIndex}. */
+export type AccountLastShipIndex = AccountDoorIndex;
 
 export type OrderActivityWindow = "all" | "90" | "150";
 
-export async function loadAccountLastShipIndex(
-  sql: Sql,
-  organizationId: string,
-): Promise<AccountLastShipIndex> {
+export async function loadAccountDoorIndex(sql: Sql, organizationId: string): Promise<AccountDoorIndex> {
   const rows = asRows(
     await sql.query(
-      `SELECT a.name, NULLIF(btrim(a.address), '') AS address, MAX(o.ship_date)::text AS last_ship
+      `SELECT a.id::text AS account_id, a.name, NULLIF(btrim(a.address), '') AS address, MAX(o.ship_date)::text AS last_ship
        FROM accounts a
        JOIN orders o ON o.account_id = a.id AND o.organization_id = a.organization_id
        WHERE a.organization_id = $1
@@ -33,23 +36,27 @@ export async function loadAccountLastShipIndex(
     ),
   );
 
-  const byName = new Map<string, string>();
-  const byAddress = new Map<string, string>();
+  const byName = new Map<string, DoorAccountMatch>();
+  const byAddress = new Map<string, DoorAccountMatch>();
   for (const row of rows) {
     const ship = dateOnly(row.last_ship);
-    if (!ship) continue;
+    const accountId = text(row.account_id);
+    if (!ship || !accountId) continue;
+    const match = { accountId, lastShip: ship };
     const label = normalizeDoorLabel(text(row.name));
-    if (label) mergeMax(byName, label, ship);
+    if (label) mergeBest(byName, label, match);
     const street = normalizeDoorAddress(text(row.address));
-    if (street) mergeMax(byAddress, street, ship);
+    if (street) mergeBest(byAddress, street, match);
   }
   return { byName, byAddress };
 }
 
-export function lastShipForDoor(
+export const loadAccountLastShipIndex = loadAccountDoorIndex;
+
+export function matchAccountForDoor(
   door: Pick<StoreLocation, "name" | "address">,
-  index: AccountLastShipIndex,
-): string | null {
+  index: AccountDoorIndex,
+): DoorAccountMatch | null {
   const byName = index.byName.get(normalizeDoorLabel(door.name));
   if (byName) return byName;
   const street = normalizeDoorAddress(door.address);
@@ -57,14 +64,33 @@ export function lastShipForDoor(
   return index.byAddress.get(street) ?? null;
 }
 
-export function attachLastShipToLocations(
+export function lastShipForDoor(
+  door: Pick<StoreLocation, "name" | "address">,
+  index: AccountDoorIndex,
+): string | null {
+  return matchAccountForDoor(door, index)?.lastShip ?? null;
+}
+
+export function attachAccountDataToLocations(
   locations: StoreLocation[],
-  index: AccountLastShipIndex,
+  index: AccountDoorIndex,
+  commerce: Map<string, DoorCommerceSnapshot>,
 ): StoreLocation[] {
-  return locations.map((door) => ({
-    ...door,
-    lastShip: lastShipForDoor(door, index),
-  }));
+  return locations.map((door) => {
+    const match = matchAccountForDoor(door, index);
+    if (!match) return { ...door, lastShip: null, commerce: null };
+    return {
+      ...door,
+      lastShip: match.lastShip,
+      accountId: match.accountId,
+      commerce: commerce.get(match.accountId) ?? null,
+    };
+  });
+}
+
+/** @deprecated Use {@link attachAccountDataToLocations}. */
+export function attachLastShipToLocations(locations: StoreLocation[], index: AccountDoorIndex): StoreLocation[] {
+  return attachAccountDataToLocations(locations, index, new Map());
 }
 
 export function doorOrderedWithin(lastShip: string | null | undefined, today: string, days: 90 | 150) {
@@ -83,9 +109,9 @@ export function filterByOrderActivity(
   return locations.filter((door) => doorOrderedWithin(door.lastShip, today, days));
 }
 
-function mergeMax(map: Map<string, string>, key: string, ship: string) {
+function mergeBest(map: Map<string, DoorAccountMatch>, key: string, match: DoorAccountMatch) {
   const prev = map.get(key);
-  if (!prev || ship > prev) map.set(key, ship);
+  if (!prev || match.lastShip > prev.lastShip) map.set(key, match);
 }
 
 function asRows(value: unknown) {

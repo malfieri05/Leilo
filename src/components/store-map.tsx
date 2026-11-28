@@ -6,6 +6,7 @@ import { doorPopupHtml } from "@/components/door-detail-card";
 import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
 import { filterByOrderActivity, type OrderActivityWindow } from "@/lib/door-order-activity";
+import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-view-reset";
 import { storeRegionsFrom, type StoreLocation } from "@/lib/store-locations";
 import "leaflet/dist/leaflet.css";
 
@@ -34,8 +35,7 @@ async function loadLeaflet() {
   return mod.default ?? mod;
 }
 
-const USA_CENTER: [number, number] = [39.5, -96];
-const USA_ZOOM = 4;
+const { center: USA_CENTER, zoom: USA_ZOOM } = MAP_USA_DEFAULT_VIEW;
 
 export function StoreMap({
   locations,
@@ -133,6 +133,7 @@ export function StoreMap({
         maxZoom: 19,
       }).addTo(map);
 
+      addMapViewResetControl(map, L);
       mapRef.current = map;
       setMapReady(true);
       requestAnimationFrame(() => map.invalidateSize());
@@ -168,7 +169,12 @@ export function StoreMap({
           ...markerStyle(store.id === selectedIdRef.current),
           bubblingMouseEvents: false,
         });
-        marker.bindPopup(doorPopupHtml(store), { maxWidth: 300, minWidth: 268, className: "door-popup-wrapper", autoPan: true });
+        marker.bindPopup(doorPopupHtml(store), {
+          maxWidth: 560,
+          minWidth: 536,
+          className: "door-popup-wrapper door-popup-wrapper--wide",
+          autoPan: true,
+        });
         marker.on("click", () => setSelectedId(store.id));
         marker.addTo(group);
         markersRef.current.set(store.id, marker);

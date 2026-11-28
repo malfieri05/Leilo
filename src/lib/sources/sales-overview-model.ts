@@ -12,6 +12,9 @@ export type RangeKey = (typeof rangeKeys)[number];
 export const segmentKeys = ["industry", "customer"] as const;
 export type SegmentKey = (typeof segmentKeys)[number];
 
+export const tierBandIds = ["top5", "next5", "to25", "to50", "rest"] as const;
+export type TierBandId = (typeof tierBandIds)[number];
+
 export const cohortIds = [
   "lifetime",
   "active",
@@ -41,6 +44,7 @@ export type SalesQuery = {
   segment: SegmentKey;
   segmentValue: string;
   cohort: CohortId | null;
+  tier: TierBandId | null;
   partner: string | null;
 };
 
@@ -57,8 +61,12 @@ export type TierAccount = {
   id: string;
   name: string;
   revenue: number;
+  revenue12m: number;
+  city: string | null;
+  state: string | null;
   industryType?: string | null;
   customerType?: string | null;
+  accountStatus?: import("@/lib/sources/account-status").AccountStatusId | null;
 };
 
 export type TierBand = {
@@ -116,9 +124,9 @@ export function productFamily(sku: string | null, title: string | null): Product
   const code = sku?.trim() ?? "";
   const blob = `${code} ${title ?? ""}`.toLowerCase();
   if (/\bflakes?\b/.test(blob)) return "Kava Flakes";
-  if (/\bpowders?\b/.test(blob)) return "Kava Powders";
+  if (/\bpowders?\b/.test(blob) || /\bdrink\s?mix/.test(blob)) return "Kava Powders";
   if (/\bextract\b/.test(blob)) return "Kava Extract";
-  if (/\bsticks?\b/.test(blob) || /-stick\b/.test(blob)) return "Unmapped";
+  if (/\bsticks?\b/.test(blob) || /-stick\b/.test(blob)) return "Kava Powders";
   if (/\b(shot|shots|bottle|bottles)\b/.test(blob) || /\b2\s?oz\b/.test(blob)) return "Unmapped";
   if (
     /\b(can|cans|carton|cartons|rtd|tonic)\b/.test(blob) ||
@@ -170,6 +178,7 @@ export function parseSalesQuery(
   const segment = oneOf(one(input.segment), segmentKeys, "industry");
   const segmentValue = one(input.segmentValue).trim();
   const cohort = oneOfOrNull(one(input.cohort), cohortIds);
+  const tier = oneOfOrNull(one(input.tier), tierBandIds);
   const channel = oneOf(one(input.channel), channelKeys, "all");
   const partnerRaw = one(input.partner).trim() || null;
   const partner = channel === "dsd" ? partnerRaw : null;
@@ -182,6 +191,7 @@ export function parseSalesQuery(
     segment,
     segmentValue,
     cohort,
+    tier,
     partner,
   };
   return { query, period: resolvePeriod(query, today), today };
@@ -228,10 +238,23 @@ export function salesQueryString(query: SalesQuery, patch: Partial<SalesQuery> =
   if (next.segment !== "industry") params.set("segment", next.segment);
   if (next.segmentValue) params.set("segmentValue", next.segmentValue);
   if (next.cohort) params.set("cohort", next.cohort);
+  if (next.tier) params.set("tier", next.tier);
   if (next.channel !== "all") params.set("channel", next.channel);
   if (next.partner) params.set("partner", next.partner);
   const text = params.toString();
   return text ? `?${text}` : "";
+}
+
+/** Best-effort city from a comma-separated Shopify shipping address. */
+export function cityFromAccountAddress(address: string | null | undefined) {
+  const parts = (address ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return null;
+  const candidate = parts.length >= 3 ? parts[parts.length - 2] : parts[0];
+  const cleaned = candidate.replace(/\s+[A-Z]{2}(\s+[\d-]+)?$/i, "").trim();
+  return cleaned || candidate;
 }
 
 export function segmentLabel(value: string) {
@@ -255,13 +278,13 @@ export function cohortTitle(id: CohortId) {
     case "ordered":
       return "Accounts that ordered";
     case "one-two":
-      return "1–2 orders, then quiet";
+      return "1–2 orders, no reorder";
     case "three-plus":
-      return "3 or more orders";
+      return "3+ orders in period";
     case "year-recent":
-      return "Ordered again in 90 days";
+      return "Reordered after period";
     case "two-year":
-      return "Active among two-year buyers";
+      return "Two-year buyers (legacy)";
   }
 }
 

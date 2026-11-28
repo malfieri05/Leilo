@@ -1,8 +1,12 @@
 import Link from "next/link";
+import { DsdTerritoryPanel, DsdTerritoryPlaceholder } from "@/components/dsd-territory-panel";
+import { DsdTrendPanels } from "@/components/dsd-trend-panels";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
+import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
+import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import type { DsdOverview } from "@/lib/sources/dsd-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -12,11 +16,13 @@ export function DsdView({
   period,
   region,
   partner,
+  territory,
 }: {
   report: Extract<DsdOverview, { state: "ready" }>;
   period: ResolvedPeriod;
   region: RegionKey;
   partner: string | null;
+  territory: DsdTerritoryMapBundle;
 }) {
   const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
   const hasSales = report.revenue > 0 || report.distributors.length > 0;
@@ -32,16 +38,32 @@ export function DsdView({
         or upload a CSV per partner. Industry Type comes from a same-name HubSpot company.
       </p>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="DSD Total Revenue"
           value={money(report.revenue)}
           delta={priorDelta(report.revenue, report.priorRevenue)}
           tone={tone(report.revenue, report.priorRevenue)}
         />
+        <KpiCard
+          label="DSD Total Accounts"
+          value={count(report.totalAccounts)}
+          delta={`Retailers through DSD · ${period.label}`}
+          tone="flat"
+        />
         <KpiCard label="DSD SKUs Carried" value={count(report.skusCarried)} delta="Distinct SKUs shipped" tone="flat" />
         <KpiCard label="DSD Total PODs" value={count(report.pods)} delta="Retailer × SKU" tone="flat" />
       </div>
+
+      {territory.state === "ready" ? (
+        <DsdTerritoryPanel territory={territory} />
+      ) : territory.state === "error" ? (
+        <DsdTerritoryPlaceholder state="error" message={territory.message} />
+      ) : (
+        <DsdTerritoryPlaceholder state="no-database" />
+      )}
+
+      <DsdTrendPanels revenueTrend={report.revenueTrend} accountsTrend={report.accountsTrend} periodLabel={period.label} />
 
       <SalesToThroughPanel
         rows={[report.distributorFlow]}
@@ -97,32 +119,11 @@ export function DsdView({
       </div>
 
       <Panel title="DSD Revenue by Industry Type" action={period.label}>
-        {report.industry.length === 0 ? (
-          <Empty />
-        ) : (
-          <ScrollRegion tall>
-            <table className="w-full min-w-[520px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
-                <tr>
-                  <th className="pb-3 font-medium">Type</th>
-                  <th className="pb-3 font-medium">Accounts</th>
-                  <th className="pb-3 font-medium">Revenue</th>
-                  <th className="pb-3 font-medium">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.industry.map((row) => (
-                  <tr key={row.type} className="border-t border-line">
-                    <td className="py-3 font-medium">{row.type}</td>
-                    <td className="py-3">{count(row.accounts)}</td>
-                    <td className="py-3">{money(row.revenue)}</td>
-                    <td className="py-3">{percent(row.share)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        )}
+        <IndustryTypeSection
+          rows={report.industry}
+          countLabel="Accounts"
+          emptyMessage="No DSD revenue in this period."
+        />
       </Panel>
 
       <Panel title="DSD PODs by SKU" action={period.label}>

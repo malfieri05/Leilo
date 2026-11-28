@@ -12,11 +12,11 @@ Three lists, each split by channel. The partner filter from other tabs is ignore
 
 Status uses the last ship date on that channel against today. At Risk is more than 90 days and within 150. Past is more than 150. An account can be Past on Direct and Active on KEHE. Switching the period does not change who is on these lists.
 
-Revenue in the selected period, including All time, sorts each list. Accounts with no revenue in the period stay on the list at the bottom. Each cohort shows at most 40 accounts per channel, with the full count beside the list.
+**Past customers** rank within each channel by **lifetime revenue on that channel** (highest to lowest). The table also shows revenue in the selected period when it differs. **At Risk** ranks by revenue in the selected period (All time behaves like lifetime). Each cohort shows at most 40 accounts per channel, with the full count beside the list.
 
-## Upsell
+## Upsell opportunities by channel
 
-Active means the last ship on that channel is within 90 days. The sell list is the distinct cans and drink mixes seen on that channel. Kava flakes and kava extract are excluded. Missing SKUs are sell-list items absent from that account’s lines in the selected period. The tab shows up to 8 missing SKUs and 25 accounts per channel.
+Active means the last ship on that channel is within 90 days. Accounts sort by **revenue in the selected period**, highest first. The sell list is the distinct cans and drink mixes seen on that channel. Kava flakes and kava extract are excluded. Missing SKUs are sell-list items absent from that account’s lines in the selected period. The tab shows up to 8 missing SKUs and 25 accounts per channel, with rank order in the UI.
 
 ## Display shipper
 

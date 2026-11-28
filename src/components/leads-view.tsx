@@ -3,6 +3,7 @@ import { LeadsCompetitorForm } from "@/components/leads-competitor-form";
 import { NewBusinessOutboundScaffold } from "@/components/new-business-outbound";
 import { Panel } from "@/components/panel";
 import { ScrollRegion } from "@/components/scroll-region";
+import { AccountStatusBadge } from "@/components/account-status-badge";
 import type { AccountList } from "@/lib/sources/accounts";
 import type { LeadChannel, LeadCohort, LeadsOverview, UpsellAccount } from "@/lib/sources/leads-overview";
 import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -21,20 +22,42 @@ export function LeadsView({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">
-        At Risk and Past use each channel’s last ship date against today. Revenue sort uses {period.label}. Scraping
-        competitor store locators comes later.
+        At Risk and Past use each channel’s last ship date against today. Past customers rank by{" "}
+        <span className="font-medium text-heading">lifetime channel revenue</span> (highest first). At Risk ranks by{" "}
+        {period.label.toLowerCase()} revenue. Upsell gaps rank by {period.label.toLowerCase()} revenue on active
+        accounts.
       </p>
 
       <NewBusinessOutboundScaffold />
 
-      <CohortPanel title="At Risk" note="Last order 90–150 days ago" cohorts={report.atRisk} />
-      <CohortPanel title="Past" note="Last order more than 150 days ago" cohorts={report.past} />
+      <CohortPanel
+        title="At Risk customers"
+        note="Last order 90–150 days ago"
+        cohorts={report.atRisk}
+        revenueHeader={`Revenue (${period.label})`}
+        showRank
+      />
+      <CohortPanel
+        title="Past customers"
+        note="Last order more than 150 days ago — ranked by lifetime channel revenue"
+        cohorts={report.past}
+        revenueHeader="Lifetime revenue"
+        showRank
+        showPeriodRevenue={period.from != null}
+        periodLabel={period.label}
+      />
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        {CHANNELS.map((channel) => (
-          <UpsellPanel key={channel} channel={channel} rows={report.upsells[channel].rows} total={report.upsells[channel].total} />
-        ))}
-      </div>
+      <Panel title="Upsell opportunities by channel" action="Active accounts · ranked by revenue">
+        <p className="mb-4 text-sm text-muted">
+          Highest-revenue active accounts (ordered within 90 days) missing cans or drink mixes on that channel. Sorted by{" "}
+          {period.label.toLowerCase()} revenue. Master SKU names from the pricelist when synced.
+        </p>
+        <div className="grid gap-4 xl:grid-cols-3">
+          {CHANNELS.map((channel) => (
+            <UpsellPanel key={channel} channel={channel} rows={report.upsells[channel].rows} total={report.upsells[channel].total} />
+          ))}
+        </div>
+      </Panel>
 
       <Panel title="New leads" action="HubSpot and ZoomInfo">
         <ProspectTable prospects={prospects} />
@@ -63,19 +86,58 @@ export function LeadsView({
   );
 }
 
-function CohortPanel({ title, note, cohorts }: { title: string; note: string; cohorts: Record<LeadChannel, LeadCohort> }) {
+function CohortPanel({
+  title,
+  note,
+  cohorts,
+  revenueHeader,
+  showRank,
+  showPeriodRevenue = false,
+  periodLabel,
+}: {
+  title: string;
+  note: string;
+  cohorts: Record<LeadChannel, LeadCohort>;
+  revenueHeader: string;
+  showRank?: boolean;
+  showPeriodRevenue?: boolean;
+  periodLabel?: string;
+}) {
   return (
     <Panel title={title} action={note}>
+      <p className="mb-4 text-sm text-muted">Separate lists for KEHE, Direct, and DSD — highest revenue at the top.</p>
       <div className="grid gap-4 xl:grid-cols-3">
         {CHANNELS.map((channel) => (
-          <ChannelTable key={channel} channel={channel} cohort={cohorts[channel]} />
+          <ChannelTable
+            key={channel}
+            channel={channel}
+            cohort={cohorts[channel]}
+            revenueHeader={revenueHeader}
+            showRank={showRank}
+            showPeriodRevenue={showPeriodRevenue}
+            periodLabel={periodLabel}
+          />
         ))}
       </div>
     </Panel>
   );
 }
 
-function ChannelTable({ channel, cohort }: { channel: LeadChannel; cohort: LeadCohort }) {
+function ChannelTable({
+  channel,
+  cohort,
+  revenueHeader,
+  showRank,
+  showPeriodRevenue,
+  periodLabel,
+}: {
+  channel: LeadChannel;
+  cohort: LeadCohort;
+  revenueHeader: string;
+  showRank?: boolean;
+  showPeriodRevenue?: boolean;
+  periodLabel?: string;
+}) {
   return (
     <div>
       <div className="mb-2 flex items-baseline justify-between gap-2">
@@ -89,20 +151,32 @@ function ChannelTable({ channel, cohort }: { channel: LeadChannel; cohort: LeadC
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase tracking-[0.14em] text-muted">
               <tr>
+                {showRank ? <th className="w-8 py-2 pr-1 font-medium">#</th> : null}
                 <th className="py-2 font-medium">Account</th>
                 <th className="py-2 font-medium">Last order</th>
-                <th className="py-2 text-right font-medium">Revenue</th>
+                <th className="py-2 text-right font-medium">{revenueHeader}</th>
               </tr>
             </thead>
             <tbody>
-              {cohort.rows.map((row) => (
+              {cohort.rows.map((row, index) => (
                 <tr key={row.name} className="border-t border-line">
+                  {showRank ? <td className="py-2 pr-1 text-right tabular-nums text-muted">{index + 1}</td> : null}
                   <td className="py-2 pr-2 text-heading">
-                    {row.name}
-                    <span className="block text-xs text-muted">{row.industry}</span>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span>{row.name}</span>
+                      {row.accountStatus ? <AccountStatusBadge status={row.accountStatus} /> : null}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted">{row.industry}</span>
                   </td>
                   <td className="py-2 text-muted">{row.lastShip ?? "—"}</td>
-                  <td className="py-2 text-right tabular-nums text-heading">{money(row.revenue)}</td>
+                  <td className="py-2 text-right tabular-nums text-heading">
+                    {money(row.revenue)}
+                    {showPeriodRevenue && row.revenueInPeriod != null && periodLabel ? (
+                      <span className="mt-0.5 block text-xs font-normal text-muted">
+                        {money(row.revenueInPeriod)} {periodLabel}
+                      </span>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -115,16 +189,24 @@ function ChannelTable({ channel, cohort }: { channel: LeadChannel; cohort: LeadC
 
 function UpsellPanel({ channel, rows, total }: { channel: LeadChannel; rows: UpsellAccount[]; total: number }) {
   return (
-    <Panel title={`${channel} upsell`} action={shown(rows.length, total)}>
+    <div className="ark-surface px-4 py-3">
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <h3 className="font-display text-lg text-heading">{channel}</h3>
+        <p className="text-xs uppercase tracking-[0.14em] text-muted">{shown(rows.length, total)}</p>
+      </div>
       {total === 0 ? (
         <EmptyChannel channel={channel} />
       ) : (
         <ScrollRegion>
           <ul className="flex flex-col gap-3">
-            {rows.map((row) => (
+            {rows.map((row, index) => (
               <li key={row.name} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-heading">{row.name}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-heading">
+                    <span className="tabular-nums text-muted">{index + 1}.</span>
+                    <span>{row.name}</span>
+                    {row.accountStatus ? <AccountStatusBadge status={row.accountStatus} /> : null}
+                  </p>
                   <p className="text-sm tabular-nums text-heading">{money(row.revenue)}</p>
                 </div>
                 <p className="text-xs text-muted">{row.industry}</p>
@@ -137,7 +219,7 @@ function UpsellPanel({ channel, rows, total }: { channel: LeadChannel; rows: Ups
           </ul>
         </ScrollRegion>
       )}
-    </Panel>
+    </div>
   );
 }
 

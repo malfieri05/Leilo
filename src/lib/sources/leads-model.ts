@@ -3,7 +3,7 @@ import { productFamily } from "@/lib/sources/sales-overview-model";
 /** Cans and drink mixes. Flakes and extract stay off the upsell list. */
 export function isUpsellSku(sku: string | null, title: string | null) {
   const family = productFamily(sku, title);
-  return family === "RTDs/Cans" || family === "Unmapped";
+  return family === "RTDs/Cans" || family === "Kava Powders";
 }
 
 /** Rank is 1-based. A single-account group is a display-shipper opportunity. */

@@ -1,0 +1,60 @@
+/** Distinct hues so adjacent slices are easy to tell apart on the donut. */
+const CHART_COLORS = [
+  "#0d9488",
+  "#d97706",
+  "#7c3aed",
+  "#e11d48",
+  "#059669",
+  "#2563eb",
+  "#ea580c",
+  "#ca8a04",
+  "#db2777",
+  "#4f46e5",
+];
+
+const NEEDS_TYPE_COLOR = "#d4d4d8";
+const OTHER_SLICE_COLOR = "#64748b";
+
+function sliceColor(label: string, index: number) {
+  if (isNeedsTypeLabel(label)) return NEEDS_TYPE_COLOR;
+  if (label === "Other") return OTHER_SLICE_COLOR;
+  return CHART_COLORS[index % CHART_COLORS.length];
+}
+
+function isNeedsTypeLabel(label: string) {
+  return label.trim().toLowerCase() === "needs a type";
+}
+
+export type IndustryChartSlice = { label: string; share: number; revenue: number; color: string };
+
+export function industryChartSlices(rows: { type: string; revenue: number; share: number }[]): IndustryChartSlice[] {
+  const sorted = rows
+    .filter((row) => row.revenue > 0)
+    .sort((a, b) => b.revenue - a.revenue)
+    .map((row) => ({
+      label: row.type.trim() || "Needs a type",
+      revenue: row.revenue,
+      share: row.share,
+    }));
+
+  if (sorted.length === 0) return [];
+
+  const max = 8;
+  if (sorted.length <= max) {
+    return sorted.map((slice, index) => ({ ...slice, color: sliceColor(slice.label, index) }));
+  }
+
+  const head = sorted.slice(0, max - 1);
+  const tail = sorted.slice(max - 1);
+  const otherRevenue = tail.reduce((sum, row) => sum + row.revenue, 0);
+  const otherShare = tail.reduce((sum, row) => sum + row.share, 0);
+  return [
+    ...head.map((slice, index) => ({ ...slice, color: sliceColor(slice.label, index) })),
+    {
+      label: "Other",
+      revenue: otherRevenue,
+      share: otherShare,
+      color: sliceColor("Other", max - 1),
+    },
+  ];
+}

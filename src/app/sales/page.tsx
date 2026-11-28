@@ -18,6 +18,7 @@ const chromeFallbackQuery: SalesQuery = {
   segment: "industry",
   segmentValue: "",
   cohort: null,
+  tier: null,
   partner: null,
 };
 

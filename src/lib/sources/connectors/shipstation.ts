@@ -1,4 +1,4 @@
-import { blankToNull, isoDate, plusDays } from "@/lib/sources/fields";
+import { blankToNull, carrierTrackingUrl, isoDate, plusDays } from "@/lib/sources/fields";
 import { emptyPull } from "@/lib/sources/persist";
 import type { PullResult } from "@/lib/sources/types";
 
@@ -41,13 +41,16 @@ export async function pullShipStation(): Promise<PullResult> {
     const relevantUntil = delivered ? plusDays(delivered, 21) : null;
     if (relevantUntil && relevantUntil >= new Date().toISOString().slice(0, 10)) openTracking += 1;
     const status = shipment.voided ? "voided" : delivered ? "delivered" : "in_transit";
+    const carrier = blankToNull(shipment.carrierCode);
+    const trackingNumber = blankToNull(shipment.trackingNumber);
     result.shipments.push({
       externalId: String(shipment.shipmentId),
       orderExternalId: blankToNull(shipment.orderNumber),
       status,
       deliveredAt: shipment.deliveryDate ?? null,
-      carrier: blankToNull(shipment.carrierCode),
-      trackingNumber: blankToNull(shipment.trackingNumber),
+      carrier,
+      trackingNumber,
+      trackingUrl: carrierTrackingUrl(carrier, trackingNumber),
       relevantUntil,
     });
     result.raw.push({

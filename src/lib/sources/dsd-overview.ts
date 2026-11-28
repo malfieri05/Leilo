@@ -11,6 +11,7 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
+import { mapTrendRows, trendGrain, type TrendPoint } from "@/lib/sources/trend-buckets";
 
 export type DsdPartnerRow = {
   slug: string;
@@ -26,8 +27,11 @@ export type DsdOverview =
       state: "ready";
       revenue: number;
       priorRevenue: number | null;
+      totalAccounts: number;
       skusCarried: number;
       pods: number;
+      revenueTrend: TrendPoint[];
+      accountsTrend: TrendPoint[];
       distributors: DsdPartnerRow[];
       skus: { sku: string; revenue: number; pods: number }[];
       families: { family: ProductFamily; revenue: number }[];
@@ -48,15 +52,18 @@ export async function loadDsdOverview(
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow] = await Promise.all([
-      salesTotals(sql, organizationId, region, period, partner),
-      skuCuts(sql, organizationId, region, period, partner),
-      distributorTotals(sql, organizationId, region, period, partner),
-      industryTotals(sql, organizationId, region, period, partner),
-      syncTimes(sql, organizationId),
-      seenPartners(sql, organizationId),
-      distributorFlowForChannel(sql, organizationId, "DSD", region, period),
-    ]);
+    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend] =
+      await Promise.all([
+        salesTotals(sql, organizationId, region, period, partner),
+        skuCuts(sql, organizationId, region, period, partner),
+        distributorTotals(sql, organizationId, region, period, partner),
+        industryTotals(sql, organizationId, region, period, partner),
+        syncTimes(sql, organizationId),
+        seenPartners(sql, organizationId),
+        distributorFlowForChannel(sql, organizationId, "DSD", region, period),
+        revenueTrendBuckets(sql, organizationId, region, period, partner),
+        accountsTrendBuckets(sql, organizationId, region, period, partner),
+      ]);
     const known = new Map<string, string>(DSD_PARTNERS.map((item) => [item.slug, item.label]));
     for (const slug of seen) {
       if (!known.has(slug)) known.set(slug, partnerLabel(slug));
@@ -65,8 +72,11 @@ export async function loadDsdOverview(
       state: "ready",
       revenue: sales.revenue,
       priorRevenue: period.compareFrom ? sales.priorRevenue : null,
+      totalAccounts: sales.accounts,
       skusCarried: sales.skus,
       pods: sales.pods,
+      revenueTrend,
+      accountsTrend,
       distributors: distributors.map((row) => ({ ...row, syncedAt: syncs.get(row.slug) ?? null })),
       skus: cuts.skus,
       families: cuts.families,
@@ -98,7 +108,10 @@ async function salesTotals(
     await sql.query(
       `SELECT
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
-         COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue
+         COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue,
+         COUNT(DISTINCT o.account_id) FILTER (
+           WHERE ${current} AND o.account_id IS NOT NULL
+         )::int AS accounts
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
@@ -128,9 +141,68 @@ async function salesTotals(
   return {
     revenue: num(money.revenue),
     priorRevenue: num(money.prior_revenue),
+    accounts: num(money.accounts),
     skus: num(cuts.skus),
     pods: num(cuts.pods),
   };
+}
+
+async function revenueTrendBuckets(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  period: ResolvedPeriod,
+  partner: string | null,
+) {
+  const params: unknown[] = [organizationId];
+  const where = scope(region, partner, params);
+  const current = between("o.ship_date", period.from, period.to, params);
+  const grain = trendGrain(period);
+  const rows = asRows(
+    await sql.query(
+      `SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
+              COALESCE(SUM(o.revenue), 0) AS revenue
+       FROM orders o
+       LEFT JOIN accounts a ON a.id = o.account_id
+       WHERE o.organization_id = $1
+         AND o.ship_date IS NOT NULL
+         AND ${where}
+         AND ${current}
+       GROUP BY 1
+       ORDER BY 1`,
+      params,
+    ),
+  );
+  return mapTrendRows(rows, grain, "revenue");
+}
+
+async function accountsTrendBuckets(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  period: ResolvedPeriod,
+  partner: string | null,
+) {
+  const params: unknown[] = [organizationId];
+  const where = scope(region, partner, params);
+  const current = between("o.ship_date", period.from, period.to, params);
+  const grain = trendGrain(period);
+  const rows = asRows(
+    await sql.query(
+      `SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
+              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL)::int AS accounts
+       FROM orders o
+       LEFT JOIN accounts a ON a.id = o.account_id
+       WHERE o.organization_id = $1
+         AND o.ship_date IS NOT NULL
+         AND ${where}
+         AND ${current}
+       GROUP BY 1
+       ORDER BY 1`,
+      params,
+    ),
+  );
+  return mapTrendRows(rows, grain, "accounts");
 }
 
 async function distributorTotals(

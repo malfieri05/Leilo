@@ -89,6 +89,21 @@ export function isB2bOrderId(value: string) {
   return trimmed.startsWith("B-") || trimmed.startsWith("#B-");
 }
 
+/** Build a public carrier tracking URL when ShipStation only returns a tracking number. */
+export function carrierTrackingUrl(carrier: string | null | undefined, trackingNumber: string | null | undefined) {
+  const num = trackingNumber?.trim() ?? "";
+  if (!num || /^https?:/i.test(num)) return null;
+  const code = (carrier ?? "").toLowerCase();
+  const q = encodeURIComponent(num);
+  if (code.includes("fedex")) return `https://www.fedex.com/fedextrack/?trknbr=${q}`;
+  if (code.includes("ups")) return `https://www.ups.com/track?tracknum=${q}`;
+  if (code.includes("usps") || code.includes("stamps")) {
+    return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${q}`;
+  }
+  if (code.includes("dhl")) return `https://www.dhl.com/en/express/tracking.html?AWB=${q}`;
+  return null;
+}
+
 export function includeInSpinsView(row: Record<string, string>) {
   const text = Object.values(row).join(" ").toLowerCase();
   if (text.includes("4-pack") || text.includes("4 pack") || text.includes("4pk")) return false;

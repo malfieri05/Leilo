@@ -5,6 +5,7 @@ export const primaryNav = [
   { href: "/leads", label: "New Business", hint: "Prospects and outreach" },
   { href: "/brand", label: "Sales Assets", hint: "Logos and sell sheets" },
   { href: "/promos", label: "Marketing", hint: "Promo calendar and forms" },
+  { href: "/finance", label: "Finance", hint: "Grocery ROI and accounting" },
   { href: "/map", label: "Map", hint: "Doors and coverage" },
 ] as const;
 

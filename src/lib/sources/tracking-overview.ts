@@ -20,6 +20,7 @@ export type SampleOrderRow = {
   shipmentStatus: string | null;
   trackingNumber: string | null;
   trackingUrl: string | null;
+  relevantUntil: string | null;
 };
 
 export type TrackingLane = { rows: TrackingRow[]; total: number };
@@ -40,6 +41,8 @@ export type TrackingOverview =
 
 const OPEN = `s.status IS DISTINCT FROM 'voided'
   AND (s.delivered_at IS NULL OR s.relevant_until IS NULL OR s.relevant_until >= CURRENT_DATE)`;
+
+const LTL_B2B_REF = `order_external_id ~* '^#?B-\\d'`;
 
 const ORDER = `CASE WHEN delivered_at IS NULL THEN 0 ELSE 1 END, delivered_at DESC NULLS LAST, reference`;
 
@@ -122,21 +125,34 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
          ship.status AS shipment_status,
          ship.tracking_number,
          ship.tracking_url,
+         ship.relevant_until,
          COUNT(*) OVER ()::int AS total
        FROM tagged t
        LEFT JOIN line_summary ls ON ls.order_id = t.id
        LEFT JOIN LATERAL (
-         SELECT s.carrier, s.status, s.tracking_number, s.tracking_url
+         SELECT s.carrier, s.status, s.tracking_number, s.tracking_url, s.relevant_until
          FROM shipments s
          WHERE s.organization_id = $1
            AND s.source = 'shipstation'
            AND s.status IS DISTINCT FROM 'voided'
+           AND (s.delivered_at IS NULL OR s.relevant_until IS NULL OR s.relevant_until >= CURRENT_DATE)
            AND btrim(coalesce(s.order_external_id, '')) <> ''
            AND lower(regexp_replace(btrim(t.reference), '^#+', ''))
              = lower(regexp_replace(btrim(s.order_external_id), '^#+', ''))
          ORDER BY s.delivered_at DESC NULLS LAST, s.updated_at DESC
          LIMIT 1
        ) ship ON true
+       WHERE NOT EXISTS (
+               SELECT 1
+               FROM shipments s_all
+               WHERE s_all.organization_id = $1
+                 AND s_all.source = 'shipstation'
+                 AND s_all.status IS DISTINCT FROM 'voided'
+                 AND btrim(coalesce(s_all.order_external_id, '')) <> ''
+                 AND lower(regexp_replace(btrim(t.reference), '^#+', ''))
+                   = lower(regexp_replace(btrim(s_all.order_external_id), '^#+', ''))
+             )
+         OR ship.status IS NOT NULL
        ORDER BY t.ship_date DESC NULLS LAST, t.reference DESC
        LIMIT 500`,
       [organizationId, SAMPLE_TAG_REGEX],
@@ -153,6 +169,7 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
       shipmentStatus: text(row.shipment_status) || null,
       trackingNumber: text(row.tracking_number) || null,
       trackingUrl: text(row.tracking_url) || null,
+      relevantUntil: dateOnly(row.relevant_until),
     })),
   };
 }
@@ -211,6 +228,7 @@ async function ltlLane(sql: Sql, organizationId: string): Promise<TrackingLane> 
          FROM shipments s
          WHERE s.organization_id = $1
            AND s.source = 'google_sheets'
+           AND ${LTL_B2B_REF}
            AND ${OPEN}
        )
        SELECT reference, destination, carrier, status, tracking_number, tracking_url, relevant_until,

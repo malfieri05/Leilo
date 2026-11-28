@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { DirectRevenueTrack } from "@/components/direct-revenue-track";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
+import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import type { DirectOverview } from "@/lib/sources/direct-overview";
 import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -13,6 +15,7 @@ export function DirectView({
   period: ResolvedPeriod;
 }) {
   const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  const unmapped = report.families.find((family) => family.family === "Unmapped")?.revenue ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -24,22 +27,35 @@ export function DirectView({
         . Industry Type comes from a same-name HubSpot company. Writing account quality back to HubSpot comes later.
       </p>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <p className="rounded-2xl border border-lagoon/35 bg-foam px-3 py-2.5 text-sm text-heading">
+        SKU columns show <span className="font-semibold">product names</span> from the{" "}
+        <Link href="/skus" className="font-semibold text-lagoon underline">
+          master SKU list
+        </Link>{" "}
+        when codes match. Revenue in <span className="font-semibold">Unmapped</span> product type—
+        {unmapped > 0 ? ` ${money(unmapped)} in this period—` : " "}
+        often includes lines that still need a master match (for example kava powder or stick packs) or Shopify{" "}
+        <span className="font-semibold">shipping</span> lines rolled into order revenue. Worth a spot-check on Sources
+        sync if the split looks off.
+      </p>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <KpiCard
           label="Direct Total Revenue"
           value={money(report.revenue)}
           delta={priorDelta(report.revenue, report.priorRevenue)}
           tone={tone(report.revenue, report.priorRevenue)}
         />
-        <KpiCard label="Direct SKUs Carried" value={count(report.skusCarried)} delta="Distinct SKUs shipped" tone="flat" />
         <KpiCard label="Direct Total PODs" value={count(report.pods)} delta="Account × SKU" tone="flat" />
         <KpiCard label="Direct accounts, 30 days" value={count(report.active30)} delta="As of today" tone="flat" />
         <KpiCard label="Direct accounts, 60 days" value={count(report.active60)} delta="As of today" tone="flat" />
         <KpiCard label="Direct accounts, 90 days" value={count(report.active90)} delta="As of today" tone="flat" />
       </div>
 
+      <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
+
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Direct Revenue by SKU" action={period.label}>
+        <Panel title="Direct Revenue by Product" action={period.label}>
           {report.skus.length === 0 ? (
             <Empty />
           ) : (
@@ -65,35 +81,14 @@ export function DirectView({
       </div>
 
       <Panel title="Direct Revenue by Industry Type" action={period.label}>
-        {report.industry.length === 0 ? (
-          <Empty />
-        ) : (
-          <ScrollRegion tall>
-            <table className="w-full min-w-[520px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
-                <tr>
-                  <th className="pb-3 font-medium">Type</th>
-                  <th className="pb-3 font-medium">Accounts</th>
-                  <th className="pb-3 font-medium">Revenue</th>
-                  <th className="pb-3 font-medium">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.industry.map((row) => (
-                  <tr key={row.type} className="border-t border-line">
-                    <td className="py-3 font-medium">{row.type}</td>
-                    <td className="py-3">{count(row.accounts)}</td>
-                    <td className="py-3">{money(row.revenue)}</td>
-                    <td className="py-3">{percent(row.share)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        )}
+        <IndustryTypeSection
+          rows={report.industry}
+          countLabel="Accounts"
+          emptyMessage="No Direct wholesale orders in this period."
+        />
       </Panel>
 
-      <Panel title="Direct PODs by SKU" action={period.label}>
+      <Panel title="Direct PODs by Product" action={period.label}>
         {report.skus.length === 0 ? (
           <Empty />
         ) : (
@@ -106,20 +101,31 @@ export function DirectView({
   );
 }
 
-function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number; pods: number }[]; pods?: boolean }) {
+function SkuTable({
+  rows,
+  pods = false,
+}: {
+  rows: { sku: string; productName: string; revenue: number; pods: number }[];
+  pods?: boolean;
+}) {
   return (
     <table className="w-full text-left text-sm">
       <thead className="text-xs uppercase tracking-[0.12em] text-muted">
         <tr>
-          <th className="pb-3 font-medium">SKU</th>
+          <th className="pb-3 font-medium">Product</th>
           <th className="pb-3 font-medium">{pods ? "PODs" : "Revenue"}</th>
           {pods ? <th className="pb-3 font-medium">Revenue</th> : null}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.sku} className="border-t border-line">
-            <td className="py-2 font-medium">{row.sku}</td>
+          <tr key={row.sku} className="border-t border-line align-top">
+            <td className="py-2">
+              <span className="font-medium">{row.productName}</span>
+              {row.productName !== row.sku ? (
+                <span className="mt-0.5 block text-xs text-muted">{row.sku}</span>
+              ) : null}
+            </td>
             <td className="py-2">{pods ? count(row.pods) : money(row.revenue)}</td>
             {pods ? <td className="py-2 text-muted">{money(row.revenue)}</td> : null}
           </tr>
@@ -155,10 +161,6 @@ function when(value: string | null) {
 
 function money(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
-
-function percent(value: number) {
-  return `${Math.round(value * 100)}%`;
 }
 
 function count(value: number) {

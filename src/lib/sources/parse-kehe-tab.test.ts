@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { splitCsv } from "@/lib/sources/fields";
 import { isLtlB2bOrderId, ltlShipmentsFromRecords } from "@/lib/sources/ltl/parse-kehe-tab";
+import { carrierTrackingUrl } from "@/lib/sources/fields";
 import { POS_TAG_REGEX, SAMPLE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 
 function records(text: string) {
@@ -49,6 +50,12 @@ describe("LTL BOLs tab", () => {
 });
 
 describe("tracking tags", () => {
+  it("builds FedEx tracking links from carrier codes", () => {
+    const url = carrierTrackingUrl("fedex", "773288690610");
+    assert.match(url ?? "", /fedex\.com\/fedextrack/);
+    assert.match(url ?? "", /773288690610/);
+  });
+
   it("matches sample and POS as whole tags", () => {
     const sample = new RegExp(SAMPLE_TAG_REGEX, "i");
     const pos = new RegExp(POS_TAG_REGEX, "i");

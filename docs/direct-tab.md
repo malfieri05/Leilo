@@ -14,7 +14,9 @@ Nationwide includes warehouse accounts whose names contain KEHE or UNFI. Califor
 
 ## Period and activity
 
-Revenue, SKUs, PODs, and the breakdowns follow the same period and region filters as Sales Overview. Ship date places an order in the period.
+Revenue, PODs, product breakdowns, and the optional revenue-over-time chart follow the same period and region filters as Sales Overview. Ship date places an order in the period. Product names come from the master SKU list when codes match.
+
+The tab no longer includes the developer order audit (sample Direct orders / held out). Unmapped product-type revenue may include shipping lines or SKUs still missing from the master list—see the on-page note.
 
 The 30-, 60-, and 90-day account counts are rolling windows as of today. Changing MTD to YTD does not change them.
 

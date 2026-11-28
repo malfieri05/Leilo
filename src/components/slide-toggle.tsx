@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * ARK standard segmented control — use this for all multi-option toggles (see docs/ark-ui.md).
+ */
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export function SlideToggle<T extends string>({

@@ -1,6 +1,9 @@
 import snapshot from "./leilo-stores.json";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId } from "@/lib/db";
-import { attachLastShipToLocations, loadAccountLastShipIndex } from "@/lib/door-order-activity";
+import { loadAccountCommerceMap } from "@/lib/door-commerce";
+import { attachAccountDataToLocations, loadAccountDoorIndex } from "@/lib/door-order-activity";
+import type { DoorCommerceSnapshot } from "@/lib/door-commerce";
+import { addDays } from "@/lib/sources/sales-overview-model";
 import { mergeSheetLocationsWithSnapshot } from "@/lib/store-locations-merge";
 
 /** Door on the map or in the locator table. */
@@ -19,6 +22,8 @@ export type StoreLocation = {
   lastUpdated?: string | null;
   /** Latest paid Shopify order ship date when the door matches a synced account name or address. */
   lastShip?: string | null;
+  accountId?: string | null;
+  commerce?: DoorCommerceSnapshot | null;
 };
 
 export type StoreLocationBundle = {
@@ -69,8 +74,12 @@ export async function loadStoreLocations(): Promise<StoreLocationBundle> {
     if (merged.length === 0) {
       return { locations: jsonLocations, source: "snapshot", syncedAt, total: jsonLocations.length };
     }
-    const index = await loadAccountLastShipIndex(sql, organizationId);
-    const withActivity = attachLastShipToLocations(merged, index);
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const [index, commerce] = await Promise.all([
+      loadAccountDoorIndex(sql, organizationId),
+      loadAccountCommerceMap(sql, organizationId, addDays(today, -365), today),
+    ]);
+    const withActivity = attachAccountDataToLocations(merged, index, commerce);
     return { locations: withActivity, source: "sheet", syncedAt, total: sheetRows.length };
   } catch {
     return { locations: jsonLocations, source: "snapshot", syncedAt: null, total: jsonLocations.length };

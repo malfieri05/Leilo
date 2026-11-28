@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
+import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import { SegmentControls } from "@/components/sales-filters";
-import type { AccountName, MethodCard, SalesOverview } from "@/lib/sources/sales-overview";
+import { AccountStatusBadge } from "@/components/account-status-badge";
+import { SalesTierBands } from "@/components/sales-tier-bands";
+import type { AccountName, IndustryRow, MethodCard, SalesOverview } from "@/lib/sources/sales-overview";
 import {
   cohortTitle,
   formatSpan,
@@ -104,50 +107,77 @@ export function SalesOverviewView({
         </Panel>
       </div>
 
-      <section aria-label="Account health">
-        <div className="mb-3">
-          <h2 className="font-display text-xl text-heading">Account health</h2>
-          <p className="mt-1 text-sm text-muted">
-            As of today for retailer accounts (KEHE, UNFI, and DSD partners excluded). A later order on any channel keeps
-            the account Active.
-          </p>
+      <section aria-label="Account health" className="flex flex-col gap-6">
+        <div>
+          <div className="mb-3">
+            <h2 className="font-display text-xl text-heading">Account data</h2>
+            <p className="mt-1 text-sm text-muted">
+              Snapshot as of today for retailer accounts (KEHE, UNFI, and DSD partners excluded). A later order on any
+              channel keeps the account Active.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <CohortCard query={query} id="lifetime" value={count(report.health.lifetime)} delta="Ever ordered" />
+            <CohortCard query={query} id="active" value={count(report.health.active)} delta="Last order within 90 days" />
+            <CohortCard query={query} id="at-risk" value={count(report.health.atRisk)} delta="90 to 150 days" />
+            <CohortCard query={query} id="past" value={count(report.health.past)} delta="More than 150 days" />
+            <CohortCard
+              query={query}
+              id="prospects"
+              value={count(report.health.prospects)}
+              delta="Sample sent, never ordered"
+            />
+          </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <CohortCard query={query} id="lifetime" value={count(report.health.lifetime)} delta="Ever ordered" />
-          <CohortCard query={query} id="active" value={count(report.health.active)} delta="Last order within 90 days" />
-          <CohortCard query={query} id="at-risk" value={count(report.health.atRisk)} delta="90 to 150 days" />
-          <CohortCard query={query} id="past" value={count(report.health.past)} delta="More than 150 days" />
-          <CohortCard query={query} id="prospects" value={count(report.health.prospects)} delta="Sample sent, never ordered" />
+
+        <div>
+          <div className="mb-3">
+            <h2 className="font-display text-xl text-heading">Account retention</h2>
+            <p className="mt-1 text-sm text-muted">
+              Uses the Period filter above ({period.label}).{" "}
+              {report.retention.allTime
+                ? "All time: retailers with only one or two lifetime orders and no third purchase."
+                : "In-range: buyers with 1–2 orders in the window and no ship date after the period end."}{" "}
+              Pick Custom dates for a 6-month window or any other range.
+            </p>
+          </div>
+          <div
+            className={`grid gap-4 sm:grid-cols-2 ${report.retention.allTime ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}
+          >
+            <CohortCard query={query} id="ordered" value={count(report.retention.periodBuyers)} delta={period.label} />
+            <CohortCard
+              query={query}
+              id="one-two"
+              value={rate(report.retention.oneTwo, report.retention.periodBuyers)}
+              delta={rateDelta(
+                report.retention.oneTwo,
+                report.retention.periodBuyers,
+                report.retention.allTime ? "never placed a 3rd order" : "no reorder after period",
+              )}
+            />
+            <CohortCard
+              query={query}
+              id="three-plus"
+              value={rate(report.retention.threePlus, report.retention.periodBuyers)}
+              delta={rateDelta(report.retention.threePlus, report.retention.periodBuyers, "of period buyers")}
+            />
+            {!report.retention.allTime ? (
+              <CohortCard
+                query={query}
+                id="year-recent"
+                value={rate(report.retention.reorderedAfter, report.retention.periodBuyers)}
+                delta={rateDelta(
+                  report.retention.reorderedAfter,
+                  report.retention.periodBuyers,
+                  "shipped again after period end",
+                )}
+              />
+            ) : null}
+          </div>
         </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <CohortCard query={query} id="ordered" value={count(report.retention.ordered)} delta={period.label} />
-          <CohortCard
-            query={query}
-            id="one-two"
-            value={rate(report.retention.oneTwo, report.retention.yearBuyers)}
-            delta={rateDelta(report.retention.oneTwo, report.retention.yearBuyers, "no order in 90 days")}
-          />
-          <CohortCard
-            query={query}
-            id="three-plus"
-            value={rate(report.retention.threePlus, report.retention.yearBuyers)}
-            delta={rateDelta(report.retention.threePlus, report.retention.yearBuyers, "of trailing-year buyers")}
-          />
-          <CohortCard
-            query={query}
-            id="year-recent"
-            value={rate(report.retention.yearRecent, report.retention.yearBuyers)}
-            delta={rateDelta(report.retention.yearRecent, report.retention.yearBuyers, "also ordered in 90 days")}
-          />
-          <CohortCard
-            query={query}
-            id="two-year"
-            value={rate(report.retention.twoYearRecent, report.retention.twoYearBuyers)}
-            delta={rateDelta(report.retention.twoYearRecent, report.retention.twoYearBuyers, "of two-year buyers")}
-          />
-        </div>
+
         {query.cohort && report.cohort ? (
-          <div className="mt-4" id="accounts">
+          <div id="accounts">
             <Panel title={cohortTitle(query.cohort)} action={`${report.cohort.total.toLocaleString()} accounts`}>
               <ScrollRegion>
                 <AccountList names={report.cohort.names} total={report.cohort.total} />
@@ -157,90 +187,30 @@ export function SalesOverviewView({
         ) : null}
       </section>
 
-      <Panel title="Tier accounts" action={period.label}>
+      <Panel title="Tiered accounts" action={period.label}>
         <p className="mb-4 max-w-3xl text-sm text-muted">
-          Direct retailers only, ranked by share of revenue in this period. KEHE, UNFI, and DSD are left out.
-          {query.segmentValue ? ` Inside ${segmentLabel(query.segmentValue)}.` : ""}
+          Spot top Direct retailers in the selected state or Industry Type. Use Region and tier segment below; open a band
+          (for example Top 0–5%) to see account name, city and state, rolling 12-month revenue, and industry type. KEHE,
+          UNFI, and DSD are excluded.
+          {query.segmentValue ? ` Filtered to ${segmentLabel(query.segmentValue)}.` : ""}
         </p>
         <SegmentControls query={query} options={report.segmentOptions} />
-        {report.tiers.every((band) => band.accounts.length === 0) ? (
-          <p className="text-sm text-muted">No Direct retailer revenue in this period.</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {report.tiers.map((band) => (
-              <details key={band.id} className="ark-surface px-4 py-3">
-                <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3">
-                  <span className="font-medium">{band.label}</span>
-                  <span className="text-sm text-muted">
-                    {countNoun(band.accounts.length, "account", "accounts")} · {money(band.revenue)} · {percent(band.share)}
-                  </span>
-                </summary>
-                {band.accounts.length === 0 ? (
-                  <p className="mt-3 text-sm text-muted">None in this band.</p>
-                ) : (
-                  <ScrollRegion className="mt-3">
-                    <ul className="divide-y divide-line">
-                    {band.accounts.map((account) => (
-                      <li key={account.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                        <span>
-                          {account.name}
-                          {account.industryType || account.customerType ? (
-                            <span className="mt-0.5 block text-xs text-muted">
-                              {[account.industryType, account.customerType].filter(Boolean).join(" · ")}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="text-muted">{money(account.revenue)}</span>
-                      </li>
-                    ))}
-                    </ul>
-                  </ScrollRegion>
-                )}
-              </details>
-            ))}
-          </div>
-        )}
+        <div id="tier-accounts">
+          {report.tiers.every((band) => band.accounts.length === 0) ? (
+            <p className="text-sm text-muted">No Direct retailer revenue in this period.</p>
+          ) : (
+            <SalesTierBands query={query} bands={report.tiers} periodLabel={period.label} />
+          )}
+        </div>
       </Panel>
 
       <Panel title="Industry Type" action={period.label}>
-        {report.industry.length === 0 ? (
-          <p className="text-sm text-muted">No accounts in this view.</p>
-        ) : (
-          <ScrollRegion tall>
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
-                <tr>
-                  <th className="pb-3 font-medium">Type</th>
-                  <th className="pb-3 font-medium">Accounts</th>
-                  <th className="pb-3 font-medium">Revenue</th>
-                  <th className="pb-3 font-medium">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.industry.map((row) => (
-                  <tr key={row.type} className="border-t border-line align-top">
-                    <td className="py-3 font-medium">
-                      {row.type}
-                      {row.blankTotal > 0 ? (
-                        <div className="mt-2 font-normal">
-                          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-                            Accounts missing a type ({row.blankTotal.toLocaleString()})
-                          </p>
-                          <ScrollRegion compact className="mt-1">
-                            <AccountList names={row.blankNames} total={row.blankTotal} />
-                          </ScrollRegion>
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="py-3">{row.accounts.toLocaleString()}</td>
-                    <td className="py-3">{money(row.revenue)}</td>
-                    <td className="py-3">{percent(row.share)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        )}
+        <IndustryTypeSection
+          rows={report.industry}
+          countLabel="Accounts"
+          emptyMessage="No accounts in this view."
+          renderTypeExtras={(row) => industryTypeExtras(row as IndustryRow)}
+        />
       </Panel>
     </div>
   );
@@ -293,14 +263,29 @@ function SkuTable({ rows, total }: { rows: { sku: string; revenue: number }[]; t
   );
 }
 
+function industryTypeExtras(row: IndustryRow) {
+  if (row.blankTotal <= 0) return null;
+  return (
+    <div className="mt-2 font-normal">
+      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+        Accounts missing a type ({row.blankTotal.toLocaleString()})
+      </p>
+      <ScrollRegion compact className="mt-1">
+        <AccountList names={row.blankNames} total={row.blankTotal} />
+      </ScrollRegion>
+    </div>
+  );
+}
+
 function AccountList({ names, total }: { names: AccountName[]; total: number }) {
   if (names.length === 0) return <p className="text-sm text-muted">No accounts in this group.</p>;
   return (
     <>
       <ul className="divide-y divide-line">
         {names.map((account) => (
-          <li key={account.id} className="py-2 text-sm">
-            {account.name}
+          <li key={account.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            <span>{account.name}</span>
+            {account.accountStatus ? <AccountStatusBadge status={account.accountStatus} /> : null}
           </li>
         ))}
       </ul>

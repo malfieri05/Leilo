@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   addDays,
   assignTiers,
+  cityFromAccountAddress,
   parseSalesQuery,
   productFamily,
   regionStates,
@@ -22,7 +23,7 @@ describe("resolvePeriod", () => {
 
   it("uses the calendar month for month to date", () => {
     const period = resolvePeriod(
-      { channel: "all", region: "nationwide", range: "mtd", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, partner: null },
+      { channel: "all", region: "nationwide", range: "mtd", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
       "2026-11-21",
     );
     assert.equal(period.from, "2026-11-01");
@@ -34,7 +35,7 @@ describe("resolvePeriod", () => {
   it("clamps a leap day when shifting back a year", () => {
     assert.equal(shiftYears("2024-02-29", -1), "2023-02-28");
     const period = resolvePeriod(
-      { channel: "all", region: "nationwide", range: "ytd", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, partner: null },
+      { channel: "all", region: "nationwide", range: "ytd", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
       "2024-02-29",
     );
     assert.equal(period.compareTo, "2023-02-28");
@@ -42,7 +43,7 @@ describe("resolvePeriod", () => {
 
   it("drops the comparison for all time and swaps an inverted custom range", () => {
     const all = resolvePeriod(
-      { channel: "all", region: "nationwide", range: "all", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, partner: null },
+      { channel: "all", region: "nationwide", range: "all", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
       "2026-11-21",
     );
     assert.equal(all.from, null);
@@ -58,6 +59,7 @@ describe("resolvePeriod", () => {
         segment: "industry",
         segmentValue: "",
         cohort: null,
+        tier: null,
         partner: null,
       },
       "2026-11-21",
@@ -90,7 +92,7 @@ describe("region and product family", () => {
     assert.equal(productFamily("KV-FLAKE", "Kava Flakes"), "Kava Flakes");
     assert.equal(productFamily(null, "Kava extract powder"), "Kava Powders");
     assert.equal(productFamily(null, "Noble Kava Extract"), "Kava Extract");
-    assert.equal(productFamily("FG-10-LEMON-STICK", "Lemon Lime stick"), "Unmapped");
+    assert.equal(productFamily("FG-10-LEMON-STICK", "Lemon Lime stick"), "Kava Powders");
     assert.equal(productFamily("FG-48-RLX-2OZ", "Kava Relax Shot (48 Bottles)"), "Unmapped");
     assert.equal(productFamily(null, null), "Unmapped");
   });
@@ -100,12 +102,21 @@ describe("region and product family", () => {
   });
 });
 
+describe("cityFromAccountAddress", () => {
+  it("reads the city from a comma-separated address", () => {
+    assert.equal(cityFromAccountAddress("123 Main St, Austin, TX 78701"), "Austin");
+  });
+});
+
 describe("assignTiers", () => {
   it("places each account by the revenue share already counted above it", () => {
     const accounts = Array.from({ length: 20 }, (_, index) => ({
       id: String(index + 1),
       name: `Account ${String(index + 1).padStart(2, "0")}`,
       revenue: 5,
+      revenue12m: 5,
+      city: "Austin",
+      state: "TX",
     }));
     const bands = assignTiers(accounts);
     assert.deepEqual(
@@ -120,8 +131,8 @@ describe("assignTiers", () => {
 
   it("keeps a single large account in the top band", () => {
     const bands = assignTiers([
-      { id: "a", name: "Big", revenue: 80 },
-      { id: "b", name: "Small", revenue: 20 },
+      { id: "a", name: "Big", revenue: 80, revenue12m: 80, city: "LA", state: "CA" },
+      { id: "b", name: "Small", revenue: 20, revenue12m: 20, city: "Miami", state: "FL" },
     ]);
     assert.equal(bands[0].accounts[0].name, "Big");
     assert.equal(bands[4].accounts[0].name, "Small");

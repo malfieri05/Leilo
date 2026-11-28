@@ -49,6 +49,7 @@ export const schemaStatements = [
     updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (organization_id, source, external_id)
   )`,
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS distributor_territory text`,
   `CREATE TABLE IF NOT EXISTS orders (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),

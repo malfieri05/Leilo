@@ -5,7 +5,7 @@ import { doorOrderedWithin, filterByOrderActivity, lastShipForDoor } from "@/lib
 describe("door order activity", () => {
   it("matches account last ship by normalized store name", () => {
     const index = {
-      byName: new Map([["sprouts farmers market", "2026-10-01"]]),
+      byName: new Map([["sprouts farmers market", { accountId: "a1", lastShip: "2026-10-01" }]]),
       byAddress: new Map(),
     };
     assert.equal(

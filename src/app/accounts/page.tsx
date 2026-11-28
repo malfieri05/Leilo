@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountStatusBadge } from "@/components/account-status-badge";
 import { Panel } from "@/components/panel";
 import { hubspotCompanyUrl, listAccounts, listEnrichedShopifyAccounts } from "@/lib/sources/accounts";
 
@@ -53,8 +54,9 @@ async function AccountBook({
       }
     >
       <p className="mb-4 text-sm text-muted">
-        Industry Type, Customer Type, and Ordering Method come from HubSpot when the company name matches the Shopify
-        shipping company. Re-sync Shopify on Sources after identity changes.
+        Shelf status (Active, At Risk, Past, Prospect) is computed in ARK from paid orders on any channel. Industry
+        Type, Customer Type, and Ordering Method come from HubSpot when the company name matches the Shopify shipping
+        company. Re-sync Shopify on Sources after identity changes.
       </p>
       <FilterLinks active={filterNeedsType ? "needs-type" : filterNoMatch ? "no-match" : null} />
       {list.state === "error" ? <p className="text-sm text-hibiscus">{list.message}</p> : null}
@@ -73,7 +75,10 @@ async function AccountBook({
           {list.rows.map((account) => (
             <li key={account.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
               <div className="min-w-0">
-                <p className="font-medium">{account.name}</p>
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  {account.name}
+                  {account.accountStatus ? <AccountStatusBadge status={account.accountStatus} /> : null}
+                </p>
                 <p className="mt-1 text-sm text-muted">
                   {account.industryType ?? "Needs a type"}
                   {account.customerType ? ` · ${account.customerType}` : ""}

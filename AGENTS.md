@@ -15,3 +15,9 @@ The **unslop** skill lives at `.agents/skills/unslop/` (installed from [cursor/p
 - **Refresh after clone:** `npx skills experimental_install` (uses `skills-lock.json`).
 - **Reinstall or update:** `npx skills add https://github.com/cursor/plugins --skill unslop`
 - **Use in chat:** ask the agent to follow the **unslop** skill when editing or reviewing prose (it is not auto-invoked).
+
+## ARK UI
+
+When adding **toggles** or **segmented controls** anywhere in this app, use the shared `SlideToggle` component (`src/components/slide-toggle.tsx`)—see `docs/ark-ui.md`. Do not introduce one-off toggle styles.
+
+When adding **Leaflet map views**, call `addMapViewResetControl` (see `docs/ark-ui.md`) so reset sits under the +/- zoom control.

@@ -38,15 +38,44 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
     ? line("door-line", boxIcon(), `Last order ${escapeHtml(formatIso(store.lastShip))}`)
     : "";
 
-  return `<div class="door-popup">
+  return `<div class="door-popup door-popup--wide">
     <p class="door-popup-name">${escapeHtml(store.name)}</p>
-    ${lastOrder}
-    ${line("door-line", pinIcon(), escapeHtml(address || "—"))}
-    ${website ? line("door-line--link", globeIcon(), `<a href="${escapeAttr(href(website))}" target="_blank" rel="noopener noreferrer">${escapeHtml(displayUrl(website))}</a>`) : line("door-line", globeIcon(), "—")}
-    ${phone ? line("door-line--link", phoneIcon(), `<a href="tel:${escapeAttr(phone.replace(/[^\d+]/g, ""))}">${escapeHtml(phone)}</a>`) : line("door-line", phoneIcon(), "—")}
-    ${line("door-line", tagIcon(), escapeHtml(category || "—"))}
-    ${hoursBlock}
+    <div class="door-popup-columns">
+      <div class="door-popup-col door-popup-col--details">
+        ${lastOrder}
+        ${line("door-line", pinIcon(), escapeHtml(address || "—"))}
+        ${website ? line("door-line--link", globeIcon(), `<a href="${escapeAttr(href(website))}" target="_blank" rel="noopener noreferrer">${escapeHtml(displayUrl(website))}</a>`) : line("door-line", globeIcon(), "—")}
+        ${phone ? line("door-line--link", phoneIcon(), `<a href="tel:${escapeAttr(phone.replace(/[^\d+]/g, ""))}">${escapeHtml(phone)}</a>`) : line("door-line", phoneIcon(), "—")}
+        ${line("door-line", tagIcon(), escapeHtml(category || "—"))}
+        ${hoursBlock}
+      </div>
+      <div class="door-popup-col door-popup-col--commerce">
+        ${commerceColumn(store)}
+      </div>
+    </div>
   </div>`;
+}
+
+function commerceColumn(store: StoreLocation) {
+  const commerce = store.commerce;
+  if (!commerce || (commerce.revenue <= 0 && commerce.skus.length === 0)) {
+    return `<p class="door-commerce-empty">No synced Shopify revenue for this door yet.</p>`;
+  }
+  const skuRows = commerce.skus
+    .map(
+      (row) =>
+        `<div class="door-sku-row"><span class="door-sku-label">${escapeHtml(row.sku)}</span><span class="door-sku-rev">${escapeHtml(formatMoney(row.revenue))}</span></div>`,
+    )
+    .join("");
+  return `<p class="door-commerce-heading">Revenue</p>
+    <p class="door-commerce-total">${escapeHtml(formatMoney(commerce.revenue))}</p>
+    <p class="door-commerce-meta">${escapeHtml(commerce.periodLabel)} · Shopify</p>
+    <p class="door-commerce-heading door-commerce-heading--skus">Top SKUs</p>
+    <div class="door-sku-list">${skuRows || `<p class="door-commerce-empty">No line detail yet.</p>`}</div>`;
+}
+
+function formatMoney(value: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 }
 
 function line(className: string, icon: string, body: string) {

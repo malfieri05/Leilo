@@ -1,9 +1,17 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { industryTotals, salesSyncedAt, salesTotals, skuCuts } from "@/lib/sources/distributor-through-queries";
-import { fillRate, isKeheUpsellSku } from "@/lib/sources/kehe-model";
+import { fillRate } from "@/lib/sources/kehe-model";
 import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
-import { addDays, regionStates, type ProductFamily, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import {
+  cityFromAccountAddress,
+  addDays,
+  regionStates,
+  type ProductFamily,
+  type RegionKey,
+  type ResolvedPeriod,
+} from "@/lib/sources/sales-overview-model";
+import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 
 export type KeheName = { id: string; name: string };
 
@@ -37,7 +45,8 @@ export type KeheOverview =
       casesOrdered: number;
       casesShipped: number;
       shortShips: { name: string; ordered: number; shipped: number; fill: number }[];
-      skus: { sku: string; revenue: number; pods: number }[];
+      skus: { sku: string; productName: string; revenue: number; pods: number }[];
+      topRetailers: { name: string; city: string | null; state: string | null; revenue: number; locations: number }[];
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       salesSyncedAt: string | null;
@@ -48,7 +57,6 @@ export type KeheOverview =
       warnings: { code: string; message: string }[];
       newAccounts: KeheName[];
       health: { active: number; atRisk: number; past: number; lifetime: number };
-      upsells: { name: string; missing: string[] }[];
       distributorFlow: DistributorFlowRow;
     };
 
@@ -64,7 +72,7 @@ export async function loadKeheOverview(
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const [sales, cuts, fill, industry, salesSync, stockSync, stock, priorStock, growth, distributorFlow] =
+    const [sales, cuts, fill, industry, salesSync, stockSync, stock, priorStock, growth, distributorFlow, skuNames, topRetailers] =
       await Promise.all([
       salesTotals(sql, organizationId, "kehe", region, period),
       skuCuts(sql, organizationId, "kehe", region, period),
@@ -76,9 +84,11 @@ export async function loadKeheOverview(
       latestStock(sql, organizationId, 1),
       growthSlice(sql, organizationId, region, period, today),
       distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
+      loadSkuDisplayMap(sql, organizationId),
+      topKeheRetailers(sql, organizationId, region, period),
     ]);
 
-    const stockView = decorateStock(stock, priorStock);
+    const stockView = decorateStock(stock, priorStock, skuNames);
     return {
       state: "ready",
       locations: sales.locations,
@@ -90,7 +100,13 @@ export async function loadKeheOverview(
       casesOrdered: fill.ordered,
       casesShipped: fill.shipped,
       shortShips: fill.shortShips,
-      skus: cuts.skus,
+      skus: cuts.skus.map((row) => ({
+        sku: row.sku,
+        productName: resolveSkuDisplayName(row.sku, row.title, skuNames),
+        revenue: row.revenue,
+        pods: row.pods,
+      })),
+      topRetailers,
       families: cuts.families,
       industry,
       salesSyncedAt: salesSync,
@@ -101,7 +117,6 @@ export async function loadKeheOverview(
       warnings: stockView.warnings,
       newAccounts: growth.newAccounts,
       health: growth.health,
-      upsells: growth.upsells,
       distributorFlow,
     };
   } catch (error) {
@@ -205,7 +220,11 @@ async function latestStock(sql: Sql, organizationId: string, offset: number) {
   );
 }
 
-function decorateStock(current: Record<string, unknown>[], prior: Record<string, unknown>[]) {
+function decorateStock(
+  current: Record<string, unknown>[],
+  prior: Record<string, unknown>[],
+  skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
+) {
   const toInput = (row: Record<string, unknown>) => ({
     rowKind: text(row.row_kind) === "subtotal" ? ("subtotal" as const) : ("sku" as const),
     dcCode: text(row.dc_code),
@@ -229,7 +248,10 @@ function decorateStock(current: Record<string, unknown>[], prior: Record<string,
       dcCode: input.dcCode,
       dcName: text(row.dc_name) || input.dcCode,
       upc: input.upc,
-      description: text(row.description) || null,
+      description:
+        resolveSkuDisplayName(input.upc, text(row.description) || input.upc, skuNames) ||
+        text(row.description) ||
+        null,
       flag: classified.flag,
       nearMiss: classified.nearMiss,
       qtyOnHand: input.qtyOnHand,
@@ -311,78 +333,6 @@ async function growthSlice(
     ),
   );
 
-  const catalog = asRows(
-    await sql.query(
-      `SELECT DISTINCT l.sku, COALESCE(l.product_type, '') AS title
-       FROM order_lines l
-       JOIN orders o ON o.id = l.order_id
-       WHERE o.organization_id = $1
-         AND o.source = 'kehe'
-         AND o.direction = 'through'
-         AND l.sku IS NOT NULL
-         AND btrim(l.sku) <> ''`,
-      [organizationId],
-    ),
-  );
-  const sellList = catalog
-    .filter((row) => isKeheUpsellSku(text(row.sku), text(row.title)))
-    .map((row) => text(row.sku));
-
-  const carriedParams: unknown[] = [organizationId, d90];
-  const carriedRegion = accountRegion(region, carriedParams);
-  let periodSql = "";
-  if (period.from && period.to) {
-    const from = bind(carriedParams, period.from);
-    const to = bind(carriedParams, period.to);
-    periodSql = `AND o.ship_date >= ${from}::date AND o.ship_date <= ${to}::date`;
-  }
-  const carried = asRows(
-    await sql.query(
-      `WITH active AS (
-         SELECT a.id, a.name
-         FROM orders o
-         JOIN accounts a ON a.id = o.account_id
-         WHERE o.organization_id = $1
-           AND o.source = 'kehe'
-           AND o.direction = 'through'
-           AND o.revenue > 0
-           AND o.ship_date IS NOT NULL
-           ${carriedRegion}
-         GROUP BY a.id, a.name
-         HAVING MAX(o.ship_date) >= $2::date
-       )
-       SELECT active.name, l.sku
-       FROM active
-       LEFT JOIN orders o
-         ON o.account_id = active.id
-        AND o.organization_id = $1
-        AND o.source = 'kehe'
-        AND o.direction = 'through'
-        AND o.revenue > 0
-        ${periodSql}
-       LEFT JOIN order_lines l
-         ON l.order_id = o.id
-        AND l.sku IS NOT NULL
-        AND btrim(l.sku) <> ''`,
-      carriedParams,
-    ),
-  );
-  const byAccount = new Map<string, Set<string>>();
-  for (const row of carried) {
-    const name = text(row.name);
-    const set = byAccount.get(name) ?? new Set<string>();
-    set.add(text(row.sku));
-    byAccount.set(name, set);
-  }
-  const upsells = [...byAccount.entries()]
-    .map(([name, skus]) => ({
-      name,
-      missing: sellList.filter((sku) => !skus.has(sku)).slice(0, 8),
-    }))
-    .filter((row) => row.missing.length > 0)
-    .sort((a, b) => b.missing.length - a.missing.length || a.name.localeCompare(b.name))
-    .slice(0, 12);
-
   return {
     newAccounts: newcomers.map((row) => ({ id: text(row.id), name: text(row.name) })),
     health: {
@@ -391,8 +341,48 @@ async function growthSlice(
       atRisk: num(healthRows.at_risk),
       past: num(healthRows.past),
     },
-    upsells,
   };
+}
+
+async function topKeheRetailers(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  period: ResolvedPeriod,
+) {
+  const params: unknown[] = [organizationId];
+  const regionSql = accountRegion(region, params);
+  const current = between("o.ship_date", period.from, period.to, params);
+  const rows = asRows(
+    await sql.query(
+      `SELECT
+         a.name,
+         NULLIF(btrim(a.address), '') AS address,
+         NULLIF(btrim(a.region), '') AS state,
+         COALESCE(SUM(o.revenue), 0) AS revenue,
+         COUNT(DISTINCT o.id)::int AS orders
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       WHERE o.organization_id = $1
+         AND o.source = 'kehe'
+         AND o.direction = 'through'
+         AND o.revenue > 0
+         AND ${current}
+         ${regionSql}
+       GROUP BY a.id, a.name, a.address, a.region
+       HAVING COALESCE(SUM(o.revenue), 0) > 0
+       ORDER BY revenue DESC, a.name
+       LIMIT 40`,
+      params,
+    ),
+  );
+  return rows.map((row) => ({
+    name: text(row.name),
+    city: cityFromAccountAddress(text(row.address) || null),
+    state: text(row.state) || null,
+    revenue: num(row.revenue),
+    locations: 1,
+  }));
 }
 
 function accountRegion(region: RegionKey, params: unknown[]) {

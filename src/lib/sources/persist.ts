@@ -83,7 +83,7 @@ async function upsertAccounts(
   for (const group of chunk(accounts, 40)) {
     const params: unknown[] = [];
     const values = group.map((account, index) => {
-      const base = index * 9;
+      const base = index * 10;
       params.push(
         organizationId,
         source,
@@ -94,14 +94,15 @@ async function upsertAccounts(
         account.industryType,
         account.customerType,
         account.orderingMethod,
+        account.distributorTerritory ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)})`;
     });
     const rows = (await sql.query(
       `INSERT INTO accounts (
         organization_id, source, external_id, name, address, region,
-        industry_type, customer_type, ordering_method
+        industry_type, customer_type, ordering_method, distributor_territory
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
       DO UPDATE SET
@@ -111,6 +112,7 @@ async function upsertAccounts(
         industry_type = EXCLUDED.industry_type,
         customer_type = EXCLUDED.customer_type,
         ordering_method = EXCLUDED.ordering_method,
+        distributor_territory = EXCLUDED.distributor_territory,
         updated_at = now()
       RETURNING id, external_id`,
       params,

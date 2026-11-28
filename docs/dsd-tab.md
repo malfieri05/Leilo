@@ -31,6 +31,12 @@ Dollars win. If the file has units only, a can is $2.99 and a stick is $1.50. A 
 
 Industry Type comes from a HubSpot company with the same retailer name. A blank stays **Needs a type**.
 
+## DSD tab UI
+
+- **Total accounts** counts distinct retailers with through-partner revenue in the selected period and region (partner filter when set).
+- **Territory coverage** map shades states from each distributor’s HubSpot **Distributor Territory** property (same map as `/map`, embedded with a link to the full page).
+- **Revenue over time** and **accounts over time** use ship-date month (or week for MTD) buckets with Chart / Table toggles.
+
 ## Still open
 
 Writing retailer name, address, Industry Type, and the order back to HubSpot. Partner-specific file layouts. Scheduled email or portal pulls.

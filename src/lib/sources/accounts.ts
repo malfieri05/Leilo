@@ -1,4 +1,5 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
+import { loadAccountStatusLookup, lookupAccountStatus, type AccountStatusId } from "@/lib/sources/account-status";
 import {
   hubspotIndustryCte,
   hubspotIndustryJoin,
@@ -47,6 +48,7 @@ export type EnrichedAccountRow = {
   hubspotMatched: boolean;
   hubspotExternalId: string | null;
   needsType: boolean;
+  accountStatus: AccountStatusId | null;
 };
 
 export type EnrichedAccountList =
@@ -198,7 +200,7 @@ export async function listEnrichedShopifyAccounts(input: EnrichedListInput = {})
     if (input.needsHubSpotMatch) parts.push("h.hubspot_external_id IS NULL");
     const where = parts.join(" AND ");
 
-    const [countRows, rows] = await Promise.all([
+    const [countRows, rows, statusLookup] = await Promise.all([
       sql.query(
         `WITH ${hubspotIndustryCte()}
          SELECT COUNT(*)::int AS count
@@ -227,6 +229,7 @@ export async function listEnrichedShopifyAccounts(input: EnrichedListInput = {})
          OFFSET $${params.length + 2}`,
         [...params, limit, offset],
       ),
+      loadAccountStatusLookup(organizationId),
     ]);
     const total = Number(rowAt(countRows, 0).count ?? 0);
     if (total === 0) return { state: "empty", total: 0 };
@@ -244,6 +247,7 @@ export async function listEnrichedShopifyAccounts(input: EnrichedListInput = {})
         hubspotMatched: Boolean(row.hubspot_external_id),
         hubspotExternalId: blank(row.hubspot_external_id),
         needsType: Boolean(row.needs_type),
+        accountStatus: lookupAccountStatus(statusLookup, { id: String(row.id), name: String(row.name) }),
       })),
     };
   } catch (error) {

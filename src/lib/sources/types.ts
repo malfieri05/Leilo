@@ -12,6 +12,7 @@ export type AccountDraft = {
   industryType: string | null;
   customerType: string | null;
   orderingMethod: string | null;
+  distributorTerritory?: string | null;
 };
 
 export type LineDraft = {

@@ -1,14 +1,14 @@
 # Sample / Order Tracking
 
-A shipment stays on this tab until 21 days after it is delivered. Lines that are still in transit stay until a delivery date arrives. Voided ShipStation shipments are hidden.
+The tab compiles tracking for sample orders and freight still in transit. ShipStation carries Shopify-tagged sample and POS or merch shipments; the LTL Google Sheet carries bulk B2B lines. **A row stays until 21 days after delivery** (in transit until a delivery date is known). Voided ShipStation shipments are hidden.
 
 ## POS tracking
 
-ShipStation shipments joined to Shopify orders on the order name (`#B-…`, with or without the leading `#`). The Shopify tags must include `pos`, `merch`, or `merchandise` as a whole tag. Orders that also carry `sample` stay on Sample tracking instead.
+ShipStation shipments joined to Shopify orders on the order name (`#B-…`, with or without the leading `#`). The Shopify tags must include `pos` or `merch` as a whole tag (case-insensitive). `merchandise` is also accepted as an alias for `merch`. Orders that also carry `sample` stay on Sample tracking instead.
 
 ## Sample tracking
 
-A running list of every synced Shopify wholesale order whose tags include `sample` as a whole tag (case-insensitive). Rows sort by ship date, newest first. Line items come from synced order lines. When ShipStation has a shipment for the same order name, carrier, status, and tracking are shown; otherwise the row still appears with Shopify data only.
+Shopify wholesale orders whose tags include `sample` as a whole tag (case-insensitive). Rows sort by ship date, newest first. Line items come from synced order lines. When ShipStation has an **open** shipment for the same order name, carrier, status, and tracking link are shown. Orders with no ShipStation row yet still appear with Shopify data only. Once every ShipStation shipment for the order is delivered, the row drops off 21 days after that delivery date.
 
 ## LTL tracking
 

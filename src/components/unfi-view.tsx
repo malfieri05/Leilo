@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
+import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import type { UnfiOverview } from "@/lib/sources/unfi-overview";
@@ -84,32 +85,11 @@ export function UnfiView({
       </Panel>
 
       <Panel title="UNFI Revenue by Industry Type" action={period.label}>
-        {report.industry.length === 0 ? (
-          <EmptySales />
-        ) : (
-          <ScrollRegion tall>
-            <table className="w-full min-w-[520px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
-                <tr>
-                  <th className="pb-3 font-medium">Type</th>
-                  <th className="pb-3 font-medium">Locations</th>
-                  <th className="pb-3 font-medium">Revenue</th>
-                  <th className="pb-3 font-medium">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.industry.map((row) => (
-                  <tr key={row.type} className="border-t border-line">
-                    <td className="py-3 font-medium">{row.type}</td>
-                    <td className="py-3">{count(row.accounts)}</td>
-                    <td className="py-3">{money(row.revenue)}</td>
-                    <td className="py-3">{percent(row.share)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        )}
+        <IndustryTypeSection
+          rows={report.industry}
+          countLabel="Locations"
+          emptyMessage="No UNFI revenue in this period."
+        />
       </Panel>
     </div>
   );

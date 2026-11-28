@@ -8,6 +8,7 @@ import {
 } from "@/lib/sources/direct-model";
 import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
   addDays,
   productFamilies,
@@ -17,6 +18,7 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
+import { mapTrendRows, trendGrain, type TrendPoint } from "@/lib/sources/trend-buckets";
 
 export type DirectOverview =
   | { state: "no-database" }
@@ -25,9 +27,9 @@ export type DirectOverview =
       state: "ready";
       revenue: number;
       priorRevenue: number | null;
-      skusCarried: number;
       pods: number;
-      skus: { sku: string; revenue: number; pods: number }[];
+      skus: { sku: string; productName: string; revenue: number; pods: number }[];
+      revenueTrend: TrendPoint[];
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       active30: number;
@@ -49,22 +51,24 @@ export async function loadDirectOverview(
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const [sales, cuts, activity, syncs, industry] = await Promise.all([
+    const skuNames = await loadSkuDisplayMap(sql, organizationId);
+    const [sales, cuts, activity, syncs, industry, revenueTrend] = await Promise.all([
       salesTotals(sql, organizationId, region, period),
-      skuCuts(sql, organizationId, region, period),
+      skuCuts(sql, organizationId, region, period, skuNames),
       activityWindows(sql, organizationId, region, today),
       syncTimes(sql, organizationId),
       industryTotals(sql, organizationId, region, period),
+      revenueTrendBuckets(sql, organizationId, region, period),
     ]);
     return {
       state: "ready",
       revenue: sales.revenue,
       priorRevenue: period.compareFrom ? sales.priorRevenue : null,
-      skusCarried: sales.skus,
       pods: sales.pods,
       skus: cuts.skus,
       families: cuts.families,
       industry,
+      revenueTrend,
       active30: activity.d30,
       active60: activity.d60,
       active90: activity.d90,
@@ -107,7 +111,6 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
     await sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT
-         COUNT(DISTINCT l.sku) FILTER (WHERE l.sku IS NOT NULL AND btrim(l.sku) <> '')::int AS skus,
          COUNT(DISTINCT (o.account_id::text || '|' || l.sku)) FILTER (
            WHERE o.account_id IS NOT NULL AND l.sku IS NOT NULL AND btrim(l.sku) <> ''
          )::int AS pods
@@ -125,12 +128,43 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
   return {
     revenue: num(money.revenue),
     priorRevenue: num(money.prior_revenue),
-    skus: num(cuts.skus),
     pods: num(cuts.pods),
   };
 }
 
-async function skuCuts(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
+async function revenueTrendBuckets(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
+  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const where = scope(region, params);
+  const current = between("o.ship_date", period.from, period.to, params);
+  const grain = trendGrain(period);
+  const rows = asRows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()}
+       SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
+              COALESCE(SUM(o.revenue), 0) AS revenue
+       FROM orders o
+       LEFT JOIN accounts a ON a.id = o.account_id
+       ${hubspotIndustryJoin()}
+       WHERE o.organization_id = $1
+         AND o.source = $2
+         AND o.ship_date IS NOT NULL
+         AND ${where}
+         AND ${current}
+       GROUP BY 1
+       ORDER BY 1`,
+      params,
+    ),
+  );
+  return mapTrendRows(rows, grain, "revenue");
+}
+
+async function skuCuts(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  period: ResolvedPeriod,
+  skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
+) {
   const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
   const where = scope(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
@@ -166,11 +200,17 @@ async function skuCuts(sql: Sql, organizationId: string, region: RegionKey, peri
   const skus = [...bySku.values()].sort((a, b) => b.revenue - a.revenue || a.sku.localeCompare(b.sku));
   const families = new Map<ProductFamily, number>(productFamilies.map((family) => [family, 0]));
   for (const sku of skus) {
-    const family = productFamily(sku.sku === "No SKU" ? null : sku.sku, sku.title);
+    const label = resolveSkuDisplayName(sku.sku, sku.title, skuNames);
+    const family = productFamily(sku.sku === "No SKU" ? null : sku.sku, label);
     families.set(family, (families.get(family) ?? 0) + sku.revenue);
   }
   return {
-    skus: skus.map((sku) => ({ sku: sku.sku, revenue: sku.revenue, pods: sku.pods })),
+    skus: skus.map((sku) => ({
+      sku: sku.sku,
+      productName: resolveSkuDisplayName(sku.sku, sku.title, skuNames),
+      revenue: sku.revenue,
+      pods: sku.pods,
+    })),
     families: [...families.entries()].map(([family, revenue]) => ({ family, revenue })),
   };
 }
@@ -296,7 +336,8 @@ function text(value: unknown) {
 }
 
 function stamp(value: unknown) {
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === "string" && value) return value;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === "string" && value) return value.slice(0, 10);
   return null;
 }
+

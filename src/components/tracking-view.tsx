@@ -9,23 +9,35 @@ import type {
   TrackingOverview,
   TrackingRow,
 } from "@/lib/sources/tracking-overview";
+import { carrierTrackingUrl } from "@/lib/sources/fields";
 import { ltlSheetEditUrl } from "@/lib/sources/ltl/sheet-config";
 
 export function TrackingView({ report }: { report: Extract<TrackingOverview, { state: "ready" }> }) {
   return (
     <div className="flex flex-col gap-4">
+      <div className="rounded-2xl border border-lagoon/35 bg-foam px-4 py-3 text-sm text-heading sm:px-5">
+        <Link href="/sources" className="font-semibold text-lagoon underline underline-offset-2">
+          Link ShipStation
+        </Link>
+        <span className="text-muted">
+          {" "}
+          on Sources (API key + secret) and run a sync so sample and POS tracking can populate from Shopify order
+          names.
+        </span>
+      </div>
       <p className="text-sm text-muted">
         Shopify {when(report.shopifySyncedAt)}. ShipStation {when(report.shipstationSyncedAt)}. LTL sheet{" "}
         {when(report.sheetsSyncedAt)}.{" "}
         <Link href="/sources" className="font-semibold text-heading underline">
           Sync on Sources
         </Link>
-        . Sample orders list every tagged Shopify order. POS and LTL lines drop off 21 days after delivery.
+        . Sample and POS or merch tracking come from ShipStation when it matches the Shopify order name. LTL rows come
+        from the BOLs for TLs sheet. Any line leaves this page 21 days after delivery.
       </p>
       <TrackingPanel
         title="POS tracking"
         lane={report.pos}
-        empty="No open POS or merch shipments. Sync Shopify and ShipStation. Orders tagged POS, merch, or merchandise show up here."
+        empty='No open POS or merch shipments. Sync Shopify and ShipStation. Shopify orders tagged "POS" or "merch" (whole tag) show here until 21 days after delivery.'
       />
       <SampleTrackingPanel lane={report.sampleOrders} shopifySyncedAt={report.shopifySyncedAt} />
       <LtlTrackingPanel lane={report.ltl} sheetSyncedAt={report.sheetsSyncedAt} />
@@ -75,8 +87,8 @@ function SampleTrackingPanel({ lane, shopifySyncedAt }: { lane: SampleOrdersLane
     <Panel title="Sample tracking" action={action}>
       {lane.rows.length === 0 ? (
         <p className="text-sm text-muted">
-          Running list of wholesale orders tagged <span className="font-medium text-heading">Sample</span> in Shopify.
-          Sync Shopify on Sources to refresh.
+          Shopify wholesale orders tagged <span className="font-medium text-heading">sample</span>. ShipStation adds
+          tracking when the order name matches. Rows leave 21 days after delivery.
         </p>
       ) : (
         <ScrollRegion tall>
@@ -90,6 +102,7 @@ function SampleTrackingPanel({ lane, shopifySyncedAt }: { lane: SampleOrdersLane
                   <th className="pb-3 font-medium">Items</th>
                   <th className="pb-3 font-medium">Shipment</th>
                   <th className="pb-3 font-medium">Tracking</th>
+                  <th className="pb-3 font-medium">On page until</th>
                 </tr>
               </thead>
               <tbody>
@@ -112,6 +125,7 @@ function SampleTrackingPanel({ lane, shopifySyncedAt }: { lane: SampleOrdersLane
                     <td className="py-3">
                       <SampleTrackingLink row={row} />
                     </td>
+                    <td className="py-3 text-muted">{row.relevantUntil ?? "Until delivered"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -124,12 +138,7 @@ function SampleTrackingPanel({ lane, shopifySyncedAt }: { lane: SampleOrdersLane
 }
 
 function SampleTrackingLink({ row }: { row: SampleOrderRow }) {
-  const href =
-    row.trackingUrl && /^https?:/i.test(row.trackingUrl)
-      ? row.trackingUrl
-      : row.trackingNumber && /^https?:/i.test(row.trackingNumber)
-        ? row.trackingNumber
-        : null;
+  const href = trackingHref(row.trackingUrl, row.trackingNumber, row.carrier);
   if (!href) return <span className="text-muted">{row.trackingNumber ?? "—"}</span>;
   return (
     <a href={href} className="font-semibold text-heading underline" target="_blank" rel="noreferrer">
@@ -207,9 +216,17 @@ function TrackingLink({ row }: { row: TrackingRow }) {
 }
 
 function linkHref(row: TrackingRow) {
-  if (row.trackingUrl && /^https?:/i.test(row.trackingUrl)) return row.trackingUrl;
-  if (row.trackingNumber && /^https?:/i.test(row.trackingNumber)) return row.trackingNumber;
-  return null;
+  return trackingHref(row.trackingUrl, row.trackingNumber, row.carrier);
+}
+
+function trackingHref(
+  trackingUrl: string | null,
+  trackingNumber: string | null,
+  carrier: string | null,
+) {
+  if (trackingUrl && /^https?:/i.test(trackingUrl)) return trackingUrl;
+  if (trackingNumber && /^https?:/i.test(trackingNumber)) return trackingNumber;
+  return carrierTrackingUrl(carrier, trackingNumber);
 }
 
 function statusLabel(status: string) {

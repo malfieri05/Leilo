@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
+import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import type { KeheOverview, KeheStockCell } from "@/lib/sources/kehe-overview";
@@ -27,6 +28,18 @@ export function KeheView({
         </Link>
         . Choose Chains and Stores for sales, or Stock Status for the DC chart.
         {fileNote(report.latestShip, period.to)}
+      </p>
+      <p className="rounded-2xl border border-lagoon/35 bg-foam px-3 py-2.5 text-sm text-heading">
+        SKU columns show <span className="font-semibold">product names</span> from the{" "}
+        <Link href="/skus" className="font-semibold text-lagoon underline">
+          master SKU list
+        </Link>{" "}
+        when UPC or KEHE codes match. Upload the master pricelist on Sources if you still see raw numbers. Upsell gaps
+        moved to{" "}
+        <Link href="/leads" className="font-semibold text-lagoon underline">
+          New Business
+        </Link>{" "}
+        for lead generation.
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -57,6 +70,35 @@ export function KeheView({
         region={region}
         channelLabel="KEHE"
       />
+
+      <Panel title="Top KEHE retailers" action={period.label}>
+        {report.topRetailers.length === 0 ? (
+          <EmptySales />
+        ) : (
+          <ScrollRegion tall>
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
+                <tr>
+                  <th className="pb-3 font-medium">Retailer</th>
+                  <th className="pb-3 font-medium">City, state</th>
+                  <th className="pb-3 font-medium">Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.topRetailers.map((row) => (
+                  <tr key={row.name} className="border-t border-line align-top">
+                    <td className="py-3 font-medium">{row.name}</td>
+                    <td className="py-3 text-muted">
+                      {[row.city, row.state].filter(Boolean).join(", ") || "—"}
+                    </td>
+                    <td className="py-3 tabular-nums">{money(row.revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        )}
+      </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="KEHE Revenue by SKU" action={period.label}>
@@ -95,32 +137,11 @@ export function KeheView({
       </Panel>
 
       <Panel title="KEHE Revenue by Industry Type" action={period.label}>
-        {report.industry.length === 0 ? (
-          <EmptySales />
-        ) : (
-          <ScrollRegion tall>
-            <table className="w-full min-w-[520px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
-                <tr>
-                  <th className="pb-3 font-medium">Type</th>
-                  <th className="pb-3 font-medium">Locations</th>
-                  <th className="pb-3 font-medium">Revenue</th>
-                  <th className="pb-3 font-medium">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.industry.map((row) => (
-                  <tr key={row.type} className="border-t border-line">
-                    <td className="py-3 font-medium">{row.type}</td>
-                    <td className="py-3">{count(row.accounts)}</td>
-                    <td className="py-3">{money(row.revenue)}</td>
-                    <td className="py-3">{percent(row.share)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        )}
+        <IndustryTypeSection
+          rows={report.industry}
+          countLabel="Locations"
+          emptyMessage="No KEHE revenue in this period."
+        />
       </Panel>
 
       <Panel title="KEHE Fill Rate" action={period.label}>
@@ -183,7 +204,7 @@ export function KeheView({
         )}
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="New KEHE retailers" action={period.label}>
           {report.newAccounts.length === 0 ? (
             <p className="text-sm text-muted">No first-time KEHE retailers in this period.</p>
@@ -199,22 +220,6 @@ export function KeheView({
             <li>Lifetime · {count(report.health.lifetime)}</li>
           </ul>
         </Panel>
-        <Panel title="KEHE upsell gaps" action="Cans and mixes">
-          {report.upsells.length === 0 ? (
-            <p className="text-sm text-muted">
-              No active KEHE retailer is missing a can or drink-mix SKU from the history already in ARK. Flakes and extract stay off this list.
-            </p>
-          ) : (
-            <ul className="space-y-3 text-sm">
-              {report.upsells.map((row) => (
-                <li key={row.name}>
-                  <p className="font-medium">{row.name}</p>
-                  <p className="text-muted">{row.missing.join(", ")}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
       </div>
     </div>
   );
@@ -226,17 +231,21 @@ function StockGrid({ cells }: { cells: KeheStockCell[] }) {
   const dcs = [...new Map(flagged.map((cell) => [cell.dcCode, cell.dcName])).entries()];
   if (upcs.length === 0) return <p className="text-sm text-muted">No flagged DC and SKU pairs in the latest pull.</p>;
   const lookup = new Map(flagged.map((cell) => [`${cell.dcCode}|${cell.upc}`, cell]));
+  const productLabel = new Map(flagged.map((cell) => [cell.upc, cell.description || cell.upc]));
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] text-left text-xs">
         <thead>
           <tr>
             <th className="pb-2 pr-3 font-medium text-muted">DC</th>
-            {upcs.map((upc) => (
-              <th key={upc} className="pb-2 px-1 font-medium text-muted">
-                {upc}
-              </th>
-            ))}
+            {upcs.map((upc) => {
+              const label = productLabel.get(upc) ?? upc;
+              return (
+                <th key={upc} className="max-w-[8rem] truncate pb-2 px-1 font-medium text-muted" title={label}>
+                  {label}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -295,20 +304,31 @@ function flagClass(flag: StockFlag) {
   return "bg-line text-muted";
 }
 
-function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number; pods: number }[]; pods?: boolean }) {
+function SkuTable({
+  rows,
+  pods = false,
+}: {
+  rows: { sku: string; productName: string; revenue: number; pods: number }[];
+  pods?: boolean;
+}) {
   return (
     <table className="w-full text-left text-sm">
       <thead className="text-xs uppercase tracking-[0.12em] text-muted">
         <tr>
-          <th className="pb-3 font-medium">SKU</th>
+          <th className="pb-3 font-medium">Product</th>
           <th className="pb-3 font-medium">{pods ? "PODs" : "Revenue"}</th>
           {pods ? <th className="pb-3 font-medium">Revenue</th> : null}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.sku} className="border-t border-line">
-            <td className="py-2 font-medium">{row.sku}</td>
+          <tr key={row.sku} className="border-t border-line align-top">
+            <td className="py-2">
+              <span className="font-medium">{row.productName}</span>
+              {row.productName !== row.sku ? (
+                <span className="mt-0.5 block text-xs text-muted">{row.sku}</span>
+              ) : null}
+            </td>
             <td className="py-2">{pods ? count(row.pods) : money(row.revenue)}</td>
             {pods ? <td className="py-2 text-muted">{money(row.revenue)}</td> : null}
           </tr>

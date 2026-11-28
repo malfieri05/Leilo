@@ -45,6 +45,7 @@ export function NewBusinessOutboundScaffold() {
           title="Outbound LinkedIn"
           action="Coming soon"
           intro="LinkedIn outbound will connect HeyReach and Sales Navigator into this tab."
+          buildNote="Add Agent Reach to the build for Outbound LinkedIn."
           rows={LINKEDIN_ROWS}
           metricLabels={["Active sequences", "Replies this week", "Meetings booked"]}
         />
@@ -64,18 +65,24 @@ function OutboundPanel({
   title,
   action,
   intro,
+  buildNote,
   rows,
   metricLabels,
 }: {
   title: string;
   action: string;
   intro: string;
+  buildNote?: string;
   rows: IntegrationRow[];
   metricLabels: [string, string, string];
 }) {
   return (
     <Panel title={title} action={action}>
       <p className="text-sm text-muted">{intro}</p>
+
+      {buildNote ? (
+        <p className="mt-3 rounded-2xl border border-lagoon/35 bg-foam px-3 py-2.5 text-sm text-heading">{buildNote}</p>
+      ) : null}
 
       <dl className="mt-4 grid grid-cols-3 gap-3">
         {metricLabels.map((label) => (
