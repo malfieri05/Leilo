@@ -7,3 +7,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Project agent skills
+
+The **unslop** skill lives at `.agents/skills/unslop/` (installed from [cursor/plugins](https://github.com/cursor/plugins)). It strips common AI writing patterns from copy, docs, and UI strings.
+
+- **Refresh after clone:** `npx skills experimental_install` (uses `skills-lock.json`).
+- **Reinstall or update:** `npx skills add https://github.com/cursor/plugins --skill unslop`
+- **Use in chat:** ask the agent to follow the **unslop** skill when editing or reviewing prose (it is not auto-invoked).
