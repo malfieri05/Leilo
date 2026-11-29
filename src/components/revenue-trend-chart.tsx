@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 
-import type { TrendPoint } from "@/lib/sources/trend-buckets";
+import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
 export type TrendChartMetric = "currency" | "count";
 
@@ -321,4 +321,168 @@ function compactMoney(value: number) {
 
 function money(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+}
+
+const SERIES_FILL = [
+  "fill-lagoon",
+  "fill-lagoon-deep",
+  "fill-heading",
+  "fill-hibiscus",
+  "fill-muted",
+  "fill-lagoon/45",
+];
+
+export function MultiSeriesTrendChart({
+  series,
+  metric = "currency",
+  emptyMessage = "No data in this period to chart.",
+}: {
+  series: TrendSeries[];
+  metric?: TrendChartMetric;
+  emptyMessage?: string;
+}) {
+  const chartId = useId();
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const visible = series.filter((item) => item.points.some((point) => point.value > 0));
+  const layout = useMemo(() => buildStackedLayout(visible, metric), [metric, visible]);
+  const format = metric === "count" ? formatCount : money;
+
+  if (visible.length === 0 || layout.buckets.length === 0) {
+    return <p className="text-sm text-muted">{emptyMessage}</p>;
+  }
+
+  const highlight = activeIndex ?? layout.buckets.length - 1;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
+        {visible.map((item, index) => (
+          <li key={item.id} className="flex items-center gap-2">
+            <span className={`inline-block h-2.5 w-2.5 rounded-full ${SERIES_FILL[index % SERIES_FILL.length]}`} />
+            <span className="font-medium text-heading">{item.label}</span>
+          </li>
+        ))}
+      </ul>
+      <div
+        className="relative rounded-[10px] border border-line bg-paper px-2 pb-1 pt-4 sm:px-4"
+        onMouseLeave={() => setActiveIndex(null)}
+      >
+        <svg
+          viewBox={`0 0 ${layout.width} ${layout.height}`}
+          className="h-auto w-full max-h-[280px] min-h-[200px]"
+          role="img"
+          aria-labelledby={`${chartId}-title`}
+        >
+          <title id={`${chartId}-title`}>
+            {layout.buckets.map((bucket, index) => `${bucket}: ${format(layout.totals[index] ?? 0)}`).join(", ")}
+          </title>
+          {layout.ticks.map((tick) => (
+            <g key={tick.value}>
+              <line
+                x1={layout.plot.left}
+                x2={layout.width - layout.plot.right}
+                y1={tick.y}
+                y2={tick.y}
+                className="stroke-line"
+                strokeWidth={1}
+                strokeDasharray="4 4"
+                opacity={0.65}
+              />
+              <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-[10px] font-medium">
+                {tick.label}
+              </text>
+            </g>
+          ))}
+          {layout.columns.map((column, index) => (
+            <g
+              key={column.key}
+              className="cursor-pointer"
+              onMouseEnter={() => setActiveIndex(index)}
+              onFocus={() => setActiveIndex(index)}
+              onBlur={() => setActiveIndex(null)}
+              tabIndex={0}
+              role="button"
+              aria-label={`${layout.buckets[index]}, ${format(layout.totals[index] ?? 0)}`}
+            >
+              {column.segments.map((segment) => (
+                <rect
+                  key={segment.key}
+                  x={segment.x}
+                  y={segment.y}
+                  width={segment.width}
+                  height={segment.height}
+                  className={`${SERIES_FILL[segment.seriesIndex % SERIES_FILL.length]} ${
+                    highlight === index ? "opacity-100" : "opacity-80"
+                  }`}
+                />
+              ))}
+              <text
+                x={column.centerX}
+                y={layout.height - 10}
+                textAnchor="middle"
+                className={`text-[10px] font-medium ${highlight === index ? "fill-heading" : "fill-muted"}`}
+              >
+                {column.xLabel}
+              </text>
+            </g>
+          ))}
+        </svg>
+        <div className="border-t border-line px-2 py-3 sm:px-1">
+          <p className="text-sm text-heading">
+            <span className="font-semibold">{layout.buckets[highlight]}</span>
+            <span className="mx-2 text-line">·</span>
+            <span className="tabular-nums">{format(layout.totals[highlight] ?? 0)}</span>
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            {visible.map((item) => (
+              <li key={item.id}>
+                {item.label} <span className="tabular-nums text-heading">{format(item.points[highlight]?.value ?? 0)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
+  const width = 720;
+  const height = 240;
+  const plot = { left: 52, right: 12, top: 16, bottom: 36 };
+  const labels = series[0]?.points.map((point) => point.label) ?? [];
+  const totals = labels.map((_, index) => series.reduce((sum, item) => sum + (item.points[index]?.value ?? 0), 0));
+  const maxValue = Math.max(...totals, 1);
+  const yMax = niceCeil(maxValue, metric);
+  const innerW = width - plot.left - plot.right;
+  const innerH = height - plot.top - plot.bottom;
+  const ticks = [0, 0.5, 1].map((fraction) => {
+    const value = yMax * fraction;
+    const y = plot.top + innerH - (value / yMax) * innerH;
+    return { value, y, label: metric === "count" ? compactCount(value) : compactMoney(value) };
+  });
+  const slot = labels.length > 0 ? innerW / labels.length : innerW;
+  const barWidth = Math.min(36, Math.max(10, slot * 0.55));
+  const baseline = plot.top + innerH;
+  const columns = labels.map((label, index) => {
+    const centerX = plot.left + slot * index + slot / 2;
+    const x = centerX - barWidth / 2;
+    let cursor = baseline;
+    const segments = series
+      .map((item, seriesIndex) => {
+        const value = item.points[index]?.value ?? 0;
+        const heightRatio = value / yMax;
+        const barHeight = heightRatio * innerH;
+        cursor -= barHeight;
+        return { key: `${item.id}-${label}`, x, y: cursor, width: barWidth, height: barHeight, seriesIndex };
+      })
+      .filter((segment) => segment.height > 0);
+    return {
+      key: label,
+      centerX,
+      xLabel: shortBucketLabel(label, series[0]?.points ?? []),
+      segments,
+    };
+  });
+  return { width, height, plot, ticks, columns, buckets: labels, totals };
 }

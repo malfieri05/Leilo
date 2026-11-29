@@ -6,6 +6,7 @@ import {
   distributorIndustryPredicate,
   isDirectDistributorIndustry,
   resolvedCustomerType,
+  resolvedIndustrySql,
   resolvedIndustryType,
   warehouseAccountSql,
 } from "@/lib/sources/direct-model";
@@ -21,10 +22,11 @@ describe("Direct industry", () => {
     assert.match(directOrderPredicate("$3"), /NOT \(lower/);
   });
 
-  it("uses the Shopify type, then HubSpot, then Needs a type", () => {
-    assert.equal(resolvedIndustryType("Smoke Shop", "Grocery"), "Smoke Shop");
-    assert.equal(resolvedIndustryType("  ", "Kava Bars"), "Kava Bars");
+  it("uses the HubSpot company type, then Shopify, then Needs a type", () => {
+    assert.equal(resolvedIndustryType("Smoke Shop", "Grocery"), "Grocery");
+    assert.equal(resolvedIndustryType("Smoke Shop", "  "), "Smoke Shop");
     assert.equal(resolvedIndustryType(null, "  "), "Needs a type");
+    assert.match(resolvedIndustrySql(), /h\.industry_type/);
   });
 
   it("uses the Shopify customer type, then HubSpot type", () => {

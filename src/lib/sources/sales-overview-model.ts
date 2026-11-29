@@ -62,6 +62,8 @@ export type TierAccount = {
   name: string;
   revenue: number;
   revenue12m: number;
+  revenue90d: number;
+  skuCount90: number;
   city: string | null;
   state: string | null;
   industryType?: string | null;

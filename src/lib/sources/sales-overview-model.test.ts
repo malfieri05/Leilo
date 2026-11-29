@@ -115,6 +115,8 @@ describe("assignTiers", () => {
       name: `Account ${String(index + 1).padStart(2, "0")}`,
       revenue: 5,
       revenue12m: 5,
+      revenue90d: 5,
+      skuCount90: 1,
       city: "Austin",
       state: "TX",
     }));
@@ -131,8 +133,8 @@ describe("assignTiers", () => {
 
   it("keeps a single large account in the top band", () => {
     const bands = assignTiers([
-      { id: "a", name: "Big", revenue: 80, revenue12m: 80, city: "LA", state: "CA" },
-      { id: "b", name: "Small", revenue: 20, revenue12m: 20, city: "Miami", state: "FL" },
+      { id: "a", name: "Big", revenue: 80, revenue12m: 80, revenue90d: 40, skuCount90: 3, city: "LA", state: "CA" },
+      { id: "b", name: "Small", revenue: 20, revenue12m: 20, revenue90d: 10, skuCount90: 1, city: "Miami", state: "FL" },
     ]);
     assert.equal(bands[0].accounts[0].name, "Big");
     assert.equal(bands[4].accounts[0].name, "Small");

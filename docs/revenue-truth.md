@@ -29,7 +29,7 @@ Canonical Shopify wholesale rules live in `src/lib/sources/revenue-classificatio
 ## Sales Overview enrichment
 
 - **Shopify account name:** `shipping_address.company` when set; else buyer name; else email. Normalized on ingest for HubSpot name matching.
-- **Industry Type / Customer Type:** Shopify account fields first, then HubSpot company on name match. Industry Type prefers HubSpot **`industry_type`**, then standard **`industry`** when the custom field is blank (values may be HubSpot’s generic enum until CRM is backfilled). Customer Type reads HubSpot property **`type`**.
+- **Industry Type / Customer Type:** Industry Type on the dashboard prefers the matched **HubSpot company** (`industry_type`, then standard `industry` when the custom field is blank). The Shopify account value is used only when that HubSpot company field is blank. Customer Type still prefers Shopify, then HubSpot company property **`type`**.
 - **Ordering method on each order** stays Shopify classification. HubSpot **Ordering Method** on the company is display-only on Accounts and tiers.
 - **Account health cohorts:** Retailer accounts only; KEHE, UNFI, and DSD partner names from the registry are excluded.
 

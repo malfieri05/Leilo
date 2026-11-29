@@ -8,12 +8,12 @@ export function isDirectDistributorIndustry(value: string | null | undefined) {
   return trimmed === "independent distributor" || trimmed === "regional distributor";
 }
 
-/** Shopify industry wins when it is set. A blank on both sides is Needs a type. */
+/** HubSpot company Industry Type wins. Shopify is the fallback when HubSpot is blank. */
 export function resolvedIndustryType(shopifyIndustry: string | null | undefined, hubspotIndustry: string | null | undefined) {
-  const shopify = shopifyIndustry?.trim() ?? "";
-  if (shopify) return shopify;
   const hubspot = hubspotIndustry?.trim() ?? "";
-  return hubspot || "Needs a type";
+  if (hubspot) return hubspot;
+  const shopify = shopifyIndustry?.trim() ?? "";
+  return shopify || "Needs a type";
 }
 
 /** Shopify customer type wins when set; otherwise HubSpot company Type. */
@@ -44,7 +44,7 @@ export function hubspotIndustryJoin() {
 }
 
 export function resolvedIndustrySql() {
-  return `COALESCE(NULLIF(btrim(a.industry_type), ''), NULLIF(btrim(h.industry_type), ''), '')`;
+  return `COALESCE(NULLIF(btrim(h.industry_type), ''), NULLIF(btrim(a.industry_type), ''), '')`;
 }
 
 export function resolvedCustomerSql() {

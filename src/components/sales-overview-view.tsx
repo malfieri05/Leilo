@@ -6,7 +6,9 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import { SegmentControls } from "@/components/sales-filters";
 import { AccountStatusBadge } from "@/components/account-status-badge";
+import { SalesOverviewTrends } from "@/components/sales-overview-trends";
 import { SalesTierBands } from "@/components/sales-tier-bands";
+import type { CohortWindowStats } from "@/lib/sources/cohort-retention";
 import type { AccountName, IndustryRow, MethodCard, SalesOverview } from "@/lib/sources/sales-overview";
 import {
   cohortTitle,
@@ -61,8 +63,9 @@ export function SalesOverviewView({
         {report.enrichment && report.enrichment.shopifyAccounts > 0 ? (
           <p className="mt-3 text-sm text-muted">
             HubSpot match: {percent(report.enrichment.hubspotMatched / report.enrichment.shopifyAccounts)} of{" "}
-            {report.enrichment.shopifyAccounts.toLocaleString()} Shopify retailers ·{" "}
-            {report.enrichment.needsType.toLocaleString()} need Industry Type ·{" "}
+            {report.enrichment.shopifyAccounts.toLocaleString()} Shopify retailers. Industry Type comes from the HubSpot
+            company (Shopify only when HubSpot is blank). {report.enrichment.needsType.toLocaleString()} need Industry
+            Type ·{" "}
             <Link href="/accounts?filter=needs-type" className="font-semibold text-heading underline">
               Review accounts
             </Link>
@@ -71,6 +74,8 @@ export function SalesOverviewView({
       </section>
 
       <SalesToThroughPanel rows={report.distributorFlows} period={period} region={query.region} query={query} />
+
+      <SalesOverviewTrends trends={report.trends} periodLabel={period.label} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Revenue by SKU" action={period.label}>
@@ -173,6 +178,21 @@ export function SalesOverviewView({
                 )}
               />
             ) : null}
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-3">
+            <h2 className="font-display text-xl text-heading">First-buy cohorts</h2>
+            <p className="mt-1 text-sm text-muted">
+              Of accounts whose first retailer purchase fell in the window, the share that ordered a second time or a
+              third time. Counts paid orders on Direct, KEHE, DSD, and UNFI. The window ends three months ago so a
+              repurchase has time to land. These figures do not follow the Period filter.
+            </p>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <FirstBuyCard window={report.firstBuy.twelve} title="First purchase, 12 to 3 months ago" />
+            <FirstBuyCard window={report.firstBuy.twentyFour} title="First purchase, 24 to 3 months ago" />
           </div>
         </div>
 
@@ -295,6 +315,29 @@ function AccountList({ names, total }: { names: AccountName[]; total: number }) 
         </p>
       ) : null}
     </>
+  );
+}
+
+function FirstBuyCard({ window, title }: { window: CohortWindowStats; title: string }) {
+  return (
+    <Panel title={title} action={formatSpan(window.from, window.to)}>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted">First-time accounts</p>
+          <p className="mt-1 font-display text-2xl tabular-nums text-heading">{count(window.cohortSize)}</p>
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted">2nd order or more</p>
+          <p className="mt-1 font-display text-2xl tabular-nums text-heading">{rate(window.secondOrMore, window.cohortSize)}</p>
+          <p className="mt-1 text-xs text-muted">{rateDelta(window.secondOrMore, window.cohortSize, "ordered again")}</p>
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted">3rd order or more</p>
+          <p className="mt-1 font-display text-2xl tabular-nums text-heading">{rate(window.thirdOrMore, window.cohortSize)}</p>
+          <p className="mt-1 text-xs text-muted">{rateDelta(window.thirdOrMore, window.cohortSize, "reached a third order")}</p>
+        </div>
+      </div>
+    </Panel>
   );
 }
 

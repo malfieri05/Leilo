@@ -64,8 +64,8 @@ function TierBandDetails({
         </span>
       </summary>
       <p className="mt-2 text-xs text-muted">
-        Bands rank Direct retailers by share of revenue in {periodLabel}. Revenue in the last 12 months is rolling from
-        today.{" "}
+        Bands rank Direct retailers by share of revenue in {periodLabel}. SKU count and revenue in the last 90 days are
+        rolling from today.{" "}
         <Link href={href} className="font-semibold text-heading underline">
           {query.tier === band.id ? "Clear bookmark" : "Bookmark this band"}
         </Link>
@@ -74,12 +74,13 @@ function TierBandDetails({
         <p className="mt-3 text-sm text-muted">None in this band.</p>
       ) : (
         <ScrollRegion className="mt-3">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[880px] text-left text-sm">
             <thead className="text-xs uppercase tracking-[0.12em] text-muted">
               <tr>
                 <th className="pb-2 font-medium">Account</th>
                 <th className="pb-2 font-medium">City, state</th>
-                <th className="pb-2 font-medium">Revenue (12 mo)</th>
+                <th className="pb-2 font-medium">SKUs (90d)</th>
+                <th className="pb-2 font-medium">Revenue (90d)</th>
                 <th className="pb-2 font-medium">Industry type</th>
               </tr>
             </thead>
@@ -106,7 +107,8 @@ function TierRow({ account }: { account: TierAccount }) {
         </span>
       </td>
       <td className="py-2.5 text-muted">{place}</td>
-      <td className="py-2.5 tabular-nums">{money(account.revenue12m)}</td>
+      <td className="py-2.5 tabular-nums">{account.skuCount90.toLocaleString()}</td>
+      <td className="py-2.5 tabular-nums">{money(account.revenue90d)}</td>
       <td className="py-2.5 text-muted">{account.industryType || "Needs a type"}</td>
     </tr>
   );

@@ -24,7 +24,8 @@ export function DirectView({
         <Link href="/sources" className="font-semibold text-heading underline">
           Sources
         </Link>
-        . Industry Type comes from a same-name HubSpot company. Writing account quality back to HubSpot comes later.
+        . Industry Type comes from the HubSpot company; Shopify fills in only when that company field is blank. Writing
+        account quality back to HubSpot comes later.
       </p>
 
       <p className="rounded-2xl border border-lagoon/35 bg-foam px-3 py-2.5 text-sm text-heading">

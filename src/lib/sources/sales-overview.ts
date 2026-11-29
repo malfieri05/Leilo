@@ -16,7 +16,10 @@ import {
   type AccountStatusLookup,
 } from "@/lib/sources/account-status";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
+import { loadFirstBuyCohorts, type FirstBuyCohorts } from "@/lib/sources/cohort-retention";
 import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { loadSalesTrends } from "@/lib/sources/sales-overview-trends";
+import type { SalesTrends } from "@/lib/sources/trend-buckets";
 import {
   addDays,
   assignTiers,
@@ -80,6 +83,8 @@ export type SalesOverview =
         reorderedAfter: number;
         allTime: boolean;
       };
+      firstBuy: FirstBuyCohorts;
+      trends: SalesTrends;
       cohort: { total: number; names: AccountName[] } | null;
       tiers: TierBand[];
       segmentOptions: string[];
@@ -130,6 +135,8 @@ export async function loadSalesOverview(
       enrichment,
       distributorFlows,
       statusLookup,
+      firstBuy,
+      trends,
     ] = await Promise.all([
         methodTotals(sql, organizationId, query, period),
         everLanded(sql, organizationId),
@@ -143,7 +150,9 @@ export async function loadSalesOverview(
         blankIndustry(sql, organizationId, query),
         accountEnrichmentStats(sql, organizationId),
         distributorToThroughRows(sql, organizationId, query.region, period),
-      loadAccountStatusLookup(organizationId, today),
+        loadAccountStatusLookup(organizationId, today),
+        loadFirstBuyCohorts(sql, organizationId, query, today),
+        loadSalesTrends(sql, organizationId, query, period, today),
       ]);
 
     const cohort = query.cohort
@@ -197,6 +206,8 @@ export async function loadSalesOverview(
         reorderedAfter: retentionRows.reorderedAfter,
         allTime: retentionRows.allTime,
       },
+      firstBuy,
+      trends,
       cohort: cohortWithStatus,
       tiers: assignTiers(
         segmented.map((account) => ({
@@ -204,6 +215,8 @@ export async function loadSalesOverview(
           name: account.name,
           revenue: account.revenue,
           revenue12m: account.revenue12m,
+          revenue90d: account.revenue90d,
+          skuCount90: account.skuCount90,
           city: account.city,
           state: account.state,
           industryType: account.industryType,
@@ -382,10 +395,33 @@ async function tierAccounts(
   const current = between("o.ship_date", period.from, period.to, params);
   const yearStart = bind(params, addDays(today, -365));
   const yearEnd = bind(params, today);
+  const day90 = bind(params, addDays(today, -90));
   const rolling12 = `o.ship_date >= ${yearStart}::date AND o.ship_date <= ${yearEnd}::date`;
+  const rolling90 = `o.ship_date >= ${day90}::date AND o.ship_date <= ${yearEnd}::date`;
+  const directOrder = `o.ordering_method = 'Direct'
+         AND o.direction = 'direct'
+         AND o.exclude_from_direct = false
+         AND o.revenue > 0
+         AND NOT (o.tags ~* $3)
+         AND o.ship_date IS NOT NULL`;
   const result = rows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
+      `WITH ${hubspotIndustryCte()},
+       sku_90 AS (
+         SELECT o.account_id,
+                COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
+         FROM orders o
+         JOIN order_lines l ON l.order_id = o.id
+         JOIN accounts a ON a.id = o.account_id
+         WHERE o.organization_id = $1
+           AND o.source = $2
+           AND ${directOrder}
+           AND ${rolling90}
+           AND l.revenue > 0
+           ${region}
+           ${NOT_DISTRIBUTOR_ACCOUNT}
+         GROUP BY o.account_id
+       )
        SELECT
          a.id::text AS id,
          a.name,
@@ -394,18 +430,16 @@ async function tierAccounts(
          NULLIF(btrim(${resolvedIndustrySql()}), '') AS industry_type,
          NULLIF(btrim(${resolvedCustomerSql()}), '') AS customer_type,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
-         COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling12}), 0) AS revenue_12m
+         COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling12}), 0) AS revenue_12m,
+         COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling90}), 0) AS revenue_90,
+         COALESCE(MAX(sk.sku_count), 0)::int AS sku_count_90
        FROM orders o
        JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
+       LEFT JOIN sku_90 sk ON sk.account_id = a.id
        WHERE o.organization_id = $1
          AND o.source = $2
-         AND o.ordering_method = 'Direct'
-         AND o.direction = 'direct'
-         AND o.exclude_from_direct = false
-         AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
-         AND o.ship_date IS NOT NULL
+         AND ${directOrder}
          ${region}
          ${NOT_DISTRIBUTOR_ACCOUNT}
        GROUP BY a.id, a.name, a.address, a.region, 5, 6
@@ -420,6 +454,8 @@ async function tierAccounts(
       name: text(row.name),
       revenue: num(row.revenue),
       revenue12m: num(row.revenue_12m),
+      revenue90d: num(row.revenue_90),
+      skuCount90: num(row.sku_count_90),
       city: cityFromAccountAddress(address),
       state: blank(row.state),
       industryType: blank(row.industry_type),

@@ -2,6 +2,16 @@ import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export type TrendPoint = { label: string; value: number };
 
+export type TrendSeries = { id: string; label: string; points: TrendPoint[] };
+
+export type SalesTrends = {
+  channels: TrendSeries[];
+  accounts: TrendPoint[];
+  skus: TrendSeries[];
+  families: TrendSeries[];
+  atRisk: TrendPoint[];
+};
+
 export function trendGrain(period: ResolvedPeriod): "week" | "month" {
   if (period.from && period.to && period.from.slice(0, 7) === period.to.slice(0, 7)) return "week";
   return "month";
