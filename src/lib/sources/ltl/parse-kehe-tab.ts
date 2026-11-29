@@ -24,8 +24,9 @@ export function ltlShipmentsFromRecords(records: Record<string, string>[]): Ship
     if (!isLtlB2bOrderId(orderId)) continue;
     const statusText = pick(record, ["status"]);
     const delivered = /\bdelivered\b/i.test(statusText);
-    const shipDate =
-      isoDate(pick(record, ["ship", "ship date"])) ?? isoDate(pick(record, ["land", "delivery date"]));
+    const shipOn = isoDate(pick(record, ["ship", "ship date"]));
+    const landOn = isoDate(pick(record, ["land", "delivery date", "land date"]));
+    const shipDate = shipOn ?? landOn;
     const tracking = usable(pick(record, ["tracking"]));
     const pro = usable(pick(record, ["pro"]));
     const bol = usable(pick(record, ["bol"]));
@@ -41,6 +42,10 @@ export function ltlShipmentsFromRecords(records: Record<string, string>[]): Ship
       trackingUrl,
       destination: blankToNull(usable(pick(record, ["to", "destination"]))),
       relevantUntil: delivered && shipDate ? plusDays(shipDate, 21) : null,
+      shipDate: shipOn,
+      landDate: landOn,
+      bol,
+      proNumber: pro,
     });
   }
   return shipments;
@@ -51,6 +56,15 @@ function orderIdFrom(record: Record<string, string>) {
   const raw = named || Object.values(record)[0] || "";
   const line = raw.split("\n")[0]?.trim() ?? "";
   return isLtlB2bOrderId(line) ? normalizeLtlOrderId(line) : line;
+}
+
+/** Whole days from ship to land. Blank when either date is missing. */
+export function transitDays(ship: string | null | undefined, land: string | null | undefined) {
+  if (!ship || !land) return null;
+  const start = Date.parse(`${ship.slice(0, 10)}T00:00:00Z`);
+  const end = Date.parse(`${land.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(start) || Number.isNaN(end)) return null;
+  return Math.round((end - start) / 86_400_000);
 }
 
 function usable(value: string) {

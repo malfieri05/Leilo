@@ -10,6 +10,7 @@ import {
   SPINS_PERIOD_WEEKS,
   SPINS_REPORT_KINDS,
   spinsDumpLabel,
+  spinsDumpSortKey,
   spinsPartnerSlug,
   type SpinsDumpOption,
   type SpinsPeriodWeeks,
@@ -34,7 +35,13 @@ export type SpinsTableRow = {
 export type SpinsComparisonRow = {
   brand: string;
   dollars: number;
+  dollarsChange: number | null;
+  dollarsPct: number | null;
+  units: number;
   dollarsPerTdp: number | null;
+  tdpPct: number | null;
+  storesSelling: number | null;
+  storesSellingChange: number | null;
   dollarsPerStoreWeekItem: number | null;
   unitsPerStoreWeekItem: number | null;
   leilo: boolean;
@@ -175,10 +182,18 @@ async function listDumps(sql: Sql, organizationId: string, partner: string): Pro
       [organizationId, partner],
     ),
   );
-  return rows.map((row) => ({
-    id: text(row.id),
-    label: spinsDumpLabel(row.finished_at ? text(row.finished_at) : null, row.drive_file ? text(row.drive_file) : null),
-  }));
+  return rows
+    .map((row) => {
+      const finishedAt = row.finished_at ? text(row.finished_at) : row.started_at ? text(row.started_at) : null;
+      const driveFile = row.drive_file ? text(row.drive_file) : null;
+      return {
+        id: text(row.id),
+        label: spinsDumpLabel(finishedAt, driveFile),
+        sort: spinsDumpSortKey(finishedAt, driveFile),
+      };
+    })
+    .sort((a, b) => b.sort.localeCompare(a.sort) || b.id.localeCompare(a.id))
+    .map(({ id, label }) => ({ id, label }));
 }
 
 async function loadReleaseById(sql: Sql, organizationId: string, partner: string, syncRunId: string) {
@@ -253,7 +268,31 @@ async function loadGrouped(sql: Sql, organizationId: string, syncRunId: string) 
               COALESCE(
                 payload->>'U/S/W/Item',
                 payload->>'Units/S/W/Item'
-              ) AS units_per_sw_item
+              ) AS units_per_sw_item,
+              COALESCE(units, 0) AS units,
+              COALESCE(
+                payload->>'Dollars Chg',
+                payload->>'Dollar Sales Chg',
+                payload->>'$ Chg',
+                payload->>'Dollar Chg'
+              ) AS dollars_chg,
+              dollars_pct_chg,
+              COALESCE(
+                payload->>'TDP % Chg',
+                payload->>'TDP %Chg',
+                payload->>'TDP% Chg'
+              ) AS tdp_pct,
+              COALESCE(
+                payload->>'# of Stores Selling',
+                payload->>'# Stores Selling',
+                payload->>'Number of Stores Selling',
+                payload->>'Stores Selling'
+              ) AS stores_selling,
+              COALESCE(
+                payload->>'# of Stores Selling Chg',
+                payload->>'# Stores Selling Chg',
+                payload->>'Stores Selling Chg'
+              ) AS stores_selling_chg
        FROM spins_rows
        WHERE organization_id = $1
          AND sync_run_id = $2
@@ -267,7 +306,13 @@ async function loadGrouped(sql: Sql, organizationId: string, syncRunId: string) 
     const current = grouped.get(brand) ?? emptyMeasures(brand);
     const dollars = num(row.dollars);
     current.dollars += dollars;
+    current.units += num(row.units);
+    current.dollarsChange.push({ weight: dollars, value: parseSpinsMeasure(text(row.dollars_chg)) });
+    current.dollarsPct.push({ weight: dollars, value: row.dollars_pct_chg == null ? null : num(row.dollars_pct_chg) });
     current.tdp.push({ weight: dollars, value: parseSpinsMeasure(text(row.dollars_per_tdp)) });
+    current.tdpPct.push({ weight: dollars, value: parseSpinsMeasure(text(row.tdp_pct)) });
+    current.storesSelling.push({ weight: dollars, value: parseSpinsMeasure(text(row.stores_selling)) });
+    current.storesSellingChange.push({ weight: dollars, value: parseSpinsMeasure(text(row.stores_selling_chg)) });
     current.dollarsPerStoreWeek.push({ weight: dollars, value: parseSpinsMeasure(text(row.dollars_per_sw_item)) });
     current.unitsPerStoreWeek.push({ weight: dollars, value: parseSpinsMeasure(text(row.units_per_sw_item)) });
     grouped.set(brand, current);
@@ -323,7 +368,13 @@ function comparisonRow(brand: string, matches: BrandMeasures[], leilo: boolean):
   return {
     brand,
     dollars: matches.reduce((sum, row) => sum + row.dollars, 0),
+    dollarsChange: sumOrWeighted(matches.flatMap((row) => row.dollarsChange)),
+    dollarsPct: weightedSpinsMeasure(matches.flatMap((row) => row.dollarsPct)),
+    units: matches.reduce((sum, row) => sum + row.units, 0),
     dollarsPerTdp: weightedSpinsMeasure(points.flatMap((row) => row.tdp)),
+    tdpPct: weightedSpinsMeasure(matches.flatMap((row) => row.tdpPct)),
+    storesSelling: weightedSpinsMeasure(matches.flatMap((row) => row.storesSelling)),
+    storesSellingChange: weightedSpinsMeasure(matches.flatMap((row) => row.storesSellingChange)),
     dollarsPerStoreWeekItem: weightedSpinsMeasure(points.flatMap((row) => row.dollarsPerStoreWeek)),
     unitsPerStoreWeekItem: weightedSpinsMeasure(points.flatMap((row) => row.unitsPerStoreWeek)),
     leilo,
@@ -339,16 +390,44 @@ function scopeSql(scope: SpinsScope, params: unknown[]) {
   )`;
 }
 
+type MeasurePoint = { weight: number; value: number | null };
+
 type BrandMeasures = {
   brand: string;
   dollars: number;
-  tdp: { weight: number; value: number | null }[];
-  dollarsPerStoreWeek: { weight: number; value: number | null }[];
-  unitsPerStoreWeek: { weight: number; value: number | null }[];
+  units: number;
+  dollarsChange: MeasurePoint[];
+  dollarsPct: MeasurePoint[];
+  tdp: MeasurePoint[];
+  tdpPct: MeasurePoint[];
+  storesSelling: MeasurePoint[];
+  storesSellingChange: MeasurePoint[];
+  dollarsPerStoreWeek: MeasurePoint[];
+  unitsPerStoreWeek: MeasurePoint[];
 };
 
 function emptyMeasures(brand: string): BrandMeasures {
-  return { brand, dollars: 0, tdp: [], dollarsPerStoreWeek: [], unitsPerStoreWeek: [] };
+  return {
+    brand,
+    dollars: 0,
+    units: 0,
+    dollarsChange: [],
+    dollarsPct: [],
+    tdp: [],
+    tdpPct: [],
+    storesSelling: [],
+    storesSellingChange: [],
+    dollarsPerStoreWeek: [],
+    unitsPerStoreWeek: [],
+  };
+}
+
+/** Absolute dollar change sums. A single sheet value passes through. */
+function sumOrWeighted(points: MeasurePoint[]) {
+  const present = points.filter((point): point is { weight: number; value: number } => point.value != null);
+  if (present.length === 0) return null;
+  if (present.length === 1) return present[0].value;
+  return present.reduce((sum, point) => sum + point.value, 0);
 }
 
 function emptySummary() {

@@ -229,7 +229,7 @@ async function upsertShipments(
   for (const group of chunk(shipments, 40)) {
     const params: unknown[] = [];
     const values = group.map((shipment, index) => {
-      const base = index * 11;
+      const base = index * 15;
       params.push(
         organizationId,
         source,
@@ -242,14 +242,19 @@ async function upsertShipments(
         shipment.trackingUrl ?? null,
         shipment.destination ?? null,
         shipment.relevantUntil,
+        shipment.shipDate ?? null,
+        shipment.landDate ?? null,
+        shipment.bol ?? null,
+        shipment.proNumber ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)})`;
     });
     await sql.query(
       `INSERT INTO shipments (
         organization_id, source, external_id, order_external_id, status,
-        delivered_at, carrier, tracking_number, tracking_url, destination, relevant_until
+        delivered_at, carrier, tracking_number, tracking_url, destination, relevant_until,
+        ship_date, land_date, bol, pro_number
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
       DO UPDATE SET
@@ -261,6 +266,10 @@ async function upsertShipments(
         tracking_url = EXCLUDED.tracking_url,
         destination = EXCLUDED.destination,
         relevant_until = EXCLUDED.relevant_until,
+        ship_date = EXCLUDED.ship_date,
+        land_date = EXCLUDED.land_date,
+        bol = EXCLUDED.bol,
+        pro_number = EXCLUDED.pro_number,
         updated_at = now()`,
       params,
     );

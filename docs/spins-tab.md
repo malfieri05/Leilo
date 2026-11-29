@@ -33,13 +33,15 @@ If naming is irregular, set `GOOGLE_DRIVE_SPINS_MANIFEST` to a JSON array of `{ 
 
 The comparison list is the ARK Brain SPINS set: Hiyo, Recess, Kin Euphorics, Ghia, De Soi, Kava Haven, Melo, Kaviva, Brez, Little Saints, The NA Bev Co, Parch, Free AF, Aplos, Three Spirit, Edna's, Naked Life, Mingle, Trip, Moment, Mocktail Club, and Luna Bay. Leilo is shown with them.
 
-Each brand is compared on the four sheet measures: dollar sales, dollars per TDP, dollars per store per week per item ($/S/W/Item), and units per store per week per item (U/S/W/Item). The 4-, 12-, 24-, and 52-week toggles switch which release window those figures come from.
+Each brand is compared on the sheet measures for the selected drop: dollar sales and change, units, TDP % change, stores selling and change, dollars per TDP, $/S/W/Item, and U/S/W/Item. The 4-, 12-, 24-, and 52-week toggles switch which release window those figures come from.
 
 That list is not the Lead Generation competitor list. Lead Generation stores names for a later store-locator scrape.
 
 ## Filters on the tab
 
-The top toggle is **Data dump** — which monthly upload to read (labeled from the Drive filename date when present, otherwise sync time). Below that: **Report** (Brand Rank, Item Rank, Sprouts matrix), **SPINS period** (4 / 12 / 24 / 52 weeks), and **Brand scope**. Each report and week window keeps its own dump history when Sources syncs a new file without deleting older runs.
+The top control is the **data drop date**, taken from the spreadsheet name (`11-1-26 brand rank 4 week` shows `11-1-26`). Arrows step to the older or newer drop for that report and week window. Below that: **Report** (Brand Rank, Item Rank, Sprouts matrix), **SPINS period** (4 / 12 / 24 / 52 weeks), and **Brand scope**. Each report and week window keeps its own dump history when Sources syncs a new file without deleting older runs.
+
+The competitor comparison includes dollars, dollars change, dollars % change, units, TDP % change, stores selling, and stores selling change, plus the earlier rate columns.
 
 ## Still open
 

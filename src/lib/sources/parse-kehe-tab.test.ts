@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { splitCsv } from "@/lib/sources/fields";
-import { isLtlB2bOrderId, ltlShipmentsFromRecords } from "@/lib/sources/ltl/parse-kehe-tab";
+import { isLtlB2bOrderId, ltlShipmentsFromRecords, transitDays } from "@/lib/sources/ltl/parse-kehe-tab";
 import { carrierTrackingUrl } from "@/lib/sources/fields";
 import { POS_TAG_REGEX, SAMPLE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 
@@ -46,6 +46,30 @@ describe("LTL BOLs tab", () => {
     assert.equal(open?.deliveredAt, null);
     assert.equal(open?.relevantUntil, null);
     assert.equal(open?.trackingNumber, "0492517466");
+    assert.equal(open?.proNumber, "0492517466");
+    assert.equal(open?.bol, "182546598");
+    assert.equal(open?.shipDate, "2026-11-01");
+  });
+
+  it("stores ship, land, and transit days", () => {
+    const [row] = ltlShipmentsFromRecords([
+      {
+        "Order #": "#B-1",
+        Status: "Delivered",
+        Ship: "1/1/26",
+        Land: "1/6/26",
+        Carrier: "Estes",
+        BOL: "111",
+        PRO: "222",
+        Tracking: "https://example.com/track",
+      },
+    ]);
+    assert.equal(row?.shipDate, "2026-01-01");
+    assert.equal(row?.landDate, "2026-01-06");
+    assert.equal(row?.bol, "111");
+    assert.equal(row?.proNumber, "222");
+    assert.equal(transitDays(row?.shipDate, row?.landDate), 5);
+    assert.equal(transitDays(row?.shipDate, null), null);
   });
 });
 

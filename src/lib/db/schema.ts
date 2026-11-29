@@ -265,6 +265,10 @@ export const schemaStatements = [
   )`,
   `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS tracking_url text`,
   `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS destination text`,
+  `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS ship_date date`,
+  `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS land_date date`,
+  `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS bol text`,
+  `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS pro_number text`,
   `INSERT INTO organizations (name)
    VALUES ('Leilo')
    ON CONFLICT (name) DO NOTHING`,

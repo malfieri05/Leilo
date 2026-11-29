@@ -55,7 +55,7 @@ const pages: { href: string; title: string; description: string }[] = [
     href: "/tracking",
     title: "Sample / Order Tracking",
     description:
-      "Sample, POS or merch, and in-transit B2B LTL tracking. ShipStation for Shopify-tagged orders; BOLs for TLs for B- and #B- rows. Lines drop off 21 days after delivery.",
+      "Sample, POS or merch, and B2B LTL tracking. Samples and LTL orders stay when the ship date is within the last two months. POS rows leave 21 days after delivery.",
   },
   {
     href: "/locator",

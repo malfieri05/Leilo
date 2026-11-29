@@ -71,16 +71,13 @@ export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: Spins
   return (
     <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-foam px-4 py-3 md:-mx-8 md:px-8">
       <div className="flex flex-col items-start gap-2.5">
-        {dumps.length > 0 ? (
-          <div className="max-w-full overflow-x-auto">
-            <SlideToggle
-              label="Data dump"
-              value={activeDumpId ?? dumps[0].id}
-              options={dumps.map((dump) => ({ id: dump.id, label: dump.label }))}
-              onIntent={(dump) => intent({ dump })}
-              onChange={(dump) => go({ dump })}
-            />
-          </div>
+        {dumps.length > 0 && activeDumpId ? (
+          <DumpStepper
+            dumps={dumps}
+            activeId={activeDumpId}
+            onIntent={(dump) => intent({ dump })}
+            onChange={(dump) => go({ dump })}
+          />
         ) : null}
         <div className="max-w-full overflow-x-auto">
           <SlideToggle
@@ -111,6 +108,68 @@ export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: Spins
         </div>
       </div>
     </div>
+  );
+}
+
+function DumpStepper({
+  dumps,
+  activeId,
+  onChange,
+  onIntent,
+}: {
+  dumps: SpinsDumpOption[];
+  activeId: string;
+  onChange: (id: string) => void;
+  onIntent: (id: string) => void;
+}) {
+  const index = Math.max(0, dumps.findIndex((dump) => dump.id === activeId));
+  const older = dumps[index + 1] ?? null;
+  const newer = index > 0 ? dumps[index - 1] : null;
+  const label = dumps[index]?.label ?? "Data dump";
+
+  return (
+    <div className="inline-flex items-center gap-1 rounded-full bg-heading/[0.06] p-1" role="group" aria-label="Data dump">
+      <button
+        type="button"
+        aria-label="Older data drop"
+        disabled={!older}
+        onMouseEnter={() => older && onIntent(older.id)}
+        onFocus={() => older && onIntent(older.id)}
+        onClick={() => older && onChange(older.id)}
+        className="flex h-8 w-8 items-center justify-center rounded-full text-heading disabled:text-muted/40"
+      >
+        <Arrow direction="left" />
+      </button>
+      <span className="min-w-[7.5rem] rounded-full bg-paper px-4 py-1.5 text-center text-[11px] font-semibold tracking-[0.08em] text-heading shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ring-lime">
+        {label}
+      </span>
+      <button
+        type="button"
+        aria-label="Newer data drop"
+        disabled={!newer}
+        onMouseEnter={() => newer && onIntent(newer.id)}
+        onFocus={() => newer && onIntent(newer.id)}
+        onClick={() => newer && onChange(newer.id)}
+        className="flex h-8 w-8 items-center justify-center rounded-full text-heading disabled:text-muted/40"
+      >
+        <Arrow direction="right" />
+      </button>
+    </div>
+  );
+}
+
+function Arrow({ direction }: { direction: "left" | "right" }) {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
+      <path
+        d={direction === "left" ? "M10 3 L5 8 L10 13" : "M6 3 L11 8 L6 13"}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

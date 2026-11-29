@@ -81,8 +81,8 @@ export function SpinsView({
 
       <Panel title="Competitor comparison" action={`${query.weeks} weeks`}>
         <p className="mb-3 text-sm text-muted">
-          Leilo against the ARK Brain competitor list. Dollars, dollars per TDP, dollars per store per week per item
-          ($/S/W/Item), and units per store per week per item (U/S/W/Item).
+          Leilo against the ARK Brain competitor list. Dollars, dollar change, units, TDP, and stores selling come from
+          the selected data drop.
         </p>
         <ComparisonTable rows={report.comparison} />
       </Panel>
@@ -104,28 +104,42 @@ export function SpinsView({
 function ComparisonTable({ rows }: { rows: SpinsComparisonRow[] }) {
   if (rows.length === 0) return <p className="text-sm text-muted">Upload a report to compare brands.</p>;
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-xs uppercase tracking-[0.14em] text-muted">
-        <tr>
-          <th className="py-2 font-medium">Brand</th>
-          <th className="py-2 text-right font-medium">Dollars</th>
-          <th className="py-2 text-right font-medium">Dollars/TDP</th>
-          <th className="py-2 text-right font-medium">$/S/W/Item</th>
-          <th className="py-2 text-right font-medium">U/S/W/Item</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.brand} className={`border-t border-line ${row.leilo ? "bg-foam" : ""}`}>
-            <td className="py-2 text-heading">{row.brand}</td>
-            <td className="py-2 text-right tabular-nums text-heading">{money(row.dollars)}</td>
-            <td className="py-2 text-right tabular-nums text-heading">{measureMoney(row.dollarsPerTdp)}</td>
-            <td className="py-2 text-right tabular-nums text-heading">{measureMoney(row.dollarsPerStoreWeekItem)}</td>
-            <td className="py-2 text-right tabular-nums text-muted">{measureCount(row.unitsPerStoreWeekItem)}</td>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[960px] text-left text-sm">
+        <thead className="text-xs uppercase tracking-[0.14em] text-muted">
+          <tr>
+            <th className="py-2 font-medium">Brand</th>
+            <th className="py-2 text-right font-medium">Dollars</th>
+            <th className="py-2 text-right font-medium">Dollars chg</th>
+            <th className="py-2 text-right font-medium">Dollars % chg</th>
+            <th className="py-2 text-right font-medium">Units</th>
+            <th className="py-2 text-right font-medium">TDP % chg</th>
+            <th className="py-2 text-right font-medium">Stores selling</th>
+            <th className="py-2 text-right font-medium">Stores selling chg</th>
+            <th className="py-2 text-right font-medium">Dollars/TDP</th>
+            <th className="py-2 text-right font-medium">$/S/W/Item</th>
+            <th className="py-2 text-right font-medium">U/S/W/Item</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.brand} className={`border-t border-line ${row.leilo ? "bg-foam" : ""}`}>
+              <td className="py-2 text-heading">{row.brand}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{money(row.dollars)}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{measureMoney(row.dollarsChange)}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{measurePercent(row.dollarsPct)}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{count(row.units)}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{measurePercent(row.tdpPct)}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{measureCount(row.storesSelling)}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{measureCount(row.storesSellingChange)}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{measureMoney(row.dollarsPerTdp)}</td>
+              <td className="py-2 text-right tabular-nums text-heading">{measureMoney(row.dollarsPerStoreWeekItem)}</td>
+              <td className="py-2 text-right tabular-nums text-muted">{measureCount(row.unitsPerStoreWeekItem)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -170,6 +184,13 @@ function measureMoney(value: number | null) {
     currency: "USD",
     maximumFractionDigits: value >= 100 ? 0 : 2,
   }).format(value);
+}
+
+function measurePercent(value: number | null) {
+  if (value == null) return "—";
+  const rounded = Math.round(value * 10) / 10;
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded}%`;
 }
 
 function measureCount(value: number | null) {

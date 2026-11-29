@@ -101,7 +101,7 @@ DSD fields he wants pushed into HubSpot: retailer name, address, Industry Type, 
 
 **Promotions.** KEHE national deals, MCBs, and retailer-specific promotions. He also watches KEHE emails for independent-east and independent-west and wants account, SKUs, revenue, and discount percent summarized. UNFI promotions are the same idea, not active yet.
 
-**Tracking.** An order stays on the tracking view until 21 days after delivery. POS and merch are Shopify tags. Samples are the Shopify tag `sample`. LTL tracking comes from the **BOLs for TLs** tab on the LTL Google Sheet; only rows whose order id is `B-` or `#B-`.
+**Tracking.** Sample orders and LTL rows stay when the ship date is within the last two months. POS and merch stay until 21 days after delivery. POS and merch are Shopify tags. Samples are the Shopify tag `sample`. LTL tracking comes from the **BOLs for TLs** tab on the LTL Google Sheet; only rows whose order id is `B-` or `#B-`.
 
 **Store locator, his version.** Doors that ordered in the last 180 days. He wants it refreshed weekly, but only after Direct, KEHE, UNFI, and DSD are all flowing. That is a different rule from the public Find Us map already in this app, which is a snapshot of the live locator.
 
@@ -124,7 +124,7 @@ He sketched twelve areas. Treat them as a menu.
 8. **SKU data.** Master list and prices, linked from a sheet.
 9. **Promotion calendar.** KEHE and, later, UNFI. A calendar or chart, plus the emailed promo summaries.
 10. **UNFI.** Same data points as KEHE, sales through to retailers, when the relationship is on.
-11. **Sample and order tracking.** ShipStation, the Shopify tags, and the LTL sheet. Drops off 21 days after delivery.
+11. **Sample and order tracking.** ShipStation, the Shopify tags, and the LTL sheet. Samples and LTL stay when the ship date is within the last two months. POS drops off 21 days after delivery.
 12. **Store locator.** Weekly update of doors ordered in the last 180 days, fed from all four methods, then written to his Google Sheet.
 
 ## He already marked these as undefined

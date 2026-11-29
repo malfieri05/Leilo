@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Panel } from "@/components/panel";
 import { ScrollRegion } from "@/components/scroll-region";
 import type {
+  LtlLane,
+  LtlRow,
   SampleOrderRow,
   SampleOrdersLane,
   TrackingLane,
@@ -31,8 +33,9 @@ export function TrackingView({ report }: { report: Extract<TrackingOverview, { s
         <Link href="/sources" className="font-semibold text-heading underline">
           Sync on Sources
         </Link>
-        . Sample and POS or merch tracking come from ShipStation when it matches the Shopify order name. LTL rows come
-        from the BOLs for TLs sheet. Any line leaves this page 21 days after delivery.
+        . Sample and POS or merch tracking come from ShipStation when it matches the Shopify order name. Samples and LTL
+        orders stay on this page when the ship date is within the last two months. POS rows leave 21 days after
+        delivery.
       </p>
       <TrackingPanel
         title="POS tracking"
@@ -45,34 +48,67 @@ export function TrackingView({ report }: { report: Extract<TrackingOverview, { s
   );
 }
 
-function LtlTrackingPanel({ lane, sheetSyncedAt }: { lane: TrackingLane; sheetSyncedAt: string | null }) {
+function LtlTrackingPanel({ lane, sheetSyncedAt }: { lane: LtlLane; sheetSyncedAt: string | null }) {
   const sheetUrl = ltlSheetEditUrl();
+  const action = lane.total === 0 ? "None in 2 months" : shown(lane.rows.length, lane.total);
   return (
-    <TrackingPanel
-      title="LTL tracking"
-      lane={lane}
-      foot={
-        sheetUrl ? (
-          <a
-            href={sheetUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm font-semibold text-heading underline"
-          >
+    <Panel title="LTL tracking" action={action}>
+      {lane.rows.length === 0 ? (
+        <p className="text-sm text-muted">
+          {sheetSyncedAt
+            ? "No B- orders with a ship date in the last two months. Sync Google Sheets on Sources so Ship, Land, BOL, and PRO are stored."
+            : "Sync Google Sheets on Sources. LTL rows come from the BOLs for TLs tab; only B- or #B- order ids are kept."}
+        </p>
+      ) : (
+        <ScrollRegion tall>
+          <div className="overflow-x-auto pr-1">
+            <table className="w-full min-w-[980px] text-left text-sm">
+              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
+                <tr>
+                  <th className="pb-3 font-medium">Order #</th>
+                  <th className="pb-3 font-medium">Ship</th>
+                  <th className="pb-3 font-medium">Land</th>
+                  <th className="pb-3 font-medium">Transit time</th>
+                  <th className="pb-3 font-medium">Carrier</th>
+                  <th className="pb-3 font-medium">BOL</th>
+                  <th className="pb-3 font-medium">PRO</th>
+                  <th className="pb-3 font-medium">Tracking</th>
+                  <th className="pb-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lane.rows.map((row) => (
+                  <tr key={row.reference} className="border-t border-line align-top">
+                    <td className="py-3 font-medium">{row.reference}</td>
+                    <td className="py-3 text-muted">{formatShipDate(row.shipDate)}</td>
+                    <td className="py-3 text-muted">{formatShipDate(row.landDate)}</td>
+                    <td className="py-3 text-muted">{transitLabel(row.transitDays)}</td>
+                    <td className="py-3">{row.carrier ?? "—"}</td>
+                    <td className="py-3">{row.bol ?? "—"}</td>
+                    <td className="py-3">{row.proNumber ?? "—"}</td>
+                    <td className="py-3">
+                      <LtlTrackingLink row={row} />
+                    </td>
+                    <td className="py-3">{statusLabel(row.status)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ScrollRegion>
+      )}
+      {sheetUrl ? (
+        <div className="mt-4 border-t border-line pt-4">
+          <a href={sheetUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-heading underline">
             BOLs for TLs workbook
             <span aria-hidden className="text-muted">
               {" "}
               ↗
             </span>
           </a>
-        ) : null
-      }
-      empty={
-        sheetSyncedAt
-          ? "No open B- LTL lines in the 21-day window. Sync Google Sheets on Sources to refresh the BOLs for TLs tab."
-          : "Sync Google Sheets on Sources. LTL rows come from the BOLs for TLs tab; only B- or #B- order ids in column A are kept."
-      }
-    />
+        </div>
+      ) : null}
+    </Panel>
   );
 }
 
@@ -80,35 +116,36 @@ function SampleTrackingPanel({ lane, shopifySyncedAt }: { lane: SampleOrdersLane
   const action =
     lane.total === 0
       ? shopifySyncedAt
-        ? "None yet"
+        ? "None in 2 months"
         : "Sync Shopify"
       : shown(lane.rows.length, lane.total);
   return (
     <Panel title="Sample tracking" action={action}>
       {lane.rows.length === 0 ? (
         <p className="text-sm text-muted">
-          Shopify wholesale orders tagged <span className="font-medium text-heading">sample</span>. ShipStation adds
-          tracking when the order name matches. Rows leave 21 days after delivery.
+          Shopify wholesale orders tagged <span className="font-medium text-heading">sample</span> and shipped in the
+          last two months. ShipStation adds tracking when the order name matches.
         </p>
       ) : (
         <ScrollRegion tall>
           <div className="overflow-x-auto pr-1">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="text-xs uppercase tracking-[0.12em] text-muted">
                 <tr>
                   <th className="pb-3 font-medium">Order</th>
+                  <th className="pb-3 font-medium">Company</th>
                   <th className="pb-3 font-medium">Account</th>
                   <th className="pb-3 font-medium">Ship date</th>
                   <th className="pb-3 font-medium">Items</th>
                   <th className="pb-3 font-medium">Shipment</th>
                   <th className="pb-3 font-medium">Tracking</th>
-                  <th className="pb-3 font-medium">On page until</th>
                 </tr>
               </thead>
               <tbody>
                 {lane.rows.map((row) => (
                   <tr key={row.reference} className="border-t border-line align-top">
                     <td className="py-3 font-medium">{row.reference}</td>
+                    <td className="py-3">{row.company ?? "—"}</td>
                     <td className="py-3">{row.account ?? "—"}</td>
                     <td className="py-3 text-muted">{formatShipDate(row.shipDate)}</td>
                     <td className="py-3 text-muted">{row.items ?? "—"}</td>
@@ -125,7 +162,6 @@ function SampleTrackingPanel({ lane, shopifySyncedAt }: { lane: SampleOrdersLane
                     <td className="py-3">
                       <SampleTrackingLink row={row} />
                     </td>
-                    <td className="py-3 text-muted">{row.relevantUntil ?? "Until delivered"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -135,6 +171,21 @@ function SampleTrackingPanel({ lane, shopifySyncedAt }: { lane: SampleOrdersLane
       )}
     </Panel>
   );
+}
+
+function LtlTrackingLink({ row }: { row: LtlRow }) {
+  const href = trackingHref(row.trackingUrl, row.trackingNumber, row.carrier);
+  if (!href) return <span className="text-muted">{row.trackingNumber ?? "—"}</span>;
+  return (
+    <a href={href} className="font-semibold text-heading underline" target="_blank" rel="noreferrer">
+      {row.trackingNumber || "Track"}
+    </a>
+  );
+}
+
+function transitLabel(days: number | null) {
+  if (days == null) return "—";
+  return days === 1 ? "1 day" : `${days} days`;
 }
 
 function SampleTrackingLink({ row }: { row: SampleOrderRow }) {

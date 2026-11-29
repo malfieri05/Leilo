@@ -190,32 +190,51 @@ function oneOf<T extends string | number>(value: string | number, allowed: reado
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
-function parseDumpDateFromFileName(name: string) {
-  const slash = name.match(/(?:^|[^\d])(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[^\d]|$)/);
-  if (slash) return formatDumpParts(Number(slash[1]), Number(slash[2]), Number(slash[3]));
+/** ISO day for ordering dumps. Filename drop date wins over sync time. */
+export function spinsDumpSortKey(finishedAt: string | null, driveFileName: string | null) {
+  const fromName = driveFileName ? parseDumpDateIso(driveFileName) : null;
+  if (fromName) return fromName;
+  if (!finishedAt) return "";
+  const date = new Date(finishedAt);
+  if (Number.isNaN(date.getTime())) return finishedAt;
+  return date.toISOString();
+}
 
+function parseDumpDateFromFileName(name: string) {
+  const iso = parseDumpDateIso(name);
+  if (!iso) return null;
+  const [year, month, day] = iso.split("-").map(Number);
+  return `${month}-${day}-${String(year).slice(-2)}`;
+}
+
+function parseDumpDateIso(name: string) {
+  const slash = name.match(/(?:^|[^\d])(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[^\d]|$)/);
+  if (slash) return isoFromParts(Number(slash[1]), Number(slash[2]), Number(slash[3]));
   const dashed = name.match(/(?:^|[^\d])(\d{1,2})-(\d{1,2})-(\d{2,4})(?:[^\d]|$)/);
-  if (dashed && !/\d+\s*week/.test(name.toLowerCase())) {
-    return formatDumpParts(Number(dashed[1]), Number(dashed[2]), Number(dashed[3]));
-  }
+  if (dashed) return isoFromParts(Number(dashed[1]), Number(dashed[2]), Number(dashed[3]));
   return null;
 }
 
-function formatDumpParts(month: number, day: number, year: number) {
+function isoFromParts(month: number, day: number, year: number) {
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   const fullYear = year < 100 ? 2000 + year : year;
-  const stamp = new Date(fullYear, month - 1, day);
-  if (stamp.getFullYear() !== fullYear || stamp.getMonth() !== month - 1 || stamp.getDate() !== day) return null;
-  return formatDumpCalendarDay(stamp.toISOString());
+  const stamp = new Date(Date.UTC(fullYear, month - 1, day));
+  if (stamp.getUTCFullYear() !== fullYear || stamp.getUTCMonth() !== month - 1 || stamp.getUTCDate() !== day) return null;
+  return stamp.toISOString().slice(0, 10);
 }
 
 function formatDumpCalendarDay(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("en-US", {
+  const parts = new Intl.DateTimeFormat("en-US", {
     month: "numeric",
     day: "numeric",
     year: "2-digit",
     timeZone: "America/Chicago",
-  });
+  }).formatToParts(date);
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  const year = parts.find((part) => part.type === "year")?.value;
+  if (!month || !day || !year) return value;
+  return `${Number(month)}-${Number(day)}-${year}`;
 }

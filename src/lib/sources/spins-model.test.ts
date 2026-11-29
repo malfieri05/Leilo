@@ -8,6 +8,7 @@ import {
   parseSpinsQuery,
   resolveSpinsDumpId,
   spinsDumpLabel,
+  spinsDumpSortKey,
   parseSpinsMeasure,
   spinsPartnerSlug,
   spinsQueryString,
@@ -57,8 +58,10 @@ test("parseSpinsQuery reads dump ids and drops region", () => {
 });
 
 test("spinsDumpLabel prefers filename dates", () => {
-  assert.equal(spinsDumpLabel(null, "SPINS Brand Rank 1/1/26 12 week.xlsx"), "1/1/26");
-  assert.equal(spinsDumpLabel("2026-11-20T18:00:00.000Z", "SPINS Item Rank 12 week"), "11/20/26");
+  assert.equal(spinsDumpLabel(null, "SPINS Brand Rank 1/1/26 12 week.xlsx"), "1-1-26");
+  assert.equal(spinsDumpLabel("2026-11-24T18:00:00.000Z", "11-1-26 brand rank 4 week"), "11-1-26");
+  assert.equal(spinsDumpLabel("2026-11-20T18:00:00.000Z", "SPINS Item Rank 12 week"), "11-20-26");
+  assert.ok(spinsDumpSortKey("2026-11-24T18:00:00.000Z", "11-1-26 brand rank 4 week") < "2026-11-24");
 });
 
 test("resolveSpinsDumpId falls back to newest", () => {

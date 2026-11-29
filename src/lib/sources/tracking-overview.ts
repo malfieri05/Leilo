@@ -1,4 +1,5 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
+import { transitDays } from "@/lib/sources/ltl/parse-kehe-tab";
 import { POS_TAG_REGEX, SAMPLE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 
 export type TrackingRow = {
@@ -11,9 +12,23 @@ export type TrackingRow = {
   relevantUntil: string | null;
 };
 
+export type LtlRow = {
+  reference: string;
+  shipDate: string | null;
+  landDate: string | null;
+  transitDays: number | null;
+  carrier: string | null;
+  bol: string | null;
+  proNumber: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+  status: string;
+};
+
 export type SampleOrderRow = {
   reference: string;
   account: string | null;
+  company: string | null;
   shipDate: string | null;
   items: string | null;
   carrier: string | null;
@@ -23,6 +38,7 @@ export type SampleOrderRow = {
   relevantUntil: string | null;
 };
 
+export type LtlLane = { rows: LtlRow[]; total: number };
 export type TrackingLane = { rows: TrackingRow[]; total: number };
 export type SampleOrdersLane = { rows: SampleOrderRow[]; total: number };
 
@@ -33,7 +49,7 @@ export type TrackingOverview =
       state: "ready";
       pos: TrackingLane;
       sampleOrders: SampleOrdersLane;
-      ltl: TrackingLane;
+      ltl: LtlLane;
       shopifySyncedAt: string | null;
       shipstationSyncedAt: string | null;
       sheetsSyncedAt: string | null;
@@ -80,6 +96,7 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
       `WITH tagged AS (
          SELECT
            o.id,
+           o.external_id,
            COALESCE(NULLIF(btrim(o.reference), ''), o.external_id) AS reference,
            a.name AS account,
            o.ship_date
@@ -88,6 +105,7 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
          WHERE o.organization_id = $1
            AND o.source = 'shopify'
            AND o.tags ~* $2
+           AND o.ship_date >= (CURRENT_DATE - INTERVAL '2 months')::date
        ),
        line_totals AS (
          SELECT
@@ -119,6 +137,7 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
        SELECT
          t.reference,
          t.account,
+         COALESCE(NULLIF(btrim(company.company), ''), NULLIF(btrim(t.account), '')) AS company,
          t.ship_date,
          ls.items,
          ship.carrier,
@@ -130,29 +149,27 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
        FROM tagged t
        LEFT JOIN line_summary ls ON ls.order_id = t.id
        LEFT JOIN LATERAL (
+         SELECT NULLIF(btrim(r.payload #>> '{shipping_address,company}'), '') AS company
+         FROM raw_payloads r
+         WHERE r.organization_id = $1
+           AND r.source = 'shopify'
+           AND r.kind = 'sale'
+           AND r.external_id = t.external_id
+         ORDER BY r.received_at DESC
+         LIMIT 1
+       ) company ON true
+       LEFT JOIN LATERAL (
          SELECT s.carrier, s.status, s.tracking_number, s.tracking_url, s.relevant_until
          FROM shipments s
          WHERE s.organization_id = $1
            AND s.source = 'shipstation'
            AND s.status IS DISTINCT FROM 'voided'
-           AND (s.delivered_at IS NULL OR s.relevant_until IS NULL OR s.relevant_until >= CURRENT_DATE)
            AND btrim(coalesce(s.order_external_id, '')) <> ''
            AND lower(regexp_replace(btrim(t.reference), '^#+', ''))
              = lower(regexp_replace(btrim(s.order_external_id), '^#+', ''))
          ORDER BY s.delivered_at DESC NULLS LAST, s.updated_at DESC
          LIMIT 1
        ) ship ON true
-       WHERE NOT EXISTS (
-               SELECT 1
-               FROM shipments s_all
-               WHERE s_all.organization_id = $1
-                 AND s_all.source = 'shipstation'
-                 AND s_all.status IS DISTINCT FROM 'voided'
-                 AND btrim(coalesce(s_all.order_external_id, '')) <> ''
-                 AND lower(regexp_replace(btrim(t.reference), '^#+', ''))
-                   = lower(regexp_replace(btrim(s_all.order_external_id), '^#+', ''))
-             )
-         OR ship.status IS NOT NULL
        ORDER BY t.ship_date DESC NULLS LAST, t.reference DESC
        LIMIT 500`,
       [organizationId, SAMPLE_TAG_REGEX],
@@ -163,6 +180,7 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
     rows: rows.map((row) => ({
       reference: text(row.reference) || "—",
       account: text(row.account) || null,
+      company: text(row.company) || null,
       shipDate: dateOnly(row.ship_date),
       items: text(row.items) || null,
       carrier: text(row.carrier) || null,
@@ -212,34 +230,53 @@ async function taggedLane(sql: Sql, organizationId: string, include: string, exc
   return lane(rows);
 }
 
-async function ltlLane(sql: Sql, organizationId: string): Promise<TrackingLane> {
+async function ltlLane(sql: Sql, organizationId: string): Promise<LtlLane> {
   const rows = asRows(
     await sql.query(
-      `WITH matched AS (
-         SELECT
-           COALESCE(s.order_external_id, '') AS reference,
-           s.destination,
-           s.carrier,
-           COALESCE(s.status, 'in_transit') AS status,
-           s.tracking_number,
-           s.tracking_url,
-           s.relevant_until,
-           s.delivered_at
-         FROM shipments s
-         WHERE s.organization_id = $1
-           AND s.source = 'google_sheets'
-           AND ${LTL_B2B_REF}
-           AND ${OPEN}
-       )
-       SELECT reference, destination, carrier, status, tracking_number, tracking_url, relevant_until,
-              COUNT(*) OVER ()::int AS total
-       FROM matched
-       ORDER BY ${ORDER}
-       LIMIT 50`,
+      `SELECT
+         COALESCE(s.order_external_id, '') AS reference,
+         COALESCE(s.ship_date, s.delivered_at::date) AS ship_date,
+         s.land_date,
+         s.carrier,
+         s.bol,
+         s.pro_number,
+         COALESCE(s.status, 'in_transit') AS status,
+         s.tracking_number,
+         s.tracking_url,
+         COUNT(*) OVER ()::int AS total
+       FROM shipments s
+       WHERE s.organization_id = $1
+         AND s.source = 'google_sheets'
+         AND ${LTL_B2B_REF}
+         AND COALESCE(s.ship_date, s.delivered_at::date) >= (CURRENT_DATE - INTERVAL '2 months')::date
+       ORDER BY COALESCE(s.ship_date, s.delivered_at::date) DESC NULLS LAST, reference
+       LIMIT 200`,
       [organizationId],
     ),
   );
-  return lane(rows);
+  return ltlRows(rows);
+}
+
+function ltlRows(rows: Record<string, unknown>[]): LtlLane {
+  return {
+    total: rows.length === 0 ? 0 : num(rows[0]?.total),
+    rows: rows.map((row) => {
+      const shipDate = dateOnly(row.ship_date);
+      const landDate = dateOnly(row.land_date);
+      return {
+        reference: text(row.reference) || "—",
+        shipDate,
+        landDate,
+        transitDays: transitDays(shipDate, landDate),
+        carrier: text(row.carrier) || null,
+        bol: text(row.bol) || null,
+        proNumber: text(row.pro_number) || null,
+        trackingNumber: text(row.tracking_number) || null,
+        trackingUrl: text(row.tracking_url) || null,
+        status: text(row.status) || "in_transit",
+      };
+    }),
+  };
 }
 
 async function syncTimes(sql: Sql, organizationId: string) {

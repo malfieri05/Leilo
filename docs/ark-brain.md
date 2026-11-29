@@ -395,7 +395,7 @@ Weston can add new competitors to the store locator scrape list at any time so t
 
 * **Order:** Direct and DSD: each dated order counts as one order. KEHE weekly data: each week with an order counts as one order. KEHE daily data: each day with an order counts as one order.  
 * **New account:** An account's first order ever, across any ordering method.  
-* **In transit:** An order stays on the Sample / Order Tracking tab until 21 days after delivery.
+* **In transit:** Sample orders and LTL rows stay on Sample / Order Tracking when the ship date is within the last two months. POS and merch stay until 21 days after delivery.
 
 ## **Products**
 
@@ -738,7 +738,7 @@ A DSD partner's own purchases from Leilo (sales to DSD). Filled from Leilo's ord
 | 8 | SKU Data / Information | SKU details and master price list. | Linked SKU sheet; supplement facts panels to be added |
 | 9 | Promotion Calendar | All KEHE, UNFI and DSD promotions and discounts across the year (DSD promotions are housed in the same promotion calendar). | Calendar or chart view of the promo calendar sheet |
 | 10 | UNFI | Same as KEHE once UNFI is active. | UNFI standard data points, Total Locations, PODs by SKU |
-| 11 | Sample / Order Tracking | Tracking for samples, POS and in-transit orders (via ShipStation). | Shopify orders tagged sample, POS or merch; B2B LTL orders (B- numbers); shown until 21 days after delivery |
+| 11 | Sample / Order Tracking | Tracking for samples, POS and in-transit orders (via ShipStation). | Shopify orders tagged sample, POS or merch; B2B LTL orders (B- numbers). Samples and LTL stay when the ship date is within the last two months. POS stays until 21 days after delivery |
 | 12 | Auto-Updating Store Locator | Keep the public store locator current automatically, weekly. | Stores that ordered in the last 180 days, across all ordering methods |
 
 ## **SPINS competitor set**

@@ -66,6 +66,10 @@ export type ShipmentDraft = {
   trackingUrl?: string | null;
   destination?: string | null;
   relevantUntil: string | null;
+  shipDate?: string | null;
+  landDate?: string | null;
+  bol?: string | null;
+  proNumber?: string | null;
 };
 
 export type RawDraft = {

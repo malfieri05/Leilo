@@ -1,6 +1,6 @@
 # Sample / Order Tracking
 
-The tab compiles tracking for sample orders and freight still in transit. ShipStation carries Shopify-tagged sample and POS or merch shipments; the LTL Google Sheet carries bulk B2B lines. **A row stays until 21 days after delivery** (in transit until a delivery date is known). Voided ShipStation shipments are hidden.
+The tab compiles sample orders, POS shipments, and LTL freight. ShipStation carries Shopify-tagged sample and POS or merch shipments; the LTL Google Sheet carries bulk B2B lines. Sample and LTL rows stay when the ship date is within the last two months. A POS row stays until 21 days after delivery. Voided ShipStation shipments are hidden.
 
 ## POS tracking
 
@@ -8,7 +8,7 @@ ShipStation shipments joined to Shopify orders on the order name (`#B-…`, with
 
 ## Sample tracking
 
-Shopify wholesale orders whose tags include `sample` as a whole tag (case-insensitive). Rows sort by ship date, newest first. Line items come from synced order lines. When ShipStation has an **open** shipment for the same order name, carrier, status, and tracking link are shown. Orders with no ShipStation row yet still appear with Shopify data only. Once every ShipStation shipment for the order is delivered, the row drops off 21 days after that delivery date.
+Shopify wholesale orders whose tags include `sample` as a whole tag (case-insensitive) and whose ship date is within the last two months. Newest ship dates are first. **Company** is the Shopify shipping company, then the account name when that field is blank. Line items come from synced order lines. ShipStation adds carrier, status, and the tracking link when the order name matches.
 
 ## LTL tracking
 
@@ -16,7 +16,7 @@ Google Sheets sync reads the [LTL workbook](https://docs.google.com/spreadsheets
 
 From column A (**Order #**), rows are kept when the id is a B2B wholesale order: `B-…` or `#B-…` (case-insensitive). FBA ids and other references are skipped. Stored ids normalize to `#B-…` for display.
 
-Status `Delivered` uses the **Ship** date, or **Land** when Ship is blank, as the delivery date and sets the 21-day window from that date. The **Tracking** cell is the link when it is a URL. **PRO**, then **BOL**, is the tracking number when the Tracking cell is a URL or blank. **To** is the destination.
+The table shows Order #, Ship, Land, transit time (Land minus Ship, in days), Carrier, BOL, PRO, Tracking, and Status. Only rows whose **Ship** date is within the last two months are listed. Sync Google Sheets on Sources so Ship, Land, BOL, and PRO are stored. The **Tracking** cell is the link when it is a URL. **PRO**, then **BOL**, is the tracking number when the Tracking cell is a URL or blank.
 
 ## Sync
 
