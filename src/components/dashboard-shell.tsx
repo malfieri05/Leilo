@@ -10,6 +10,7 @@ import { primaryNav, workspaceNav } from "@/lib/nav";
 const STORAGE_KEY = "leilo-sidebar-collapsed";
 const EXPANDED_WIDTH = "13.5rem";
 const COLLAPSED_WIDTH = "4.25rem";
+const SIDEBAR_LOGO_SRC = "/Leilo WHITE logo.png";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -130,7 +131,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className="min-h-full bg-foam text-ink"
+      className="h-dvh overflow-hidden bg-foam text-ink"
       suppressHydrationWarning
       style={{ "--sidebar-width": sidebarWidth } as React.CSSProperties}
     >
@@ -165,19 +166,32 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         >
           {desktopCollapsed ? (
             <div className="flex flex-col items-center gap-2">
-              <p className="font-display text-xl tracking-tight" title="Leilo Sales HQ">
-                L
-              </p>
+              <img
+                src={SIDEBAR_LOGO_SRC}
+                alt="Leilo"
+                title="Leilo Sales HQ"
+                className="h-7 w-auto max-w-[2.75rem] object-contain"
+                width={44}
+                height={28}
+              />
               <SidebarToggle collapsed={desktopCollapsed} onToggle={toggleCollapsed} className="hidden md:flex" />
             </div>
           ) : (
-            <div className="w-full">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-display text-2xl tracking-tight">Leilo</p>
-                <SidebarToggle collapsed={desktopCollapsed} onToggle={toggleCollapsed} className="hidden md:flex" />
+            <div className="relative w-full">
+              <SidebarToggle
+                collapsed={desktopCollapsed}
+                onToggle={toggleCollapsed}
+                className="absolute top-0 right-0 hidden md:flex"
+              />
+              <div className="flex flex-col items-center px-6 text-center">
+                <img
+                  src={SIDEBAR_LOGO_SRC}
+                  alt="Leilo"
+                  className="h-[3.825rem] w-auto max-w-[15.3rem] object-contain"
+                  width={245}
+                  height={61}
+                />
               </div>
-              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-lime">Sales HQ</p>
-              <p className="mt-2 text-sm text-paper/70">Head of Sales</p>
             </div>
           )}
         </div>
@@ -278,8 +292,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
 
-      <div className="transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:pl-[var(--sidebar-width)]">
-        <header className="ark-platform-header bg-slate-deep sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/10 px-4 text-paper md:px-8">
+      <div className="h-full min-h-0 overflow-y-auto overscroll-none bg-foam transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:pl-[var(--sidebar-width)]">
+        <header className="ark-platform-header sticky top-0 z-50 flex h-16 items-center justify-between border-b border-white/10 bg-slate-deep px-4 text-paper md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"

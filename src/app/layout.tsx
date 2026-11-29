@@ -26,9 +26,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${manrope.variable} h-full antialiased`}
+      className={`${inter.variable} ${manrope.variable} h-full overflow-hidden antialiased`}
     >
-      <body className="min-h-full font-sans">
+      <body className="h-full overflow-hidden bg-foam font-sans">
         <DashboardShell>
           <Suspense fallback={<p className="px-6 py-10 text-sm text-muted">Loading…</p>}>{children}</Suspense>
         </DashboardShell>

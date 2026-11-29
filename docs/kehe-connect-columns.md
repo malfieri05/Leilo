@@ -47,6 +47,6 @@ Recognized headers:
 
 A row with a DC and no UPC is stored as a DC subtotal. In the grouped export the DC name is only on that subtotal line (`Aurora, CO`), and the SKU lines under it leave DC blank. Those SKU lines keep the DC above them. City names map onto the DC codes below.
 
-SKU rows are colored on the KEHE tab: red under 3 combined weeks, orange under 5, yellow under 7, green when a weeks figure is above 8 and the sales order is more than twice implied weekly demand.
+Each chart cell shows two figures. Weeks on hand is the predicted weeks of that SKU’s inventory at the DC. Weeks on PO is the predicted weeks of that SKU’s inventory on purchase order. Color still uses the two added together: red under 3 combined weeks, orange under 5, yellow under 7, green when a weeks figure is above 8 and the sales order is more than twice implied weekly demand.
 
 DC codes: 01 St. Augustine, 12 Aurora, 14 Phoenix, 16 Bloomington, 18 Romeoville, 19 Dallas/Fort Worth, 25 Portland, 27 North East Maryland, 31 Miami, 33 Stockton, 41 Chino, 55 Douglasville.

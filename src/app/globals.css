@@ -356,6 +356,7 @@ h2,
   }
 
   .ark-platform-header {
+    isolation: isolate;
     background-color: var(--slate-deep);
     background-image:
       radial-gradient(ellipse 115% 160% at 94% -40%, color-mix(in srgb, var(--sky) 52%, transparent), transparent 62%),
@@ -363,9 +364,9 @@ h2,
       linear-gradient(
         165deg,
         #0b1220 0%,
-        #0f172a 32%,
-        color-mix(in srgb, #0f172a 68%, #57c3ee 18%) 58%,
-        color-mix(in srgb, #0f172a 55%, #fbfaf7 45%) 100%
+        #0f172a 40%,
+        color-mix(in srgb, #0f172a 72%, #57c3ee 28%) 72%,
+        #0f172a 100%
       );
     background-repeat: no-repeat;
     background-size: cover;

@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { ResultsFade } from "@/components/results-fade";
-import { SpinsChrome, SpinsChromeLive } from "@/components/spins-chrome";
+import { SpinsChrome } from "@/components/spins-chrome";
+import { SpinsChromeLoader } from "@/components/spins-chrome-loader";
 import { SpinsView } from "@/components/spins-view";
 import { loadSpins } from "@/lib/sources/spins-overview";
 import { parseSpinsQuery, type SpinsQuery } from "@/lib/sources/spins-model";
@@ -15,15 +16,15 @@ export const metadata: Metadata = { title: "SPINS Data" };
 const chromeFallbackQuery: SpinsQuery = {
   report: "brand-rank",
   weeks: 12,
-  region: "nationwide",
+  dump: null,
   scope: "competitors",
 };
 
 export default function SpinsPage({ searchParams }: PageProps<"/spins">) {
   return (
     <>
-      <Suspense fallback={<SpinsChrome query={chromeFallbackQuery} />}>
-        <SpinsChromeLive />
+      <Suspense fallback={<SpinsChrome query={chromeFallbackQuery} dumps={[]} />}>
+        <SpinsChromeLoader searchParams={searchParams} />
       </Suspense>
       <ResultsFade>
         <Suspense fallback={<SpinsFallback />}>

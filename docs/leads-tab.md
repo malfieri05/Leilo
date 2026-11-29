@@ -25,3 +25,36 @@ Among Active accounts, the top 30% by period revenue inside their Industry Type,
 ## New leads
 
 HubSpot companies marked Prospect and ZoomInfo prospect accounts from Sources sync are listed together, capped at 50. Competitor names start with Kaviva, Melo, Kava Haven, and Recess. Weston can add a name. Store locators are not scraped. ZoomInfo company search is wired; lookalike scoring is not built.
+
+## Outbound Callers (Ivee Drive)
+
+The **Ivee outbound folder** on Google Drive holds caller research and account lists. It is shared with the ARK service account. Default folder id: `1Ppod6Fc-OQWREgC2rQ12pej5FPth7xPY` ([open folder](https://drive.google.com/drive/folders/1Ppod6Fc-OQWREgC2rQ12pej5FPth7xPY)). Override with `GOOGLE_DRIVE_IVEE_OUTBOUND_FOLDER_ID` in `.env`. The New Business tab links to Drive; Drive sync into ARK is not wired yet.
+
+## Symbo webhooks
+
+Production endpoint (HTTPS only):
+
+`https://leilo-dashboard.vercel.app/api/webhooks/symbo`
+
+Do not point Symbo at the site root. Subscribe to `call:completed`, `call:updated`, `action:completed`, and `action:updated`. Set `SYMBO_WEBHOOK_SECRET` in Vercel to the secret shown when the webhook is saved. Payloads land in `symbo_webhook_events` on ingest; UI metrics are not wired yet.
+
+## HeyReach API
+
+Set `HEYREACH_API_KEY` in Vercel and locally. ARK calls `CheckApiKey` and `campaign/GetAll` on the New Business tab (active / in-progress campaigns). Use the same workspace key other tools use; do not rotate unless you update every integration.
+
+## HeyReach webhooks
+
+1. Generate a long random string and set `HEYREACH_WEBHOOK_SECRET` in `.env.local` and Vercel (same value in both).
+2. Deploy ARK so `POST /api/webhooks/heyreach` exists.
+3. In HeyReach → Settings → Integrations → Webhooks → Create:
+
+| Field | Value |
+|-------|--------|
+| Webhook name | `ARK — Leilo Sales HQ` |
+| Webhook URL | `https://leilo-dashboard.vercel.app/api/webhooks/heyreach?secret=PASTE_SECRET_HERE` |
+| Event type | `EVERY_MESSAGE_REPLY_RECEIVED` (first webhook; add more later for accepts / campaign completed) |
+| Campaign | All campaigns |
+
+Alternatively set **Advanced → Custom header** `X-Webhook-Secret` to the same secret and use the URL without `?secret=`.
+
+Payloads land in `heyreach_webhook_events`. Reply KPIs on the tab are not wired yet.

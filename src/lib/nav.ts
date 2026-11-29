@@ -10,8 +10,8 @@ export const primaryNav = [
 ] as const;
 
 export const workspaceNav = [
-  { href: "/reference/business-structure", label: "Business structure", hint: "Org, channels, and data sources" },
   { href: "/sources", label: "Data Sources", hint: "Connections and syncs" },
+  { href: "/reference/business-structure", label: "Business structure", hint: "Org, channels, and data sources" },
   { href: "/locator", label: "Store list", hint: "Leilo locations sheet" },
   { href: "/skus", label: "SKU info", hint: "Packs, cases, prices" },
 ] as const;

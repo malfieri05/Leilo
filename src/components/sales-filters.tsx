@@ -96,7 +96,7 @@ export function SalesFilters({
   const periodValue: RangeKey = customOpen ? "custom" : query.range;
 
   return (
-    <div className="sticky top-16 z-10 -mx-4 mb-6 border-b border-line bg-foam/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
+    <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-foam px-4 py-3 md:-mx-8 md:px-8">
       <div className="flex flex-col items-start gap-2.5">
         {showChannelFilter ? (
           <section

@@ -6,9 +6,11 @@ The sheet is a matrix: one row per account, one column per month. The tab unpivo
 
 ## Views
 
-**Agenda** is the default. Pick a year, a month or all months, and a channel. The bar chart counts promotions in that year. The table lists the account, distributor, any dates found in the cell, the summary, and a status.
+**Calendar** is the default. It follows the promotion spreadsheet: one block per key account, four lines (start date, end date, scan / unit $, fees), twelve month columns, and a notes column. Planned cells are green, submitted are yellow, cancelled are red. It is the full year for the selected year. It is not a day-by-day month.
 
-**Matrix** is the same grid as the sheet, with the selected month highlighted.
+**Agenda** lists the same promotions as rows. Pick a month or all months.
+
+**Matrix** is the stored sheet grid, one cell per account and month, with the selected month highlighted.
 
 ## Channels
 

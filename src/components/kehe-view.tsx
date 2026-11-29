@@ -182,6 +182,11 @@ export function KeheView({
         ) : (
           <>
             <StockLegend />
+            <p className="mb-4 text-sm text-muted">
+              Each cell has two figures. The top number is weeks on hand: predicted weeks of that SKU’s inventory at the
+              DC. The bottom number is weeks on PO: predicted weeks of that SKU’s inventory on purchase order. Color uses
+              the two added together.
+            </p>
             <StockGrid cells={report.stock} />
             {report.nearMisses.length > 0 ? (
               <div className="mt-4">
@@ -258,10 +263,11 @@ function StockGrid({ cells }: { cells: KeheStockCell[] }) {
                   <td key={upc} className="px-1 py-1">
                     {cell ? (
                       <span
-                        title={`${cell.description ?? upc}: ${cell.qtyOnHand} on hand, ${cell.combinedWeeks} weeks. ${cell.note ?? ""}`}
-                        className={`inline-flex min-w-10 justify-center rounded px-1.5 py-1 font-semibold ${flagClass(cell.flag)}`}
+                        title={`${cell.description ?? upc}: ${formatWeeks(cell.weeksOnHand)} weeks on hand at this DC, ${formatWeeks(cell.weeksOnPo)} weeks on purchase order. ${cell.note ?? ""}`}
+                        className={`inline-flex min-w-12 flex-col items-center rounded px-1.5 py-1 font-semibold leading-tight tabular-nums ${flagClass(cell.flag)}`}
                       >
-                        {cell.combinedWeeks}
+                        <span>{formatWeeks(cell.weeksOnHand)}</span>
+                        <span className="text-[10px] font-medium opacity-80">{formatWeeks(cell.weeksOnPo)}</span>
                       </span>
                     ) : (
                       <span className="text-muted">—</span>
@@ -294,6 +300,12 @@ function StockLegend() {
       ))}
     </ul>
   );
+}
+
+function formatWeeks(value: number) {
+  if (!Number.isFinite(value)) return "—";
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 function flagClass(flag: StockFlag) {

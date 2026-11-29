@@ -5,14 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { SlideToggle } from "@/components/slide-toggle";
 import {
-  calendarStartMonth,
   monthName,
-  promoPairTitle,
-  promoMonthPair,
   promoQueryString,
   PROMO_CHANNELS,
   PROMO_VIEWS,
-  shiftPromoWindow,
   type PromoChannelFilter,
   type PromoQuery,
   type PromoView,
@@ -46,14 +42,7 @@ const monthOptions: { id: MonthToggleKey; label: string }[] = [
 ];
 
 function mergePromoQuery(query: PromoQuery, patch: Partial<PromoQuery>): PromoQuery {
-  const next = { ...query, ...patch };
-  if (next.view === "calendar" && next.month === "all") {
-    next.month = new Date().getMonth() + 1;
-  }
-  if (next.view !== "calendar" && patch.view && patch.view !== "calendar" && query.view === "calendar") {
-    next.month = "all";
-  }
-  return next;
+  return { ...query, ...patch };
 }
 
 export function PromosFilters({ query }: { query: PromoQuery }) {
@@ -87,18 +76,10 @@ export function PromosFilters({ query }: { query: PromoQuery }) {
     }
   }, [pathname, query, router]);
 
-  const start = calendarStartMonth(query);
-  const [left, right] = promoMonthPair(start.year, start.month);
-  const pairTitle = promoPairTitle(left, right);
   const monthValue: MonthToggleKey = query.month === "all" ? "all" : (String(query.month) as MonthToggleKey);
 
-  function shiftWindow(delta: number) {
-    const next = shiftPromoWindow(start.year, start.month, delta);
-    go({ year: next.year, month: next.month });
-  }
-
   return (
-    <div className="sticky top-16 z-10 -mx-4 mb-6 border-b border-line bg-foam/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
+    <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-foam px-4 py-3 md:-mx-8 md:px-8">
       <div className="flex flex-col items-start gap-2.5">
         <div className="max-w-full overflow-x-auto">
           <SlideToggle
@@ -122,15 +103,7 @@ export function PromosFilters({ query }: { query: PromoQuery }) {
 
         <div className="flex w-full flex-col gap-2.5 border-t border-line pt-2.5 sm:flex-row sm:items-center sm:justify-between">
           {query.view === "calendar" ? (
-            <div className="flex items-center gap-2">
-              <NavButton label="Previous two months" onClick={() => shiftWindow(-2)}>
-                ‹
-              </NavButton>
-              <p className="min-w-[12rem] text-center font-display text-base text-heading sm:min-w-[16rem]">{pairTitle}</p>
-              <NavButton label="Next two months" onClick={() => shiftWindow(2)}>
-                ›
-              </NavButton>
-            </div>
+            <p className="text-sm text-heading">January–December {query.year}</p>
           ) : (
             <div className="max-w-full overflow-x-auto">
               <SlideToggle
@@ -148,28 +121,12 @@ export function PromosFilters({ query }: { query: PromoQuery }) {
               label="View"
               value={query.view}
               options={PROMO_VIEWS.map((view) => ({ id: view, label: promoViewLabels[view] }))}
-              onIntent={(view) => intent(view === "calendar" ? { view, month: start.month } : { view })}
-              onChange={(view) => {
-                if (view === "calendar") go({ view, month: start.month });
-                else go({ view });
-              }}
+              onIntent={(view) => intent({ view })}
+              onChange={(view) => go({ view })}
             />
           </div>
         </div>
       </div>
     </div>
-  );
-}
-
-function NavButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper text-lg text-heading shadow-[0_1px_2px_rgba(15,23,42,0.08)] ring-1 ring-transparent transition-colors hover:ring-lime"
-    >
-      {children}
-    </button>
   );
 }

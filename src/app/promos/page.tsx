@@ -7,7 +7,7 @@ import { PromosChrome, PromosChromeLive } from "@/components/promos-chrome";
 import { PromosView } from "@/components/promos-view";
 import { ResultsFade } from "@/components/results-fade";
 import { loadPromos } from "@/lib/sources/promo-overview";
-import { parsePromoQuery, promoEventsInWindow, type PromoQuery } from "@/lib/sources/promo-model";
+import { parsePromoQuery, type PromoQuery } from "@/lib/sources/promo-model";
 
 export const metadata: Metadata = { title: "Marketing" };
 
@@ -57,7 +57,14 @@ async function PromosResults({
     );
   }
   const counts =
-    query.view === "calendar" ? promoEventsInWindow(report.yearAgenda, query, today) : report.summary;
+    query.view === "calendar"
+      ? {
+          shown: report.yearAgenda.length,
+          cancelled: report.yearAgenda.filter((event) => event.status === "cancelled").length,
+          kehe: report.yearAgenda.filter((event) => event.channel.toLowerCase().includes("kehe")).length,
+          unfi: report.yearAgenda.filter((event) => event.channel.toLowerCase().includes("unfi")).length,
+        }
+      : report.summary;
 
   return (
     <>

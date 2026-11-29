@@ -10,7 +10,7 @@ import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 const CHANNELS: LeadChannel[] = ["KEHE", "Direct", "DSD"];
 
-export function LeadsView({
+export async function LeadsView({
   report,
   prospects,
   period,

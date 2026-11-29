@@ -223,6 +223,29 @@ export const schemaStatements = [
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (organization_id, name)
   )`,
+  `CREATE TABLE IF NOT EXISTS heyreach_webhook_events (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    event_id text NOT NULL,
+    event_type text NOT NULL,
+    payload jsonb NOT NULL,
+    received_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (event_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS heyreach_webhook_events_received_idx
+    ON heyreach_webhook_events (organization_id, received_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS symbo_webhook_events (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    event_id text NOT NULL,
+    event_type text NOT NULL,
+    symbo_user_id text,
+    payload jsonb NOT NULL,
+    received_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (event_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS symbo_webhook_events_received_idx
+    ON symbo_webhook_events (organization_id, received_at DESC)`,
   `CREATE TABLE IF NOT EXISTS shipments (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),

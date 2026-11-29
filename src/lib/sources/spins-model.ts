@@ -1,5 +1,4 @@
 import { blankToNull, includeInSpinsView, money, pick, quantity } from "@/lib/sources/fields";
-import { regionKeys, regionStates, type RegionKey } from "@/lib/sources/sales-overview-model";
 import type { SpinsRowDraft } from "@/lib/sources/types";
 
 export const SPINS_REPORT_KINDS = ["brand-rank", "item-rank", "sprouts-matrix"] as const;
@@ -39,21 +38,18 @@ export const SPINS_COMPETITOR_BRANDS = [
 
 const COMPETITOR_KEYS = new Set(SPINS_COMPETITOR_BRANDS.map((brand) => normalizeBrandName(brand)));
 
-const STATE_NAMES: Record<string, string> = {
-  CA: "CALIFORNIA",
-  FL: "FLORIDA",
-  GA: "GEORGIA",
-  SC: "SOUTH CAROLINA",
-  NC: "NORTH CAROLINA",
-  MS: "MISSISSIPPI",
-  TN: "TENNESSEE",
-  AL: "ALABAMA",
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type SpinsDumpOption = {
+  id: string;
+  label: string;
 };
 
 export type SpinsQuery = {
   report: SpinsReportKind;
   weeks: SpinsPeriodWeeks;
-  region: RegionKey;
+  /** Sync run id for a stored dump; null means the newest dump for this report and window. */
+  dump: string | null;
   scope: SpinsScope;
 };
 
@@ -90,26 +86,57 @@ export function includedInSpinsView(row: Record<string, string>) {
   return includeInSpinsView(row);
 }
 
-export function geographyTokens(region: RegionKey) {
-  const states = regionStates(region);
-  if (!states) return null;
-  return states.flatMap((code) => [code, STATE_NAMES[code]].filter((token): token is string => Boolean(token)));
+/** Sheet measures that do not add across items. Weight by dollar sales when a brand has more than one row. */
+export function weightedSpinsMeasure(points: { weight: number; value: number | null }[]) {
+  const present = points.filter(
+    (point): point is { weight: number; value: number } => point.value != null && Number.isFinite(point.value),
+  );
+  if (present.length === 0) return null;
+  const weight = present.reduce((sum, point) => sum + Math.max(point.weight, 0), 0);
+  if (weight <= 0) return present.reduce((sum, point) => sum + point.value, 0) / present.length;
+  return present.reduce((sum, point) => sum + point.weight * point.value, 0) / weight;
+}
+
+export function parseSpinsMeasure(value: string | null | undefined) {
+  const text = value?.trim() ?? "";
+  if (!text) return null;
+  return money(text);
+}
+
+/** Pick the sync run to show; invalid or missing ids fall back to the newest dump. */
+export function resolveSpinsDumpId(requested: string | null, dumps: readonly { id: string }[]) {
+  if (dumps.length === 0) return null;
+  if (requested && dumps.some((dump) => dump.id === requested)) return requested;
+  return dumps[0].id;
+}
+
+/** Label a monthly data dump for filters (prefer date in the Drive filename, else sync time). */
+export function spinsDumpLabel(finishedAt: string | null, driveFileName: string | null) {
+  const fromName = driveFileName ? parseDumpDateFromFileName(driveFileName) : null;
+  if (fromName) return fromName;
+  if (finishedAt) return formatDumpCalendarDay(finishedAt);
+  return "Data dump";
 }
 
 export function parseSpinsQuery(input: Record<string, string | string[] | undefined>): SpinsQuery {
   const report = oneOf(one(input.report), SPINS_REPORT_KINDS, "brand-rank");
   const weeks = oneOf(Number(one(input.weeks)), SPINS_PERIOD_WEEKS, 12);
-  const region = oneOf(one(input.region), regionKeys, "nationwide");
   const scope = oneOf(one(input.scope), SPINS_SCOPES, "competitors");
-  return { report, weeks, region, scope };
+  const dumpRaw = one(input.dump).trim();
+  const dump = UUID_RE.test(dumpRaw) ? dumpRaw : null;
+  return { report, weeks, dump, scope };
 }
 
-export function spinsQueryString(query: SpinsQuery, patch: Partial<SpinsQuery> = {}) {
+export function spinsQueryString(
+  query: SpinsQuery,
+  patch: Partial<SpinsQuery> = {},
+  latestDumpId: string | null = null,
+) {
   const next: SpinsQuery = { ...query, ...patch };
   const params = new URLSearchParams();
   if (next.report !== "brand-rank") params.set("report", next.report);
   if (next.weeks !== 12) params.set("weeks", String(next.weeks));
-  if (next.region !== "nationwide") params.set("region", next.region);
+  if (next.dump && next.dump !== latestDumpId) params.set("dump", next.dump);
   if (next.scope !== "competitors") params.set("scope", next.scope);
   const text = params.toString();
   return text ? `?${text}` : "";
@@ -161,4 +188,34 @@ function one(value: string | string[] | undefined) {
 
 function oneOf<T extends string | number>(value: string | number, allowed: readonly T[], fallback: T) {
   return allowed.includes(value as T) ? (value as T) : fallback;
+}
+
+function parseDumpDateFromFileName(name: string) {
+  const slash = name.match(/(?:^|[^\d])(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[^\d]|$)/);
+  if (slash) return formatDumpParts(Number(slash[1]), Number(slash[2]), Number(slash[3]));
+
+  const dashed = name.match(/(?:^|[^\d])(\d{1,2})-(\d{1,2})-(\d{2,4})(?:[^\d]|$)/);
+  if (dashed && !/\d+\s*week/.test(name.toLowerCase())) {
+    return formatDumpParts(Number(dashed[1]), Number(dashed[2]), Number(dashed[3]));
+  }
+  return null;
+}
+
+function formatDumpParts(month: number, day: number, year: number) {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const fullYear = year < 100 ? 2000 + year : year;
+  const stamp = new Date(fullYear, month - 1, day);
+  if (stamp.getFullYear() !== fullYear || stamp.getMonth() !== month - 1 || stamp.getDate() !== day) return null;
+  return formatDumpCalendarDay(stamp.toISOString());
+}
+
+function formatDumpCalendarDay(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-US", {
+    month: "numeric",
+    day: "numeric",
+    year: "2-digit",
+    timeZone: "America/Chicago",
+  });
 }

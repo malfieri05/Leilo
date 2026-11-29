@@ -36,7 +36,11 @@ export function SpinsView({
           Sources
         </Link>
         . {sourceNote}{" "}
-        {report.release?.syncedAt ? `This ${reportLabel(query.report)} ${query.weeks}-week file was stored ${when(report.release.syncedAt)}.` : "No file is stored for this report and window yet."}
+        {report.release
+          ? `Viewing the ${report.release.label} dump for ${reportLabel(query.report)} · ${query.weeks} weeks${
+              report.release.syncedAt ? ` (synced ${when(report.release.syncedAt)})` : ""
+            }.`
+          : "No file is stored for this report and window yet."}
       </p>
 
       <Panel title="Release coverage" action="12 extracts">
@@ -75,9 +79,11 @@ export function SpinsView({
         <KpiCard label="Rows held out" value={count(report.summary.heldOut)} delta="4-packs and under $2,000" tone="flat" />
       </div>
 
-      {report.regionNote ? <p className="text-sm text-muted">{report.regionNote}</p> : null}
-
       <Panel title="Competitor comparison" action={`${query.weeks} weeks`}>
+        <p className="mb-3 text-sm text-muted">
+          Leilo against the ARK Brain competitor list. Dollars, dollars per TDP, dollars per store per week per item
+          ($/S/W/Item), and units per store per week per item (U/S/W/Item).
+        </p>
         <ComparisonTable rows={report.comparison} />
       </Panel>
 
@@ -103,17 +109,19 @@ function ComparisonTable({ rows }: { rows: SpinsComparisonRow[] }) {
         <tr>
           <th className="py-2 font-medium">Brand</th>
           <th className="py-2 text-right font-medium">Dollars</th>
-          <th className="py-2 text-right font-medium">Units</th>
-          <th className="py-2 text-right font-medium">Rank</th>
+          <th className="py-2 text-right font-medium">Dollars/TDP</th>
+          <th className="py-2 text-right font-medium">$/S/W/Item</th>
+          <th className="py-2 text-right font-medium">U/S/W/Item</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.brand} className="border-t border-line">
+          <tr key={row.brand} className={`border-t border-line ${row.leilo ? "bg-foam" : ""}`}>
             <td className="py-2 text-heading">{row.brand}</td>
             <td className="py-2 text-right tabular-nums text-heading">{money(row.dollars)}</td>
-            <td className="py-2 text-right tabular-nums text-muted">{count(row.units)}</td>
-            <td className="py-2 text-right tabular-nums text-muted">{row.rank ?? "—"}</td>
+            <td className="py-2 text-right tabular-nums text-heading">{measureMoney(row.dollarsPerTdp)}</td>
+            <td className="py-2 text-right tabular-nums text-heading">{measureMoney(row.dollarsPerStoreWeekItem)}</td>
+            <td className="py-2 text-right tabular-nums text-muted">{measureCount(row.unitsPerStoreWeekItem)}</td>
           </tr>
         ))}
       </tbody>
@@ -122,7 +130,7 @@ function ComparisonTable({ rows }: { rows: SpinsComparisonRow[] }) {
 }
 
 function DataTable({ reportKind, rows }: { reportKind: SpinsReportKind; rows: SpinsTableRow[] }) {
-  if (rows.length === 0) return <p className="text-sm text-muted">Nothing in view for this report, window, and region.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted">Nothing in view for this report, dump, and window.</p>;
   return (
     <table className="w-full text-left text-sm">
       <thead className="text-xs uppercase tracking-[0.14em] text-muted">
@@ -153,6 +161,20 @@ function DataTable({ reportKind, rows }: { reportKind: SpinsReportKind; rows: Sp
 
 function tableTitle(report: SpinsReportKind) {
   return reportLabel(report);
+}
+
+function measureMoney(value: number | null) {
+  if (value == null) return "—";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: value >= 100 ? 0 : 2,
+  }).format(value);
+}
+
+function measureCount(value: number | null) {
+  if (value == null) return "—";
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value);
 }
 
 function money(value: number) {

@@ -153,11 +153,138 @@ export function parsePromoQuery(input: Record<string, string | string[] | undefi
   const monthText = one(input.month);
   const channel = oneOf(one(input.channel), PROMO_CHANNELS, "all");
   const view = oneOf(one(input.view), PROMO_VIEWS, "calendar");
-  let month: number | "all" = monthText === "all" ? "all" : numberIn(monthText, 1, 12, today.getMonth() + 1);
-  if (view === "calendar" && month === "all") {
-    month = today.getMonth() + 1;
-  }
+  const month: number | "all" = monthText === "all" ? "all" : numberIn(monthText, 1, 12, today.getMonth() + 1);
   return { year, month, channel, view };
+}
+
+export const PROMO_SHEET_LINES = [
+  { id: "start", label: "Start date" },
+  { id: "end", label: "End date" },
+  { id: "scan", label: "Scan / unit $" },
+  { id: "fees", label: "Fees" },
+] as const;
+
+export type PromoSheetLine = (typeof PROMO_SHEET_LINES)[number]["id"];
+
+export type PromoSheetCell = {
+  text: string;
+  status: string | null;
+};
+
+export type PromoSheetAccount = {
+  key: string;
+  account: string;
+  distributor: string;
+  notes: string | null;
+  months: Record<PromoSheetLine, PromoSheetCell>[];
+};
+
+type SheetEvent = {
+  eventKey: string;
+  account: string;
+  distributor: string | null;
+  channel: string;
+  year: number;
+  month: number;
+  summary: string;
+  status: string;
+  startDate: string | null;
+  endDate: string | null;
+};
+
+/** Year grid in the promotion-sheet shape: four lines per account, one column per month. */
+export function buildPromoYearSheet(input: {
+  year: number;
+  channel: PromoChannelFilter;
+  months: string[];
+  rows: PromoMatrixRow[];
+  events: SheetEvent[];
+}): PromoSheetAccount[] {
+  const monthIndex = new Map<number, number>();
+  input.months.forEach((label, index) => {
+    const parsed = parseMonthLabel(label);
+    if (parsed?.year === input.year) monthIndex.set(parsed.month, index);
+  });
+
+  const used = new Set<string>();
+  const accounts: PromoSheetAccount[] = [];
+
+  for (const row of input.rows) {
+    if (!channelMatches(row.channel, input.channel)) continue;
+    const block = emptyMonths();
+    let filled = false;
+    for (let month = 1; month <= 12; month += 1) {
+      const cellIndex = monthIndex.get(month);
+      const cell = cellIndex == null ? "" : (row.cells[cellIndex] ?? "").trim();
+      const matched = input.events.filter((event) => {
+        if (used.has(event.eventKey)) return false;
+        if (event.account !== row.account || event.year !== input.year || event.month !== month) return false;
+        if (!cell) return false;
+        return event.summary === cell || cell.includes(event.summary);
+      });
+      for (const event of matched) used.add(event.eventKey);
+      const text = cell || matched.map((event) => event.summary).filter(Boolean).join("; ");
+      if (!text && matched.length === 0) continue;
+      filled = true;
+      writeMonth(block, month, text, matched, input.year);
+    }
+    if (!filled && !row.notes) continue;
+    if (!filled) continue;
+    accounts.push({
+      key: `${row.account}:${accounts.length}`,
+      account: row.account,
+      distributor: row.distributor,
+      notes: row.notes,
+      months: block,
+    });
+  }
+
+  const leftovers = new Map<string, SheetEvent[]>();
+  for (const event of input.events) {
+    if (used.has(event.eventKey) || event.year !== input.year) continue;
+    if (!channelMatches(event.channel, input.channel)) continue;
+    const bucket = leftovers.get(event.account) ?? [];
+    bucket.push(event);
+    leftovers.set(event.account, bucket);
+  }
+  for (const [account, events] of leftovers) {
+    const block = emptyMonths();
+    for (let month = 1; month <= 12; month += 1) {
+      const matched = events.filter((event) => event.month === month);
+      if (matched.length === 0) continue;
+      const text = matched.map((event) => event.summary).filter(Boolean).join("; ");
+      writeMonth(block, month, text, matched, input.year);
+    }
+    accounts.push({
+      key: `${account}:extra:${accounts.length}`,
+      account,
+      distributor: events.find((event) => event.distributor)?.distributor ?? "",
+      notes: null,
+      months: block,
+    });
+  }
+
+  return accounts;
+}
+
+export function splitPromoAndFees(summary: string) {
+  const clauses = summary
+    .split(/\s*(?:\||;|\s\+\s)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const fees: string[] = [];
+  const promo: string[] = [];
+  for (const clause of clauses) {
+    if (/\bfees?\b|slotting/i.test(clause)) fees.push(clause);
+    else promo.push(clause);
+  }
+  return { promo: promo.join(" + "), fees: fees.join(" + ") };
+}
+
+export function formatSheetDate(iso: string) {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return iso;
+  return `${Number(match[2])}/${Number(match[3])}/${match[1]}`;
 }
 
 export function promoMonthPair(year: number, startMonth: number): [PromoMonthRef, PromoMonthRef] {
@@ -243,4 +370,60 @@ function numberIn(value: string, min: number, max: number, fallback: number) {
   const amount = Number(value);
   if (!Number.isInteger(amount) || amount < min || amount > max) return fallback;
   return amount;
+}
+
+function emptyMonths(): Record<PromoSheetLine, PromoSheetCell>[] {
+  return Array.from({ length: 12 }, () => ({
+    start: blankCell(),
+    end: blankCell(),
+    scan: blankCell(),
+    fees: blankCell(),
+  }));
+}
+
+function blankCell(): PromoSheetCell {
+  return { text: "", status: null };
+}
+
+function writeMonth(
+  block: Record<PromoSheetLine, PromoSheetCell>[],
+  month: number,
+  text: string,
+  events: SheetEvent[],
+  year: number,
+) {
+  const { promo, fees } = splitPromoAndFees(text);
+  const status = events[0]?.status ?? (text ? inferPromoStatus(text) : null);
+  const parsed = events.length === 0 ? parseDateRange(text, year) : { start: null, end: null };
+  const starts = unique(events.map((event) => event.startDate).filter((value): value is string => Boolean(value)));
+  const ends = unique(events.map((event) => event.endDate).filter((value): value is string => Boolean(value)));
+  if (starts.length === 0 && parsed.start) starts.push(parsed.start);
+  if (ends.length === 0 && parsed.end) ends.push(parsed.end);
+  paint(block, month, "scan", promo, status);
+  paint(block, month, "fees", fees, status);
+  for (const iso of starts) paint(block, dateMonth(iso, year, month), "start", formatSheetDate(iso), status);
+  for (const iso of ends) paint(block, dateMonth(iso, year, month), "end", formatSheetDate(iso), status);
+}
+
+function dateMonth(iso: string, year: number, fallback: number) {
+  const match = iso.match(/^(\d{4})-(\d{2})-/);
+  if (!match || Number(match[1]) !== year) return fallback;
+  return Number(match[2]);
+}
+
+function paint(
+  block: Record<PromoSheetLine, PromoSheetCell>[],
+  month: number,
+  line: PromoSheetLine,
+  text: string,
+  status: string | null,
+) {
+  if (!text || month < 1 || month > 12) return;
+  const cell = block[month - 1][line];
+  cell.text = cell.text ? `${cell.text}; ${text}` : text;
+  cell.status = cell.status ?? status;
+}
+
+function unique(values: string[]) {
+  return [...new Set(values)];
 }

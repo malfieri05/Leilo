@@ -13,6 +13,8 @@ export type PromoAgendaRow = {
   status: string;
   startDate: string | null;
   endDate: string | null;
+  year: number;
+  month: number;
 };
 
 export type PromoOverview =
@@ -61,12 +63,9 @@ export async function loadPromos(query: PromoQuery): Promise<PromoOverview> {
     const yearEvents = events.filter(
       (event) =>
         channelMatches(event.channel, query.channel) &&
-        (event.year === query.year || event.year === query.year + 1),
+        event.year === query.year,
     );
-    const toRow = (event: (typeof yearEvents)[number]): PromoAgendaRow => {
-      const { year: _year, month: _month, ...row } = event;
-      return row;
-    };
+    const toRow = (event: (typeof yearEvents)[number]): PromoAgendaRow => event;
     const yearAgenda = yearEvents.map(toRow);
     const agenda = yearEvents
       .filter((event) => query.month === "all" || event.month === query.month)

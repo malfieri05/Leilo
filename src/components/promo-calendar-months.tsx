@@ -1,163 +1,128 @@
 import {
-  calendarStartMonth,
+  buildPromoYearSheet,
   monthName,
-  parseMonthLabel,
-  promoMonthPair,
-  type PromoMonthRef,
+  PROMO_SHEET_LINES,
   type PromoQuery,
+  type PromoSheetCell,
 } from "@/lib/sources/promo-model";
 import type { PromoAgendaRow } from "@/lib/sources/promo-overview";
+import type { PromoMatrixRow } from "@/lib/sources/types";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 
 export function PromoCalendarMonths({
   events,
+  matrix,
   query,
-  today = new Date(),
 }: {
   events: PromoAgendaRow[];
+  matrix: { months: string[]; rows: PromoMatrixRow[] };
   query: PromoQuery;
-  today?: Date;
 }) {
-  const start = calendarStartMonth(query, today);
-  const [left, right] = promoMonthPair(start.year, start.month);
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <MonthGrid title={`${monthName(left.month)} ${left.year}`} monthRef={left} events={events} />
-      <MonthGrid title={`${monthName(right.month)} ${right.year}`} monthRef={right} events={events} />
-    </div>
-  );
-}
-
-function MonthGrid({
-  title,
-  monthRef,
-  events,
-}: {
-  title: string;
-  monthRef: PromoMonthRef;
-  events: PromoAgendaRow[];
-}) {
-  const days = daysInMonth(monthRef.year, monthRef.month);
-  const offset = new Date(monthRef.year, monthRef.month - 1, 1).getDay();
-  const cells: (number | null)[] = [...Array.from({ length: offset }, () => null), ...Array.from({ length: days }, (_, index) => index + 1)];
-  while (cells.length % 7 !== 0) cells.push(null);
-
-  const undated = monthOnlyEvents(events, monthRef);
-  const datedInMonth = events.filter((event) => event.startDate && touchesMonth(event, monthRef));
-
-  return (
-    <article className="rounded-[10px] border border-line bg-paper">
-      <header className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h3 className="font-display text-lg text-heading">{title}</h3>
-        <p className="text-xs uppercase tracking-[0.12em] text-muted">
-          {datedInMonth.length + undated.length} promos
-        </p>
-      </header>
-      <div className="grid grid-cols-7 border-b border-line bg-foam/60 text-center text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-        {WEEKDAYS.map((day) => (
-          <div key={day} className="px-1 py-2">
-            {day}
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-7 gap-px bg-line">
-        {cells.map((day, index) => (
-          <DayCell
-            key={`${monthRef.year}-${monthRef.month}-${index}`}
-            day={day}
-            events={day ? eventsOnDay(events, monthRef.year, monthRef.month, day) : []}
-          />
-        ))}
-      </div>
-      {undated.length > 0 ? (
-        <div className="border-t border-line px-3 py-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Month window (no exact dates)</p>
-          <ul className="flex flex-col gap-1.5">
-            {undated.map((event) => (
-              <PromoChip key={event.eventKey} event={event} />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-function DayCell({ day, events }: { day: number | null; events: PromoAgendaRow[] }) {
-  if (!day) {
-    return <div className="min-h-[6.75rem] bg-paper" aria-hidden />;
-  }
-  return (
-    <div className="flex min-h-[6.75rem] flex-col gap-1 bg-paper p-1.5">
-      <span className="text-[11px] font-semibold tabular-nums text-muted">{day}</span>
-      <DayList events={events} />
-    </div>
-  );
-}
-
-function DayList({ events }: { events: PromoAgendaRow[] }) {
-  if (events.length === 0) return null;
-  const visible = events.slice(0, 2);
-  const extra = events.length - visible.length;
-  return (
-    <div className="flex flex-col gap-1">
-      {visible.map((event) => (
-        <PromoChip key={event.eventKey} event={event} compact />
-      ))}
-      {extra > 0 ? <p className="text-[10px] text-muted">+{extra} more</p> : null}
-    </div>
-  );
-}
-
-function PromoChip({ event, compact = false }: { event: PromoAgendaRow; compact?: boolean }) {
-  const tone = statusTone(event.status);
-  const detail = [event.distributor, event.summary].filter(Boolean).join(" · ");
-  return (
-    <div
-      title={`${event.account} · ${detail} · ${event.status}`}
-      className={`rounded-[6px] border px-1.5 py-0.5 text-[10px] leading-snug ${tone} ${compact ? "max-w-full" : ""}`}
-    >
-      <p className="truncate font-semibold">{event.account}</p>
-      <p className={`truncate text-muted ${compact ? "text-[9px]" : ""}`}>{detail || event.monthLabel}</p>
-      <p className="mt-0.5 truncate text-[9px] uppercase tracking-[0.08em] text-muted">{event.status}</p>
-    </div>
-  );
-}
-
-function statusTone(status: string) {
-  if (status === "cancelled") return "border-line bg-cream text-muted line-through";
-  if (status === "hold") return "border-hibiscus/40 bg-hibiscus/10 text-heading";
-  if (status === "planned" || status === "submitted") return "border-gold/50 bg-sand/80 text-heading";
-  return "border-lagoon/20 bg-foam text-heading";
-}
-
-function daysInMonth(year: number, month: number) {
-  return new Date(year, month, 0).getDate();
-}
-
-function isoDay(year: number, month: number, day: number) {
-  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-}
-
-function eventsOnDay(events: PromoAgendaRow[], year: number, month: number, day: number) {
-  const iso = isoDay(year, month, day);
-  return events.filter((event) => event.startDate && event.endDate && event.startDate <= iso && iso <= event.endDate);
-}
-
-function touchesMonth(event: PromoAgendaRow, monthRef: PromoMonthRef) {
-  if (!event.startDate || !event.endDate) return false;
-  const start = event.startDate.slice(0, 7);
-  const end = event.endDate.slice(0, 7);
-  const needle = `${monthRef.year}-${String(monthRef.month).padStart(2, "0")}`;
-  return start <= needle && needle <= end;
-}
-
-function monthOnlyEvents(events: PromoAgendaRow[], monthRef: PromoMonthRef) {
-  return events.filter((event) => {
-    if (event.startDate) return false;
-    const parsed = parseMonthLabel(event.monthLabel);
-    return parsed?.year === monthRef.year && parsed?.month === monthRef.month;
+  const accounts = buildPromoYearSheet({
+    year: query.year,
+    channel: query.channel,
+    months: matrix.months,
+    rows: matrix.rows,
+    events,
   });
+
+  if (accounts.length === 0) {
+    return <p className="text-sm text-muted">No promotions in {query.year} for this channel. Sync the calendar on Sources.</p>;
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+        <LegendSwatch label="Planned" className="bg-[#d9ead3]" />
+        <LegendSwatch label="Submitted" className="bg-[#fff2cc]" />
+        <LegendSwatch label="Cancelled" className="bg-[#f4cccc] line-through" />
+        <LegendSwatch label="Hold" className="bg-sand" />
+      </div>
+      <div className="overflow-x-auto">
+        <table className="min-w-max border-collapse text-left text-[11px] leading-snug">
+          <thead>
+            <tr className="bg-heading text-paper">
+              <th className="sticky left-0 z-20 w-36 min-w-36 border border-line bg-heading px-2 py-2 font-medium">Key account</th>
+              <th className="sticky left-36 z-20 w-28 min-w-28 border border-line bg-heading px-2 py-2 font-medium">Distributor</th>
+              <th className="sticky left-64 z-20 w-28 min-w-28 border border-line bg-heading px-2 py-2 font-medium" />
+              {MONTHS.map((month) => (
+                <th key={month} className="min-w-36 border border-white/15 px-2 py-2 text-center font-medium">
+                  {monthName(month)}
+                </th>
+              ))}
+              <th className="min-w-56 border border-white/15 px-2 py-2 font-medium">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {accounts.map((account, accountIndex) => {
+              const stripe = accountIndex % 2 === 1;
+              return PROMO_SHEET_LINES.map((line, lineIndex) => (
+                <tr key={`${account.key}-${line.id}`}>
+                  {lineIndex === 0 ? (
+                    <th
+                      rowSpan={PROMO_SHEET_LINES.length}
+                      className={`sticky left-0 z-10 w-36 min-w-36 border border-line px-2 py-2 align-top font-semibold text-heading ${stripe ? "bg-[#f3f4f6]" : "bg-paper"}`}
+                    >
+                      {account.account}
+                    </th>
+                  ) : null}
+                  {lineIndex === 0 ? (
+                    <td
+                      rowSpan={PROMO_SHEET_LINES.length}
+                      className={`sticky left-36 z-10 w-28 min-w-28 border border-line px-2 py-2 align-top text-muted ${stripe ? "bg-[#f3f4f6]" : "bg-paper"}`}
+                    >
+                      {account.distributor || "—"}
+                    </td>
+                  ) : null}
+                  <th
+                    className={`sticky left-64 z-10 w-28 min-w-28 border border-line px-2 py-1.5 text-left font-medium text-muted ${stripe ? "bg-[#f3f4f6]" : "bg-paper"}`}
+                  >
+                    {line.label}
+                  </th>
+                  {account.months.map((month, monthIndex) => (
+                    <SheetCellView key={`${account.key}-${line.id}-${monthIndex}`} cell={month[line.id]} />
+                  ))}
+                  {lineIndex === 0 ? (
+                    <td
+                      rowSpan={PROMO_SHEET_LINES.length}
+                      className={`max-w-64 border border-line px-2 py-2 align-top whitespace-pre-wrap break-words text-muted ${stripe ? "bg-[#f8f8f8]" : "bg-paper"}`}
+                    >
+                      {account.notes || ""}
+                    </td>
+                  ) : null}
+                </tr>
+              ));
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function SheetCellView({ cell }: { cell: PromoSheetCell }) {
+  return (
+    <td className={`max-w-48 border border-line px-2 py-1.5 align-top whitespace-pre-wrap break-words text-heading ${cellTone(cell)}`} title={cell.text}>
+      {cell.text}
+    </td>
+  );
+}
+
+function cellTone(cell: PromoSheetCell) {
+  if (!cell.text || !cell.status) return "bg-paper";
+  if (cell.status === "cancelled") return "bg-[#f4cccc] text-heading line-through";
+  if (cell.status === "submitted") return "bg-[#fff2cc]";
+  if (cell.status === "hold") return "bg-sand";
+  if (cell.status === "planned" || cell.status === "active") return "bg-[#d9ead3]";
+  return "bg-paper";
+}
+
+function LegendSwatch({ label, className }: { label: string; className: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`inline-block h-3 w-5 rounded-[3px] border border-line ${className}`} />
+      {label}
+    </span>
+  );
 }

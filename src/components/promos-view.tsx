@@ -20,8 +20,8 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
       </p>
 
       {query.view === "calendar" ? (
-        <Panel title="Promotion calendar" action={`${query.year}`}>
-          <PromoCalendarMonths events={report.yearAgenda} query={query} />
+        <Panel title={`${query.year} promotion calendar`} action="Jan–Dec">
+          <PromoCalendarMonths events={report.yearAgenda} matrix={report.matrix} query={query} />
         </Panel>
       ) : null}
 

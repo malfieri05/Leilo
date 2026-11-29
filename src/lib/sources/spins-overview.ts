@@ -1,14 +1,17 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
-import { regionLabel, type RegionKey } from "@/lib/sources/sales-overview-model";
 import {
-  geographyTokens,
   isLeiloBrand,
   matchesCompetitorSet,
   normalizeBrandName,
+  parseSpinsMeasure,
+  resolveSpinsDumpId,
+  weightedSpinsMeasure,
   SPINS_COMPETITOR_BRANDS,
   SPINS_PERIOD_WEEKS,
   SPINS_REPORT_KINDS,
+  spinsDumpLabel,
   spinsPartnerSlug,
+  type SpinsDumpOption,
   type SpinsPeriodWeeks,
   type SpinsQuery,
   type SpinsReportKind,
@@ -31,8 +34,9 @@ export type SpinsTableRow = {
 export type SpinsComparisonRow = {
   brand: string;
   dollars: number;
-  units: number;
-  rank: number | null;
+  dollarsPerTdp: number | null;
+  dollarsPerStoreWeekItem: number | null;
+  unitsPerStoreWeekItem: number | null;
   leilo: boolean;
 };
 
@@ -41,7 +45,7 @@ export type SpinsOverview =
   | { state: "error"; message: string }
   | {
       state: "ready";
-      release: { syncedAt: string | null; rowCount: number } | null;
+      release: { syncedAt: string | null; rowCount: number; label: string } | null;
       coverage: Record<string, boolean>;
       summary: {
         inViewDollars: number;
@@ -52,11 +56,23 @@ export type SpinsOverview =
       };
       rows: SpinsTableRow[];
       comparison: SpinsComparisonRow[];
-      regionNote: string | null;
     };
 
 export function coverageKey(report: SpinsReportKind, weeks: SpinsPeriodWeeks) {
   return `${report}:${weeks}`;
+}
+
+export async function loadSpinsDumps(query: SpinsQuery): Promise<SpinsDumpOption[]> {
+  if (!hasDatabase()) return [];
+  const sql = getSql();
+  if (!sql) return [];
+  try {
+    await ensureSchema();
+    const organizationId = await leiloOrganizationId(sql);
+    return listDumps(sql, organizationId, spinsPartnerSlug(query.report, query.weeks));
+  } catch {
+    return [];
+  }
 }
 
 export async function loadSpins(query: SpinsQuery): Promise<SpinsOverview> {
@@ -67,10 +83,13 @@ export async function loadSpins(query: SpinsQuery): Promise<SpinsOverview> {
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const [coverage, release] = await Promise.all([
+    const partner = spinsPartnerSlug(query.report, query.weeks);
+    const [coverage, dumps] = await Promise.all([
       loadCoverage(sql, organizationId),
-      loadRelease(sql, organizationId, spinsPartnerSlug(query.report, query.weeks)),
+      listDumps(sql, organizationId, partner),
     ]);
+    const dumpId = resolveSpinsDumpId(query.dump, dumps);
+    const release = dumpId ? await loadReleaseById(sql, organizationId, partner, dumpId) : null;
     if (!release) {
       return {
         state: "ready",
@@ -79,13 +98,12 @@ export async function loadSpins(query: SpinsQuery): Promise<SpinsOverview> {
         summary: emptySummary(),
         rows: [],
         comparison: [],
-        regionNote: query.region === "nationwide" ? null : `No ${label(query)} file is loaded, so ${regionLabel(query.region)} has nothing to filter.`,
       };
     }
     const [summaryBits, grouped, rows] = await Promise.all([
-      loadSummary(sql, organizationId, release.id, query.region),
-      loadGrouped(sql, organizationId, release.id, query.region),
-      loadRows(sql, organizationId, release.id, query),
+      loadSummary(sql, organizationId, release.id),
+      loadGrouped(sql, organizationId, release.id),
+      loadRows(sql, organizationId, release.id, query.scope),
     ]);
     let leiloDollars = 0;
     let competitorDollars = 0;
@@ -95,7 +113,7 @@ export async function loadSpins(query: SpinsQuery): Promise<SpinsOverview> {
     }
     return {
       state: "ready",
-      release: { syncedAt: release.syncedAt, rowCount: release.rowCount },
+      release: { syncedAt: release.syncedAt, rowCount: release.rowCount, label: release.label },
       coverage,
       summary: {
         inViewDollars: summaryBits.inViewDollars,
@@ -106,7 +124,6 @@ export async function loadSpins(query: SpinsQuery): Promise<SpinsOverview> {
       },
       rows,
       comparison: comparisonFrom(grouped),
-      regionNote: regionNote(query.region, summaryBits.withGeo, summaryBits.blankGeo),
     };
   } catch (error) {
     return { state: "error", message: publicError(error) };
@@ -136,90 +153,131 @@ async function loadCoverage(sql: Sql, organizationId: string) {
   return coverage;
 }
 
-async function loadRelease(sql: Sql, organizationId: string, partner: string) {
-  const row = first(
+async function listDumps(sql: Sql, organizationId: string, partner: string): Promise<SpinsDumpOption[]> {
+  const rows = asRows(
     await sql.query(
-      `SELECT s.id, s.finished_at, s.row_count
+      `SELECT s.id, s.finished_at, s.started_at,
+              (
+                SELECT r.payload->>'driveFile'
+                FROM raw_payloads r
+                WHERE r.sync_run_id = s.id
+                  AND r.kind = 'category'
+                ORDER BY r.received_at DESC
+                LIMIT 1
+              ) AS drive_file
        FROM sync_runs s
        JOIN source_connections c ON c.id = s.connection_id
        WHERE c.organization_id = $1
          AND c.source = 'spins'
          AND c.partner = $2
          AND s.status = 'ok'
-       ORDER BY s.started_at DESC
-       LIMIT 1`,
+       ORDER BY COALESCE(s.finished_at, s.started_at) DESC`,
       [organizationId, partner],
     ),
   );
+  return rows.map((row) => ({
+    id: text(row.id),
+    label: spinsDumpLabel(row.finished_at ? text(row.finished_at) : null, row.drive_file ? text(row.drive_file) : null),
+  }));
+}
+
+async function loadReleaseById(sql: Sql, organizationId: string, partner: string, syncRunId: string) {
+  const row = first(
+    await sql.query(
+      `SELECT s.id, s.finished_at, s.row_count,
+              (
+                SELECT r.payload->>'driveFile'
+                FROM raw_payloads r
+                WHERE r.sync_run_id = s.id
+                  AND r.kind = 'category'
+                ORDER BY r.received_at DESC
+                LIMIT 1
+              ) AS drive_file
+       FROM sync_runs s
+       JOIN source_connections c ON c.id = s.connection_id
+       WHERE c.organization_id = $1
+         AND c.source = 'spins'
+         AND c.partner = $2
+         AND s.id = $3
+         AND s.status = 'ok'
+       LIMIT 1`,
+      [organizationId, partner, syncRunId],
+    ),
+  );
   if (!row.id) return null;
+  const syncedAt = row.finished_at ? text(row.finished_at) : null;
+  const driveFile = row.drive_file ? text(row.drive_file) : null;
   return {
     id: text(row.id),
-    syncedAt: row.finished_at ? text(row.finished_at) : null,
+    syncedAt,
     rowCount: num(row.row_count),
+    label: spinsDumpLabel(syncedAt, driveFile),
   };
 }
 
-async function loadSummary(sql: Sql, organizationId: string, syncRunId: string, region: RegionKey) {
-  const params: unknown[] = [organizationId, syncRunId];
-  const geo = geoSql(region, params);
+async function loadSummary(sql: Sql, organizationId: string, syncRunId: string) {
   const row = first(
     await sql.query(
       `SELECT
          COALESCE(SUM(dollars) FILTER (WHERE included), 0) AS in_view_dollars,
          COALESCE(SUM(units) FILTER (WHERE included), 0) AS in_view_units,
-         COUNT(*) FILTER (WHERE NOT included)::int AS held_out,
-         COUNT(*) FILTER (WHERE NULLIF(btrim(COALESCE(geography, '')), '') IS NOT NULL)::int AS with_geo,
-         COUNT(*) FILTER (WHERE NULLIF(btrim(COALESCE(geography, '')), '') IS NULL)::int AS blank_geo
+         COUNT(*) FILTER (WHERE NOT included)::int AS held_out
        FROM spins_rows
        WHERE organization_id = $1
-         AND sync_run_id = $2
-         ${geo}`,
-      params,
+         AND sync_run_id = $2`,
+      [organizationId, syncRunId],
     ),
   );
   return {
     inViewDollars: num(row.in_view_dollars),
     inViewUnits: num(row.in_view_units),
     heldOut: num(row.held_out),
-    withGeo: num(row.with_geo),
-    blankGeo: num(row.blank_geo),
   };
 }
 
-async function loadGrouped(sql: Sql, organizationId: string, syncRunId: string, region: RegionKey) {
-  const params: unknown[] = [organizationId, syncRunId];
-  const geo = geoSql(region, params);
+async function loadGrouped(sql: Sql, organizationId: string, syncRunId: string) {
   const rows = asRows(
     await sql.query(
       `SELECT COALESCE(brand, '') AS brand,
-              COALESCE(SUM(dollars), 0) AS dollars,
-              COALESCE(SUM(units), 0) AS units,
-              MIN(rank) AS rank
+              COALESCE(dollars, 0) AS dollars,
+              COALESCE(
+                payload->>'Dollars/TDP',
+                payload->>'Dollars / TDP',
+                payload->>'Dollar Sales/TDP'
+              ) AS dollars_per_tdp,
+              COALESCE(
+                payload->>'$/S/W/Item',
+                payload->>'$ / S / W / Item',
+                payload->>'Dollars/S/W/Item'
+              ) AS dollars_per_sw_item,
+              COALESCE(
+                payload->>'U/S/W/Item',
+                payload->>'Units/S/W/Item'
+              ) AS units_per_sw_item
        FROM spins_rows
        WHERE organization_id = $1
          AND sync_run_id = $2
-         AND included = true
-         ${geo}
-       GROUP BY brand`,
-      params,
+         AND included = true`,
+      [organizationId, syncRunId],
     ),
   );
-  const grouped = new Map<string, { brand: string; dollars: number; units: number; rank: number | null }>();
+  const grouped = new Map<string, BrandMeasures>();
   for (const row of rows) {
-    grouped.set(text(row.brand), {
-      brand: text(row.brand),
-      dollars: num(row.dollars),
-      units: num(row.units),
-      rank: row.rank == null ? null : num(row.rank),
-    });
+    const brand = text(row.brand);
+    const current = grouped.get(brand) ?? emptyMeasures(brand);
+    const dollars = num(row.dollars);
+    current.dollars += dollars;
+    current.tdp.push({ weight: dollars, value: parseSpinsMeasure(text(row.dollars_per_tdp)) });
+    current.dollarsPerStoreWeek.push({ weight: dollars, value: parseSpinsMeasure(text(row.dollars_per_sw_item)) });
+    current.unitsPerStoreWeek.push({ weight: dollars, value: parseSpinsMeasure(text(row.units_per_sw_item)) });
+    grouped.set(brand, current);
   }
   return grouped;
 }
 
-async function loadRows(sql: Sql, organizationId: string, syncRunId: string, query: SpinsQuery) {
+async function loadRows(sql: Sql, organizationId: string, syncRunId: string, scope: SpinsScope) {
   const params: unknown[] = [organizationId, syncRunId];
-  const geo = geoSql(query.region, params);
-  const scope = scopeSql(query.scope, params);
+  const scopeSqlText = scopeSql(scope, params);
   const rows = asRows(
     await sql.query(
       `SELECT brand, item_label, upc, retailer, geography, dollars, units, rank, dollars_pct_chg, units_pct_chg
@@ -227,8 +285,7 @@ async function loadRows(sql: Sql, organizationId: string, syncRunId: string, que
        WHERE organization_id = $1
          AND sync_run_id = $2
          AND included = true
-         ${geo}
-         ${scope}
+         ${scopeSqlText}
        ORDER BY dollars DESC NULLS LAST, brand
        LIMIT 50`,
       params,
@@ -248,46 +305,29 @@ async function loadRows(sql: Sql, organizationId: string, syncRunId: string, que
   }));
 }
 
-function comparisonFrom(grouped: Map<string, { brand: string; dollars: number; units: number; rank: number | null }>) {
+function comparisonFrom(grouped: Map<string, BrandMeasures>) {
   const rows: SpinsComparisonRow[] = [];
   const leilo = [...grouped.values()].filter((row) => isLeiloBrand(row.brand));
-  if (leilo.length > 0) {
-    rows.push({
-      brand: "Leilo",
-      dollars: leilo.reduce((sum, row) => sum + row.dollars, 0),
-      units: leilo.reduce((sum, row) => sum + row.units, 0),
-      rank: leilo.reduce<number | null>((best, row) => (row.rank == null ? best : best == null ? row.rank : Math.min(best, row.rank)), null),
-      leilo: true,
-    });
-  }
+  if (leilo.length > 0) rows.push(comparisonRow("Leilo", leilo, true));
   for (const brand of SPINS_COMPETITOR_BRANDS) {
-    const match = [...grouped.values()].find((row) => normalizeBrandName(row.brand) === normalizeBrandName(brand));
-    rows.push({
-      brand,
-      dollars: match?.dollars ?? 0,
-      units: match?.units ?? 0,
-      rank: match?.rank ?? null,
-      leilo: false,
-    });
+    const match = [...grouped.values()].filter((row) => normalizeBrandName(row.brand) === normalizeBrandName(brand));
+    rows.push(comparisonRow(brand, match, false));
   }
   return rows;
 }
 
-function regionNote(region: RegionKey, withGeo: number, blankGeo: number) {
-  if (region === "nationwide") return null;
-  if (withGeo === 0) return "This file has no geography, so the region filter is not changing the list.";
-  if (blankGeo > 0) return "Rows without a geography stay in this view.";
-  return null;
-}
-
-function geoSql(region: RegionKey, params: unknown[]) {
-  const tokens = geographyTokens(region);
-  if (!tokens) return "";
-  const slots = tokens.map((token) => bind(params, token));
-  return `AND (
-    NULLIF(btrim(COALESCE(geography, '')), '') IS NULL
-    OR upper(btrim(geography)) IN (${slots.join(", ")})
-  )`;
+function comparisonRow(brand: string, matches: BrandMeasures[], leilo: boolean): SpinsComparisonRow {
+  const points = matches.flatMap((row) => [
+    { tdp: row.tdp, dollarsPerStoreWeek: row.dollarsPerStoreWeek, unitsPerStoreWeek: row.unitsPerStoreWeek },
+  ]);
+  return {
+    brand,
+    dollars: matches.reduce((sum, row) => sum + row.dollars, 0),
+    dollarsPerTdp: weightedSpinsMeasure(points.flatMap((row) => row.tdp)),
+    dollarsPerStoreWeekItem: weightedSpinsMeasure(points.flatMap((row) => row.dollarsPerStoreWeek)),
+    unitsPerStoreWeekItem: weightedSpinsMeasure(points.flatMap((row) => row.unitsPerStoreWeek)),
+    leilo,
+  };
 }
 
 function scopeSql(scope: SpinsScope, params: unknown[]) {
@@ -299,12 +339,20 @@ function scopeSql(scope: SpinsScope, params: unknown[]) {
   )`;
 }
 
-function emptySummary() {
-  return { inViewDollars: 0, inViewUnits: 0, leiloDollars: 0, competitorDollars: 0, heldOut: 0 };
+type BrandMeasures = {
+  brand: string;
+  dollars: number;
+  tdp: { weight: number; value: number | null }[];
+  dollarsPerStoreWeek: { weight: number; value: number | null }[];
+  unitsPerStoreWeek: { weight: number; value: number | null }[];
+};
+
+function emptyMeasures(brand: string): BrandMeasures {
+  return { brand, dollars: 0, tdp: [], dollarsPerStoreWeek: [], unitsPerStoreWeek: [] };
 }
 
-function label(query: SpinsQuery) {
-  return `${query.report} ${query.weeks}-week`;
+function emptySummary() {
+  return { inViewDollars: 0, inViewUnits: 0, leiloDollars: 0, competitorDollars: 0, heldOut: 0 };
 }
 
 function bind(params: unknown[], value: unknown) {

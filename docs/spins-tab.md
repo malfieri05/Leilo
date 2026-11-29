@@ -31,13 +31,15 @@ If naming is irregular, set `GOOGLE_DRIVE_SPINS_MANIFEST` to a JSON array of `{ 
 
 ## Competitors
 
-The comparison list is the brand set Weston pulls against Leilo: Hiyo, Recess, Kin Euphorics, Ghia, De Soi, Kava Haven, Melo, Kaviva, Brez, Little Saints, The NA Bev Co, Parch, Free AF, Aplos, Three Spirit, Edna's, Naked Life, Mingle, Trip, Moment, Mocktail Club, and Luna Bay.
+The comparison list is the ARK Brain SPINS set: Hiyo, Recess, Kin Euphorics, Ghia, De Soi, Kava Haven, Melo, Kaviva, Brez, Little Saints, The NA Bev Co, Parch, Free AF, Aplos, Three Spirit, Edna's, Naked Life, Mingle, Trip, Moment, Mocktail Club, and Luna Bay. Leilo is shown with them.
 
-That list is not the Lead Generation competitor list. Lead Generation stores names for a later store-locator scrape. This tab only compares scan dollars.
+Each brand is compared on the four sheet measures: dollar sales, dollars per TDP, dollars per store per week per item ($/S/W/Item), and units per store per week per item (U/S/W/Item). The 4-, 12-, 24-, and 52-week toggles switch which release window those figures come from.
 
-## Region
+That list is not the Lead Generation competitor list. Lead Generation stores names for a later store-locator scrape.
 
-Nationwide, California, and the Southeast use the same state lists as the other tabs when the file has a geography column. Rows with a blank geography stay visible. A file with no geography ignores the region filter.
+## Filters on the tab
+
+The top toggle is **Data dump** — which monthly upload to read (labeled from the Drive filename date when present, otherwise sync time). Below that: **Report** (Brand Rank, Item Rank, Sprouts matrix), **SPINS period** (4 / 12 / 24 / 52 weeks), and **Brand scope**. Each report and week window keeps its own dump history when Sources syncs a new file without deleting older runs.
 
 ## Still open
 

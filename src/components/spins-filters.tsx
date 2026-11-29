@@ -4,13 +4,14 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { SlideToggle } from "@/components/slide-toggle";
-import { regionKeys, regionLabel, type RegionKey } from "@/lib/sources/sales-overview-model";
 import {
   reportLabel,
+  resolveSpinsDumpId,
   SPINS_PERIOD_WEEKS,
   SPINS_REPORT_KINDS,
   SPINS_SCOPES,
   spinsQueryString,
+  type SpinsDumpOption,
   type SpinsPeriodWeeks,
   type SpinsQuery,
   type SpinsReportKind,
@@ -29,13 +30,16 @@ const weeksOptions = SPINS_PERIOD_WEEKS.map((weeks) => ({
   label: `${weeks} weeks`,
 }));
 
-export function SpinsFilters({ query }: { query: SpinsQuery }) {
+export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: SpinsDumpOption[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const [, startTransition] = useTransition();
+  const latestDumpId = dumps[0]?.id ?? null;
+  const activeDumpId = resolveSpinsDumpId(query.dump, dumps);
 
   function hrefFor(patch: Partial<SpinsQuery>) {
-    return `${pathname}${spinsQueryString(query, patch)}`;
+    const merged = mergeQuery(query, patch, dumps);
+    return `${pathname}${spinsQueryString(merged, {}, latestDumpId)}`;
   }
 
   function go(patch: Partial<SpinsQuery>) {
@@ -51,29 +55,40 @@ export function SpinsFilters({ query }: { query: SpinsQuery }) {
 
   useEffect(() => {
     for (const report of SPINS_REPORT_KINDS) {
-      router.prefetch(hrefFor({ report }));
+      router.prefetch(hrefFor({ report, dump: null }));
     }
     for (const weeks of SPINS_PERIOD_WEEKS) {
-      router.prefetch(hrefFor({ weeks }));
+      router.prefetch(hrefFor({ weeks, dump: null }));
     }
-    for (const region of regionKeys) {
-      router.prefetch(hrefFor({ region: region as RegionKey }));
+    for (const dump of dumps) {
+      router.prefetch(hrefFor({ dump: dump.id }));
     }
     for (const scope of SPINS_SCOPES) {
       router.prefetch(hrefFor({ scope }));
     }
-  }, [pathname, query, router]);
+  }, [pathname, query, router, dumps, latestDumpId]);
 
   return (
-    <div className="sticky top-16 z-10 -mx-4 mb-6 border-b border-line bg-foam/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
+    <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-foam px-4 py-3 md:-mx-8 md:px-8">
       <div className="flex flex-col items-start gap-2.5">
+        {dumps.length > 0 ? (
+          <div className="max-w-full overflow-x-auto">
+            <SlideToggle
+              label="Data dump"
+              value={activeDumpId ?? dumps[0].id}
+              options={dumps.map((dump) => ({ id: dump.id, label: dump.label }))}
+              onIntent={(dump) => intent({ dump })}
+              onChange={(dump) => go({ dump })}
+            />
+          </div>
+        ) : null}
         <div className="max-w-full overflow-x-auto">
           <SlideToggle
             label="Report"
             value={query.report}
             options={SPINS_REPORT_KINDS.map((report) => ({ id: report, label: reportLabel(report) }))}
-            onIntent={(report) => intent({ report })}
-            onChange={(report) => go({ report: report satisfies SpinsReportKind })}
+            onIntent={(report) => intent({ report, dump: null })}
+            onChange={(report) => go({ report: report satisfies SpinsReportKind, dump: null })}
           />
         </div>
         <div className="max-w-full overflow-x-auto">
@@ -81,17 +96,8 @@ export function SpinsFilters({ query }: { query: SpinsQuery }) {
             label="SPINS period"
             value={String(query.weeks) as WeeksKey}
             options={weeksOptions}
-            onIntent={(weeks) => intent({ weeks: Number(weeks) as SpinsPeriodWeeks })}
-            onChange={(weeks) => go({ weeks: Number(weeks) as SpinsPeriodWeeks })}
-          />
-        </div>
-        <div className="max-w-full overflow-x-auto">
-          <SlideToggle
-            label="Region"
-            value={query.region}
-            options={regionKeys.map((region) => ({ id: region, label: regionLabel(region) }))}
-            onIntent={(region) => intent({ region: region as RegionKey })}
-            onChange={(region) => go({ region: region as RegionKey })}
+            onIntent={(weeks) => intent({ weeks: Number(weeks) as SpinsPeriodWeeks, dump: null })}
+            onChange={(weeks) => go({ weeks: Number(weeks) as SpinsPeriodWeeks, dump: null })}
           />
         </div>
         <div className="max-w-full overflow-x-auto">
@@ -106,4 +112,15 @@ export function SpinsFilters({ query }: { query: SpinsQuery }) {
       </div>
     </div>
   );
+}
+
+function mergeQuery(query: SpinsQuery, patch: Partial<SpinsQuery>, dumps: SpinsDumpOption[]) {
+  const next: SpinsQuery = { ...query, ...patch };
+  if (patch.report !== undefined || patch.weeks !== undefined) {
+    if (patch.dump === undefined) next.dump = null;
+  }
+  if (patch.dump) {
+    next.dump = resolveSpinsDumpId(patch.dump, dumps);
+  }
+  return next;
 }
