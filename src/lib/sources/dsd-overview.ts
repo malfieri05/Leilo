@@ -11,6 +11,7 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
+import { accountRegionSql, topAccounts, type TopAccountRow } from "@/lib/sources/channel-trends";
 import { mapTrendRows, trendGrain, type TrendPoint } from "@/lib/sources/trend-buckets";
 
 export type DsdPartnerRow = {
@@ -36,6 +37,7 @@ export type DsdOverview =
       skus: { sku: string; revenue: number; pods: number }[];
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
+      topRetailers: TopAccountRow[];
       knownPartners: { slug: string; label: string }[];
       distributorFlow: DistributorFlowRow;
     };
@@ -52,7 +54,8 @@ export async function loadDsdOverview(
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend] =
+    const today = new Date().toISOString().slice(0, 10);
+    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend, leaders] =
       await Promise.all([
         salesTotals(sql, organizationId, region, period, partner),
         skuCuts(sql, organizationId, region, period, partner),
@@ -63,6 +66,7 @@ export async function loadDsdOverview(
         distributorFlowForChannel(sql, organizationId, "DSD", region, period),
         revenueTrendBuckets(sql, organizationId, region, period, partner),
         accountsTrendBuckets(sql, organizationId, region, period, partner),
+        topAccounts(sql, dsdScope(organizationId, region, partner), period, today),
       ]);
     const known = new Map<string, string>(DSD_PARTNERS.map((item) => [item.slug, item.label]));
     for (const slug of seen) {
@@ -81,6 +85,7 @@ export async function loadDsdOverview(
       skus: cuts.skus,
       families: cuts.families,
       industry,
+      topRetailers: leaders,
       knownPartners: [...known.entries()].map(([slug, label]) => ({ slug, label })),
       distributorFlow,
     };
@@ -91,6 +96,11 @@ export async function loadDsdOverview(
 
 function scope(region: RegionKey, partner: string | null, params: unknown[]) {
   return `${dsdThroughPredicate()} ${accountRegion(region, params)} ${partnerFilterSql(partner, params)}`;
+}
+
+function dsdScope(organizationId: string, region: RegionKey, partner: string | null) {
+  const params: unknown[] = [organizationId];
+  return { params, whereSql: `${dsdThroughPredicate()} ${accountRegionSql(region, params)} ${partnerFilterSql(partner, params)}` };
 }
 
 async function salesTotals(

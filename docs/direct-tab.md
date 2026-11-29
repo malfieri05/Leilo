@@ -6,9 +6,9 @@ Do not store HubSpot portal passwords in the repo. The connection uses `HUBSPOT_
 
 ## What counts
 
-An order is Direct when Shopify classified it as Direct, the direction is direct, it is not excluded, revenue is above zero, and the tags are not sample, POS, or merch. KEHE, UNFI, and DSD invoices are sales to the distributor and stay off this tab.
+An order is Direct when Shopify classified it as Direct, the direction is direct, it is not excluded, revenue is above zero, and the tags are not sample, POS, or merch. Orders going to KEHE, UNFI, or a DSD warehouse are sales to the distributor (`ordering_method` is not Direct) and stay off this tab.
 
-Industry Type comes from the matched HubSpot company (`industry_type`, then standard `industry` if custom is blank). The Shopify account value is used only when HubSpot is blank. A blank on both sides is **Needs a type**. Accounts whose resolved type is Independent Distributor or Regional Distributor are left out.
+Industry Type comes from the matched HubSpot company (`industry_type`, then standard `industry` if custom is blank). The Shopify account value is used only when HubSpot is blank. A blank on both sides is **Needs a type**. Accounts whose resolved type is Independent Distributor, Mainline Distributor, Regional Distributor, or Smoke Shop Cash and Carry/Distributor are left out.
 
 Nationwide includes warehouse accounts whose names contain KEHE or UNFI. California and the Southeast leave those accounts out, matching Sales Overview.
 
@@ -18,7 +18,7 @@ Revenue, PODs, product breakdowns, and the optional revenue-over-time chart foll
 
 The tab no longer includes the developer order audit (sample Direct orders / held out). Unmapped product-type revenue may include shipping lines or SKUs still missing from the master list—see the on-page note.
 
-The 30-, 60-, and 90-day account counts are rolling windows as of today. Changing MTD to YTD does not change them.
+The 30-, 60-, and 90-day account counts are rolling windows as of today. Changing MTD to YTD does not change them. Active, at-risk, and past use the same 90- and 150-day rules as Sales Overview, limited to Direct orders. Those three counts, plus revenue, account counts, and revenue by Industry Type, also chart across the selected period. Top accounts rank Direct retailers in that period and show city, state, SKU count, and Industry Type.
 
 ## Still open
 

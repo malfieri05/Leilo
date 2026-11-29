@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { KeheStockChart } from "@/components/kehe-stock-chart";
+import { KeheTrendPanels } from "@/components/kehe-trend-panels";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { IndustryTypeSection } from "@/components/industry-type-section";
@@ -63,6 +65,12 @@ export function KeheView({
           tone="flat"
         />
       </div>
+
+      <KeheTrendPanels
+        revenueTrend={report.revenueTrend}
+        accountsTrend={report.accountsTrend}
+        periodLabel={period.label}
+      />
 
       <SalesToThroughPanel
         rows={[report.distributorFlow]}
@@ -181,6 +189,7 @@ export function KeheView({
           </p>
         ) : (
           <>
+            <KeheStockChart cells={report.stock} history={report.stockHistory} />
             <StockLegend />
             <p className="mb-4 text-sm text-muted">
               Each cell has two figures. The top number is weeks on hand: predicted weeks of that SKU’s inventory at the

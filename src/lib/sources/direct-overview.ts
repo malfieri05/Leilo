@@ -18,7 +18,18 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
-import { mapTrendRows, trendGrain, type TrendPoint } from "@/lib/sources/trend-buckets";
+import {
+  accountsTrendBuckets,
+  healthSnapshot,
+  healthTrendBuckets,
+  industryRevenueTrend,
+  topAccounts,
+  revenueTrendBuckets,
+  type HealthSnapshot,
+  type HealthTrend,
+  type TopAccountRow,
+} from "@/lib/sources/channel-trends";
+import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
 export type DirectOverview =
   | { state: "no-database" }
@@ -30,6 +41,11 @@ export type DirectOverview =
       pods: number;
       skus: { sku: string; productName: string; revenue: number; pods: number }[];
       revenueTrend: TrendPoint[];
+      accountsTrend: TrendPoint[];
+      healthTrend: HealthTrend;
+      industryTrend: TrendSeries[];
+      topAccounts: TopAccountRow[];
+      health: HealthSnapshot;
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       active30: number;
@@ -52,13 +68,20 @@ export async function loadDirectOverview(
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     const skuNames = await loadSkuDisplayMap(sql, organizationId);
-    const [sales, cuts, activity, syncs, industry, revenueTrend] = await Promise.all([
+    const trendScope = directScope(organizationId, region);
+    const [sales, cuts, activity, syncs, industry, revenueTrend, accountsTrend, healthTrend, industryTrend, leaders, health] =
+      await Promise.all([
       salesTotals(sql, organizationId, region, period),
       skuCuts(sql, organizationId, region, period, skuNames),
       activityWindows(sql, organizationId, region, today),
       syncTimes(sql, organizationId),
       industryTotals(sql, organizationId, region, period),
-      revenueTrendBuckets(sql, organizationId, region, period),
+      revenueTrendBuckets(sql, trendScope, period, today),
+      accountsTrendBuckets(sql, trendScope, period, today),
+      healthTrendBuckets(sql, trendScope, period, today),
+      industryRevenueTrend(sql, trendScope, period, today),
+      topAccounts(sql, trendScope, period, today),
+      healthSnapshot(sql, trendScope, today),
     ]);
     return {
       state: "ready",
@@ -69,6 +92,11 @@ export async function loadDirectOverview(
       families: cuts.families,
       industry,
       revenueTrend,
+      accountsTrend,
+      healthTrend,
+      industryTrend,
+      topAccounts: leaders,
+      health,
       active30: activity.d30,
       active60: activity.d60,
       active90: activity.d90,
@@ -82,6 +110,12 @@ export async function loadDirectOverview(
 
 function scope(region: RegionKey, params: unknown[]) {
   return `${directOrderPredicate("$3")} ${accountRegion(region, params)} ${warehouseAccountSql(region)}`;
+}
+
+function directScope(organizationId: string, region: RegionKey) {
+  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const whereSql = `o.source = $2 AND ${scope(region, params)}`;
+  return { params, whereSql };
 }
 
 async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
@@ -130,32 +164,6 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
     priorRevenue: num(money.prior_revenue),
     pods: num(cuts.pods),
   };
-}
-
-async function revenueTrendBuckets(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
-  const where = scope(region, params);
-  const current = between("o.ship_date", period.from, period.to, params);
-  const grain = trendGrain(period);
-  const rows = asRows(
-    await sql.query(
-      `WITH ${hubspotIndustryCte()}
-       SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
-              COALESCE(SUM(o.revenue), 0) AS revenue
-       FROM orders o
-       LEFT JOIN accounts a ON a.id = o.account_id
-       ${hubspotIndustryJoin()}
-       WHERE o.organization_id = $1
-         AND o.source = $2
-         AND o.ship_date IS NOT NULL
-         AND ${where}
-         AND ${current}
-       GROUP BY 1
-       ORDER BY 1`,
-      params,
-    ),
-  );
-  return mapTrendRows(rows, grain, "revenue");
 }
 
 async function skuCuts(

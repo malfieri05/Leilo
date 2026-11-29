@@ -72,6 +72,37 @@ export function DsdView({
         channelLabel="DSD"
       />
 
+      <Panel title="Top DSD accounts" action={period.label}>
+        {report.topRetailers.length === 0 ? (
+          <Empty />
+        ) : (
+          <ScrollRegion>
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
+                <tr>
+                  <th className="pb-2 font-medium">Account</th>
+                  <th className="pb-2 font-medium">City, state</th>
+                  <th className="pb-2 font-medium">Revenue</th>
+                  <th className="pb-2 font-medium">SKUs</th>
+                  <th className="pb-2 font-medium">Industry type</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.topRetailers.map((account) => (
+                  <tr key={account.name} className="border-t border-line">
+                    <td className="py-2.5 font-medium">{account.name}</td>
+                    <td className="py-2.5 text-muted">{[account.city, account.state].filter(Boolean).join(", ") || "—"}</td>
+                    <td className="py-2.5 tabular-nums">{money(account.revenue)}</td>
+                    <td className="py-2.5 tabular-nums">{count(account.skuCount)}</td>
+                    <td className="py-2.5 text-muted">{account.industryType || "Needs a type"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        )}
+      </Panel>
+
       <Panel title="DSD Revenue by Distributor" action={partner ? "One partner" : period.label}>
         {report.distributors.length === 0 ? (
           <p className="text-sm text-muted">No through-partner revenue in this period.</p>

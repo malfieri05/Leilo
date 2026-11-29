@@ -12,7 +12,10 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
+import { accountsTrendBuckets, accountRegionSql, revenueTrendBuckets } from "@/lib/sources/channel-trends";
+import { groupStockHistory, type StockHistorySeries } from "@/lib/sources/kehe-stock-history";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
+import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
 export type KeheName = { id: string; name: string };
 
@@ -53,6 +56,9 @@ export type KeheOverview =
       salesSyncedAt: string | null;
       stockSyncedAt: string | null;
       latestShip: string | null;
+      revenueTrend: TrendPoint[];
+      accountsTrend: TrendPoint[];
+      stockHistory: StockHistorySeries[];
       stock: KeheStockCell[];
       nearMisses: KeheStockCell[];
       warnings: { code: string; message: string }[];
@@ -73,7 +79,8 @@ export async function loadKeheOverview(
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const [sales, cuts, fill, industry, salesSync, stockSync, stock, priorStock, growth, distributorFlow, skuNames, topRetailers] =
+    const trendScope = keheScope(organizationId, region);
+    const [sales, cuts, fill, industry, salesSync, stockSync, stock, priorStock, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, historyRows] =
       await Promise.all([
       salesTotals(sql, organizationId, "kehe", region, period),
       skuCuts(sql, organizationId, "kehe", region, period),
@@ -87,6 +94,9 @@ export async function loadKeheOverview(
       distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
       loadSkuDisplayMap(sql, organizationId),
       topKeheRetailers(sql, organizationId, region, period),
+      revenueTrendBuckets(sql, trendScope, period, today),
+      accountsTrendBuckets(sql, trendScope, period, today),
+      stockHistoryRows(sql, organizationId),
     ]);
 
     const stockView = decorateStock(stock, priorStock, skuNames);
@@ -113,6 +123,14 @@ export async function loadKeheOverview(
       salesSyncedAt: salesSync,
       stockSyncedAt: stockSync,
       latestShip: sales.latestShip,
+      revenueTrend,
+      accountsTrend,
+      stockHistory: groupStockHistory(
+        historyRows.map((row) => ({
+          ...row,
+          description: resolveSkuDisplayName(row.upc, row.description, skuNames) || row.description,
+        })),
+      ),
       stock: stockView.cells,
       nearMisses: stockView.nearMisses,
       warnings: stockView.warnings,
@@ -178,6 +196,46 @@ async function fillTotals(sql: Sql, organizationId: string, region: RegionKey, p
       return { name: text(row.name), ordered, shipped, fill: ordered > 0 ? shipped / ordered : 0 };
     }),
   };
+}
+
+function keheScope(organizationId: string, region: RegionKey) {
+  const params: unknown[] = [organizationId];
+  const regionSql = accountRegionSql(region, params);
+  return { params, whereSql: `${channelThroughPredicate("KEHE")} ${regionSql}` };
+}
+
+async function stockHistoryRows(sql: Sql, organizationId: string) {
+  const rows = asRows(
+    await sql.query(
+      `WITH runs AS (
+         SELECT sync_run_id, MAX(captured_at) AS captured_at
+         FROM kehe_inventory_snapshots
+         WHERE organization_id = $1
+         GROUP BY sync_run_id
+         ORDER BY MAX(captured_at) DESC
+         LIMIT 12
+       )
+       SELECT r.captured_at, s.dc_code, s.dc_name, s.upc, s.description,
+              s.weeks_on_hand, s.weeks_on_po, s.qty_on_hand, s.qty_on_po
+       FROM kehe_inventory_snapshots s
+       JOIN runs r ON r.sync_run_id = s.sync_run_id
+       WHERE s.organization_id = $1
+         AND s.row_kind = 'sku'
+         AND btrim(s.upc) <> ''`,
+      [organizationId],
+    ),
+  );
+  return rows.map((row) => ({
+    capturedAt: stamp(row.captured_at) ?? "",
+    dcCode: text(row.dc_code),
+    dcName: text(row.dc_name),
+    upc: text(row.upc),
+    description: text(row.description),
+    weeksOnHand: num(row.weeks_on_hand),
+    weeksOnPo: num(row.weeks_on_po),
+    qtyOnHand: num(row.qty_on_hand),
+    qtyOnPo: num(row.qty_on_po),
+  }));
 }
 
 async function stockSyncedAt(sql: Sql, organizationId: string) {

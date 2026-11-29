@@ -1,11 +1,18 @@
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
 
-/** HubSpot Industry Type values Weston uses to keep DSD distributors out of Direct. */
-export const DIRECT_DISTRIBUTOR_INDUSTRIES = ["Independent Distributor", "Regional Distributor"] as const;
+/** HubSpot company Industry Types that are distributors, not Direct retailers. */
+export const DIRECT_DISTRIBUTOR_INDUSTRIES = [
+  "Independent Distributor",
+  "Mainline Distributor",
+  "Regional Distributor",
+  "Smoke Shop Cash and Carry/Distributor",
+] as const;
+
+const DIRECT_DISTRIBUTOR_KEYS = DIRECT_DISTRIBUTOR_INDUSTRIES.map((value) => value.toLowerCase());
 
 export function isDirectDistributorIndustry(value: string | null | undefined) {
   const trimmed = value?.trim().toLowerCase() ?? "";
-  return trimmed === "independent distributor" || trimmed === "regional distributor";
+  return DIRECT_DISTRIBUTOR_KEYS.includes(trimmed);
 }
 
 /** HubSpot company Industry Type wins. Shopify is the fallback when HubSpot is blank. */
@@ -57,7 +64,8 @@ export function resolvedOrderingMethodSql() {
 }
 
 export function distributorIndustryPredicate() {
-  return `lower(btrim(${resolvedIndustrySql()})) IN ('independent distributor', 'regional distributor')`;
+  const list = DIRECT_DISTRIBUTOR_KEYS.map((value) => `'${value.replace(/'/g, "''")}'`).join(", ");
+  return `lower(btrim(${resolvedIndustrySql()})) IN (${list})`;
 }
 
 /** Confident Shopify Direct, with distributor industries removed. `tagParam` is a `$n` slot. */

@@ -12,12 +12,15 @@ import {
 } from "@/lib/sources/direct-model";
 
 describe("Direct industry", () => {
-  it("treats Independent and Regional Distributor as out of Direct", () => {
+  it("keeps distributor Industry Types out of Direct", () => {
     assert.equal(isDirectDistributorIndustry("Independent Distributor"), true);
     assert.equal(isDirectDistributorIndustry(" regional distributor "), true);
+    assert.equal(isDirectDistributorIndustry("Mainline Distributor"), true);
+    assert.equal(isDirectDistributorIndustry("Smoke Shop Cash and Carry/Distributor"), true);
     assert.equal(isDirectDistributorIndustry("Independent Grocery"), false);
     assert.match(distributorIndustryPredicate(), /independent distributor/);
-    assert.match(distributorIndustryPredicate(), /regional distributor/);
+    assert.match(distributorIndustryPredicate(), /mainline distributor/);
+    assert.match(distributorIndustryPredicate(), /smoke shop cash and carry\/distributor/);
     assert.match(directOrderPredicate("$3"), /ordering_method = 'Direct'/);
     assert.match(directOrderPredicate("$3"), /NOT \(lower/);
   });

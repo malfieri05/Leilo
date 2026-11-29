@@ -49,7 +49,7 @@ export function DsdTerritoryMap({
 
   const partnerById = useMemo(() => new Map(partners.map((row) => [row.id, row])), [partners]);
 
-  const help = `State shading is parsed from each partner's HubSpot Distributor Territory text (plus home state when needed). County-level detail is shown in the popup, not on the map yet. HubSpot ${
+  const help = `The map includes HubSpot companies whose Industry Type is Independent Distributor, Regional Distributor, or Smoke Shop Cash and Carry/Distributor. Cash-and-carry companies pin near their state and do not shade a territory. Click a pin for year-to-date sales, SKUs, and active accounts. HubSpot ${
     hubspotSyncedAt ? `synced ${formatWhen(hubspotSyncedAt)}` : "not synced recently"
   }. Re-sync HubSpot on Sources after updating territories.`;
 
@@ -131,8 +131,8 @@ export function DsdTerritoryMap({
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted">
-            State shading from HubSpot <span className="font-medium text-heading">Distributor Territory</span> on each
-            distributor company.{" "}
+            Pins are Independent Distributor, Regional Distributor, or Smoke Shop Cash and Carry/Distributor. Territory
+            partners shade states. Cash-and-carry pins are local and have no territory.{" "}
             {partners.length.toLocaleString()} partner{partners.length === 1 ? "" : "s"} ·{" "}
             {Object.keys(stateCoverage).length.toLocaleString()} states.
           </p>
@@ -177,7 +177,12 @@ export function DsdTerritoryMap({
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: partner.color }} />
                     <span className="text-sm font-medium">{partner.name}</span>
                   </span>
-                  <span className="mt-0.5 block text-xs text-muted">{partner.states.join(", ") || "No states parsed"}</span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    {partner.pinKind === "local"
+                      ? [partner.city, partner.region].filter(Boolean).join(", ") || "Local distributor"
+                      : partner.states.join(", ") || "No states parsed"}
+                    {partner.industryWarning ? " · Industry Type missing" : ""}
+                  </span>
                 </button>
               </li>
             ))}

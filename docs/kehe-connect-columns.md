@@ -49,4 +49,6 @@ A row with a DC and no UPC is stored as a DC subtotal. In the grouped export the
 
 Each chart cell shows two figures. Weeks on hand is the predicted weeks of that SKU’s inventory at the DC. Weeks on PO is the predicted weeks of that SKU’s inventory on purchase order. Color still uses the two added together: red under 3 combined weeks, orange under 5, yellow under 7, green when a weeks figure is above 8 and the sales order is more than twice implied weekly demand.
 
+The KEHE tab also charts those two week figures for the latest pull, with on-hand and on-PO units listed under the bars. When more than one stock sync is stored, a second chart tracks weeks on hand and weeks on PO for a selected SKU across the last 12 pulls. Revenue and retailer counts chart over the selected period the same way as DSD.
+
 DC codes: 01 St. Augustine, 12 Aurora, 14 Phoenix, 16 Bloomington, 18 Romeoville, 19 Dallas/Fort Worth, 25 Portland, 27 North East Maryland, 31 Miami, 33 Stockton, 41 Chino, 55 Douglasville.
