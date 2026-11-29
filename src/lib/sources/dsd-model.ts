@@ -1,12 +1,12 @@
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
+
 export const DSD_CAN_PRICE = 2.99;
 export const DSD_STICK_PRICE = 1.5;
 export const DSD_CANS_PER_CASE = 12;
 export const DSD_CANS_PER_4PACK_CASE = 24;
 
 export function dsdThroughPredicate() {
-  return `o.source IN ('dsd', 'encompass')
-    AND o.direction = 'through'
-    AND o.revenue > 0`;
+  return channelThroughPredicate("DSD");
 }
 
 export function partnerFilterSql(partner: string | null, params: unknown[]) {

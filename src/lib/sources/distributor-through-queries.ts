@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { industryBucket } from "@/lib/sources/kehe-model";
 import {
   productFamily,
@@ -35,7 +36,12 @@ export async function salesTotals(
   region: RegionKey,
   period: ResolvedPeriod,
 ): Promise<ThroughSalesTotals> {
-  const params: unknown[] = [organizationId, source];
+  const params: unknown[] = [organizationId];
+  const through =
+    source === "kehe"
+      ? channelThroughPredicate("KEHE")
+      : "o.source = $2 AND o.direction = 'through' AND COALESCE(o.revenue, 0) > 0";
+  if (source !== "kehe") params.push(source);
   const regionSql = accountRegion(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
@@ -45,14 +51,12 @@ export async function salesTotals(
          COUNT(DISTINCT o.account_id) FILTER (WHERE ${current})::int AS locations,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue,
-         (SELECT MAX(ship_date) FROM orders
-           WHERE organization_id = $1 AND source = $2 AND direction = 'through') AS latest_ship
+         (SELECT MAX(ship_date) FROM orders latest
+           WHERE latest.organization_id = $1 AND ${source === "kehe" ? channelThroughPredicate("KEHE", "latest") : "latest.source = $2 AND latest.direction = 'through' AND COALESCE(latest.revenue, 0) > 0"}) AS latest_ship
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND o.direction = 'through'
-         AND o.revenue > 0
+         AND ${through}
          ${regionSql}`,
       params,
     ),
@@ -153,7 +157,12 @@ export async function industryTotals(
   region: RegionKey,
   period: ResolvedPeriod,
 ): Promise<ThroughIndustryRow[]> {
-  const params: unknown[] = [organizationId, source];
+  const params: unknown[] = [organizationId];
+  const through =
+    source === "kehe"
+      ? channelThroughPredicate("KEHE")
+      : "o.source = $2 AND o.direction = 'through' AND COALESCE(o.revenue, 0) > 0";
+  if (source !== "kehe") params.push(source);
   const regionSql = accountRegion(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const rows = asRows(
@@ -169,9 +178,7 @@ export async function industryTotals(
         AND h.source = 'hubspot'
         AND lower(btrim(h.name)) = lower(btrim(a.name))
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND o.direction = 'through'
-         AND o.revenue > 0
+         AND ${through}
          AND ${current}
          ${regionSql}
        GROUP BY 1`,

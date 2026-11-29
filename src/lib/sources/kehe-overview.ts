@@ -1,5 +1,6 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { industryTotals, salesSyncedAt, salesTotals, skuCuts } from "@/lib/sources/distributor-through-queries";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { fillRate } from "@/lib/sources/kehe-model";
 import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
@@ -286,9 +287,7 @@ async function growthSlice(
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
          WHERE o.organization_id = $1
-           AND o.source = 'kehe'
-           AND o.direction = 'through'
-           AND o.revenue > 0
+           AND ${channelThroughPredicate("KEHE")}
            AND o.ship_date IS NOT NULL
            ${regionSql}
          GROUP BY a.id, a.name
@@ -318,9 +317,7 @@ async function growthSlice(
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
          WHERE o.organization_id = $1
-           AND o.source = 'kehe'
-           AND o.direction = 'through'
-           AND o.revenue > 0
+           AND ${channelThroughPredicate("KEHE")}
            AND o.ship_date IS NOT NULL
            ${newRegion}
          GROUP BY a.id, a.name
@@ -364,9 +361,7 @@ async function topKeheRetailers(
        FROM orders o
        JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = 'kehe'
-         AND o.direction = 'through'
-         AND o.revenue > 0
+         AND ${channelThroughPredicate("KEHE")}
          AND ${current}
          ${regionSql}
        GROUP BY a.id, a.name, a.address, a.region

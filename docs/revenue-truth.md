@@ -4,7 +4,8 @@ Canonical Shopify wholesale rules live in `src/lib/sources/revenue-classificatio
 
 ## Source of truth (current)
 
-- **Revenue reporting:** `orders` where `source = 'shopify'` only. HubSpot orders are not included until dedupe rules exist.
+- **Sales Overview and Direct:** `orders` where `source = 'shopify'` only. HubSpot does not replace those Shopify invoices.
+- **KEHE and DSD sales through:** HubSpot orders named `#K-` (KEHE to retailers) and `#DSD-` (DSD to retailers), once the private app can read orders. The company property **DSD Partner** (`dsd_distributor`) is the distributor on a DSD retailer. Uploaded KEHE and DSD reports remain until at least one of those HubSpot orders is stored. Industry Type stays the HubSpot company `industry_type`.
 - **Ship date:** `processed_at` else `created_at` on ingest (unchanged).
 - **Shopify scope:** The Leilo ARK app needs `read_all_orders` for full history; sync paginates up to 30k orders per pull.
 

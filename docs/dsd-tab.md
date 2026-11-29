@@ -1,6 +1,6 @@
 # DSD tab
 
-This tab is DSD partners’ sales **through** to retailers. Leilo’s Shopify invoice **to** a DSD partner stays on Sales Overview.
+This tab is DSD partners’ sales **through** to retailers. Leilo’s Shopify invoice **to** a DSD partner stays on Sales Overview. Weekly HubSpot orders named `#DSD-` are that through data, tied to the retailer company. The company’s **DSD Partner** property names the distributor. Until those orders sync, uploaded partner reports still fill the tab.
 
 ## Live sync (Google Drive)
 

@@ -6,6 +6,7 @@ import {
 } from "@/lib/sources/direct-model";
 import { addDays } from "@/lib/sources/sales-overview-model";
 import { NON_REVENUE_TAG_REGEX, SAMPLE_TAG_REGEX } from "@/lib/sources/revenue-classification";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 
 export const accountStatusIds = ["active", "at-risk", "past", "prospect"] as const;
@@ -25,8 +26,8 @@ export function retailerRevenueOrderSql(tagParam: string) {
       AND o.exclude_from_direct = false
       AND o.revenue > 0
       AND NOT (COALESCE(o.tags, '') ~* ${tagParam}))
-    OR (o.source = 'kehe' AND o.direction = 'through' AND o.revenue > 0)
-    OR (o.source IN ('dsd', 'encompass') AND o.direction = 'through' AND o.revenue > 0)
+    OR (${channelThroughPredicate("KEHE")})
+    OR (${channelThroughPredicate("DSD")})
     OR (o.source = 'unfi' AND o.direction = 'through' AND o.revenue > 0)
   )`;
 }

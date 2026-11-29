@@ -8,6 +8,7 @@ import {
   warehouseAccountSql,
 } from "@/lib/sources/direct-model";
 import { dsdThroughPredicate } from "@/lib/sources/dsd-model";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { competitionRanks, isHighVolume, isUpsellSku } from "@/lib/sources/leads-model";
 import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
@@ -321,7 +322,7 @@ function healthWindow(kind: "at-risk" | "past", params: unknown[], today: string
 function channelWhere(channel: LeadChannel, region: RegionKey, params: unknown[]) {
   const regionSql = accountRegion(region, params);
   if (channel === "KEHE") {
-    return `o.source = 'kehe' AND o.direction = 'through' AND o.revenue > 0 ${regionSql}`;
+    return `${channelThroughPredicate("KEHE")} ${regionSql}`;
   }
   if (channel === "DSD") return `${dsdThroughPredicate()} ${regionSql}`;
   const tag = bind(params, NON_REVENUE_TAG_REGEX);
