@@ -139,33 +139,12 @@ async function cohort(
   today: string,
   kind: "at-risk" | "past",
 ) {
-  const countParams: unknown[] = [organizationId];
-  const countWhere = channelWhere(channel, region, countParams);
-  const countWindow = healthWindow(kind, countParams, today);
   const listParams: unknown[] = [organizationId];
   const listWhere = channelWhere(channel, region, listParams);
   const current = between("o.ship_date", period.from, period.to, listParams);
   const allTag = bind(listParams, NON_REVENUE_TAG_REGEX);
   const listWindow = healthWindow(kind, listParams, today);
-  const [countRow, rows] = await Promise.all([
-    first(
-      await sql.query(
-        `WITH ${hubspotIndustryCte()},
-         rolled AS (
-           SELECT a.id, MAX(o.ship_date) AS last_ship
-           FROM orders o
-           JOIN accounts a ON a.id = o.account_id
-           ${hubspotIndustryJoin()}
-           WHERE o.organization_id = $1
-             AND o.ship_date IS NOT NULL
-             AND ${countWhere}
-           GROUP BY a.id
-         )
-         SELECT COUNT(*)::int AS total FROM rolled WHERE ${countWindow}`,
-        countParams,
-      ),
-    ),
-    asRows(
+  const rows = asRows(
       await sql.query(
         `WITH ${hubspotIndustryCte()},
          rolled AS (
@@ -206,17 +185,17 @@ async function cohort(
            revenue_lifetime,
            revenue_period,
            revenue_all,
-           industry
+           industry,
+           COUNT(*) OVER ()::int AS total
          FROM rolled
          WHERE ${listWindow}
          ORDER BY ${kind === "past" ? "revenue_lifetime" : "revenue_period"} DESC, name
          LIMIT ${COHORT_CAP}`,
         listParams,
       ),
-    ),
-  ]);
+    );
   return {
-    total: num(countRow.total),
+    total: num(rows[0]?.total),
     rows: rows.map((row) => {
       const lifetime = num(row.revenue_lifetime);
       const inPeriod = num(row.revenue_period);

@@ -43,8 +43,8 @@ export async function salesTotals(
       : "o.source = $2 AND o.direction = 'through' AND COALESCE(o.revenue, 0) > 0";
   if (source !== "kehe") params.push(source);
   const regionSql = accountRegion(region, params);
-  const current = between("o.ship_date", period.from, period.to, params);
-  const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
+  const current = dateWindow("o.ship_date", period.from, period.to, params);
+  const prior = dateWindow("o.ship_date", period.compareFrom, period.compareTo, params);
   const money = first(
     await sql.query(
       `SELECT
@@ -63,7 +63,7 @@ export async function salesTotals(
   );
   const cutParams: unknown[] = [organizationId, source];
   const cutRegion = accountRegion(region, cutParams);
-  const cutCurrent = between("o.ship_date", period.from, period.to, cutParams);
+  const cutCurrent = dateWindow("o.ship_date", period.from, period.to, cutParams);
   const cuts = first(
     await sql.query(
       `SELECT
@@ -102,7 +102,7 @@ export async function skuCuts(
 ): Promise<ThroughSkuCuts> {
   const params: unknown[] = [organizationId, source];
   const regionSql = accountRegion(region, params);
-  const current = between("o.ship_date", period.from, period.to, params);
+  const current = dateWindow("o.ship_date", period.from, period.to, params);
   const rows = asRows(
     await sql.query(
       `SELECT
@@ -164,7 +164,7 @@ export async function industryTotals(
       : "o.source = $2 AND o.direction = 'through' AND COALESCE(o.revenue, 0) > 0";
   if (source !== "kehe") params.push(source);
   const regionSql = accountRegion(region, params);
-  const current = between("o.ship_date", period.from, period.to, params);
+  const current = dateWindow("o.ship_date", period.from, period.to, params);
   const rows = asRows(
     await sql.query(
       `SELECT
@@ -226,7 +226,7 @@ function accountRegion(region: RegionKey, params: unknown[]) {
   return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
 }
 
-function between(column: string, from: string | null, to: string | null, params: unknown[]) {
+export function dateWindow(column: string, from: string | null, to: string | null, params: unknown[]) {
   if (!from || !to) return "TRUE";
   params.push(from, to);
   return `${column} >= $${params.length - 1}::date AND ${column} <= $${params.length}::date`;

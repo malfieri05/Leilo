@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { Panel } from "@/components/panel";
 import { LocatorView } from "@/components/locator-view";
 import { loadLocatorTable } from "@/lib/store-locations";
+import { feedSheetUrl, GOOGLE_SHEET_FEEDS } from "@/lib/sources/google-sheet-feeds";
+import { locatorPublishTabHint } from "@/lib/sources/locator/config";
 
 export const metadata: Metadata = { title: "Store list" };
 
@@ -32,5 +34,8 @@ async function LocatorBody() {
       </Panel>
     );
   }
-  return <LocatorView report={report} />;
+  const locatorFeed = GOOGLE_SHEET_FEEDS.find((feed) => feed.id === "locator");
+  const sheetUrl = locatorFeed ? feedSheetUrl(locatorFeed) : null;
+  const publishTab = locatorPublishTabHint().title ?? "Find Us export";
+  return <LocatorView report={report} publishTab={publishTab} sheetUrl={sheetUrl} />;
 }

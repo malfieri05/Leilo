@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoney as money } from "@/lib/format/money";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { IndustryTypeSection } from "@/components/industry-type-section";
@@ -155,9 +156,6 @@ function when(value: string | null) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
 
 function percent(value: number) {
   return `${Math.round(value * 100)}%`;

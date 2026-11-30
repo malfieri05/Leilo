@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Panel } from "@/components/panel";
+import { SampleDataNote } from "@/components/sample-data-note";
 import { team } from "@/lib/mock-data";
 
 export const metadata: Metadata = { title: "Team" };
 
 export default function TeamPage() {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <>
+      <SampleDataNote />
+      <div className="grid gap-4 md:grid-cols-2">
         {team.map((person) => (
           <Panel key={person.name} title={person.name} action={person.quota}>
             <p className="text-sm text-muted">
@@ -16,5 +19,6 @@ export default function TeamPage() {
           </Panel>
         ))}
     </div>
+    </>
   );
 }

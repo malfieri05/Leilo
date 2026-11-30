@@ -4,6 +4,7 @@ export type ServiceAccount = { client_email: string; private_key: string };
 
 export const GOOGLE_SCOPE = {
   sheets: "https://www.googleapis.com/auth/spreadsheets.readonly",
+  sheetsWrite: "https://www.googleapis.com/auth/spreadsheets",
   drive: "https://www.googleapis.com/auth/drive.readonly",
 } as const;
 

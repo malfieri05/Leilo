@@ -25,6 +25,10 @@ export function RevenueTrendChart({
   const summary = useMemo(() => summarize(points), [points]);
   const layout = useMemo(() => buildLayout(points, metric), [metric, points]);
   const format = metric === "count" ? formatCount : money;
+  const accessibleTitle = useMemo(
+    () => `Trends by period: ${points.map((point) => `${point.label} ${format(point.value)}`).join(", ")}`,
+    [format, points],
+  );
 
   if (points.length === 0) {
     return <p className="text-sm text-muted">{emptyMessage}</p>;
@@ -60,8 +64,8 @@ export function RevenueTrendChart({
           role="img"
           aria-labelledby={`${chartId}-title`}
         >
-          <title id={`${chartId}-title`}>
-            Trends by period: {points.map((point) => `${point.label} ${format(point.value)}`).join(", ")}
+          <title id={`${chartId}-title`} suppressHydrationWarning>
+            {accessibleTitle}
           </title>
 
           {layout.ticks.map((tick) => (
@@ -305,11 +309,11 @@ function compactCount(value: number) {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   if (value >= 10_000) return `${Math.round(value / 1000)}k`;
   if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
-  return Math.round(value).toLocaleString();
+  return Math.round(value).toLocaleString("en-US");
 }
 
 function formatCount(value: number) {
-  return Math.round(value).toLocaleString();
+  return Math.round(value).toLocaleString("en-US");
 }
 
 function compactMoney(value: number) {

@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Panel } from "@/components/panel";
+import { SampleDataNote } from "@/components/sample-data-note";
 import { flavorMix } from "@/lib/mock-data";
 
 export const metadata: Metadata = { title: "Products" };
 
 export default function ProductsPage() {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <>
+      <SampleDataNote />
+      <div className="grid gap-4 md:grid-cols-2">
         {flavorMix.map((flavor) => (
           <Panel key={flavor.name} title={flavor.name} action={`${flavor.share}% mix`}>
             <div className="h-2 overflow-hidden rounded-full bg-foam">
@@ -18,5 +21,6 @@ export default function ProductsPage() {
           </Panel>
         ))}
     </div>
+    </>
   );
 }

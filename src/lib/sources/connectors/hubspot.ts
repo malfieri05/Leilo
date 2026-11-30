@@ -6,6 +6,7 @@ import {
 } from "@/lib/sources/fields";
 import { contactFullName, pickPrimaryContact } from "@/lib/sources/hubspot-contacts";
 import { classifyHubSpotChannelOrder } from "@/lib/sources/hubspot-channel-orders";
+import { pullHubSpotTickets } from "@/lib/sources/hubspot-tickets";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
 import { emptyPull } from "@/lib/sources/persist";
 import type { HubSpotContactDraft, PullResult } from "@/lib/sources/types";
@@ -44,8 +45,23 @@ type HubSpotPage = {
 
 export async function pullHubSpot(): Promise<PullResult> {
   const token = process.env.HUBSPOT_ACCESS_TOKEN ?? "";
-  const companies = await listObjects(token, "companies", COMPANY_PROPERTIES);
   const result = emptyPull("");
+
+  let ticketNote = "";
+  try {
+    const ticketPull = await pullHubSpotTickets(token);
+    result.hubspotTickets = ticketPull.tickets;
+    result.hubspotTicketPipelines = ticketPull.pipelines;
+    for (const ticket of ticketPull.tickets) {
+      result.raw.push({ kind: "reference", externalId: ticket.externalId, payload: { type: "ticket", id: ticket.externalId } });
+    }
+    ticketNote = ` ${ticketPull.message}`;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "HubSpot tickets could not be read.";
+    ticketNote = ` ${message}`;
+  }
+
+  const companies = await listObjects(token, "companies", COMPANY_PROPERTIES);
 
   for (const company of companies.rows) {
     const properties = company.properties ?? {};
@@ -124,11 +140,11 @@ export async function pullHubSpot(): Promise<PullResult> {
     contactNote = ` ${message}`;
   }
 
-  result.rowCount = result.accounts.length + result.orders.length + (result.hubspotContacts?.length ?? 0);
+  result.rowCount = result.accounts.length + result.orders.length + (result.hubspotContacts?.length ?? 0) + (result.hubspotTickets?.length ?? 0);
   const industryNote = companies.droppedIndustry
     ? " industry_type, type, or ordering_method is not a company property yet, so those fields were left blank."
     : " Industry Type uses industry_type, then standard industry when custom is blank. Customer Type uses type, not HubSpot's default Industry.";
-  result.message = `HubSpot returned ${result.accounts.length} companies. ${orderNote}${industryNote}${contactNote}`;
+  result.message = `HubSpot returned ${result.accounts.length} companies. ${orderNote}${industryNote}${contactNote}${ticketNote}`;
   return result;
 }
 

@@ -11,6 +11,37 @@ export type HubSpotContactDraft = {
   email: string | null;
 };
 
+export type HubSpotTicketStageDraft = {
+  id: string;
+  label: string;
+  displayOrder: number;
+  isClosed: boolean;
+};
+
+export type HubSpotTicketPipelineDraft = {
+  pipelineId: string;
+  label: string;
+  kind: "dtc" | "b2b";
+  stages: HubSpotTicketStageDraft[];
+};
+
+export type HubSpotTicketDraft = {
+  externalId: string;
+  pipelineId: string;
+  pipelineKind: "dtc" | "b2b";
+  stageId: string;
+  stageLabel: string;
+  stageDisplayOrder: number;
+  subject: string;
+  description: string | null;
+  priority: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  createdAt: string | null;
+  closedAt: string | null;
+  isClosed: boolean;
+};
+
 export type AccountDraft = {
   externalId: string;
   name: string;
@@ -60,6 +91,7 @@ export type OrderDraft = {
   partner: string;
   /** Shopify order name, such as #B-2586, used to join ShipStation tracking. */
   reference?: string | null;
+  shipCompany?: string | null;
   lines: LineDraft[];
 };
 
@@ -197,6 +229,8 @@ export type PullResult = {
   accounts: AccountDraft[];
   orders: OrderDraft[];
   hubspotContacts?: HubSpotContactDraft[];
+  hubspotTickets?: HubSpotTicketDraft[];
+  hubspotTicketPipelines?: HubSpotTicketPipelineDraft[];
   shipments: ShipmentDraft[];
   raw: RawDraft[];
   inventory?: KeheInventoryDraft[];

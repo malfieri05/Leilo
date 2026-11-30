@@ -46,8 +46,16 @@ export async function loadPromos(query: PromoQuery): Promise<PromoOverview> {
                 summary, status, start_date::text AS start_date, end_date::text AS end_date
          FROM promo_events
          WHERE organization_id = $1
+           AND year = $2
+           AND (
+             $3::text = 'all'
+             OR ($3 = 'kehe' AND channel ILIKE '%kehe%')
+             OR ($3 = 'unfi' AND channel ILIKE '%unfi%')
+             OR ($3 = 'direct' AND lower(channel) = 'direct')
+             OR ($3 = 'dsd' AND lower(channel) = 'dsd')
+           )
          ORDER BY account, start_date NULLS LAST, month_label`,
-        [organizationId],
+        [organizationId, query.year, query.channel],
       ),
       sql.query(
         `SELECT title, source_note, matrix, s.finished_at
@@ -60,6 +68,7 @@ export async function loadPromos(query: PromoQuery): Promise<PromoOverview> {
     const events = asRows(eventRows).map(toAgenda);
     const snapshot = first(snapshotRows);
     const matrix = parseMatrix(snapshot.matrix);
+    matrix.rows = matrix.rows.filter((row) => channelMatches(row.channel, query.channel));
     const yearEvents = events.filter(
       (event) =>
         channelMatches(event.channel, query.channel) &&

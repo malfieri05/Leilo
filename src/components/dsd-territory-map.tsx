@@ -163,8 +163,8 @@ export function DsdTerritoryMap({
             />
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto">
-            {filtered.map((partner) => (
-              <li key={partner.id} className="border-b border-line last:border-b-0">
+            {filtered.map((partner, index) => (
+              <li key={`${partner.id}-${index}`} className="border-b border-line last:border-b-0">
                 <button
                   type="button"
                   onClick={() => {

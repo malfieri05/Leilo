@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoney as money } from "@/lib/format/money";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { coverageKey, type SpinsComparisonRow, type SpinsOverview, type SpinsTableRow } from "@/lib/sources/spins-overview";
@@ -198,9 +199,6 @@ function measureCount(value: number | null) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value);
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
 
 function count(value: number) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);

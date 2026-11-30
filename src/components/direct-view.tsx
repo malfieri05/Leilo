@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoney as money } from "@/lib/format/money";
 import { DirectRevenueTrack } from "@/components/direct-revenue-track";
 import { KpiCard } from "@/components/kpi-card";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
@@ -111,8 +112,8 @@ export function DirectView({
                 </tr>
               </thead>
               <tbody>
-                {report.topAccounts.map((account) => (
-                  <tr key={account.name} className="border-t border-line">
+                {report.topAccounts.map((account, index) => (
+                  <tr key={`${account.name}-${account.city ?? ""}-${account.state ?? ""}-${index}`} className="border-t border-line">
                     <td className="py-2.5 font-medium">{account.name}</td>
                     <td className="py-2.5 text-muted">{[account.city, account.state].filter(Boolean).join(", ") || "—"}</td>
                     <td className="py-2.5 tabular-nums">{money(account.revenue)}</td>
@@ -231,9 +232,6 @@ function when(value: string | null) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
 
 function count(value: number) {
   return value.toLocaleString();

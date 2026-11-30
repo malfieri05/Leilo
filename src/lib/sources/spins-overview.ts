@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import {
   isLeiloBrand,
@@ -69,7 +70,7 @@ export function coverageKey(report: SpinsReportKind, weeks: SpinsPeriodWeeks) {
   return `${report}:${weeks}`;
 }
 
-export async function loadSpinsDumps(query: SpinsQuery): Promise<SpinsDumpOption[]> {
+export const loadSpinsDumps = cache(async function loadSpinsDumps(query: SpinsQuery): Promise<SpinsDumpOption[]> {
   if (!hasDatabase()) return [];
   const sql = getSql();
   if (!sql) return [];
@@ -80,7 +81,7 @@ export async function loadSpinsDumps(query: SpinsQuery): Promise<SpinsDumpOption
   } catch {
     return [];
   }
-}
+});
 
 export async function loadSpins(query: SpinsQuery): Promise<SpinsOverview> {
   if (!hasDatabase()) return { state: "no-database" };
@@ -164,14 +165,14 @@ async function listDumps(sql: Sql, organizationId: string, partner: string): Pro
   const rows = asRows(
     await sql.query(
       `SELECT s.id, s.finished_at, s.started_at,
-              (
+              COALESCE(s.drive_file, (
                 SELECT r.payload->>'driveFile'
                 FROM raw_payloads r
                 WHERE r.sync_run_id = s.id
                   AND r.kind = 'category'
                 ORDER BY r.received_at DESC
                 LIMIT 1
-              ) AS drive_file
+              )) AS drive_file
        FROM sync_runs s
        JOIN source_connections c ON c.id = s.connection_id
        WHERE c.organization_id = $1

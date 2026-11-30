@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoney as money } from "@/lib/format/money";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { IndustryTypeSection } from "@/components/industry-type-section";
@@ -399,9 +400,6 @@ function count(value: number) {
   return value.toLocaleString();
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
 
 export function compareLabel(period: ResolvedPeriod) {
   if (!period.compareFrom || !period.compareTo) return null;

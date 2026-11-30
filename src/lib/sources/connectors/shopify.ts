@@ -70,6 +70,7 @@ export async function pullShopify(): Promise<PullResult> {
       excludeFromDirect: classification.excludeFromDirect,
       reference: blankToNull(order.name),
       partner: classification.partnerSlug ?? "",
+      shipCompany: order.shipping_address?.company?.trim() || null,
       lines: (order.line_items ?? []).map((line) => ({
         sku: blankToNull(line.sku),
         productType: blankToNull(line.title),

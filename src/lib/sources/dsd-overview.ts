@@ -13,6 +13,7 @@ import {
 } from "@/lib/sources/sales-overview-model";
 import { accountRegionSql, topAccounts, type TopAccountRow } from "@/lib/sources/channel-trends";
 import { mapTrendRows, trendGrain, type TrendPoint } from "@/lib/sources/trend-buckets";
+import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
 
 export type DsdPartnerRow = {
   slug: string;
@@ -370,12 +371,6 @@ function accountRegion(region: RegionKey, params: unknown[]) {
     return `$${params.length}`;
   });
   return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
-}
-
-function between(column: string, from: string | null, to: string | null, params: unknown[]) {
-  if (!from || !to) return "TRUE";
-  params.push(from, to);
-  return `${column} >= $${params.length - 1}::date AND ${column} <= $${params.length}::date`;
 }
 
 function asRows(value: unknown) {

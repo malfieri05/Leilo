@@ -58,10 +58,16 @@ const pages: { href: string; title: string; description: string }[] = [
       "Sample, POS or merch, and B2B LTL tracking. Samples and LTL orders stay when the ship date is within the last two months. POS rows leave 21 days after delivery.",
   },
   {
+    href: "/customer-service",
+    title: "Customer service",
+    description:
+      "HubSpot ticket boards for DTC Support and B2B Support — name, status, owner, priority, and description. Sync tickets from HubSpot on Data Sources.",
+  },
+  {
     href: "/locator",
     title: "Store list",
     description:
-      "Live doors from the company Leilo locations Google Sheet. Region comes from the retailer address; map pins need coordinates.",
+      "Master door list from the Leilo locations Google Sheet, with active-door counts and manual publish to the Find Us export tab.",
   },
   {
     href: "/reference/business-structure",
@@ -85,7 +91,7 @@ const pages: { href: string; title: string; description: string }[] = [
     href: "/map",
     title: "Map",
     description:
-      "Retail doors from the Leilo locations sheet plus a DSD coverage map from HubSpot Distributor Territory. Filter retail pins to accounts that ordered within 90 or 150 days.",
+      "Retail doors from the Leilo locations sheet plus DSD coverage from HubSpot Distributor Territory. Filter pins by 90, 150, or 180-day order activity (all channels).",
   },
   {
     href: "/pipeline",

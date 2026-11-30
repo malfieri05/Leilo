@@ -54,10 +54,16 @@ export function ArkBrainView({ overview }: { overview: ArkBrainOverview }) {
         <p className="mt-4 text-sm text-muted">ARK Brain sync needs GOOGLE_SERVICE_ACCOUNT_JSON with Viewer access to the doc.</p>
       ) : null}
     </Panel>
-    <Panel title={overview.snapshot?.title ?? "ARK Brain"}>
-      {overview.snapshot?.body ? (
-        <div className="max-h-[70vh] overflow-auto rounded-md border border-border bg-surface-raised p-4">
-          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-body">{overview.snapshot.body}</pre>
+  </>
+  );
+}
+
+export function ArkBrainDocument({ body }: { body: string | null }) {
+  return (
+    <Panel title="Document">
+      {body ? (
+        <div className="max-h-[70vh] overflow-auto rounded-md border border-line bg-paper p-4">
+          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-body">{body}</pre>
         </div>
       ) : (
         <p className="text-sm text-muted">
@@ -65,6 +71,5 @@ export function ArkBrainView({ overview }: { overview: ArkBrainOverview }) {
         </p>
       )}
     </Panel>
-  </>
   );
 }

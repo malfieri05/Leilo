@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
+import { readModelsReady, rebuildReadModels } from "@/lib/sources/rebuild-read-models";
 import {
   hubspotIndustryCte,
   hubspotIndustryJoin,
@@ -56,7 +58,10 @@ export function accountStatusLabel(status: AccountStatusId) {
   }
 }
 
-export async function loadAccountStatusLookup(organizationId?: string, today?: string): Promise<AccountStatusLookup> {
+export const loadAccountStatusLookup = cache(async function loadAccountStatusLookup(
+  organizationId?: string,
+  today?: string,
+): Promise<AccountStatusLookup> {
   if (!hasDatabase()) return emptyLookup();
   const sql = getSql();
   if (!sql) return emptyLookup();
@@ -64,11 +69,15 @@ export async function loadAccountStatusLookup(organizationId?: string, today?: s
   try {
     await ensureSchema();
     const org = organizationId ?? (await leiloOrganizationId(sql));
+    if (!(await readModelsReady(sql, org))) {
+      await rebuildReadModels(sql, org, resolvedToday);
+    }
+    if (await readModelsReady(sql, org)) return await queryStatusFromCommerce(sql, org, resolvedToday);
     return await queryStatusLookup(sql, org, resolvedToday);
   } catch {
     return emptyLookup();
   }
-}
+});
 
 export async function loadAccountStatusLookupSafe(): Promise<AccountStatusLookup | { state: "error"; message: string }> {
   if (!hasDatabase()) return emptyLookup();
@@ -78,10 +87,30 @@ export async function loadAccountStatusLookupSafe(): Promise<AccountStatusLookup
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
+    if (!(await readModelsReady(sql, organizationId))) {
+      await rebuildReadModels(sql, organizationId, today);
+    }
+    if (await readModelsReady(sql, organizationId)) return await queryStatusFromCommerce(sql, organizationId, today);
     return await queryStatusLookup(sql, organizationId, today);
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
+}
+
+async function queryStatusFromCommerce(sql: Sql, organizationId: string, today: string): Promise<AccountStatusLookup> {
+  const rows = asRows(
+    await sql.query(
+      `SELECT a.id::text AS id,
+              lower(btrim(a.name)) AS name_key,
+              c.last_ship::text AS last_ship,
+              c.is_prospect
+       FROM account_commerce c
+       JOIN accounts a ON a.id = c.account_id
+       WHERE c.organization_id = $1`,
+      [organizationId],
+    ),
+  );
+  return lookupFromRows(rows, today);
 }
 
 async function queryStatusLookup(sql: Sql, organizationId: string, today: string): Promise<AccountStatusLookup> {
@@ -139,6 +168,10 @@ async function queryStatusLookup(sql: Sql, organizationId: string, today: string
     ),
   );
 
+  return lookupFromRows(rows, today);
+}
+
+function lookupFromRows(rows: Record<string, unknown>[], today: string): AccountStatusLookup {
   const byId = new Map<string, AccountStatusId>();
   const byNameKey = new Map<string, AccountStatusId>();
   for (const row of rows) {

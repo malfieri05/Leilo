@@ -1,9 +1,17 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { cache } from "react";
 import { schemaStatements } from "@/lib/db/schema";
 
 export type Sql = NeonQueryFunction<false, false>;
 
+/** Bump when schemaStatements change so production reapplies DDL once. */
+const SCHEMA_STAMP = "2026-11-30-account-commerce-top-skus";
+
 let schemaReady: Promise<void> | null = null;
+let pooledSql: Sql | null = null;
+let pooledUrl: string | null = null;
+let migrationClient: Sql | null = null;
+let migrationUrl: string | null = null;
 
 export function hasDatabase() {
   return Boolean(process.env.DATABASE_URL);
@@ -12,13 +20,19 @@ export function hasDatabase() {
 export function getSql() {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
-  return neon(url);
+  if (pooledSql && pooledUrl === url) return pooledSql;
+  pooledSql = neon(url);
+  pooledUrl = url;
+  return pooledSql;
 }
 
 function migrationSql() {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (!url) return null;
-  return neon(url);
+  if (migrationClient && migrationUrl === url) return migrationClient;
+  migrationClient = neon(url);
+  migrationUrl = url;
+  return migrationClient;
 }
 
 export function publicError(error: unknown) {
@@ -42,6 +56,14 @@ export async function ensureSchema() {
 async function applySchema() {
   const sql = migrationSql();
   if (!sql) return;
+  if (process.env.NODE_ENV === "production") {
+    try {
+      const stamped = await sql`SELECT id FROM schema_stamps WHERE id = ${SCHEMA_STAMP} LIMIT 1`;
+      if (stamped.length > 0) return;
+    } catch {
+      /* table missing on first boot — apply statements */
+    }
+  }
   for (const statement of schemaStatements) {
     try {
       await sql.query(statement);
@@ -52,9 +74,16 @@ async function applySchema() {
       throw error;
     }
   }
+  if (process.env.NODE_ENV === "production") {
+    await sql`
+      INSERT INTO schema_stamps (id)
+      VALUES (${SCHEMA_STAMP})
+      ON CONFLICT (id) DO UPDATE SET applied_at = now()
+    `;
+  }
 }
 
-export async function leiloOrganizationId(sql: Sql) {
+export const leiloOrganizationId = cache(async function leiloOrganizationId(sql: Sql) {
   await ensureSchema();
   const rows = await sql`SELECT id FROM organizations WHERE name = 'Leilo' LIMIT 1`;
   const id = rows[0]?.id;
@@ -62,4 +91,4 @@ export async function leiloOrganizationId(sql: Sql) {
     throw new Error("The Leilo organization row is missing.");
   }
   return id;
-}
+});

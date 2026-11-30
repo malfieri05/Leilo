@@ -208,17 +208,20 @@ async function atRiskCounts(sql: Sql, organizationId: string, query: SalesQuery,
            AND ${paid}
            ${region}
            ${excludeDistributorAccountSql("a.name")}
+       ),
+       last_by_bucket AS (
+         SELECT s.bucket_start, s.bucket_end, ships.account_id, MAX(ships.ship_date) AS last_ship
+         FROM spine s
+         JOIN ships ON ships.ship_date <= s.bucket_end
+         GROUP BY s.bucket_start, s.bucket_end, ships.account_id
        )
        SELECT s.bucket_start AS bucket,
               COUNT(last.account_id)::int AS at_risk
        FROM spine s
-       LEFT JOIN LATERAL (
-         SELECT ships.account_id, MAX(ships.ship_date) AS last_ship
-         FROM ships
-         WHERE ships.ship_date <= s.bucket_end
-         GROUP BY ships.account_id
-       ) last ON last.last_ship < (s.bucket_end - interval '90 days')::date
-              AND last.last_ship >= (s.bucket_end - interval '150 days')::date
+       LEFT JOIN last_by_bucket last
+         ON last.bucket_start = s.bucket_start
+        AND last.last_ship < (s.bucket_end - interval '90 days')::date
+        AND last.last_ship >= (s.bucket_end - interval '150 days')::date
        GROUP BY s.bucket_start
        ORDER BY 1`,
       params,

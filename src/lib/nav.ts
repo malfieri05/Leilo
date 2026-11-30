@@ -2,6 +2,7 @@ export const primaryNav = [
   { href: "/sales", label: "Sales Overview", hint: "Direct, KEHE, DSD, UNFI" },
   { href: "/spins", label: "SPINS Data", hint: "Scan dollars and units" },
   { href: "/tracking", label: "Tracking", hint: "Shipments and samples" },
+  { href: "/customer-service", label: "Customer service", hint: "HubSpot DTC and B2B tickets" },
   { href: "/leads", label: "New Business", hint: "Prospects and outreach" },
   { href: "/brand", label: "Sales Assets", hint: "Logos and sell sheets" },
   { href: "/promos", label: "Marketing", hint: "Promo calendar and forms" },

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoney as money } from "@/lib/format/money";
 import { LeadsCompetitorForm } from "@/components/leads-competitor-form";
 import { NewBusinessOutboundScaffold } from "@/components/new-business-outbound";
 import { Panel } from "@/components/panel";
@@ -446,9 +447,6 @@ function shown(visible: number, total: number) {
   return `${count(visible)} of ${count(total)}`;
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
 
 function count(value: number) {
   return new Intl.NumberFormat("en-US").format(value);

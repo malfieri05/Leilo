@@ -1,10 +1,10 @@
 import type { Sql } from "@/lib/db";
 import { normalizeDoorAddress, normalizeDoorLabel } from "@/lib/door-match-keys";
 import type { DoorCommerceSnapshot } from "@/lib/door-commerce";
-import type { StoreLocation } from "@/lib/store-locations";
+import type { StoreLocation } from "@/lib/store-location-types";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
-import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
 import { addDays } from "@/lib/sources/sales-overview-model";
 
 export type DoorAccountMatch = { accountId: string; lastShip: string };
@@ -17,22 +17,21 @@ export type AccountDoorIndex = {
 /** @deprecated Use {@link AccountDoorIndex}. */
 export type AccountLastShipIndex = AccountDoorIndex;
 
-export type OrderActivityWindow = "all" | "90" | "150";
+export type OrderActivityWindow = "all" | "90" | "150" | "180";
 
 export async function loadAccountDoorIndex(sql: Sql, organizationId: string): Promise<AccountDoorIndex> {
+  const paid = retailerRevenueOrderSql("$2");
   const rows = asRows(
     await sql.query(
       `SELECT a.id::text AS account_id, a.name, NULLIF(btrim(a.address), '') AS address, MAX(o.ship_date)::text AS last_ship
        FROM accounts a
        JOIN orders o ON o.account_id = a.id AND o.organization_id = a.organization_id
        WHERE a.organization_id = $1
-         AND o.source = $2
-         AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
          AND o.ship_date IS NOT NULL
+         AND ${paid}
          ${excludeDistributorAccountSql("a.name")}
        GROUP BY a.id, a.name, a.address`,
-      [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX],
+      [organizationId, NON_REVENUE_TAG_REGEX],
     ),
   );
 
@@ -93,7 +92,7 @@ export function attachLastShipToLocations(locations: StoreLocation[], index: Acc
   return attachAccountDataToLocations(locations, index, new Map());
 }
 
-export function doorOrderedWithin(lastShip: string | null | undefined, today: string, days: 90 | 150) {
+export function doorOrderedWithin(lastShip: string | null | undefined, today: string, days: number) {
   if (!lastShip) return false;
   const floor = addDays(today, -days);
   return lastShip >= floor && lastShip <= today;
@@ -103,9 +102,11 @@ export function filterByOrderActivity(
   locations: StoreLocation[],
   window: OrderActivityWindow,
   today: string,
+  customDays?: number,
 ): StoreLocation[] {
   if (window === "all") return locations;
-  const days = window === "90" ? 90 : 150;
+  const days =
+    window === "90" ? 90 : window === "150" ? 150 : window === "180" ? (customDays ?? 180) : customDays ?? 180;
   return locations.filter((door) => doorOrderedWithin(door.lastShip, today, days));
 }
 

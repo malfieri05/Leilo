@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Panel } from "@/components/panel";
+import { SampleDataNote } from "@/components/sample-data-note";
 import { pipeline } from "@/lib/mock-data";
 
 export const metadata: Metadata = { title: "Pipeline" };
 
 export default function PipelinePage() {
   return (
-    <Panel title="Open opportunities" action="5 deals">
+    <>
+      <SampleDataNote />
+      <Panel title="Open opportunities" action="5 deals">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs uppercase tracking-[0.12em] text-muted">
@@ -30,5 +33,6 @@ export default function PipelinePage() {
           </table>
         </div>
     </Panel>
+    </>
   );
 }

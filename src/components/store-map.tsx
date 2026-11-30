@@ -7,7 +7,7 @@ import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
 import { filterByOrderActivity, type OrderActivityWindow } from "@/lib/door-order-activity";
 import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-view-reset";
-import { storeRegionsFrom, type StoreLocation } from "@/lib/store-locations";
+import { storeRegionsFrom, type StoreLocation } from "@/lib/store-location-types";
 import "leaflet/dist/leaflet.css";
 
 const LIST_LIMIT = 40;
@@ -42,12 +42,14 @@ export function StoreMap({
   source = "snapshot",
   syncedAt = null,
   orderActivityAsOf,
+  locatorActiveDays,
 }: {
   locations: StoreLocation[];
   source?: "sheet" | "snapshot";
   syncedAt?: string | null;
   /** YYYY-MM-DD in America/New_York — anchor for 90 / 150 day windows. */
   orderActivityAsOf: string;
+  locatorActiveDays: number;
 }) {
   const storeRegions = storeRegionsFrom(locations);
   const mapElementRef = useRef<HTMLDivElement>(null);
@@ -71,8 +73,8 @@ export function StoreMap({
   );
 
   const withOrderWindow = useMemo(
-    () => filterByOrderActivity(geocoded, orderActivity, orderActivityAsOf),
-    [geocoded, orderActivity, orderActivityAsOf],
+    () => filterByOrderActivity(geocoded, orderActivity, orderActivityAsOf, locatorActiveDays),
+    [geocoded, locatorActiveDays, orderActivity, orderActivityAsOf],
   );
 
   const matchedOrderCount = useMemo(
@@ -85,8 +87,8 @@ export function StoreMap({
       matchedOrderCount > 0
         ? `${matchedOrderCount.toLocaleString()} of ${geocoded.length.toLocaleString()} pins matched a synced account.`
         : "Sync Shopify on Sources to enable activity filters.";
-    return `Matches each door to a synced Shopify account by store name or address, then uses the latest paid order ship date (same rules as Sales Overview health). As of ${formatAsOf(orderActivityAsOf)}. ${matchLine}`;
-  }, [geocoded.length, matchedOrderCount, orderActivityAsOf]);
+    return `Matches each door to a synced account by store name or address. Last ship uses paid orders on any channel (Direct, KEHE, DSD, UNFI), same rules as Sales Overview. Public Find Us uses the last ${locatorActiveDays} days. As of ${formatAsOf(orderActivityAsOf)}. ${matchLine}`;
+  }, [geocoded.length, locatorActiveDays, matchedOrderCount, orderActivityAsOf]);
 
   const filtered = useMemo(() => {
     if (!showDoors) return [];
@@ -241,6 +243,7 @@ export function StoreMap({
                   { id: "all", label: "All" },
                   { id: "90", label: "90 days" },
                   { id: "150", label: "150 days" },
+                  { id: "180", label: `${locatorActiveDays}d (Find Us)` },
                 ]}
                 onChange={setOrderActivity}
               />

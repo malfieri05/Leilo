@@ -24,6 +24,7 @@ export const schemaStatements = [
   )`,
   `CREATE INDEX IF NOT EXISTS sync_runs_connection_idx
     ON sync_runs (connection_id, started_at DESC)`,
+  `ALTER TABLE sync_runs ADD COLUMN IF NOT EXISTS drive_file text`,
   `CREATE TABLE IF NOT EXISTS raw_payloads (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     sync_run_id uuid NOT NULL REFERENCES sync_runs (id),
@@ -35,6 +36,10 @@ export const schemaStatements = [
     payload jsonb NOT NULL,
     received_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE INDEX IF NOT EXISTS raw_payloads_lookup_idx
+    ON raw_payloads (organization_id, source, kind, external_id, received_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS raw_payloads_sync_kind_idx
+    ON raw_payloads (sync_run_id, kind, received_at DESC)`,
   `CREATE TABLE IF NOT EXISTS accounts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),
@@ -51,6 +56,8 @@ export const schemaStatements = [
   )`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS distributor_territory text`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS dsd_partner text`,
+  `CREATE INDEX IF NOT EXISTS accounts_org_source_idx
+    ON accounts (organization_id, source)`,
   `CREATE TABLE IF NOT EXISTS orders (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),
@@ -70,8 +77,14 @@ export const schemaStatements = [
     UNIQUE (organization_id, source, external_id)
   )`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS reference text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS ship_company text`,
   `CREATE INDEX IF NOT EXISTS orders_method_idx
     ON orders (organization_id, ordering_method, direction)`,
+  `CREATE INDEX IF NOT EXISTS orders_org_ship_date_idx
+    ON orders (organization_id, ship_date DESC)
+    WHERE ship_date IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS orders_org_account_idx
+    ON orders (organization_id, account_id)`,
   `CREATE TABLE IF NOT EXISTS order_lines (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id uuid NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
@@ -229,6 +242,38 @@ export const schemaStatements = [
   )`,
   `CREATE INDEX IF NOT EXISTS hubspot_contacts_company_idx
     ON hubspot_contacts (organization_id, company_external_id)`,
+  `CREATE TABLE IF NOT EXISTS hubspot_ticket_pipelines (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    pipeline_id text NOT NULL,
+    label text NOT NULL,
+    pipeline_kind text NOT NULL,
+    stages jsonb NOT NULL DEFAULT '[]'::jsonb,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, pipeline_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS hubspot_tickets (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    external_id text NOT NULL,
+    pipeline_id text NOT NULL,
+    pipeline_kind text NOT NULL,
+    stage_id text NOT NULL,
+    stage_label text NOT NULL,
+    stage_display_order integer NOT NULL DEFAULT 0,
+    subject text NOT NULL,
+    description text,
+    priority text,
+    owner_id text,
+    owner_name text,
+    created_at timestamptz,
+    closed_at timestamptz,
+    is_closed boolean NOT NULL DEFAULT false,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, external_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS hubspot_tickets_board_idx
+    ON hubspot_tickets (organization_id, pipeline_kind, stage_display_order, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS hubspot_tickets_kind_idx
+    ON hubspot_tickets (organization_id, pipeline_kind)`,
   `CREATE TABLE IF NOT EXISTS lead_scrape_runs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),
@@ -302,6 +347,44 @@ export const schemaStatements = [
   `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS land_date date`,
   `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS bol text`,
   `ALTER TABLE shipments ADD COLUMN IF NOT EXISTS pro_number text`,
+  `CREATE INDEX IF NOT EXISTS shipments_org_source_idx
+    ON shipments (organization_id, source)`,
+  `CREATE TABLE IF NOT EXISTS account_commerce (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    last_ship date,
+    is_prospect boolean NOT NULL DEFAULT false,
+    revenue_90 numeric(14, 2) NOT NULL DEFAULT 0,
+    revenue_365 numeric(14, 2) NOT NULL DEFAULT 0,
+    rebuilt_at timestamptz NOT NULL DEFAULT now(),
+    top_skus jsonb NOT NULL DEFAULT '[]'::jsonb,
+    PRIMARY KEY (organization_id, account_id)
+  )`,
+  `ALTER TABLE account_commerce ADD COLUMN IF NOT EXISTS top_skus jsonb NOT NULL DEFAULT '[]'::jsonb`,
+  `CREATE TABLE IF NOT EXISTS hubspot_industry_lookup (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    name_key text NOT NULL,
+    hubspot_external_id text,
+    industry_type text,
+    customer_type text,
+    ordering_method text,
+    PRIMARY KEY (organization_id, name_key)
+  )`,
+  `CREATE TABLE IF NOT EXISTS account_channel_rollups (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    ordering_method text NOT NULL,
+    direction text NOT NULL,
+    last_ship date,
+    revenue_90 numeric(14, 2) NOT NULL DEFAULT 0,
+    revenue_365 numeric(14, 2) NOT NULL DEFAULT 0,
+    rebuilt_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, account_id, ordering_method, direction)
+  )`,
+  `CREATE TABLE IF NOT EXISTS schema_stamps (
+    id text PRIMARY KEY,
+    applied_at timestamptz NOT NULL DEFAULT now()
+  )`,
   `INSERT INTO organizations (name)
    VALUES ('Leilo')
    ON CONFLICT (name) DO NOTHING`,

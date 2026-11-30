@@ -99,6 +99,7 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
            o.external_id,
            COALESCE(NULLIF(btrim(o.reference), ''), o.external_id) AS reference,
            a.name AS account,
+           NULLIF(btrim(o.ship_company), '') AS ship_company,
            o.ship_date
          FROM orders o
          LEFT JOIN accounts a ON a.id = o.account_id
@@ -137,7 +138,7 @@ async function sampleOrdersLane(sql: Sql, organizationId: string): Promise<Sampl
        SELECT
          t.reference,
          t.account,
-         COALESCE(NULLIF(btrim(company.company), ''), NULLIF(btrim(t.account), '')) AS company,
+         COALESCE(NULLIF(btrim(t.ship_company), ''), NULLIF(btrim(company.company), ''), NULLIF(btrim(t.account), '')) AS company,
          t.ship_date,
          ls.items,
          ship.carrier,

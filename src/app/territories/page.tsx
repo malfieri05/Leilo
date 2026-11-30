@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Panel } from "@/components/panel";
+import { SampleDataNote } from "@/components/sample-data-note";
 import { territories } from "@/lib/mock-data";
 
 export const metadata: Metadata = { title: "Territories" };
 
 export default function TerritoriesPage() {
   return (
-    <Panel title="Regions" action="MTD">
+    <>
+      <SampleDataNote />
+      <Panel title="Regions" action="MTD">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] text-left text-sm">
             <thead className="text-xs uppercase tracking-[0.12em] text-muted">
@@ -30,5 +33,6 @@ export default function TerritoriesPage() {
           </table>
         </div>
     </Panel>
+    </>
   );
 }

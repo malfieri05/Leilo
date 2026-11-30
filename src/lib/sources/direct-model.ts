@@ -33,16 +33,26 @@ export function resolvedCustomerType(shopifyType: string | null | undefined, hub
 /** One HubSpot company per name. Queries bind the organization as `$1`. */
 export function hubspotIndustryCte() {
   return `hubspot_industry AS (
-    SELECT DISTINCT ON (lower(btrim(name)))
-      lower(btrim(name)) AS name_key,
-      external_id AS hubspot_external_id,
-      NULLIF(btrim(industry_type), '') AS industry_type,
-      NULLIF(btrim(customer_type), '') AS customer_type,
-      NULLIF(btrim(ordering_method), '') AS ordering_method
-    FROM accounts
+    SELECT name_key, hubspot_external_id, industry_type, customer_type, ordering_method
+    FROM hubspot_industry_lookup
     WHERE organization_id = $1
-      AND source = 'hubspot'
-    ORDER BY lower(btrim(name)), (NULLIF(btrim(industry_type), '') IS NULL), updated_at DESC
+    UNION ALL
+    SELECT * FROM (
+      SELECT DISTINCT ON (lower(btrim(name)))
+        lower(btrim(name)) AS name_key,
+        external_id AS hubspot_external_id,
+        NULLIF(btrim(industry_type), '') AS industry_type,
+        NULLIF(btrim(customer_type), '') AS customer_type,
+        NULLIF(btrim(ordering_method), '') AS ordering_method
+      FROM accounts
+      WHERE organization_id = $1
+        AND source = 'hubspot'
+        AND NOT EXISTS (
+          SELECT 1 FROM hubspot_industry_lookup existing
+          WHERE existing.organization_id = $1
+        )
+      ORDER BY lower(btrim(name)), (NULLIF(btrim(industry_type), '') IS NULL), updated_at DESC
+    ) live
   )`;
 }
 

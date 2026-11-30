@@ -9,6 +9,7 @@ import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import type { KeheOverview, KeheStockCell } from "@/lib/sources/kehe-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import type { StockFlag } from "@/lib/sources/kehe-stock-flags";
+import { formatMoney as money } from "@/lib/format/money";
 
 export function KeheView({
   report,
@@ -189,7 +190,7 @@ export function KeheView({
           </p>
         ) : (
           <>
-            <KeheStockChart cells={report.stock} history={report.stockHistory} />
+            <KeheStockChart cells={cellsForStockChart(report.stock)} history={report.stockHistory} />
             <StockLegend />
             <p className="mb-4 text-sm text-muted">
               Each cell has two figures. The top number is weeks on hand: predicted weeks of that SKU’s inventory at the
@@ -408,10 +409,6 @@ function when(value: string | null) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
-
 function percent(value: number) {
   return `${Math.round(value * 100)}%`;
 }
@@ -422,4 +419,19 @@ function count(value: number) {
 
 function formatQty(value: number) {
   return value.toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+
+function cellsForStockChart(stock: KeheStockCell[]) {
+  const byDc = new Map<string, KeheStockCell[]>();
+  for (const cell of stock) {
+    const list = byDc.get(cell.dcCode) ?? [];
+    list.push(cell);
+    byDc.set(cell.dcCode, list);
+  }
+  const limited: KeheStockCell[] = [];
+  for (const list of byDc.values()) {
+    const flagged = list.filter((cell) => cell.flag !== "none");
+    limited.push(...(flagged.length > 0 ? flagged : list).slice(0, 12));
+  }
+  return limited;
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoney as money } from "@/lib/format/money";
 import { DsdTerritoryPanel, DsdTerritoryPlaceholder } from "@/components/dsd-territory-panel";
 import { DsdTrendPanels } from "@/components/dsd-trend-panels";
 import { KpiCard } from "@/components/kpi-card";
@@ -88,8 +89,8 @@ export function DsdView({
                 </tr>
               </thead>
               <tbody>
-                {report.topRetailers.map((account) => (
-                  <tr key={account.name} className="border-t border-line">
+                {report.topRetailers.map((account, index) => (
+                  <tr key={`${account.name}-${account.city ?? ""}-${account.state ?? ""}-${index}`} className="border-t border-line">
                     <td className="py-2.5 font-medium">{account.name}</td>
                     <td className="py-2.5 text-muted">{[account.city, account.state].filter(Boolean).join(", ") || "—"}</td>
                     <td className="py-2.5 tabular-nums">{money(account.revenue)}</td>
@@ -257,9 +258,6 @@ function when(value: string | null) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
 
 function percent(value: number) {
   return `${Math.round(value * 100)}%`;

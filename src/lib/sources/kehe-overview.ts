@@ -80,7 +80,7 @@ export async function loadKeheOverview(
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     const trendScope = keheScope(organizationId, region);
-    const [sales, cuts, fill, industry, salesSync, stockSync, stock, priorStock, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, historyRows] =
+    const [sales, cuts, fill, industry, salesSync, stockSync, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, historyRows] =
       await Promise.all([
       salesTotals(sql, organizationId, "kehe", region, period),
       skuCuts(sql, organizationId, "kehe", region, period),
@@ -88,8 +88,7 @@ export async function loadKeheOverview(
       industryTotals(sql, organizationId, "kehe", region, period),
       salesSyncedAt(sql, organizationId, "kehe"),
       stockSyncedAt(sql, organizationId),
-      latestStock(sql, organizationId, 0),
-      latestStock(sql, organizationId, 1),
+      latestStockPair(sql, organizationId),
       growthSlice(sql, organizationId, region, period, today),
       distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
       loadSkuDisplayMap(sql, organizationId),
@@ -99,7 +98,7 @@ export async function loadKeheOverview(
       stockHistoryRows(sql, organizationId),
     ]);
 
-    const stockView = decorateStock(stock, priorStock, skuNames);
+    const stockView = decorateStock(stockPair.current, stockPair.prior, skuNames);
     return {
       state: "ready",
       locations: sales.locations,
@@ -254,7 +253,7 @@ async function stockSyncedAt(sql: Sql, organizationId: string) {
   return stamp(row.finished_at);
 }
 
-async function latestStock(sql: Sql, organizationId: string, offset: number) {
+async function latestStockPair(sql: Sql, organizationId: string) {
   const runs = asRows(
     await sql.query(
       `SELECT sync_run_id
@@ -266,15 +265,22 @@ async function latestStock(sql: Sql, organizationId: string, offset: number) {
       [organizationId],
     ),
   );
-  const run = runs[offset];
-  if (!run?.sync_run_id) return [];
+  const [current, prior] = await Promise.all([
+    stockRowsForRun(sql, organizationId, text(runs[0]?.sync_run_id)),
+    stockRowsForRun(sql, organizationId, text(runs[1]?.sync_run_id)),
+  ]);
+  return { current, prior };
+}
+
+async function stockRowsForRun(sql: Sql, organizationId: string, syncRunId: string) {
+  if (!syncRunId) return [];
   return asRows(
     await sql.query(
       `SELECT dc_code, dc_name, row_kind, upc, description,
               qty_on_hand, qty_on_po, weeks_on_hand, weeks_on_po, qty_on_sales_order
        FROM kehe_inventory_snapshots
        WHERE organization_id = $1 AND sync_run_id = $2`,
-      [organizationId, run.sync_run_id],
+      [organizationId, syncRunId],
     ),
   );
 }

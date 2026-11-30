@@ -8,6 +8,7 @@ import {
 } from "@/lib/sources/direct-model";
 import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
   addDays,
@@ -316,12 +317,6 @@ function accountRegion(region: RegionKey, params: unknown[]) {
     return `$${params.length}`;
   });
   return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
-}
-
-function between(column: string, from: string | null, to: string | null, params: unknown[]) {
-  if (!from || !to) return "TRUE";
-  params.push(from, to);
-  return `${column} >= $${params.length - 1}::date AND ${column} <= $${params.length}::date`;
 }
 
 function asRows(value: unknown) {

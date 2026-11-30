@@ -1,11 +1,16 @@
 import Link from "next/link";
+import { LocatorPublishPanel } from "@/components/locator-publish-panel";
 import { Panel } from "@/components/panel";
 import type { StoreLocation } from "@/lib/store-locations";
 
 export function LocatorView({
   report,
+  publishTab,
+  sheetUrl,
 }: {
   report: Extract<Awaited<ReturnType<typeof import("@/lib/store-locations").loadLocatorTable>>, { state: "ready" }>;
+  publishTab: string;
+  sheetUrl: string | null;
 }) {
   const sheetLinked = Boolean(process.env.GOOGLE_SHEET_LOCATOR_ID?.trim());
   const geoCount = report.rows.filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lng)).length;
@@ -27,7 +32,23 @@ export function LocatorView({
         )}
       </p>
 
-      <LocatorStats rows={report.rows.length} geoCount={geoCount} regions={report.regions.length} />
+      <LocatorStats
+        rows={report.rows.length}
+        geoCount={geoCount}
+        regions={report.regions.length}
+        activeCount={report.activeCount}
+        activeDays={report.activeDays}
+      />
+
+      {report.source === "sheet" ? (
+        <LocatorPublishPanel
+          activeCount={report.activeCount}
+          activeDays={report.activeDays}
+          total={report.rows.length}
+          publishTab={publishTab}
+          sheetUrl={sheetUrl}
+        />
+      ) : null}
 
       <Panel title="Doors" action={`${report.rows.length.toLocaleString()} locations`}>
         <div className="overflow-x-auto">
@@ -38,6 +59,7 @@ export function LocatorView({
                 <th className="pb-2 font-medium">City</th>
                 <th className="pb-2 font-medium">Region</th>
                 <th className="pb-2 font-medium">Channel</th>
+                <th className="pb-2 font-medium">Last order</th>
                 <th className="pb-2 font-medium">Last updated</th>
               </tr>
             </thead>
@@ -51,6 +73,7 @@ export function LocatorView({
                   <td className="py-2 pr-3 text-muted">{row.city || "—"}</td>
                   <td className="py-2 pr-3 text-muted">{row.region || "—"}</td>
                   <td className="py-2 pr-3 text-muted">{row.channel || "—"}</td>
+                  <td className="py-2 pr-3 text-muted">{row.lastShip || "—"}</td>
                   <td className="py-2 text-muted">{row.lastUpdated || "—"}</td>
                 </tr>
               ))}
@@ -77,14 +100,19 @@ function LocatorStats({
   rows,
   geoCount,
   regions,
+  activeCount,
+  activeDays,
 }: {
   rows: number;
   geoCount: number;
   regions: number;
+  activeCount: number;
+  activeDays: number;
 }) {
   return (
     <StatsGrid>
       <Stat label="Doors" value={rows.toLocaleString()} />
+      <Stat label={`Active (${activeDays}d)`} value={activeCount.toLocaleString()} />
       <Stat label="On the map" value={geoCount.toLocaleString()} />
       <Stat label="Regions" value={String(regions)} />
     </StatsGrid>
@@ -92,7 +120,7 @@ function LocatorStats({
 }
 
 function StatsGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-4 sm:grid-cols-3">{children}</div>;
+  return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{children}</div>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

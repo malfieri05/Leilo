@@ -167,6 +167,12 @@ export async function healthTrendBuckets(sql: Sql, scope: ChannelScope, period: 
            AND o.ship_date IS NOT NULL
            AND o.ship_date <= ${toSlot}::date
            AND ${scope.whereSql}
+       ),
+       last_by_bucket AS (
+         SELECT s.bucket_start, ships.account_id, MAX(ships.ship_date) AS last_ship
+         FROM spine s
+         JOIN ships ON ships.ship_date <= s.bucket_end
+         GROUP BY s.bucket_start, ships.account_id
        )
        SELECT s.bucket_start AS bucket,
               COUNT(last.account_id) FILTER (
@@ -180,12 +186,7 @@ export async function healthTrendBuckets(sql: Sql, scope: ChannelScope, period: 
                 WHERE last.last_ship < (s.bucket_end - interval '150 days')::date
               )::int AS past
        FROM spine s
-       LEFT JOIN LATERAL (
-         SELECT ships.account_id, MAX(ships.ship_date) AS last_ship
-         FROM ships
-         WHERE ships.ship_date <= s.bucket_end
-         GROUP BY ships.account_id
-       ) last ON true
+       LEFT JOIN last_by_bucket last ON last.bucket_start = s.bucket_start
        GROUP BY s.bucket_start
        ORDER BY 1`,
       params,
