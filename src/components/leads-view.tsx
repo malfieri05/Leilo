@@ -5,8 +5,15 @@ import { Panel } from "@/components/panel";
 import { ScrollRegion } from "@/components/scroll-region";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import type { AccountList } from "@/lib/sources/accounts";
-import type { LeadChannel, LeadCohort, LeadsOverview, UpsellAccount } from "@/lib/sources/leads-overview";
-import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import type {
+  CompetitorDoor,
+  LeadChannel,
+  LeadCohort,
+  LeadsOverview,
+  ShipperAccount,
+  UpsellAccount,
+} from "@/lib/sources/leads-overview";
+import type { ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
 
 const CHANNELS: LeadChannel[] = ["KEHE", "Direct", "DSD"];
 
@@ -14,18 +21,23 @@ export async function LeadsView({
   report,
   prospects,
   period,
+  doors,
+  doorFilters,
+  query,
 }: {
   report: Extract<LeadsOverview, { state: "ready" }>;
   prospects: AccountList;
   period: ResolvedPeriod;
+  doors: CompetitorDoor[];
+  doorFilters: { competitor: string; state: string; industry: string };
+  query: SalesQuery;
 }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">
-        At Risk and Past use each channel’s last ship date against today. Past customers rank by{" "}
-        <span className="font-medium text-heading">lifetime channel revenue</span> (highest first). At Risk ranks by{" "}
-        {period.label.toLowerCase()} revenue. Upsell gaps rank by {period.label.toLowerCase()} revenue on active
-        accounts.
+        At Risk and Past use each channel’s last ship date against today. Contact is the HubSpot company contact
+        with the lowest id. Channel revenue is on that channel. All-channel revenue is lifetime across retailer
+        channels. Shipper and upsell lists are the top 30% of an Industry Type that already carry cans or kava powders.
       </p>
 
       <NewBusinessOutboundScaffold />
@@ -47,23 +59,59 @@ export async function LeadsView({
         periodLabel={period.label}
       />
 
-      <Panel title="Upsell opportunities by channel" action="Active accounts · ranked by revenue">
+      <Panel title="Shipper opportunities" action="Top 30% · cans or powders">
         <p className="mb-4 text-sm text-muted">
-          Highest-revenue active accounts (ordered within 90 days) missing cans or drink mixes on that channel. Sorted by{" "}
-          {period.label.toLowerCase()} revenue. Master SKU names from the pricelist when synced.
+          Active accounts in the top 30% of their Industry Type that already carry cans or kava powders. Sorted by{" "}
+          {period.label.toLowerCase()} revenue.
         </p>
         <div className="grid gap-4 xl:grid-cols-3">
           {CHANNELS.map((channel) => (
-            <UpsellPanel key={channel} channel={channel} rows={report.upsells[channel].rows} total={report.upsells[channel].total} />
+            <AssortmentPanel
+              key={channel}
+              channel={channel}
+              rows={report.shippers[channel].rows}
+              total={report.shippers[channel].total}
+            />
           ))}
         </div>
       </Panel>
 
-      <Panel title="New leads" action="HubSpot and ZoomInfo">
-        <ProspectTable prospects={prospects} />
+      <Panel title="Upsell opportunities" action="High volume · partial assortment">
+        <p className="mb-4 text-sm text-muted">
+          The same high-volume accounts when they carry some, but not all, of the can flavors or kava powders on that
+          channel.
+        </p>
+        <div className="grid gap-4 xl:grid-cols-3">
+          {CHANNELS.map((channel) => (
+            <AssortmentPanel
+              key={channel}
+              channel={channel}
+              rows={report.upsells[channel].rows}
+              total={report.upsells[channel].total}
+              showMissing
+            />
+          ))}
+        </div>
       </Panel>
 
-      <Panel title="Competitor names" action="No locator scrape yet">
+      <Panel title="New leads" action="Coming soon">
+        <p className="text-sm text-muted">
+          Parameterized lead lists, such as liquor stores in Colorado that Leilo does not sell to, are not built yet.
+          Synced HubSpot and ZoomInfo prospects stay available as a preview.
+        </p>
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm font-semibold text-heading">Preview synced prospects</summary>
+          <div className="mt-3">
+            <ProspectTable prospects={prospects} />
+          </div>
+        </details>
+      </Panel>
+
+      <Panel title="Competitor names" action="SPINS list">
+        <p className="mb-3 text-sm text-muted">
+          The SPINS comparison brands are the default scrape targets. Add a name only when it is not already on that
+          list. Automated store-locator scrapes are not running yet.
+        </p>
         <LeadsCompetitorForm />
         <ScrollRegion compact className="mt-4">
           <ul className="flex flex-wrap gap-2">
@@ -74,13 +122,7 @@ export async function LeadsView({
             ))}
           </ul>
         </ScrollRegion>
-      </Panel>
-
-      <Panel title="Lookalikes" action="Waiting on doors">
-        <p className="text-sm text-muted">
-          A lookalike needs an Industry Type, the same region, and a competitor door. Store-locator lists for these
-          brands are not in ARK yet.
-        </p>
+        <CompetitorDoorFilter competitors={report.competitors} filters={doorFilters} doors={doors} query={query} />
       </Panel>
     </div>
   );
@@ -152,31 +194,35 @@ function ChannelTable({
             <thead className="text-xs uppercase tracking-[0.14em] text-muted">
               <tr>
                 {showRank ? <th className="w-8 py-2 pr-1 font-medium">#</th> : null}
-                <th className="py-2 font-medium">Account</th>
+                <th className="py-2 font-medium">Contact</th>
+                <th className="py-2 font-medium">Company</th>
                 <th className="py-2 font-medium">Last order</th>
                 <th className="py-2 text-right font-medium">{revenueHeader}</th>
+                <th className="py-2 text-right font-medium">All channels</th>
               </tr>
             </thead>
             <tbody>
               {cohort.rows.map((row, index) => (
                 <tr key={row.name} className="border-t border-line">
                   {showRank ? <td className="py-2 pr-1 text-right tabular-nums text-muted">{index + 1}</td> : null}
+                  <td className="py-2 pr-2 text-heading">{row.contactName ?? "—"}</td>
                   <td className="py-2 pr-2 text-heading">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span>{row.name}</span>
+                      <span>{row.companyName}</span>
                       {row.accountStatus ? <AccountStatusBadge status={row.accountStatus} /> : null}
                     </span>
                     <span className="mt-0.5 block text-xs text-muted">{row.industry}</span>
                   </td>
                   <td className="py-2 text-muted">{row.lastShip ?? "—"}</td>
                   <td className="py-2 text-right tabular-nums text-heading">
-                    {money(row.revenue)}
+                    {money(row.revenueChannel)}
                     {showPeriodRevenue && row.revenueInPeriod != null && periodLabel ? (
                       <span className="mt-0.5 block text-xs font-normal text-muted">
                         {money(row.revenueInPeriod)} {periodLabel}
                       </span>
                     ) : null}
                   </td>
+                  <td className="py-2 text-right tabular-nums text-muted">{money(row.revenueAllChannels)}</td>
                 </tr>
               ))}
             </tbody>
@@ -187,7 +233,17 @@ function ChannelTable({
   );
 }
 
-function UpsellPanel({ channel, rows, total }: { channel: LeadChannel; rows: UpsellAccount[]; total: number }) {
+function AssortmentPanel({
+  channel,
+  rows,
+  total,
+  showMissing = false,
+}: {
+  channel: LeadChannel;
+  rows: (ShipperAccount | UpsellAccount)[];
+  total: number;
+  showMissing?: boolean;
+}) {
   return (
     <div className="ark-surface px-4 py-3">
       <div className="mb-2 flex items-baseline justify-between gap-2">
@@ -210,16 +266,108 @@ function UpsellPanel({ channel, rows, total }: { channel: LeadChannel; rows: Ups
                   <p className="text-sm tabular-nums text-heading">{money(row.revenue)}</p>
                 </div>
                 <p className="text-xs text-muted">{row.industry}</p>
-                {row.highVolume ? (
-                  <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-heading">Display shipper</p>
+                {row.coverage ? <p className="mt-1 text-xs text-heading">{row.coverage}</p> : null}
+                {showMissing && "missing" in row && row.missing.length > 0 ? (
+                  <p className="mt-1 text-xs text-muted">Missing {row.missing.join(", ")}</p>
                 ) : null}
-                <p className="mt-1 text-xs text-muted">Missing {row.missing.join(", ")}</p>
               </li>
             ))}
           </ul>
         </ScrollRegion>
       )}
     </div>
+  );
+}
+
+function CompetitorDoorFilter({
+  competitors,
+  filters,
+  doors,
+  query,
+}: {
+  competitors: string[];
+  filters: { competitor: string; state: string; industry: string };
+  doors: CompetitorDoor[];
+  query: SalesQuery;
+}) {
+  return (
+    <form className="mt-4 flex flex-col gap-3 border-t border-line pt-4" method="get">
+      <input type="hidden" name="region" value={query.region} />
+      <input type="hidden" name="range" value={query.range} />
+      {query.from ? <input type="hidden" name="from" value={query.from} /> : null}
+      {query.to ? <input type="hidden" name="to" value={query.to} /> : null}
+      <p className="text-sm text-muted">
+        Doors already in ARK for a competitor, excluding names that match a current account. Industry applies when the
+        door row has an industry type.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex min-w-48 flex-col gap-1 text-xs uppercase tracking-[0.14em] text-muted">
+          Competitor
+          <select
+            name="competitor"
+            defaultValue={filters.competitor}
+            className="rounded-[10px] border border-line bg-paper px-3 py-2 text-sm normal-case tracking-normal text-heading"
+          >
+            <option value="">Select</option>
+            {competitors.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex w-24 flex-col gap-1 text-xs uppercase tracking-[0.14em] text-muted">
+          State
+          <input
+            name="leadState"
+            defaultValue={filters.state}
+            placeholder="FL"
+            className="rounded-[10px] border border-line bg-paper px-3 py-2 text-sm normal-case tracking-normal text-heading"
+          />
+        </label>
+        <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs uppercase tracking-[0.14em] text-muted">
+          Industry
+          <input
+            name="leadIndustry"
+            defaultValue={filters.industry}
+            placeholder="Liquor store"
+            className="rounded-[10px] border border-line bg-paper px-3 py-2 text-sm normal-case tracking-normal text-heading"
+          />
+        </label>
+        <button type="submit" className="rounded-full bg-heading px-4 py-2 text-sm font-semibold text-paper">
+          Show doors
+        </button>
+      </div>
+      {filters.competitor ? (
+        doors.length === 0 ? (
+          <p className="text-sm text-muted">No unmatched doors for that filter. A scrape has not loaded this brand yet.</p>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-[0.14em] text-muted">
+              <tr>
+                <th className="py-2 font-medium">Company</th>
+                <th className="py-2 font-medium">Address</th>
+                <th className="py-2 font-medium">Website</th>
+                <th className="py-2 font-medium">Phone</th>
+              </tr>
+            </thead>
+            <tbody>
+              {doors.map((door) => (
+                <tr key={`${door.name}-${door.address}`} className="border-t border-line">
+                  <td className="py-2 text-heading">
+                    {door.name}
+                    <span className="mt-0.5 block text-xs text-muted">{door.industryType ?? door.competitor}</span>
+                  </td>
+                  <td className="py-2 text-muted">{[door.address, door.city, door.region].filter(Boolean).join(", ") || "—"}</td>
+                  <td className="py-2 text-muted">{door.website ?? "—"}</td>
+                  <td className="py-2 text-muted">{door.phone ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      ) : null}
+    </form>
   );
 }
 

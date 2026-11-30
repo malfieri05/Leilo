@@ -19,6 +19,17 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
         . A promo is not a sale until the ship date falls inside the window and the order is in the books.
       </p>
 
+      <Panel title="Legend" action="From the sheet">
+        <ul className="grid gap-2 text-sm text-muted sm:grid-cols-2">
+          <li>Cancelled — the deal was called off.</li>
+          <li>Planned — proposed or still waiting on a buyer.</li>
+          <li>Submitted — entered or waiting on a portal.</li>
+          <li>Hold — paused, including when it may conflict with a cancelled KEHE OI.</li>
+        </ul>
+      </Panel>
+
+      <MarketingResourceShelves />
+
       {query.view === "calendar" ? (
         <Panel title={`${query.year} promotion calendar`} action="Jan–Dec">
           <PromoCalendarMonths events={report.yearAgenda} matrix={report.matrix} query={query} />
@@ -102,17 +113,6 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
           )}
         </Panel>
       ) : null}
-
-      <Panel title="Legend" action="From the sheet">
-        <ul className="grid gap-2 text-sm text-muted sm:grid-cols-2">
-          <li>Cancelled — the deal was called off.</li>
-          <li>Planned — proposed or still waiting on a buyer.</li>
-          <li>Submitted — entered or waiting on a portal.</li>
-          <li>Hold — paused, including when it may conflict with a cancelled KEHE OI.</li>
-        </ul>
-      </Panel>
-
-      <MarketingResourceShelves />
     </div>
   );
 }

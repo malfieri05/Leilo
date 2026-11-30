@@ -4,10 +4,11 @@ import {
   isoDate,
   normalizeAccountName,
 } from "@/lib/sources/fields";
+import { contactFullName, pickPrimaryContact } from "@/lib/sources/hubspot-contacts";
 import { classifyHubSpotChannelOrder } from "@/lib/sources/hubspot-channel-orders";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
 import { emptyPull } from "@/lib/sources/persist";
-import type { PullResult } from "@/lib/sources/types";
+import type { HubSpotContactDraft, PullResult } from "@/lib/sources/types";
 
 const COMPANY_PROPERTIES = [
   "name",
@@ -113,12 +114,102 @@ export async function pullHubSpot(): Promise<PullResult> {
       : message;
   }
 
-  result.rowCount = result.accounts.length + result.orders.length;
+  const companyIds = result.accounts.map((account) => account.externalId);
+  let contactNote = "";
+  try {
+    result.hubspotContacts = await primaryContactsForCompanies(token, companyIds);
+    contactNote = ` ${result.hubspotContacts.length} companies have a primary contact (lowest HubSpot contact id).`;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "HubSpot contacts could not be read.";
+    contactNote = ` ${message}`;
+  }
+
+  result.rowCount = result.accounts.length + result.orders.length + (result.hubspotContacts?.length ?? 0);
   const industryNote = companies.droppedIndustry
     ? " industry_type, type, or ordering_method is not a company property yet, so those fields were left blank."
     : " Industry Type uses industry_type, then standard industry when custom is blank. Customer Type uses type, not HubSpot's default Industry.";
-  result.message = `HubSpot returned ${result.accounts.length} companies. ${orderNote}${industryNote}`;
+  result.message = `HubSpot returned ${result.accounts.length} companies. ${orderNote}${industryNote}${contactNote}`;
   return result;
+}
+
+async function primaryContactsForCompanies(token: string, companyIds: string[]): Promise<HubSpotContactDraft[]> {
+  const byCompany = new Map<string, { id: string }[]>();
+  for (let index = 0; index < companyIds.length; index += 100) {
+    const group = companyIds.slice(index, index + 100);
+    const response = await fetch("https://api.hubapi.com/crm/v4/associations/companies/contacts/batch/read", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ inputs: group.map((id) => ({ id })) }),
+    });
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(`HubSpot refused the contact association read (${response.status}).`);
+    }
+    if (!response.ok) throw new Error(`HubSpot contact associations failed (${response.status}).`);
+    const body = (await response.json()) as {
+      results?: { from?: { id?: string }; to?: { toObjectId?: number | string }[] }[];
+    };
+    for (const row of body.results ?? []) {
+      const companyId = row.from?.id;
+      if (!companyId) continue;
+      const contacts = (row.to ?? [])
+        .map((link) => (link.toObjectId == null ? "" : String(link.toObjectId)))
+        .filter(Boolean)
+        .map((id) => ({ id }));
+      byCompany.set(String(companyId), contacts);
+    }
+  }
+
+  const chosen = new Map<string, string>();
+  for (const [companyId, contacts] of byCompany) {
+    const primary = pickPrimaryContact(contacts);
+    if (primary) chosen.set(primary.id, companyId);
+  }
+
+  const details = await readContacts(token, [...chosen.keys()]);
+  const drafts: HubSpotContactDraft[] = [];
+  for (const contact of details) {
+    const companyExternalId = chosen.get(contact.id);
+    if (!companyExternalId) continue;
+    const fullName = contactFullName(contact.firstName, contact.lastName, contact.email);
+    if (!fullName) continue;
+    drafts.push({
+      externalId: contact.id,
+      companyExternalId,
+      fullName,
+      email: contact.email,
+    });
+  }
+  return drafts;
+}
+
+async function readContacts(token: string, contactIds: string[]) {
+  const rows: { id: string; firstName: string | null; lastName: string | null; email: string | null }[] = [];
+  for (let index = 0; index < contactIds.length; index += 100) {
+    const group = contactIds.slice(index, index + 100);
+    const response = await fetch("https://api.hubapi.com/crm/v3/objects/contacts/batch/read", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        properties: ["firstname", "lastname", "email"],
+        inputs: group.map((id) => ({ id })),
+      }),
+    });
+    if (!response.ok) throw new Error(`HubSpot contacts request failed (${response.status}).`);
+    const body = (await response.json()) as {
+      results?: { id?: string; properties?: Record<string, string | null> }[];
+    };
+    for (const row of body.results ?? []) {
+      if (!row.id) continue;
+      const properties = row.properties ?? {};
+      rows.push({
+        id: String(row.id),
+        firstName: properties.firstname ?? null,
+        lastName: properties.lastname ?? null,
+        email: properties.email ?? null,
+      });
+    }
+  }
+  return rows;
 }
 
 async function listObjects(token: string, object: string, properties: string[]) {

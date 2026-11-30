@@ -2,6 +2,7 @@ import type { Sql } from "@/lib/db";
 import { chunk } from "@/lib/sources/fields";
 import type {
   AccountDraft,
+  HubSpotContactDraft,
   KeheInventoryDraft,
   OrderDraft,
   PullResult,
@@ -25,6 +26,7 @@ type Stored = {
   promoEvents?: PromoEventDraft[];
   promoSnapshot?: PromoSnapshotDraft;
   storeLocatorDoors?: StoreLocatorDoorDraft[];
+  hubspotContacts?: HubSpotContactDraft[];
 };
 
 export async function persistBundle(
@@ -63,6 +65,9 @@ export async function persistBundle(
   }
   if (input.bundle.storeLocatorDoors) {
     await replaceStoreLocatorDoors(sql, input.organizationId, input.syncRunId, input.bundle.storeLocatorDoors);
+  }
+  if (input.bundle.hubspotContacts) {
+    await replaceHubspotContacts(sql, input.organizationId, input.bundle.hubspotContacts);
   }
   await insertRaw(sql, input, input.bundle.raw);
 }
@@ -564,6 +569,37 @@ async function replacePromoSnapshot(sql: Sql, organizationId: string, syncRunId:
        matrix = EXCLUDED.matrix`,
     [organizationId, syncRunId, snapshot.title, snapshot.sourceNote, JSON.stringify({ months: snapshot.months, rows: snapshot.rows })],
   );
+}
+
+async function replaceHubspotContacts(sql: Sql, organizationId: string, contacts: HubSpotContactDraft[]) {
+  await sql.query(`DELETE FROM hubspot_contacts WHERE organization_id = $1`, [organizationId]);
+  for (const group of chunk(contacts, 40)) {
+    const params: unknown[] = [];
+    const values = group.map((contact, index) => {
+      const base = index * 5;
+      params.push(
+        organizationId,
+        contact.externalId,
+        contact.companyExternalId,
+        contact.fullName,
+        contact.email,
+      );
+      const slot = (offset: number) => `$${base + offset}`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)})`;
+    });
+    await sql.query(
+      `INSERT INTO hubspot_contacts (
+        organization_id, external_id, company_external_id, full_name, email
+      ) VALUES ${values.join(", ")}
+      ON CONFLICT (organization_id, external_id)
+      DO UPDATE SET
+        company_external_id = EXCLUDED.company_external_id,
+        full_name = EXCLUDED.full_name,
+        email = EXCLUDED.email,
+        updated_at = now()`,
+      params,
+    );
+  }
 }
 
 async function insertRaw(

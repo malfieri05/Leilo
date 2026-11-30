@@ -19,7 +19,7 @@ const pages: { href: string; title: string; description: string }[] = [
     href: "/leads",
     title: "New Business",
     description:
-      "Past customers and upsell gaps by KEHE, Direct, and DSD, ranked highest revenue first. At Risk and outbound LinkedIn / caller tools are here too. Health is as of today.",
+      "At Risk and Past lead lists by KEHE, Direct, and DSD, with contact, company, and revenue. Shipper and upsell gaps, HeyReach, and Symbo call counts sit on this tab.",
   },
   {
     href: "/spins",
@@ -43,7 +43,7 @@ const pages: { href: string; title: string; description: string }[] = [
     href: "/promos",
     title: "Marketing",
     description:
-      "Promotion calendar for KEHE, UNFI, DSD, and Direct in calendar, agenda, or matrix view. Promotion forms and sampling files open below.",
+      "Promotion calendar for KEHE, UNFI, DSD, and Direct in calendar, agenda, or matrix view. The legend, promotion forms, and sampling files sit at the top.",
   },
   {
     href: "/finance",

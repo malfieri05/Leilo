@@ -7,7 +7,7 @@ import { LeadsView } from "@/components/leads-view";
 import { Panel } from "@/components/panel";
 import { ResultsFade } from "@/components/results-fade";
 import { listAccounts } from "@/lib/sources/accounts";
-import { loadLeads } from "@/lib/sources/leads-overview";
+import { loadCompetitorDoors, loadLeads } from "@/lib/sources/leads-overview";
 import { parseSalesQuery, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 export const metadata: Metadata = { title: "New Business" };
@@ -46,14 +46,31 @@ async function LeadsResults({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
-  const parsed = parseSalesQuery(await searchParams);
-  return <LeadsBody query={parsed.query} period={parsed.period} today={parsed.today} />;
+  const raw = await searchParams;
+  const parsed = parseSalesQuery(raw);
+  const doorFilters = {
+    competitor: one(raw.competitor),
+    state: one(raw.leadState),
+    industry: one(raw.leadIndustry),
+  };
+  return <LeadsBody query={parsed.query} period={parsed.period} today={parsed.today} doorFilters={doorFilters} />;
 }
 
-async function LeadsBody({ query, period, today }: { query: SalesQuery; period: ResolvedPeriod; today: string }) {
-  const [report, prospects] = await Promise.all([
+async function LeadsBody({
+  query,
+  period,
+  today,
+  doorFilters,
+}: {
+  query: SalesQuery;
+  period: ResolvedPeriod;
+  today: string;
+  doorFilters: { competitor: string; state: string; industry: string };
+}) {
+  const [report, prospects, doors] = await Promise.all([
     loadLeads(query.region, period, today),
     listAccounts({ prospects: true, limit: 50 }),
+    loadCompetitorDoors(doorFilters),
   ]);
   if (report.state === "no-database") {
     return (
@@ -69,14 +86,19 @@ async function LeadsBody({ query, period, today }: { query: SalesQuery; period: 
       </Panel>
     );
   }
-  return <LeadsView report={report} prospects={prospects} period={period} />;
+  return <LeadsView report={report} prospects={prospects} period={period} doors={doors} doorFilters={doorFilters} query={query} />;
+}
+
+function one(value: string | string[] | undefined) {
+  return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
 }
 
 function LeadsFallback() {
   return (
-    <div className="grid gap-4 sm:grid-cols-3" aria-hidden>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden>
       <KpiCard label="At Risk" value="—" delta="Loading" tone="flat" />
       <KpiCard label="Past" value="—" delta="Loading" tone="flat" />
+      <KpiCard label="Shipper" value="—" delta="Loading" tone="flat" />
       <KpiCard label="Upsell" value="—" delta="Loading" tone="flat" />
     </div>
   );

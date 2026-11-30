@@ -39,6 +39,7 @@ export type HeyreachOutboundSnapshot =
       state: "ready";
       totalCampaigns: number;
       activeCampaigns: number;
+      activeNames: string[];
       leadsInProgress: number;
     };
 
@@ -64,16 +65,103 @@ export async function loadHeyreachOutboundSnapshot(): Promise<HeyreachOutboundSn
     const body = (await response.json()) as CampaignListResponse;
     const items = Array.isArray(body.items) ? body.items : [];
     const totalCampaigns = num(body.totalCount, items.length);
-    const activeCampaigns = items.filter((item) => item.status === "IN_PROGRESS" || item.status === "STARTING").length;
+    const active = items.filter((item) => item.status === "IN_PROGRESS" || item.status === "STARTING");
+    const activeCampaigns = active.length;
+    const activeNames = active.map((item) => item.name?.trim() || "Untitled campaign");
     const leadsInProgress = items.reduce(
       (sum, item) => sum + num(item.progressStats?.totalUsersInProgress),
       0,
     );
-    return { state: "ready", totalCampaigns, activeCampaigns, leadsInProgress };
+    return { state: "ready", totalCampaigns, activeCampaigns, activeNames, leadsInProgress };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not reach HeyReach.";
     return { state: "error", message: message.slice(0, 200) };
   }
+}
+
+export type HeyreachCampaignStat = {
+  id: number | null;
+  name: string;
+  status: string | null;
+  messagesSent: number;
+};
+
+export async function loadHeyreachCampaignStats(startDate: string, endDate: string): Promise<HeyreachCampaignStat[]> {
+  const response = await heyreachRequest("/api/public/stats/GetOverallStatsByCampaign", {
+    method: "POST",
+    body: JSON.stringify({
+      accountIds: [],
+      campaignIds: [],
+      startDate,
+      endDate,
+    }),
+  });
+  if (!response?.ok) return [];
+  const body = (await response.json()) as { overallStats?: unknown };
+  return campaignStatsFromPayload(body.overallStats);
+}
+
+export function campaignStatsFromPayload(value: unknown): HeyreachCampaignStat[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    const messages = num(row.messagesSent) + num(row.inmailMessagesSent);
+    return {
+      id: typeof row.campaignId === "number" ? row.campaignId : null,
+      name: typeof row.campaignName === "string" && row.campaignName.trim() ? row.campaignName.trim() : "Campaign",
+      status: null,
+      messagesSent: messages,
+    };
+  });
+}
+
+export type HeyreachConversation = {
+  id: string;
+  lead: string;
+  preview: string;
+  at: string | null;
+  accountId: number | null;
+};
+
+export async function loadHeyreachConversations(): Promise<HeyreachConversation[]> {
+  const response = await heyreachRequest("/api/public/inbox/GetConversationsV2", {
+    method: "POST",
+    body: JSON.stringify({
+      filters: { linkedInAccountIds: [], campaignIds: [] },
+      offset: 0,
+      limit: 20,
+    }),
+  });
+  if (!response?.ok) return [];
+  const body = (await response.json()) as { items?: unknown };
+  if (!Array.isArray(body.items)) return [];
+  return body.items.map((item) => {
+    const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    const profile = row.correspondentProfile && typeof row.correspondentProfile === "object"
+      ? (row.correspondentProfile as Record<string, unknown>)
+      : {};
+    const lead = [profile.firstName, profile.lastName].filter((part) => typeof part === "string" && part).join(" ");
+    return {
+      id: typeof row.id === "string" ? row.id : "",
+      lead: lead || "LinkedIn lead",
+      preview: typeof row.lastMessageText === "string" ? row.lastMessageText : "",
+      at: typeof row.lastMessageAt === "string" ? row.lastMessageAt : null,
+      accountId: typeof row.linkedInAccountId === "number" ? row.linkedInAccountId : null,
+    };
+  }).filter((row) => row.id);
+}
+
+export async function sendHeyreachMessage(input: { conversationId: string; message: string; linkedInAccountId: number }) {
+  const response = await heyreachRequest("/api/public/inbox/SendMessage", {
+    method: "POST",
+    body: JSON.stringify({
+      conversationId: input.conversationId,
+      message: input.message,
+      subject: "",
+      linkedInAccountId: input.linkedInAccountId,
+    }),
+  });
+  return response?.ok === true;
 }
 
 function num(value: unknown, fallback = 0) {

@@ -18,17 +18,17 @@ export type AccountStatusLookup = {
 };
 
 /** Paid retailer orders that count toward shelf presence (any ordering method). */
-export function retailerRevenueOrderSql(tagParam: string) {
+export function retailerRevenueOrderSql(tagParam: string, alias = "o") {
   return `(
-    (o.source = 'shopify'
-      AND o.ordering_method = 'Direct'
-      AND o.direction = 'direct'
-      AND o.exclude_from_direct = false
-      AND o.revenue > 0
-      AND NOT (COALESCE(o.tags, '') ~* ${tagParam}))
-    OR (${channelThroughPredicate("KEHE")})
-    OR (${channelThroughPredicate("DSD")})
-    OR (o.source = 'unfi' AND o.direction = 'through' AND o.revenue > 0)
+    (${alias}.source = 'shopify'
+      AND ${alias}.ordering_method = 'Direct'
+      AND ${alias}.direction = 'direct'
+      AND ${alias}.exclude_from_direct = false
+      AND ${alias}.revenue > 0
+      AND NOT (COALESCE(${alias}.tags, '') ~* ${tagParam}))
+    OR (${channelThroughPredicate("KEHE", alias)})
+    OR (${channelThroughPredicate("DSD", alias)})
+    OR (${alias}.source = 'unfi' AND ${alias}.direction = 'through' AND ${alias}.revenue > 0)
   )`;
 }
 

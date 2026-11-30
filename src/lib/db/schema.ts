@@ -217,6 +217,29 @@ export const schemaStatements = [
   `ALTER TABLE store_locator_doors ADD COLUMN IF NOT EXISTS website text`,
   `ALTER TABLE store_locator_doors ADD COLUMN IF NOT EXISTS phone text`,
   `ALTER TABLE store_locator_doors ADD COLUMN IF NOT EXISTS hours text`,
+  `CREATE TABLE IF NOT EXISTS hubspot_contacts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    external_id text NOT NULL,
+    company_external_id text NOT NULL,
+    full_name text NOT NULL,
+    email text,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (organization_id, external_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS hubspot_contacts_company_idx
+    ON hubspot_contacts (organization_id, company_external_id)`,
+  `CREATE TABLE IF NOT EXISTS lead_scrape_runs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    competitor text NOT NULL,
+    states text[] NOT NULL DEFAULT '{}',
+    industry_keywords text[] NOT NULL DEFAULT '{}',
+    status text NOT NULL DEFAULT 'pending',
+    row_count integer NOT NULL DEFAULT 0,
+    started_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `ALTER TABLE store_locator_doors ADD COLUMN IF NOT EXISTS industry_type text`,
   `CREATE TABLE IF NOT EXISTS lead_competitors (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),

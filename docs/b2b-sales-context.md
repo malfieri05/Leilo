@@ -118,7 +118,7 @@ He sketched twelve areas. Treat them as a menu.
 2. **KEHE.** Sales through to retailers. Locations, revenue, SKUs carried, PODs, PODs by SKU, revenue by product type, SKU, and Industry Type. Fill rate for any date range. A colored DC-by-SKU stock chart. New first orders, account health, and upsell inside current accounts.
 3. **Direct.** The metrics above, from HubSpot, with distributor orders removed. Also how many accounts ordered in 30-, 60-, and 90-day windows.
 4. **DSD.** Same metrics, for all of DSD or one distributor, plus revenue by distributor. Ingest the messy partner reports and write them to HubSpot.
-5. **Lead generation.** Three lists, each split into KEHE, Direct, and DSD. At Risk and Past, sorted by revenue. Existing customers missing SKUs (not flakes or extract), with the high-volume cut called out for display shippers. New leads from competitor store locators, starting with Kaviva, Melo, Kava Haven, and Recess, plus a way for him to add competitors later, and lookalikes.
+5. **Lead generation.** At Risk and Past, split into KEHE, Direct, and DSD, with contact, company, last order, channel revenue, and all-channel revenue. Shipper opportunities are high-volume accounts that carry cans or kava powders. Upsell opportunities are high-volume accounts missing part of a can or powder assortment. New leads and competitor locator scrapes come later. Lookalikes are not a separate list.
 6. **SPINS.** Whatever cut of a SPINS report he needs, at SKU or brand level, with the filters above.
 7. **Brand kit.** Digital assets and point-of-sale designs in one place.
 8. **SKU data.** Master list and prices, linked from a sheet.

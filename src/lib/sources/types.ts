@@ -4,6 +4,13 @@ export type OrderingMethod = (typeof orderingMethods)[number];
 export const directions = ["direct", "to", "through"] as const;
 export type SalesDirection = (typeof directions)[number];
 
+export type HubSpotContactDraft = {
+  externalId: string;
+  companyExternalId: string;
+  fullName: string;
+  email: string | null;
+};
+
 export type AccountDraft = {
   externalId: string;
   name: string;
@@ -181,6 +188,7 @@ export type PullResult = {
   skipped?: boolean;
   accounts: AccountDraft[];
   orders: OrderDraft[];
+  hubspotContacts?: HubSpotContactDraft[];
   shipments: ShipmentDraft[];
   raw: RawDraft[];
   inventory?: KeheInventoryDraft[];

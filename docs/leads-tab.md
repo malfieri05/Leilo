@@ -12,19 +12,23 @@ Three lists, each split by channel. The partner filter from other tabs is ignore
 
 Status uses the last ship date on that channel against today. At Risk is more than 90 days and within 150. Past is more than 150. An account can be Past on Direct and Active on KEHE. Switching the period does not change who is on these lists.
 
-**Past customers** rank within each channel by **lifetime revenue on that channel** (highest to lowest). The table also shows revenue in the selected period when it differs. **At Risk** ranks by revenue in the selected period (All time behaves like lifetime). Each cohort shows at most 40 accounts per channel, with the full count beside the list.
+Each row shows the HubSpot primary contact (lowest contact id on the company), the company name, last order, **channel revenue**, and **all-channel lifetime revenue**. Contacts appear after a HubSpot sync. **Past customers** rank within each channel by **lifetime revenue on that channel**. **At Risk** ranks by revenue in the selected period. Each cohort shows at most 40 accounts per channel.
 
-## Upsell opportunities by channel
+## Shipper opportunities
 
-Active means the last ship on that channel is within 90 days. Accounts sort by **revenue in the selected period**, highest first. The sell list is the distinct cans and drink mixes seen on that channel. Kava flakes and kava extract are excluded. Missing SKUs are sell-list items absent from that account’s lines in the selected period. The tab shows up to 8 missing SKUs and 25 accounts per channel, with rank order in the UI.
+Active means the last ship on that channel is within 90 days. An account is high volume when it is in the top 30% of its Industry Type by period revenue, or the top 30% of all active accounts on that channel. Rank is 1-based and ties share a rank. A shipper opportunity is a high-volume account that already carries at least one can flavor or kava powder. Kava flakes and extract are excluded.
 
-## Display shipper
+## Upsell opportunities
 
-Among Active accounts, the top 30% by period revenue inside their Industry Type, or the top 30% of all Active accounts on that channel. Rank is 1-based and ties share a rank. A single-account group qualifies. Accounts with Industry Type “Needs a type” do not form an industry ranking; they can still qualify on the all-Active cut.
+The same high-volume accounts when they carry some, but not all, of the can flavors or kava powders seen on that channel. Coverage is shown as Cans n/n and Powders n/n. The tab lists up to 25 accounts per channel.
 
 ## New leads
 
-HubSpot companies marked Prospect and ZoomInfo prospect accounts from Sources sync are listed together, capped at 50. Competitor names start with Kaviva, Melo, Kava Haven, and Recess. Weston can add a name. Store locators are not scraped. ZoomInfo company search is wired; lookalike scoring is not built.
+Parameterized searches (industry, state, and “not a current customer”) are not built yet. Synced HubSpot Prospect companies and ZoomInfo prospects stay behind **Preview synced prospects**.
+
+## Competitor names
+
+The list starts with the SPINS comparison brands. Extra names can be added for scrape targets that are not on that list. The door filter reads `store_locator_doors` for the selected competitor channel, state, and industry type, and hides names that already match an account. Automated locator scrapes are not running; `lead_scrape_runs` is ready for that job.
 
 ## Outbound Callers (Ivee Drive)
 
@@ -36,11 +40,11 @@ Production endpoint (HTTPS only):
 
 `https://leilo-dashboard.vercel.app/api/webhooks/symbo`
 
-Do not point Symbo at the site root. Subscribe to `call:completed`, `call:updated`, `action:completed`, and `action:updated`. Set `SYMBO_WEBHOOK_SECRET` in Vercel to the secret shown when the webhook is saved. Payloads land in `symbo_webhook_events` on ingest; UI metrics are not wired yet.
+Do not point Symbo at the site root. Subscribe to `call:completed`, `call:updated`, `action:completed`, and `action:updated`. Set `SYMBO_WEBHOOK_SECRET` in Vercel to the secret shown when the webhook is saved. Payloads land in `symbo_webhook_events`. The New Business tab counts `call:completed` and `call:updated` per user for today, 7 days, and 30 days, using `received_at`. Set `SYMBO_USER_LABELS` to a JSON object of Symbo user id to display name. Ivee’s 90-day new-account revenue waits on a reorganized outbound folder.
 
 ## HeyReach API
 
-Set `HEYREACH_API_KEY` in Vercel and locally. ARK calls `CheckApiKey` and `campaign/GetAll` on the New Business tab (active / in-progress campaigns). Use the same workspace key other tools use; do not rotate unless you update every integration.
+Set `HEYREACH_API_KEY` in Vercel and locally. ARK lists in-progress campaign names from `campaign/GetAll` and sums messages sent for the last 14 days from `stats/GetOverallStatsByCampaign`. Set `HEYREACH_INBOX_REPLY=true` to allow replies from the Unibox through `inbox/SendMessage`.
 
 ## HeyReach webhooks
 
@@ -57,4 +61,4 @@ Set `HEYREACH_API_KEY` in Vercel and locally. ARK calls `CheckApiKey` and `campa
 
 Alternatively set **Advanced → Custom header** `X-Webhook-Secret` to the same secret and use the URL without `?secret=`.
 
-Payloads land in `heyreach_webhook_events`. Reply KPIs on the tab are not wired yet.
+Payloads land in `heyreach_webhook_events`. Reply events from the last 14 days show in the Unibox.

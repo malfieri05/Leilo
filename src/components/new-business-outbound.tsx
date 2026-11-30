@@ -1,71 +1,17 @@
 import { Panel } from "@/components/panel";
-import { loadHeyreachOutboundSnapshot } from "@/lib/heyreach/client";
+import { SymboCallWindow } from "@/components/symbo-call-window";
+import { sendHeyreachReplyAction } from "@/app/leads/actions";
+import { loadHeyreachOutboundOverview } from "@/lib/heyreach/outbound-overview";
 import { iveeOutboundFolderUrl } from "@/lib/outbound-resource-links";
+import { loadSymboCallCounts } from "@/lib/symbo/call-metrics";
 
 const HEYREACH_APP_URL = "https://app.heyreach.io/app/";
-
-type IntegrationRow = {
-  name: string;
-  summary: string;
-  bullets: string[];
-  href?: string;
-  status?: "planned" | "drive" | "api";
-};
-
-type MetricTile = {
-  value: string;
-  note: string;
-};
+const SYMBO_APP_URL = "https://app.symbo.ai/";
 
 export async function NewBusinessOutboundScaffold() {
-  const heyreach = await loadHeyreachOutboundSnapshot();
-
-  const linkedinRows: IntegrationRow[] = [
-    {
-      name: "HeyReach",
-      summary: "LinkedIn sequences and reply tracking for outbound.",
-      bullets: ["Campaign performance", "Inbox handoff", "Sequence status by rep"],
-      href: HEYREACH_APP_URL,
-      status: heyreach.state === "ready" ? "api" : "planned",
-    },
-    {
-      name: "LinkedIn Sales Navigator",
-      summary: "Lead lists, saved searches, and account research.",
-      bullets: ["Saved lead lists", "InMail and connection cadence", "Account notes back to HubSpot"],
-    },
-  ];
-
-  const callerRows: IntegrationRow[] = [
-    {
-      name: "Symbo",
-      summary: "Dialer and call outcomes for outbound reps.",
-      bullets: ["Call dispositions", "Rep activity", "Follow-up tasks"],
-      href: "https://app.symbo.ai/",
-    },
-    {
-      name: "Ivee outbound folder",
-      summary: "Shared workspace for caller research and account lists.",
-      bullets: ["New account targets", "Revenue degeneration flags", "Territory call sheets"],
-      href: iveeOutboundFolderUrl(),
-      status: "drive",
-    },
-  ];
-
-  const linkedinMetrics: [MetricTile, MetricTile, MetricTile] =
-    heyreach.state === "ready"
-      ? [
-          {
-            value: String(heyreach.activeCampaigns),
-            note: `${heyreach.totalCampaigns} campaigns in workspace`,
-          },
-          { value: "—", note: "Replies need HeyReach webhooks" },
-          { value: "—", note: "Meetings not in API v1" },
-        ]
-      : [
-          { value: "—", note: heyreach.state === "error" ? heyreach.message : "Set HEYREACH_API_KEY" },
-          { value: "—", note: "No data yet" },
-          { value: "—", note: "No data yet" },
-        ];
+  const [heyreach, calls] = await Promise.all([loadHeyreachOutboundOverview(), loadSymboCallCounts()]);
+  const ready = heyreach.snapshot.state === "ready";
+  const unibox = heyreach.conversations.length > 0 ? heyreach.conversations : [];
 
   return (
     <section aria-labelledby="outbound-heading" className="flex flex-col gap-4">
@@ -73,124 +19,97 @@ export async function NewBusinessOutboundScaffold() {
         Outbound channels
       </h2>
       <div className="grid gap-4 lg:grid-cols-2">
-        <OutboundPanel
-          title="Outbound LinkedIn"
-          action={heyreach.state === "ready" ? "HeyReach API connected" : "Coming soon"}
-          intro="LinkedIn outbound pulls campaign counts from HeyReach when HEYREACH_API_KEY is set. Replies and meetings still need webhooks."
-          rows={linkedinRows}
-          metricLabels={["Active sequences", "Replies this week", "Meetings booked"]}
-          metrics={linkedinMetrics}
-          heyreachNote={
-            heyreach.state === "ready"
-              ? `${heyreach.leadsInProgress.toLocaleString()} leads in progress across campaigns.`
-              : heyreach.state === "error"
-                ? heyreach.message
-                : undefined
-          }
-        />
-        <OutboundPanel
-          title="Outbound Callers"
-          action="Symbo webhook + Ivee Drive"
-          intro="Phone outbound uses Symbo webhooks into ARK and the Ivee outbound folder for caller research."
-          rows={callerRows}
-          metricLabels={["Calls logged", "Accounts flagged", "Win-backs queued"]}
-        />
-      </div>
-    </section>
-  );
-}
-
-function OutboundPanel({
-  title,
-  action,
-  intro,
-  rows,
-  metricLabels,
-  metrics,
-  heyreachNote,
-}: {
-  title: string;
-  action: string;
-  intro: string;
-  rows: IntegrationRow[];
-  metricLabels: [string, string, string];
-  metrics?: [MetricTile, MetricTile, MetricTile];
-  heyreachNote?: string;
-}) {
-  const tiles = metrics ?? [
-    { value: "—", note: "No data yet" },
-    { value: "—", note: "No data yet" },
-    { value: "—", note: "No data yet" },
-  ];
-
-  return (
-    <Panel title={title} action={action}>
-      <p className="text-sm text-muted">{intro}</p>
-      {heyreachNote ? <p className="mt-2 text-sm text-heading">{heyreachNote}</p> : null}
-
-      <dl className="mt-4 grid grid-cols-3 gap-3">
-        {metricLabels.map((label, index) => (
-          <div key={label} className="rounded-[10px] border border-line bg-paper px-3 py-3">
-            <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">{label}</dt>
-            <dd className="mt-1 font-display text-2xl text-heading">{tiles[index].value}</dd>
-            <dd className="mt-1 text-xs text-muted">{tiles[index].note}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <ul className="mt-5 divide-y divide-line">
-        {rows.map((row) => (
-          <li key={row.name} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              {row.href ? (
-                <a
-                  href={row.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-heading underline decoration-line underline-offset-2 hover:text-lagoon-deep"
-                >
-                  {row.name}
-                </a>
-              ) : (
-                <p className="font-medium text-heading">{row.name}</p>
-              )}
-              <StatusBadge status={row.status} />
+        <Panel title="Outbound LinkedIn" action={ready ? "HeyReach API connected" : "Set HEYREACH_API_KEY"}>
+          <p className="text-sm text-muted">
+            Active HeyReach campaigns and messages sent in the last 14 days. Replies land here from HeyReach webhooks,
+            and recent inbox threads when the API allows them.
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-[10px] border border-line bg-paper px-3 py-3">
+              <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">Active campaigns</dt>
+              <dd className="mt-1 font-display text-2xl text-heading">
+                {heyreach.snapshot.state === "ready" ? heyreach.snapshot.activeCampaigns : "—"}
+              </dd>
             </div>
-            <p className="text-sm text-muted">{row.summary}</p>
-            <ul className="list-inside list-disc text-sm text-muted">
-              {row.bullets.map((item) => (
-                <li key={item}>{item}</li>
+            <div className="rounded-[10px] border border-line bg-paper px-3 py-3">
+              <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">Messages sent · 14 days</dt>
+              <dd className="mt-1 font-display text-2xl text-heading">{ready ? heyreach.messagesSent14d.toLocaleString() : "—"}</dd>
+            </div>
+          </dl>
+          {heyreach.snapshot.state === "error" ? (
+            <p className="mt-3 text-sm text-heading">{heyreach.snapshot.message}</p>
+          ) : null}
+          {ready && heyreach.activeNames.length > 0 ? (
+            <ul className="mt-4 flex flex-col gap-1 text-sm text-heading">
+              {heyreach.activeNames.map((name) => (
+                <li key={name}>{name}</li>
               ))}
             </ul>
-          </li>
-        ))}
-      </ul>
+          ) : null}
+          <div className="mt-5 border-t border-line pt-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-display text-lg text-heading">Unibox</h3>
+              <a href={HEYREACH_APP_URL} target="_blank" rel="noreferrer" className="text-sm font-semibold text-heading underline">
+                Open HeyReach
+              </a>
+            </div>
+            {heyreach.replies.length === 0 && unibox.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">
+                No replies in the last 14 days. Point HeyReach webhooks at ARK for reply notifications.
+              </p>
+            ) : (
+              <ul className="mt-3 flex flex-col gap-3">
+                {heyreach.replies.map((reply) => (
+                  <li key={reply.id} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+                    <p className="text-sm font-semibold text-heading">{reply.lead}</p>
+                    <p className="text-xs text-muted">{reply.campaign ?? "Campaign"} · {reply.receivedAt ? reply.receivedAt.slice(0, 10) : ""}</p>
+                    {reply.message ? <p className="mt-1 text-sm text-muted">{reply.message}</p> : null}
+                  </li>
+                ))}
+                {unibox.map((thread) => (
+                  <li key={thread.id} className="border-t border-line pt-3">
+                    <p className="text-sm font-semibold text-heading">{thread.lead}</p>
+                    <p className="text-xs text-muted">{thread.at ? thread.at.slice(0, 16).replace("T", " ") : "Inbox"}</p>
+                    {thread.preview ? <p className="mt-1 text-sm text-muted">{thread.preview}</p> : null}
+                    {heyreach.canReply && thread.accountId != null ? (
+                      <form action={sendHeyreachReplyAction} className="mt-2 flex flex-col gap-2">
+                        <input type="hidden" name="conversationId" value={thread.id} />
+                        <input type="hidden" name="linkedInAccountId" value={thread.accountId} />
+                        <textarea
+                          name="message"
+                          rows={2}
+                          placeholder="Reply on LinkedIn"
+                          className="rounded-[10px] border border-line bg-paper px-3 py-2 text-sm text-heading"
+                        />
+                        <button type="submit" className="self-start rounded-full bg-heading px-3 py-1.5 text-xs font-semibold text-paper">
+                          Send reply
+                        </button>
+                      </form>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Panel>
 
-      <p className="mt-4 text-xs text-muted">
-        Connectors and deep links land here. Campaign metrics read from HeyReach API; call events from Symbo webhooks.
-      </p>
-    </Panel>
-  );
-}
-
-function StatusBadge({ status }: { status?: IntegrationRow["status"] }) {
-  if (status === "drive") {
-    return (
-      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-emerald-800">
-        In Drive
-      </span>
-    );
-  }
-  if (status === "api") {
-    return (
-      <span className="rounded-full bg-sky/20 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-lagoon-deep">
-        API connected
-      </span>
-    );
-  }
-  return (
-    <span className="rounded-full bg-sand px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-muted">
-      Planned
-    </span>
+        <Panel title="Outbound Callers" action="Symbo">
+          <p className="text-sm text-muted">
+            Calls from Symbo webhooks, grouped by user. Map ids to names with SYMBO_USER_LABELS. Ivee’s outbound folder
+            still needs a reorganize before Drive can feed new-account revenue.
+          </p>
+          <p className="mt-2 text-sm">
+            <a href={SYMBO_APP_URL} target="_blank" rel="noreferrer" className="font-semibold text-heading underline">
+              Open Symbo
+            </a>
+            <span className="text-muted"> · </span>
+            <a href={iveeOutboundFolderUrl()} target="_blank" rel="noreferrer" className="font-semibold text-heading underline">
+              Ivee outbound folder
+            </a>
+          </p>
+          <SymboCallWindow counts={calls} />
+        </Panel>
+      </div>
+    </section>
   );
 }

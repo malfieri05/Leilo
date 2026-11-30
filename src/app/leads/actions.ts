@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError } from "@/lib/db";
+import { sendHeyreachMessage } from "@/lib/heyreach/client";
 
 export type CompetitorState = { error?: string; added?: string };
 
@@ -27,4 +28,14 @@ export async function addCompetitorAction(_previous: CompetitorState, formData: 
   } catch (error) {
     return { error: publicError(error) };
   }
+}
+
+export async function sendHeyreachReplyAction(formData: FormData) {
+  if (process.env.HEYREACH_INBOX_REPLY !== "true") return;
+  const conversationId = String(formData.get("conversationId") ?? "").trim();
+  const message = String(formData.get("message") ?? "").trim();
+  const accountId = Number(formData.get("linkedInAccountId"));
+  if (!conversationId || !message || !Number.isFinite(accountId)) return;
+  const ok = await sendHeyreachMessage({ conversationId, message, linkedInAccountId: accountId });
+  if (ok) revalidatePath("/leads");
 }

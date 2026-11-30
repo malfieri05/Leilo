@@ -9,8 +9,18 @@ import {
 } from "@/lib/sources/direct-model";
 import { dsdThroughPredicate } from "@/lib/sources/dsd-model";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
-import { competitionRanks, isHighVolume, isUpsellSku } from "@/lib/sources/leads-model";
+import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
+import {
+  assortmentFit,
+  catalogSlot,
+  carriedSlotKeys,
+  competitionRanks,
+  isHighVolume,
+  uniqueCatalogSlots,
+  type CatalogSlot,
+} from "@/lib/sources/leads-model";
 import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
+import { SPINS_COMPETITOR_BRANDS } from "@/lib/sources/spins-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import { loadAccountStatusLookup, lookupAccountStatus, type AccountStatusId } from "@/lib/sources/account-status";
 import { addDays, regionStates, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -19,9 +29,13 @@ export type LeadChannel = "KEHE" | "Direct" | "DSD";
 
 export type LeadAccount = {
   name: string;
+  companyName: string;
+  contactName: string | null;
   lastShip: string | null;
   /** Primary sort/display revenue for this row (lifetime on channel for Past). */
   revenue: number;
+  revenueChannel: number;
+  revenueAllChannels: number;
   /** Period-scoped revenue when it differs from the sort column (Past rows). */
   revenueInPeriod: number | null;
   industry: string;
@@ -30,12 +44,20 @@ export type LeadAccount = {
 
 export type LeadCohort = { total: number; rows: LeadAccount[] };
 
+export type ShipperAccount = {
+  name: string;
+  revenue: number;
+  industry: string;
+  coverage: string;
+  accountStatus: AccountStatusId | null;
+};
+
 export type UpsellAccount = {
   name: string;
   revenue: number;
   industry: string;
+  coverage: string;
   missing: string[];
-  highVolume: boolean;
   accountStatus: AccountStatusId | null;
 };
 
@@ -46,6 +68,7 @@ export type LeadsOverview =
       state: "ready";
       atRisk: Record<LeadChannel, LeadCohort>;
       past: Record<LeadChannel, LeadCohort>;
+      shippers: Record<LeadChannel, { total: number; rows: ShipperAccount[] }>;
       upsells: Record<LeadChannel, { total: number; rows: UpsellAccount[] }>;
       competitors: string[];
     };
@@ -75,14 +98,16 @@ export async function loadLeads(region: RegionKey, period: ResolvedPeriod, today
     });
     const atRisk = {} as Record<LeadChannel, LeadCohort>;
     const past = {} as Record<LeadChannel, LeadCohort>;
+    const shippers = {} as Record<LeadChannel, { total: number; rows: ShipperAccount[] }>;
     const upsells = {} as Record<LeadChannel, { total: number; rows: UpsellAccount[] }>;
     channels.forEach((channel, index) => {
       const key = CHANNELS[index];
       atRisk[key] = { total: channel.atRisk.total, rows: channel.atRisk.rows.map(withStatus) };
       past[key] = { total: channel.past.total, rows: channel.past.rows.map(withStatus) };
+      shippers[key] = { total: channel.shippers.total, rows: channel.shippers.rows.map(withStatus) };
       upsells[key] = { total: channel.upsells.total, rows: channel.upsells.rows.map(withStatus) };
     });
-    return { state: "ready", atRisk, past, upsells, competitors };
+    return { state: "ready", atRisk, past, shippers, upsells, competitors };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
@@ -97,12 +122,12 @@ async function loadChannel(
   today: string,
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
 ) {
-  const [atRisk, past, upsells] = await Promise.all([
+  const [atRisk, past, assortment] = await Promise.all([
     cohort(sql, organizationId, channel, region, period, today, "at-risk"),
     cohort(sql, organizationId, channel, region, period, today, "past"),
-    upsell(sql, organizationId, channel, region, period, today, skuNames),
+    assortmentLists(sql, organizationId, channel, region, period, today, skuNames),
   ]);
-  return { atRisk, past, upsells };
+  return { atRisk, past, shippers: assortment.shippers, upsells: assortment.upsells };
 }
 
 async function cohort(
@@ -120,6 +145,7 @@ async function cohort(
   const listParams: unknown[] = [organizationId];
   const listWhere = channelWhere(channel, region, listParams);
   const current = between("o.ship_date", period.from, period.to, listParams);
+  const allTag = bind(listParams, NON_REVENUE_TAG_REGEX);
   const listWindow = healthWindow(kind, listParams, today);
   const [countRow, rows] = await Promise.all([
     first(
@@ -145,9 +171,25 @@ async function cohort(
          rolled AS (
            SELECT
              a.name,
+             (
+               SELECT c.full_name
+               FROM hubspot_contacts c
+               WHERE c.organization_id = $1
+                 AND c.company_external_id = h.hubspot_external_id
+               ORDER BY c.external_id
+               LIMIT 1
+             ) AS contact_name,
              MAX(o.ship_date) AS last_ship,
              COALESCE(SUM(o.revenue), 0) AS revenue_lifetime,
              COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue_period,
+             (
+               SELECT COALESCE(SUM(rev.revenue), 0)
+               FROM orders rev
+               WHERE rev.organization_id = $1
+                 AND rev.account_id = a.id
+                 AND rev.ship_date IS NOT NULL
+                 AND ${retailerRevenueOrderSql(allTag, "rev")}
+             ) AS revenue_all,
              ${resolvedIndustrySql()} AS industry
            FROM orders o
            JOIN accounts a ON a.id = o.account_id
@@ -155,9 +197,16 @@ async function cohort(
            WHERE o.organization_id = $1
              AND o.ship_date IS NOT NULL
              AND ${listWhere}
-           GROUP BY a.id, a.name, ${resolvedIndustrySql()}
+           GROUP BY a.id, a.name, h.hubspot_external_id, ${resolvedIndustrySql()}
          )
-         SELECT name, last_ship::text AS last_ship, revenue_lifetime, revenue_period, industry
+         SELECT
+           name,
+           contact_name,
+           last_ship::text AS last_ship,
+           revenue_lifetime,
+           revenue_period,
+           revenue_all,
+           industry
          FROM rolled
          WHERE ${listWindow}
          ORDER BY ${kind === "past" ? "revenue_lifetime" : "revenue_period"} DESC, name
@@ -172,10 +221,16 @@ async function cohort(
       const lifetime = num(row.revenue_lifetime);
       const inPeriod = num(row.revenue_period);
       const past = kind === "past";
+      const companyName = text(row.name);
+      const channelRevenue = past ? lifetime : inPeriod;
       return {
-        name: text(row.name),
+        name: companyName,
+        companyName,
+        contactName: text(row.contact_name) || null,
         lastShip: text(row.last_ship) || null,
-        revenue: past ? lifetime : inPeriod,
+        revenue: channelRevenue,
+        revenueChannel: channelRevenue,
+        revenueAllChannels: num(row.revenue_all),
         revenueInPeriod: past ? inPeriod : null,
         industry: resolvedIndustryType(text(row.industry), null),
         accountStatus: null,
@@ -184,7 +239,7 @@ async function cohort(
   };
 }
 
-async function upsell(
+async function assortmentLists(
   sql: Sql,
   organizationId: string,
   channel: LeadChannel,
@@ -234,7 +289,7 @@ async function upsell(
            HAVING MAX(o.ship_date) >= ${d90}::date
          ),
          carried AS (
-           SELECT o.account_id, l.sku
+           SELECT o.account_id, l.sku, COALESCE(l.product_type, '') AS title
            FROM orders o
            JOIN order_lines l ON l.order_id = o.id
            LEFT JOIN accounts a ON a.id = o.account_id
@@ -243,7 +298,6 @@ async function upsell(
              AND l.sku IS NOT NULL
              AND btrim(l.sku) <> ''
              AND ${accountWhere}
-             AND ${current}
          )
          SELECT active.name, active.revenue, active.industry,
                 COALESCE(array_agg(DISTINCT carried.sku) FILTER (WHERE carried.sku IS NOT NULL), '{}') AS skus
@@ -255,39 +309,51 @@ async function upsell(
     ),
   ]);
 
-  const sellList = [
-    ...new Map(
-      catalogRows
-        .filter((row) => isUpsellSku(text(row.sku), text(row.title)))
-        .map((row) => {
-          const sku = text(row.sku);
-          const title = text(row.title);
-          return [sku, resolveSkuDisplayName(sku, title, skuNames)] as const;
-        }),
-    ).entries(),
-  ].map(([sku, label]) => ({ sku, label }));
+  const catalog: CatalogSlot[] = [];
+  const catalogBySku = new Map<string, CatalogSlot>();
+  for (const row of catalogRows) {
+    const sku = text(row.sku);
+    const label = resolveSkuDisplayName(sku, text(row.title), skuNames);
+    const slot = catalogSlot(sku, label);
+    if (!slot) continue;
+    catalog.push(slot);
+    catalogBySku.set(sku, slot);
+  }
+  const slots = uniqueCatalogSlots(catalog);
   const accounts = accountRows.map((row) => ({
     name: text(row.name),
     revenue: num(row.revenue),
     industry: resolvedIndustryType(text(row.industry), null),
-    skus: skuSet(row.skus),
+    carried: carriedSlotKeys(skuSet(row.skus), catalogBySku),
   }));
   const highVolume = highVolumeIds(accounts);
-  const missing = accounts
+  const ranked = accounts
+    .filter((account) => highVolume.has(account.name))
+    .map((account) => ({ ...account, fit: assortmentFit(account.carried, slots) }))
+    .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
+  const shipperRows = ranked
+    .filter((account) => account.fit.carriesAny)
     .map((account) => ({
       name: account.name,
       revenue: account.revenue,
       industry: account.industry,
-      missing: sellList
-        .filter((item) => !account.skus.has(item.sku))
-        .map((item) => item.label)
-        .slice(0, 8),
-      highVolume: highVolume.has(account.name),
+      coverage: account.fit.coverage,
       accountStatus: null,
-    }))
-    .filter((account) => account.missing.length > 0)
-    .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
-  return { total: missing.length, rows: missing.slice(0, UPSELL_CAP) };
+    }));
+  const upsellRows = ranked
+    .filter((account) => account.fit.partial)
+    .map((account) => ({
+      name: account.name,
+      revenue: account.revenue,
+      industry: account.industry,
+      coverage: account.fit.coverage,
+      missing: account.fit.missing.slice(0, 8),
+      accountStatus: null,
+    }));
+  return {
+    shippers: { total: shipperRows.length, rows: shipperRows.slice(0, UPSELL_CAP) },
+    upsells: { total: upsellRows.length, rows: upsellRows.slice(0, UPSELL_CAP) },
+  };
 }
 
 function highVolumeIds(accounts: { name: string; revenue: number; industry: string }[]) {
@@ -351,7 +417,61 @@ async function listCompetitors(sql: Sql, organizationId: string) {
       [organizationId],
     ),
   );
-  return rows.map((row) => text(row.name));
+  const names = new Set<string>(SPINS_COMPETITOR_BRANDS);
+  for (const row of rows) names.add(text(row.name));
+  return [...names].sort((left, right) => left.localeCompare(right));
+}
+
+export type CompetitorDoor = {
+  name: string;
+  address: string | null;
+  city: string | null;
+  region: string | null;
+  website: string | null;
+  phone: string | null;
+  industryType: string | null;
+  competitor: string;
+};
+
+export async function loadCompetitorDoors(filters: {
+  competitor: string;
+  state: string;
+  industry: string;
+}): Promise<CompetitorDoor[]> {
+  const competitor = filters.competitor.trim();
+  if (!competitor || !hasDatabase()) return [];
+  const sql = getSql();
+  if (!sql) return [];
+  await ensureSchema();
+  const organizationId = await leiloOrganizationId(sql);
+  const rows = asRows(
+    await sql.query(
+      `SELECT d.name, d.address, d.city, d.region, d.website, d.phone, d.industry_type, d.channel
+       FROM store_locator_doors d
+       WHERE d.organization_id = $1
+         AND lower(btrim(d.channel)) = lower($2)
+         AND ($3 = '' OR upper(btrim(COALESCE(d.region, ''))) = upper($3))
+         AND ($4 = '' OR lower(btrim(COALESCE(d.industry_type, ''))) = lower($4))
+         AND NOT EXISTS (
+           SELECT 1 FROM accounts a
+           WHERE a.organization_id = d.organization_id
+             AND lower(btrim(a.name)) = lower(btrim(d.name))
+         )
+       ORDER BY d.name
+       LIMIT 100`,
+      [organizationId, competitor, filters.state.trim(), filters.industry.trim()],
+    ),
+  );
+  return rows.map((row) => ({
+    name: text(row.name),
+    address: text(row.address) || null,
+    city: text(row.city) || null,
+    region: text(row.region) || null,
+    website: text(row.website) || null,
+    phone: text(row.phone) || null,
+    industryType: text(row.industry_type) || null,
+    competitor: text(row.channel) || competitor,
+  }));
 }
 
 function accountRegion(region: RegionKey, params: unknown[]) {

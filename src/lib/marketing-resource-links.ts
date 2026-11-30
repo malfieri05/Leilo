@@ -25,7 +25,7 @@ function envId(key: string, fallback: string) {
   return process.env[key]?.trim() || fallback;
 }
 
-/** Hand-off links below the promotion calendar on the Marketing tab. */
+/** Hand-off links at the top of the Marketing tab. */
 export function marketingResourceLinks(): MarketingResourceLink[] {
   const formsId = envId("GOOGLE_SHEET_PROMOTION_FORMS_ID", DEFAULTS.promotionFormsSheet);
   const samplingId = envId("GOOGLE_DRIVE_SAMPLING_DEMOS_ID", DEFAULTS.samplingDemosFolder);
