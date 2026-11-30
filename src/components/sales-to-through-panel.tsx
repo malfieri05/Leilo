@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Panel } from "@/components/panel";
+import { SalesSection } from "@/components/sales-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import type { DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import { salesQueryString, type RegionKey, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
@@ -19,34 +20,34 @@ export function SalesToThroughPanel({
   query?: SalesQuery;
 }) {
   const single = channelLabel != null;
-  const title = single ? `${channelLabel} sales to vs sales through` : "Sales to vs sales through";
+  const title = single ? `${channelLabel} sales to and through` : "Sales to and through";
 
   return (
-    <Panel title={title} action={period.label}>
-      <p className="mb-4 text-sm text-muted">
-        Sales to is Leilo&apos;s Shopify invoice to the distributor. Sales through is that distributor&apos;s report to
-        stores.
-        {single ? " Revenue on this tab is sales through unless noted below." : " These amounts stay separate from total revenue above."}
-      </p>
-      {region !== "nationwide" ? (
-        <p className="mb-4 text-sm text-muted">
-          Sales to is nationwide only (warehouse invoices are not split by retailer state). Sales through respects the{" "}
-          {region === "california" ? "California" : "Southeast"} filter.
-        </p>
-      ) : null}
-      {single && rows[0] ? (
-        <SingleFlow row={rows[0]} period={period} region={region} />
-      ) : (
-        <ScrollRegion compact>
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="text-xs uppercase tracking-[0.12em] text-muted">
-              <tr>
-                <th className="pb-3 font-medium">Channel</th>
-                <th className="pb-3 font-medium">Sales to</th>
-                <th className="pb-3 font-medium">Sales through</th>
-                <th className="pb-3 font-medium">Retailers (through)</th>
-              </tr>
-            </thead>
+    <SalesSection
+      title={title}
+      symbol="⇄"
+      description="Sales to is Leilo's Shopify invoice to the distributor. Sales through is the distributor report to stores. These rows stay separate from total revenue above."
+    >
+      <Panel title="By channel" action={period.label} variant="refined">
+        {region !== "nationwide" ? (
+          <p className="mb-4 text-sm leading-relaxed text-muted">
+            Sales to stays nationwide. Warehouse invoices are not split by retailer state. Sales through uses the{" "}
+            {region === "california" ? "California" : "Southeast"} filter.
+          </p>
+        ) : null}
+        {single && rows[0] ? (
+          <SingleFlow row={rows[0]} period={period} region={region} />
+        ) : (
+          <ScrollRegion compact>
+            <table className="sales-table w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr>
+                  <th className="pb-2">Channel</th>
+                  <th className="pb-2">Sales to</th>
+                  <th className="pb-2">Sales through</th>
+                  <th className="pb-2">Retailers</th>
+                </tr>
+              </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.channel} className="border-t border-line align-top">
@@ -79,9 +80,10 @@ export function SalesToThroughPanel({
               ))}
             </tbody>
           </table>
-        </ScrollRegion>
-      )}
-    </Panel>
+          </ScrollRegion>
+        )}
+      </Panel>
+    </SalesSection>
   );
 }
 
@@ -133,8 +135,13 @@ function FlowCard({
         : "No retailer sales in this period";
 
   return (
-    <div className="rounded-[10px] border border-line bg-paper px-4 py-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
+    <div className="rounded-xl border border-line/85 bg-cream/25 px-4 py-4 sm:px-5 sm:py-5">
+      <p className="text-xs font-medium text-muted">
+        <span className="mr-1.5 text-sky" aria-hidden>
+          {kind === "to" ? "→" : "⋯"}
+        </span>
+        {label}
+      </p>
       <p className="mt-2 font-display text-2xl text-heading sm:text-3xl">{money(revenue)}</p>
       <PriorCompare current={revenue} prior={prior} period={period} className="mt-2 text-sm" />
       <p className="mt-2 text-sm text-muted">{detail}</p>

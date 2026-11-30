@@ -56,32 +56,35 @@ function TierBandDetails({
     band.accounts.length === 1 ? "1 account" : `${band.accounts.length.toLocaleString()} accounts`;
 
   return (
-    <details ref={ref} id={band.id === "top5" ? "tier-accounts" : undefined} className="ark-surface px-4 py-3">
-      <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3">
-        <span className="font-medium">{band.label}</span>
+    <details
+      ref={ref}
+      id={band.id === "top5" ? "tier-accounts" : undefined}
+      className="ark-surface ark-surface-flat rounded-xl border border-line/85 px-4 py-3"
+    >
+      <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3 marker:text-muted">
+        <span className="font-medium text-heading">{band.label}</span>
         <span className="text-sm text-muted">
           {accountLabel} · {money(band.revenue)} · {share(band.share)}
         </span>
       </summary>
-      <p className="mt-2 text-xs text-muted">
-        Bands rank Direct retailers by share of revenue in {periodLabel}. SKU count and revenue in the last 90 days are
-        rolling from today.{" "}
-        <Link href={href} className="font-semibold text-heading underline">
-          {query.tier === band.id ? "Clear bookmark" : "Bookmark this band"}
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        Direct retailers ranked by share of revenue in {periodLabel}. SKU count and 90 day revenue roll from today.{" "}
+        <Link href={href} className="font-medium text-heading underline">
+          {query.tier === band.id ? "Clear bookmark" : "Bookmark band"}
         </Link>
       </p>
       {band.accounts.length === 0 ? (
         <p className="mt-3 text-sm text-muted">None in this band.</p>
       ) : (
         <ScrollRegion className="mt-3">
-          <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="text-xs uppercase tracking-[0.12em] text-muted">
+          <table className="sales-table w-full min-w-[880px] text-left text-sm">
+            <thead>
               <tr>
-                <th className="pb-2 font-medium">Account</th>
-                <th className="pb-2 font-medium">City, state</th>
-                <th className="pb-2 font-medium">SKUs (90d)</th>
-                <th className="pb-2 font-medium">Revenue (90d)</th>
-                <th className="pb-2 font-medium">Industry type</th>
+                <th className="pb-2">Account</th>
+                <th className="pb-2">City, state</th>
+                <th className="pb-2">SKUs 90d</th>
+                <th className="pb-2">Revenue 90d</th>
+                <th className="pb-2">Industry type</th>
               </tr>
             </thead>
             <tbody>
@@ -99,8 +102,8 @@ function TierBandDetails({
 function TierRow({ account }: { account: TierAccount }) {
   const place = [account.city, account.state].filter(Boolean).join(", ") || "—";
   return (
-    <tr className="border-t border-line align-top">
-      <td className="py-2.5">
+    <tr>
+      <td>
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{account.name}</span>
           {account.accountStatus ? <AccountStatusBadge status={account.accountStatus} /> : null}

@@ -395,6 +395,77 @@ h2,
   transform: translateY(-1px);
 }
 
+.ark-surface-flat:hover {
+  border-color: color-mix(in srgb, var(--line) 88%, var(--heading) 4%);
+  box-shadow:
+    0 1px 1px rgba(15, 23, 42, 0.03),
+    0 4px 14px rgba(15, 23, 42, 0.055);
+  transform: none;
+}
+
+.sales-table thead th {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sales-table tbody tr {
+  border-top: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+}
+
+.sales-table tbody td {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+  vertical-align: top;
+}
+
+.sales-table .tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sales-hero-all,
+.sales-revenue-hero {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--paper) 92%, var(--sky) 8%) 0%,
+    color-mix(in srgb, var(--sand) 55%, var(--paper) 45%) 100%
+  );
+}
+
+.sales-hero-direct {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--paper) 90%, #2f6b4f 10%) 0%,
+    color-mix(in srgb, var(--sand) 70%, var(--paper) 30%) 100%
+  );
+}
+
+.sales-hero-kehe {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--paper) 88%, var(--gold) 12%) 0%,
+    color-mix(in srgb, var(--sand) 60%, var(--paper) 40%) 100%
+  );
+}
+
+.sales-hero-dsd {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--paper) 92%, var(--sale) 8%) 0%,
+    color-mix(in srgb, var(--sand) 65%, var(--paper) 35%) 100%
+  );
+}
+
+.sales-hero-unfi {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--paper) 94%, var(--slate) 6%) 0%,
+    color-mix(in srgb, var(--cream) 80%, var(--paper) 20%) 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ark-surface {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;

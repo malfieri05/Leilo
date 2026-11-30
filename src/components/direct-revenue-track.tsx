@@ -11,8 +11,9 @@ export function DirectRevenueTrack({ points, periodLabel }: { points: TrendPoint
       points={points}
       metric="currency"
       valueColumn="Revenue"
-      caption={`Monthly (or weekly) Direct revenue by ship date — compare momentum across the period (${periodLabel.toLowerCase()}).`}
-      emptyMessage="No Direct revenue in this period to chart."
+      caption={`Direct revenue by ship date for ${periodLabel.toLowerCase()}.`}
+      emptyMessage="No Direct revenue in this period."
+      variant="refined"
     />
   );
 }

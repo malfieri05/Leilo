@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
-import { KpiCard } from "@/components/kpi-card";
+import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
+import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { SalesProductTypeList } from "@/components/sales-product-type-list";
+import { SalesSection } from "@/components/sales-section";
 import { Panel } from "@/components/panel";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
+import { channelAccent } from "@/lib/sales-channel-theme";
 import type { UnfiOverview } from "@/lib/sources/unfi-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
@@ -18,100 +22,103 @@ export function UnfiView({
   region: RegionKey;
 }) {
   const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
+  const accent = channelAccent("unfi");
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted">
-        Last sales file {when(report.salesSyncedAt)}.{" "}
-        <Link href="/sources" className="font-semibold text-heading underline">
-          Upload on Sources
-        </Link>
-        . Choose sales-through for UNFI’s sales to retailers.
-        {fileNote(report.latestShip, period.to)}
-      </p>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="UNFI Total Locations" value={count(report.locations)} delta={period.label} tone="flat" />
-        <KpiCard
-          label="UNFI Total Revenue"
-          value={money(report.revenue)}
-          delta={priorDelta(report.revenue, report.priorRevenue)}
-          tone={tone(report.revenue, report.priorRevenue)}
-        />
-        <KpiCard label="UNFI SKUs Carried" value={count(report.skusCarried)} delta="Distinct SKUs shipped" tone="flat" />
-        <KpiCard label="UNFI Total PODs" value={count(report.pods)} delta="Retailer × SKU" tone="flat" />
-      </div>
-
-      <SalesToThroughPanel
-        rows={[report.distributorFlow]}
-        period={period}
-        region={region}
-        channelLabel="UNFI"
+    <div className="flex flex-col gap-10">
+      <SalesChannelSynopsis
+        channel="unfi"
+        meta={
+          <>
+            Last sales file {when(report.salesSyncedAt)}.{" "}
+            <Link href="/sources" className="font-medium text-slate underline">
+              Upload on Data Sources
+            </Link>
+            . Use the sales through export for UNFI retailer revenue.
+            {fileNote(report.latestShip, period.to)}
+          </>
+        }
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="UNFI Revenue by SKU" action={period.label}>
+      <SalesSection title="UNFI revenue" symbol={accent.symbol} description="Sales through to retailers.">
+        <SalesChannelKpiSection
+          channel="unfi"
+          primary={{
+            label: "Total revenue",
+            value: money(report.revenue),
+            delta: priorDelta(report.revenue, report.priorRevenue),
+            tone: tone(report.revenue, report.priorRevenue),
+          }}
+          metrics={[
+            { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat" },
+            { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat" },
+            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
+          ]}
+        />
+      </SalesSection>
+
+      <SalesToThroughPanel rows={[report.distributorFlow]} period={period} region={region} channelLabel="UNFI" />
+
+      <SalesSection title="Mix" symbol="◫">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="By SKU" action={period.label} variant="refined">
+            {report.skus.length === 0 ? (
+              <EmptySales />
+            ) : (
+              <ScrollRegion>
+                <SkuTable rows={report.skus} />
+              </ScrollRegion>
+            )}
+          </Panel>
+          <Panel title="By product type" action={period.label} variant="refined">
+            {families.every((family) => family.revenue === 0) ? (
+              <EmptySales />
+            ) : (
+              <SalesProductTypeList families={families} total={lineTotal} barClassName={accent.bar} />
+            )}
+          </Panel>
+        </div>
+        <Panel title="PODs by SKU" action={period.label} variant="refined">
           {report.skus.length === 0 ? (
             <EmptySales />
           ) : (
             <ScrollRegion>
-              <SkuTable rows={report.skus} />
+              <SkuTable rows={report.skus} pods />
             </ScrollRegion>
           )}
         </Panel>
-        <Panel title="UNFI Revenue by Product Type" action={period.label}>
-          {families.every((family) => family.revenue === 0) ? (
-            <EmptySales />
-          ) : (
-            <ul className="divide-y divide-line">
-              {families.map((family) => (
-                <li key={family.family} className="flex items-baseline justify-between gap-3 py-3 text-sm">
-                  <span className="font-medium">{family.family}</span>
-                  <span className="text-muted">{family.revenue > 0 ? money(family.revenue) : "No revenue in this period"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+      </SalesSection>
+
+      <SalesSection title="Industry type" symbol="◔">
+        <Panel title="Breakdown" action={period.label} variant="refined">
+          <IndustryTypeSection
+            rows={report.industry}
+            countLabel="Locations"
+            emptyMessage="No UNFI revenue in this period."
+          />
         </Panel>
-      </div>
-
-      <Panel title="UNFI PODs by SKU" action={period.label}>
-        {report.skus.length === 0 ? (
-          <EmptySales />
-        ) : (
-          <ScrollRegion>
-            <SkuTable rows={report.skus} pods />
-          </ScrollRegion>
-        )}
-      </Panel>
-
-      <Panel title="UNFI Revenue by Industry Type" action={period.label}>
-        <IndustryTypeSection
-          rows={report.industry}
-          countLabel="Locations"
-          emptyMessage="No UNFI revenue in this period."
-        />
-      </Panel>
+      </SalesSection>
     </div>
   );
 }
 
 function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number; pods: number }[]; pods?: boolean }) {
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-xs uppercase tracking-[0.12em] text-muted">
+    <table className="sales-table w-full text-left text-sm">
+      <thead>
         <tr>
-          <th className="pb-3 font-medium">SKU</th>
-          <th className="pb-3 font-medium">{pods ? "PODs" : "Revenue"}</th>
-          {pods ? <th className="pb-3 font-medium">Revenue</th> : null}
+          <th className="pb-2">SKU</th>
+          <th className="pb-2">{pods ? "PODs" : "Revenue"}</th>
+          {pods ? <th className="pb-2">Revenue</th> : null}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.sku} className="border-t border-line">
-            <td className="py-2 font-medium">{row.sku}</td>
-            <td className="py-2">{pods ? count(row.pods) : money(row.revenue)}</td>
-            {pods ? <td className="py-2 text-muted">{money(row.revenue)}</td> : null}
+          <tr key={row.sku}>
+            <td className="font-medium text-heading">{row.sku}</td>
+            <td className="tabular">{pods ? count(row.pods) : money(row.revenue)}</td>
+            {pods ? <td className="tabular text-muted">{money(row.revenue)}</td> : null}
           </tr>
         ))}
       </tbody>
@@ -120,16 +127,12 @@ function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number
 }
 
 function EmptySales() {
-  return (
-    <p className="text-sm text-muted">
-      No UNFI sales through to retailers in this period. Upload a sales-through file on Sources.
-    </p>
-  );
+  return <p className="text-sm text-muted">No UNFI sales through in this period. Upload a file on Data Sources.</p>;
 }
 
 function priorDelta(current: number, prior: number | null) {
   if (prior == null) return "All time";
-  if (prior === 0) return "No prior-year revenue";
+  if (prior === 0) return "No prior year revenue";
   const change = Math.round(((current - prior) / prior) * 100);
   const sign = change > 0 ? "+" : "";
   return `${sign}${change}% vs last year (${money(prior)})`;
@@ -146,7 +149,7 @@ function fileNote(latestShip: string | null, periodTo: string | null) {
     month: "long",
     year: "numeric",
   });
-  return ` The sales file runs through ${label}, so later dates in this period are empty.`;
+  return ` The file ends ${label}, so later dates in this period have no rows.`;
 }
 
 function when(value: string | null) {
@@ -154,11 +157,6 @@ function when(value: string | null) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
-
-function percent(value: number) {
-  return `${Math.round(value * 100)}%`;
 }
 
 function count(value: number) {

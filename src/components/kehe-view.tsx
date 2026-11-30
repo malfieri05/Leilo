@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { KeheStockChart } from "@/components/kehe-stock-chart";
 import { KeheTrendPanels } from "@/components/kehe-trend-panels";
-import { KpiCard } from "@/components/kpi-card";
+import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
+import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { SalesProductTypeList } from "@/components/sales-product-type-list";
+import { SalesSection } from "@/components/sales-section";
 import { Panel } from "@/components/panel";
+import { channelAccent } from "@/lib/sales-channel-theme";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
@@ -21,57 +25,71 @@ export function KeheView({
   region: RegionKey;
 }) {
   const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
+  const accent = channelAccent("kehe");
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted">
-        Last sales file {when(report.salesSyncedAt)}. Last stock file {when(report.stockSyncedAt)}.{" "}
-        <Link href="/sources" className="font-semibold text-heading underline">
-          Upload on Sources
-        </Link>
-        . Choose Chains and Stores for sales, or Stock Status for the DC chart.
-        {fileNote(report.latestShip, period.to)}
-      </p>
-      <p className="rounded-2xl border border-lagoon/35 bg-foam px-3 py-2.5 text-sm text-heading">
-        SKU columns show <span className="font-semibold">product names</span> from the{" "}
-        <Link href="/skus" className="font-semibold text-lagoon underline">
-          master SKU list
-        </Link>{" "}
-        when UPC or KEHE codes match. Upload the master pricelist on Sources if you still see raw numbers. Upsell gaps
-        moved to{" "}
-        <Link href="/leads" className="font-semibold text-lagoon underline">
-          New Business
-        </Link>{" "}
-        for lead generation.
-      </p>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiCard label="KEHE Total Locations" value={count(report.locations)} delta={period.label} tone="flat" />
-        <KpiCard
-          label="KEHE Total Revenue"
-          value={money(report.revenue)}
-          delta={priorDelta(report.revenue, report.priorRevenue)}
-          tone={tone(report.revenue, report.priorRevenue)}
-        />
-        <KpiCard label="KEHE SKUs Carried" value={count(report.skusCarried)} delta="Distinct SKUs shipped" tone="flat" />
-        <KpiCard label="KEHE Total PODs" value={count(report.pods)} delta="Retailer × SKU" tone="flat" />
-        <KpiCard
-          label="KEHE Fill Rate"
-          value={report.fillRate === null ? "—" : percent(report.fillRate)}
-          delta={
-            report.casesOrdered > 0
-              ? `${formatQty(report.casesShipped)} shipped / ${formatQty(report.casesOrdered)} ordered`
-              : "Cases ordered were not in this file"
-          }
-          tone="flat"
-        />
-      </div>
-
-      <KeheTrendPanels
-        revenueTrend={report.revenueTrend}
-        accountsTrend={report.accountsTrend}
-        periodLabel={period.label}
+    <div className="flex flex-col gap-10">
+      <SalesChannelSynopsis
+        channel="kehe"
+        meta={
+          <>
+            Last sales file {when(report.salesSyncedAt)}. Last stock file {when(report.stockSyncedAt)}.{" "}
+            <Link href="/sources" className="font-medium text-[#9a6b1a] underline">
+              Upload on Data Sources
+            </Link>
+            . Use Chains and Stores for sales or Stock Status for the DC chart.
+            {fileNote(report.latestShip, period.to)}
+          </>
+        }
+        tip={
+          <>
+            SKU columns use names from the{" "}
+            <Link href="/skus" className="font-medium text-[#9a6b1a] underline">
+              master SKU list
+            </Link>{" "}
+            when UPC or KEHE codes match. Upload the pricelist on Data Sources if you still see raw codes. Upsell gaps live on{" "}
+            <Link href="/leads" className="font-medium text-[#9a6b1a] underline">
+              New Business
+            </Link>
+            .
+          </>
+        }
       />
+
+      <SalesSection title="KEHE revenue" symbol={accent.symbol} description="Sales through to retailers.">
+        <SalesChannelKpiSection
+          channel="kehe"
+          primary={{
+            label: "Total revenue",
+            value: money(report.revenue),
+            delta: priorDelta(report.revenue, report.priorRevenue),
+            tone: tone(report.revenue, report.priorRevenue),
+          }}
+          metrics={[
+            { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat" },
+            { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat" },
+            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
+            {
+              label: "Fill rate",
+              value: report.fillRate === null ? "—" : percent(report.fillRate),
+              delta:
+                report.casesOrdered > 0
+                  ? `${formatQty(report.casesShipped)} shipped / ${formatQty(report.casesOrdered)} ordered`
+                  : "Cases ordered missing from file",
+              tone: "flat",
+            },
+          ]}
+        />
+      </SalesSection>
+
+      <SalesSection title="Trends" symbol="↗">
+        <KeheTrendPanels
+          revenueTrend={report.revenueTrend}
+          accountsTrend={report.accountsTrend}
+          periodLabel={period.label}
+        />
+      </SalesSection>
 
       <SalesToThroughPanel
         rows={[report.distributorFlow]}
@@ -80,22 +98,22 @@ export function KeheView({
         channelLabel="KEHE"
       />
 
-      <Panel title="Top KEHE retailers" action={period.label}>
+      <Panel variant="refined" title="Top KEHE retailers" action={period.label}>
         {report.topRetailers.length === 0 ? (
           <EmptySales />
         ) : (
           <ScrollRegion tall>
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.12em] text-muted">
+            <table className="sales-table w-full min-w-[640px] text-left text-sm">
+              <thead>
                 <tr>
-                  <th className="pb-3 font-medium">Retailer</th>
-                  <th className="pb-3 font-medium">City, state</th>
-                  <th className="pb-3 font-medium">Revenue</th>
+                  <th className="pb-2">Retailer</th>
+                  <th className="pb-2">City, state</th>
+                  <th className="pb-2">Revenue</th>
                 </tr>
               </thead>
               <tbody>
                 {report.topRetailers.map((row) => (
-                  <tr key={row.name} className="border-t border-line align-top">
+                  <tr key={row.name}>
                     <td className="py-3 font-medium">{row.name}</td>
                     <td className="py-3 text-muted">
                       {[row.city, row.state].filter(Boolean).join(", ") || "—"}
@@ -110,7 +128,7 @@ export function KeheView({
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="KEHE Revenue by SKU" action={period.label}>
+        <Panel variant="refined" title="KEHE Revenue by SKU" action={period.label}>
           {report.skus.length === 0 ? (
             <EmptySales />
           ) : (
@@ -119,23 +137,16 @@ export function KeheView({
             </ScrollRegion>
           )}
         </Panel>
-        <Panel title="KEHE Revenue by Product Type" action={period.label}>
+        <Panel variant="refined" title="KEHE Revenue by Product Type" action={period.label}>
           {families.every((family) => family.revenue === 0) ? (
             <EmptySales />
           ) : (
-            <ul className="divide-y divide-line">
-              {families.map((family) => (
-                <li key={family.family} className="flex items-baseline justify-between gap-3 py-3 text-sm">
-                  <span className="font-medium">{family.family}</span>
-                  <span className="text-muted">{family.revenue > 0 ? money(family.revenue) : "No revenue in this period"}</span>
-                </li>
-              ))}
-            </ul>
+            <SalesProductTypeList families={families} total={lineTotal} barClassName={accent.bar} />
           )}
         </Panel>
       </div>
 
-      <Panel title="KEHE PODs by SKU" action={period.label}>
+      <Panel variant="refined" title="KEHE PODs by SKU" action={period.label}>
         {report.skus.length === 0 ? (
           <EmptySales />
         ) : (
@@ -145,7 +156,7 @@ export function KeheView({
         )}
       </Panel>
 
-      <Panel title="KEHE Revenue by Industry Type" action={period.label}>
+      <Panel variant="refined" title="KEHE Revenue by Industry Type" action={period.label}>
         <IndustryTypeSection
           rows={report.industry}
           countLabel="Locations"
@@ -153,7 +164,7 @@ export function KeheView({
         />
       </Panel>
 
-      <Panel title="KEHE Fill Rate" action={period.label}>
+      <Panel variant="refined" title="KEHE Fill Rate" action={period.label}>
         {report.shortShips.length === 0 ? (
           <p className="text-sm text-muted">
             {report.casesOrdered > 0
@@ -176,7 +187,7 @@ export function KeheView({
         )}
       </Panel>
 
-      <Panel title="KEHE DC stock status" action={report.stockSyncedAt ? "Latest pull" : "No pull yet"}>
+      <Panel variant="refined" title="KEHE DC stock status" action={report.stockSyncedAt ? "Latest pull" : "No pull yet"}>
         {report.warnings.length > 0 ? (
           <ul className="mb-4 space-y-1 text-sm text-hibiscus">
             {report.warnings.map((warning) => (
@@ -220,14 +231,14 @@ export function KeheView({
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="New KEHE retailers" action={period.label}>
+        <Panel variant="refined" title="New KEHE retailers" action={period.label}>
           {report.newAccounts.length === 0 ? (
             <p className="text-sm text-muted">No first-time KEHE retailers in this period.</p>
           ) : (
             <NameList names={report.newAccounts.map((account) => account.name)} />
           )}
         </Panel>
-        <Panel title="KEHE account health" action="As of today">
+        <Panel variant="refined" title="KEHE account health" action="As of today">
           <ul className="space-y-2 text-sm">
             <li>Active · {count(report.health.active)} · last order within 90 days</li>
             <li>At Risk · {count(report.health.atRisk)} · 90 to 150 days</li>
@@ -334,17 +345,17 @@ function SkuTable({
   pods?: boolean;
 }) {
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-xs uppercase tracking-[0.12em] text-muted">
+    <table className="sales-table w-full text-left text-sm">
+      <thead>
         <tr>
-          <th className="pb-3 font-medium">Product</th>
-          <th className="pb-3 font-medium">{pods ? "PODs" : "Revenue"}</th>
-          {pods ? <th className="pb-3 font-medium">Revenue</th> : null}
+          <th className="pb-2">Product</th>
+          <th className="pb-2">{pods ? "PODs" : "Revenue"}</th>
+          {pods ? <th className="pb-2">Revenue</th> : null}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.sku} className="border-t border-line align-top">
+          <tr key={row.sku}>
             <td className="py-2">
               <span className="font-medium">{row.productName}</span>
               {row.productName !== row.sku ? (
@@ -374,9 +385,7 @@ function NameList({ names }: { names: string[] }) {
 
 function EmptySales() {
   return (
-    <p className="text-sm text-muted">
-      No KEHE sales through to retailers in this period. Upload Chains and Stores on Sources.
-    </p>
+    <p className="text-sm text-muted">No KEHE sales through in this period. Upload Chains and Stores on Data Sources.</p>
   );
 }
 

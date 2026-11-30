@@ -22,6 +22,7 @@ export function DsdTrendPanels({
         valueColumn="Revenue"
         caption={`Sales through DSD partners to retailers by ship date (${periodLabel.toLowerCase()}).`}
         emptyMessage="No DSD through revenue in this period."
+        variant="refined"
       />
       <TrendTrackPanel
         title="DSD accounts over time"
@@ -31,6 +32,7 @@ export function DsdTrendPanels({
         valueColumn="Accounts"
         caption={`Distinct retailers with DSD through orders in each bucket (${periodLabel.toLowerCase()}).`}
         emptyMessage="No DSD retailer accounts in this period."
+        variant="refined"
       />
     </div>
   );

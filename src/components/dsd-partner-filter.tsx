@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
+import { channelAccent } from "@/lib/sales-channel-theme";
 import { salesQueryString, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 export function DsdPartnerFilter({
@@ -12,25 +13,28 @@ export function DsdPartnerFilter({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const accent = channelAccent("dsd");
 
   return (
-    <label className="mb-4 flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.12em] text-muted">
-      Distributor
-      <select
-        value={query.partner ?? ""}
-        onChange={(event) => {
-          const partner = event.target.value || null;
-          router.push(`${pathname}${salesQueryString(query, { partner, channel: "dsd" })}`);
-        }}
-        className="rounded-[10px] border border-line bg-paper px-3 py-1.5 text-sm normal-case tracking-normal text-ink"
-      >
-        <option value="">All DSD</option>
-        {options.map((option) => (
-          <option key={option.slug} value={option.slug}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className={`mb-4 rounded-xl border px-4 py-3 ${accent.metaBox}`}>
+      <label className="flex flex-wrap items-center gap-3 text-sm text-ink">
+        <span className="font-medium">Distributor</span>
+        <select
+          value={query.partner ?? ""}
+          onChange={(event) => {
+            const partner = event.target.value || null;
+            router.push(`${pathname}${salesQueryString(query, { partner, channel: "dsd" })}`);
+          }}
+          className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink"
+        >
+          <option value="">All DSD</option>
+          {options.map((option) => (
+            <option key={option.slug} value={option.slug}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
   );
 }

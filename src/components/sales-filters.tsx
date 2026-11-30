@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
 import { channelDescriptions, channelTitles } from "@/lib/sales-channel";
+import { channelAccent } from "@/lib/sales-channel-theme";
 import {
   channelKeys,
   rangeKeys,
@@ -33,9 +34,9 @@ const regionLabels: Record<RegionKey, string> = {
 };
 
 const rangeLabels: Record<RangeKey, string> = {
-  mtd: "MTD",
-  ytd: "YTD",
-  "ytd-vs": "YTD vs last year",
+  mtd: "Month to date",
+  ytd: "Year to date",
+  "ytd-vs": "Vs last year",
   custom: "Custom",
   all: "All time",
 };
@@ -49,6 +50,7 @@ export function SalesFilters({
   query: SalesQuery;
   periodLabel: string;
   compareLabel: string | null;
+  /** When set, mounts the period-only sticky bar used on Leads and similar tabs. */
   showChannelFilter?: boolean;
 }) {
   const router = useRouter();
@@ -94,26 +96,48 @@ export function SalesFilters({
   }
 
   const periodValue: RangeKey = customOpen ? "custom" : query.range;
+  const accent = channelAccent(query.channel);
+  const periodDetail = compareLabel ? `${periodLabel} compared to ${compareLabel}` : periodLabel;
 
   return (
-    <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-foam px-4 py-3 md:-mx-8 md:px-8">
-      <div className="flex flex-col items-start gap-2.5">
+    <div className="sticky top-16 z-40 mb-5">
+      <div
+        className={`ark-surface ark-surface-flat rounded-2xl border border-line/90 px-3.5 py-3 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-4 ${
+          showChannelFilter ? accent.chromeBorder : ""
+        }`}
+      >
         {showChannelFilter ? (
-          <section
-            aria-labelledby="sales-channel-heading"
-            className="inline-flex max-w-full flex-col items-center gap-2"
-          >
-            <div className="flex items-center gap-2.5">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}
+                aria-hidden
+              >
+                {accent.symbol}
+              </span>
               <h2
                 id="sales-channel-heading"
-                className="font-display text-2xl font-semibold tracking-tight text-heading md:text-3xl"
+                className="truncate font-display text-xl font-semibold tracking-tight text-heading"
               >
                 {channelTitles[query.channel]}
               </h2>
               <InfoTip text={channelDescriptions[query.channel]} />
             </div>
-            <div className="max-w-full overflow-x-auto">
+            <p className="max-w-[min(100%,24rem)] truncate text-right text-xs leading-snug text-muted" title={periodDetail}>
+              {periodDetail}
+            </p>
+          </div>
+        ) : (
+          <p className="mb-2.5 truncate text-xs text-muted" title={periodDetail}>
+            {periodDetail}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-x-4 md:gap-y-2">
+          {showChannelFilter ? (
+            <FilterStrip label="Method">
               <SlideToggle
+                size="comfortable"
                 label="Ordering method"
                 value={query.channel}
                 options={channelKeys.map((channel) => ({ id: channel, label: channelLabels[channel] }))}
@@ -124,82 +148,98 @@ export function SalesFilters({
                   go(patch);
                 }}
               />
-            </div>
-          </section>
-        ) : null}
-        <div className="overflow-x-auto">
-          <SlideToggle
-            label="Region"
-            value={query.region}
-            options={regionKeys.map((region) => ({ id: region, label: regionLabels[region] }))}
-            onIntent={(region) => intent({ region })}
-            onChange={(region) => go({ region })}
-          />
-        </div>
-        <div className="flex w-full max-w-full flex-col gap-2.5">
-          <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="shrink-0 overflow-x-auto">
-              <SlideToggle
-                label="Period"
-                value={periodValue}
-                options={rangeKeys.map((range) => ({ id: range, label: rangeLabels[range] }))}
-                onIntent={(range) => {
-                  if (range === "custom") return;
-                  intent({ range, from: null, to: null });
-                }}
-                onChange={(range) => {
-                  if (range === "custom") {
-                    setCustomOpen(true);
-                    return;
-                  }
-                  setCustomOpen(false);
-                  go({ range, from: null, to: null });
-                }}
-              />
-            </div>
+            </FilterStrip>
+          ) : null}
+
+          <FilterStrip label="Region">
+            <SlideToggle
+              size="comfortable"
+              label="Region"
+              value={query.region}
+              options={regionKeys.map((region) => ({
+                id: region,
+                label: regionLabels[region],
+              }))}
+              onIntent={(region) => intent({ region })}
+              onChange={(region) => go({ region })}
+            />
+          </FilterStrip>
+
+          <FilterStrip label="Period" className="min-w-0 flex-1">
+            <SlideToggle
+              size="comfortable"
+              label="Period"
+              value={periodValue}
+              options={rangeKeys.map((range) => ({
+                id: range,
+                label: rangeLabels[range],
+              }))}
+              onIntent={(range) => {
+                if (range === "custom") return;
+                intent({ range, from: null, to: null });
+              }}
+              onChange={(range) => {
+                if (range === "custom") {
+                  setCustomOpen(true);
+                  return;
+                }
+                setCustomOpen(false);
+                go({ range, from: null, to: null });
+              }}
+            />
             {customOpen ? (
               <form
-                className="flex shrink-0 flex-wrap items-end gap-2 rounded-[14px] border border-line bg-paper p-2.5 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-line/80 bg-cream/40 px-2.5 py-1.5"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (from && to) go({ range: "custom", from, to });
                 }}
               >
-                <label className="text-xs uppercase tracking-[0.12em] text-muted">
-                  From
-                  <input
-                    type="date"
-                    value={from}
-                    onChange={(event) => setFrom(event.target.value)}
-                    required
-                    className="mt-1 block rounded-[10px] border border-line bg-paper px-3 py-1.5 text-sm text-ink"
-                  />
-                </label>
-                <label className="text-xs uppercase tracking-[0.12em] text-muted">
-                  To
-                  <input
-                    type="date"
-                    value={to}
-                    onChange={(event) => setTo(event.target.value)}
-                    required
-                    className="mt-1 block rounded-[10px] border border-line bg-paper px-3 py-1.5 text-sm text-ink"
-                  />
-                </label>
+                <input
+                  type="date"
+                  aria-label="From date"
+                  value={from}
+                  onChange={(event) => setFrom(event.target.value)}
+                  required
+                  className="rounded-md border border-line bg-paper px-2.5 py-1 text-sm text-ink"
+                />
+                <span className="text-xs text-muted">to</span>
+                <input
+                  type="date"
+                  aria-label="To date"
+                  value={to}
+                  onChange={(event) => setTo(event.target.value)}
+                  required
+                  className="rounded-md border border-line bg-paper px-2.5 py-1 text-sm text-ink"
+                />
                 <button
                   type="submit"
-                  className="rounded-[10px] bg-heading px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-paper"
+                  className="rounded-md bg-heading px-2.5 py-1 text-xs font-semibold text-paper"
                 >
                   Apply
                 </button>
               </form>
             ) : null}
-            <p className="min-w-0 shrink text-sm text-muted sm:shrink-0">
-              {periodLabel}
-              {compareLabel ? ` · vs ${compareLabel}` : ""}
-            </p>
-          </div>
+          </FilterStrip>
         </div>
       </div>
+    </div>
+  );
+}
+
+function FilterStrip({
+  label,
+  children,
+  className = "",
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`flex min-w-0 flex-wrap items-center gap-1.5 ${className}`}>
+      <span className="w-[4.5rem] shrink-0 text-xs font-medium text-muted">{label}</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 overflow-x-auto">{children}</div>
     </div>
   );
 }
@@ -224,17 +264,18 @@ export function SegmentControls({ query, options }: { query: SalesQuery; options
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <SlideToggle
+        size="comfortable"
         label="Tier segment"
         value={query.segment}
         options={segments}
         onChange={(segment) => go({ segment, segmentValue: "" })}
       />
-      <label className="text-xs uppercase tracking-[0.12em] text-muted">
+      <label className="text-xs text-muted">
         <span className="sr-only">Segment value</span>
         <select
           value={query.segmentValue}
           onChange={(event) => go({ segmentValue: event.target.value })}
-          className="rounded-[10px] border border-line bg-paper px-3 py-1.5 text-sm normal-case tracking-normal text-ink"
+          className="rounded-lg border border-line bg-paper px-2.5 py-1 text-sm text-ink"
         >
           <option value="">All</option>
           {options.map((option) => (
@@ -247,4 +288,3 @@ export function SegmentControls({ query, options }: { query: SalesQuery; options
     </div>
   );
 }
-

@@ -55,7 +55,7 @@ export function RevenueTrendChart({
       </dl>
 
       <div
-        className="relative rounded-[10px] border border-line bg-paper px-2 pb-1 pt-4 sm:px-4"
+        className="relative rounded-xl border border-line/85 bg-paper px-2 pb-1 pt-4 sm:px-4"
         onMouseLeave={() => setActiveIndex(null)}
       >
         <svg
@@ -156,8 +156,8 @@ function Stat({
 }) {
   const toneClass = tone === "up" ? "text-[#2f6b4f]" : tone === "down" ? "text-hibiscus" : "text-heading";
   return (
-    <div className="rounded-[10px] border border-line bg-cream/60 px-3 py-2.5">
-      <dt className="text-xs font-semibold uppercase tracking-[0.1em] text-muted">{label}</dt>
+    <div className="rounded-xl border border-line/80 bg-cream/35 px-3 py-2.5">
+      <dt className="text-xs font-medium text-muted">{label}</dt>
       <dd className={`mt-1 font-display text-xl tabular-nums sm:text-2xl ${toneClass}`}>{value}</dd>
       <dd className="mt-0.5 text-xs text-muted">{detail}</dd>
     </div>
@@ -368,7 +368,7 @@ export function MultiSeriesTrendChart({
         ))}
       </ul>
       <div
-        className="relative rounded-[10px] border border-line bg-paper px-2 pb-1 pt-4 sm:px-4"
+        className="relative rounded-xl border border-line/85 bg-paper px-2 pb-1 pt-4 sm:px-4"
         onMouseLeave={() => setActiveIndex(null)}
       >
         <svg

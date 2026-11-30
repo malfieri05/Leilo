@@ -12,13 +12,17 @@ export function SlideToggle<T extends string>({
   options,
   onChange,
   onIntent,
+  size = "default",
 }: {
   label: string;
   value: T;
   options: { id: T; label: string }[];
   onChange: (id: T) => void;
   onIntent?: (id: T) => void;
+  size?: "default" | "comfortable" | "compact";
 }) {
+  const compact = size === "compact";
+  const comfortable = size === "comfortable";
   const trackRef = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState({ left: 0, width: 0, ready: false });
 
@@ -46,11 +50,15 @@ export function SlideToggle<T extends string>({
       ref={trackRef}
       role="tablist"
       aria-label={label}
-      className="relative inline-flex items-center rounded-full bg-heading/[0.06] p-1"
+      className={`relative inline-flex max-w-full items-center rounded-full bg-heading/[0.06] ${
+        compact ? "p-0.5" : comfortable ? "p-[3px]" : "p-1"
+      }`}
     >
       <span
         aria-hidden
-        className={`absolute top-1 bottom-1 rounded-full bg-paper shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ring-lime ${
+        className={`absolute rounded-full bg-paper shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ring-lime ${
+          compact ? "top-0.5 bottom-0.5" : comfortable ? "top-[3px] bottom-[3px]" : "top-1 bottom-1"
+        } ${
           thumb.ready
             ? "transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
             : ""
@@ -68,9 +76,14 @@ export function SlideToggle<T extends string>({
             onClick={() => onChange(option.id)}
             onMouseEnter={() => onIntent?.(option.id)}
             onFocus={() => onIntent?.(option.id)}
-            className={`relative z-10 rounded-full px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors duration-300 motion-reduce:transition-none ${
-              selected ? "text-heading" : "text-muted hover:text-heading"
-            }`}
+            title={option.label}
+            className={`relative z-10 rounded-full font-semibold uppercase transition-colors duration-300 motion-reduce:transition-none ${
+              compact
+                ? "px-2.5 py-1 text-[10px] tracking-[0.06em]"
+                : comfortable
+                  ? "px-3 py-1.5 text-[11px] tracking-[0.07em]"
+                  : "px-3.5 py-1.5 text-[11px] tracking-[0.08em]"
+            } ${selected ? "text-heading" : "text-muted hover:text-heading"}`}
           >
             {option.label}
           </button>

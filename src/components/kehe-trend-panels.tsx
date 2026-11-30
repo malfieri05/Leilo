@@ -22,6 +22,7 @@ export function KeheTrendPanels({
         valueColumn="Revenue"
         caption={`Sales through KEHE to retailers by ship date (${periodLabel.toLowerCase()}).`}
         emptyMessage="No KEHE through revenue in this period."
+        variant="refined"
       />
       <TrendTrackPanel
         title="KEHE accounts over time"
@@ -31,6 +32,7 @@ export function KeheTrendPanels({
         valueColumn="Accounts"
         caption={`Distinct retailers with KEHE through orders in each bucket (${periodLabel.toLowerCase()}).`}
         emptyMessage="No KEHE retailer accounts in this period."
+        variant="refined"
       />
     </div>
   );

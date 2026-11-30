@@ -28,32 +28,32 @@ export function IndustryTypeSection({
   return (
     <>
       <IndustryPieChart slices={slices} />
-      <div className="border-t border-line pt-6">
-      <ScrollRegion tall>
-        <table className="w-full min-w-[520px] text-left text-sm">
-          <thead className="text-xs uppercase tracking-[0.12em] text-muted">
-            <tr>
-              <th className="pb-3 font-medium">Type</th>
-              <th className="pb-3 font-medium">{countLabel}</th>
-              <th className="pb-3 font-medium">Revenue</th>
-              <th className="pb-3 font-medium">Share</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.type || "blank"} className="border-t border-line align-top">
-                <td className="py-3 font-medium">
-                  {row.type}
-                  {renderTypeExtras?.(row)}
-                </td>
-                <td className="py-3">{row.accounts.toLocaleString()}</td>
-                <td className="py-3">{money(row.revenue)}</td>
-                <td className="py-3">{percent(row.share)}</td>
+      <div className="border-t border-line/70 pt-6">
+        <ScrollRegion tall>
+          <table className="sales-table w-full min-w-[520px] text-left text-sm">
+            <thead>
+              <tr>
+                <th className="pb-2">Type</th>
+                <th className="pb-2">{countLabel}</th>
+                <th className="pb-2">Revenue</th>
+                <th className="pb-2">Share</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </ScrollRegion>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.type || "blank"}>
+                  <td className="font-medium text-heading">
+                    {row.type}
+                    {renderTypeExtras?.(row)}
+                  </td>
+                  <td className="tabular">{row.accounts.toLocaleString()}</td>
+                  <td className="tabular">{money(row.revenue)}</td>
+                  <td className="tabular text-muted">{percent(row.share)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
       </div>
     </>
   );

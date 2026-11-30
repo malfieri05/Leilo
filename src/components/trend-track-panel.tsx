@@ -16,6 +16,7 @@ export function TrendTrackPanel({
   valueColumn,
   caption,
   emptyMessage,
+  variant = "default",
 }: {
   title: string;
   periodLabel: string;
@@ -24,11 +25,13 @@ export function TrendTrackPanel({
   valueColumn: string;
   caption: string;
   emptyMessage?: string;
+  variant?: "default" | "refined";
 }) {
   const [mode, setMode] = useState<ViewMode>("chart");
 
   return (
     <Panel
+      variant={variant}
       title={title}
       action={
         <span className="flex flex-wrap items-center justify-end gap-3">
@@ -45,7 +48,7 @@ export function TrendTrackPanel({
         </span>
       }
     >
-      <p className="mb-4 text-sm text-muted">{caption}</p>
+      <p className="mb-4 text-sm leading-relaxed text-muted">{caption}</p>
       {mode === "chart" ? (
         <RevenueTrendChart points={points} metric={metric} emptyMessage={emptyMessage} />
       ) : (
@@ -70,18 +73,18 @@ function TrendTable({
     return <p className="text-sm text-muted">{emptyMessage ?? "No data in this period."}</p>;
   }
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-xs uppercase tracking-[0.12em] text-muted">
+    <table className="sales-table w-full text-left text-sm">
+      <thead>
         <tr>
-          <th className="pb-3 font-medium">Period</th>
-          <th className="pb-3 font-medium">{valueColumn}</th>
+          <th className="pb-2">Period</th>
+          <th className="pb-2">{valueColumn}</th>
         </tr>
       </thead>
       <tbody>
         {points.map((point) => (
-          <tr key={point.label} className="border-t border-line">
-            <td className="py-2 font-medium">{point.label}</td>
-            <td className="py-2 tabular-nums">{formatValue(point.value, metric)}</td>
+          <tr key={point.label}>
+            <td className="font-medium text-heading">{point.label}</td>
+            <td className="tabular text-ink">{formatValue(point.value, metric)}</td>
           </tr>
         ))}
       </tbody>
