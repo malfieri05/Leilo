@@ -7,6 +7,7 @@ export const API_PULL_SOURCES = [
   "zoominfo",
   "shipstation",
   "google_sheets",
+  "ark_brain",
   "spins",
   "dsd",
 ] as const;

@@ -12,6 +12,7 @@ export const primaryNav = [
 export const workspaceNav = [
   { href: "/sources", label: "Data Sources", hint: "Connections and syncs" },
   { href: "/reference/business-structure", label: "Business structure", hint: "Org, channels, and data sources" },
+  { href: "/reference/ark-brain", label: "ARK Brain", hint: "Live company knowledge doc" },
   { href: "/locator", label: "Store list", hint: "Leilo locations sheet" },
   { href: "/skus", label: "SKU info", hint: "Packs, cases, prices" },
 ] as const;

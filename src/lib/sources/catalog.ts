@@ -1,3 +1,4 @@
+import { arkBrainDocConfigured } from "@/lib/sources/ark-brain/doc-config";
 import { ltlSheetId } from "@/lib/sources/ltl/sheet-config";
 import { spinsSourceConfigured } from "@/lib/sources/spins/spins-connection";
 
@@ -44,6 +45,13 @@ export const sourceCatalog: SourceSpec[] = [
     source: "google_sheets",
     name: "Google Sheets",
     method: "Service account read for each sheet id in environment variables",
+    kind: "api",
+    env: ["GOOGLE_SERVICE_ACCOUNT_JSON"],
+  },
+  {
+    source: "ark_brain",
+    name: "ARK Brain",
+    method: "Google Doc export (Weston's live company knowledge doc)",
     kind: "api",
     env: ["GOOGLE_SERVICE_ACCOUNT_JSON"],
   },
@@ -107,6 +115,7 @@ export function specFor(source: string) {
 
 export function sourceConfigured(spec: SourceSpec) {
   if (spec.source === "spins") return spinsSourceConfigured();
+  if (spec.source === "ark_brain") return arkBrainDocConfigured();
   if (spec.source === "dsd") return true;
   if (spec.env.length === 0) return spec.kind === "file";
   return spec.env.every((key) => Boolean(process.env[key]?.trim()));

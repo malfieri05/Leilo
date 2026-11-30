@@ -182,6 +182,14 @@ export type StoreLocatorDoorDraft = {
   payload: Record<string, string>;
 };
 
+export type ArkBrainSnapshotDraft = {
+  documentId: string;
+  title: string;
+  body: string;
+  driveModifiedAt: string | null;
+  sourceUrl: string;
+};
+
 export type PullResult = {
   message: string;
   rowCount: number;
@@ -197,6 +205,7 @@ export type PullResult = {
   promoEvents?: PromoEventDraft[];
   promoSnapshot?: PromoSnapshotDraft;
   storeLocatorDoors?: StoreLocatorDoorDraft[];
+  arkBrainSnapshot?: ArkBrainSnapshotDraft;
 };
 
 export type SyncResult = {

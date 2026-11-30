@@ -1,5 +1,7 @@
 # **ARK Brain: Start Here**
 
+> **In the app:** `/reference/ark-brain` shows the latest sync from the [live Google Doc](https://docs.google.com/document/d/1kkLVGaMe3TMKWPnUMip-QlduTxkpUYd4zxNhdANcj70/edit). Run **Sync** on the **ARK Brain** row under Sources. This file is a static mirror for Cursor and offline work — refresh it only when you intentionally want repo copy to match Drive.
+
 The ARK Brain is the single source of truth behind the ARK dashboard, where all Leilo data is centralized. It holds the company facts, people, definitions, pricing assumptions, HubSpot property meanings and data-source rules that the dashboard (and anyone building or using it) should rely on. When a number on the dashboard needs an explanation, the answer should live here.
 
 ## **How to use this document**

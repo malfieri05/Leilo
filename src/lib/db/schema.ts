@@ -247,6 +247,16 @@ export const schemaStatements = [
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (organization_id, name)
   )`,
+  `CREATE TABLE IF NOT EXISTS ark_brain_snapshots (
+    organization_id uuid PRIMARY KEY REFERENCES organizations (id),
+    document_id text NOT NULL,
+    title text NOT NULL,
+    body text NOT NULL,
+    source_url text NOT NULL,
+    drive_modified_at timestamptz,
+    sync_run_id uuid REFERENCES sync_runs (id),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
   `CREATE TABLE IF NOT EXISTS heyreach_webhook_events (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),

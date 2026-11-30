@@ -1,6 +1,7 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { canApiSync } from "@/lib/sources/api-pullers";
 import { sourceCatalog, sourceConfigured, specFor } from "@/lib/sources/catalog";
+import { pullArkBrainDoc } from "@/lib/sources/connectors/ark-brain-doc";
 import { pullGoogleSheets } from "@/lib/sources/connectors/google-sheets";
 import {
   keheSalesSheetConfigured,
@@ -40,6 +41,7 @@ const pullers: Record<string, () => Promise<PullResult>> = {
   zoominfo: pullZoomInfo,
   shipstation: pullShipStation,
   google_sheets: pullGoogleSheets,
+  ark_brain: pullArkBrainDoc,
   spins: pullSpins,
 };
 

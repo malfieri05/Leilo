@@ -70,6 +70,12 @@ const pages: { href: string; title: string; description: string }[] = [
       "Org, four ordering methods, and where data lives today. Source: docs/diagrams/leilo-business-structure.mmd (from ARK Brain).",
   },
   {
+    href: "/reference/ark-brain",
+    title: "ARK Brain",
+    description:
+      "Weston's live Google Doc — definitions, distributors, HubSpot fields, and data-source rules. Sync from Sources (ARK Brain).",
+  },
+  {
     href: "/sources",
     title: "Sources",
     description:

@@ -5,10 +5,10 @@ export function BrandKitView() {
   const links = brandKitDriveLinks();
 
   return (
-    <Panel title="Sales assets" action="Google Drive">
+    <Panel title="Sales assets" action="Drive & Canva">
       <p className="mb-5 max-w-3xl text-sm text-muted">
-        Assets live in the company Google Drive. Open a shelf below in a new tab; sign in with your Leilo Google account if
-        Drive asks. These links do not sync into Sales HQ yet—they are hand-offs for the sales team.
+        Assets live in Google Drive or Canva. Open a shelf in a new tab; sign in with your Leilo account if the site asks.
+        These links do not sync into Sales HQ yet—they are hand-offs for the sales team.
       </p>
       <ul className="grid gap-4 lg:grid-cols-3">
         {links.map((item) => (
@@ -31,6 +31,8 @@ export function BrandKitView() {
               >
                 {item.kind === "sheet"
                   ? "Open sheet"
+                  : item.kind === "canva"
+                    ? "Open folder in Canva"
                   : item.kind === "folder"
                     ? "Open folder in Drive"
                     : "Open file in Drive"}

@@ -2,6 +2,7 @@ import type { Sql } from "@/lib/db";
 import { chunk } from "@/lib/sources/fields";
 import type {
   AccountDraft,
+  ArkBrainSnapshotDraft,
   HubSpotContactDraft,
   KeheInventoryDraft,
   OrderDraft,
@@ -27,6 +28,7 @@ type Stored = {
   promoSnapshot?: PromoSnapshotDraft;
   storeLocatorDoors?: StoreLocatorDoorDraft[];
   hubspotContacts?: HubSpotContactDraft[];
+  arkBrainSnapshot?: ArkBrainSnapshotDraft;
 };
 
 export async function persistBundle(
@@ -68,6 +70,9 @@ export async function persistBundle(
   }
   if (input.bundle.hubspotContacts) {
     await replaceHubspotContacts(sql, input.organizationId, input.bundle.hubspotContacts);
+  }
+  if (input.bundle.arkBrainSnapshot) {
+    await replaceArkBrainSnapshot(sql, input.organizationId, input.syncRunId, input.bundle.arkBrainSnapshot);
   }
   await insertRaw(sql, input, input.bundle.raw);
 }
@@ -568,6 +573,37 @@ async function replacePromoSnapshot(sql: Sql, organizationId: string, syncRunId:
        source_note = EXCLUDED.source_note,
        matrix = EXCLUDED.matrix`,
     [organizationId, syncRunId, snapshot.title, snapshot.sourceNote, JSON.stringify({ months: snapshot.months, rows: snapshot.rows })],
+  );
+}
+
+async function replaceArkBrainSnapshot(
+  sql: Sql,
+  organizationId: string,
+  syncRunId: string,
+  snapshot: ArkBrainSnapshotDraft,
+) {
+  await sql.query(
+    `INSERT INTO ark_brain_snapshots (
+      organization_id, document_id, title, body, source_url, drive_modified_at, sync_run_id
+    ) VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7)
+    ON CONFLICT (organization_id)
+    DO UPDATE SET
+      document_id = EXCLUDED.document_id,
+      title = EXCLUDED.title,
+      body = EXCLUDED.body,
+      source_url = EXCLUDED.source_url,
+      drive_modified_at = EXCLUDED.drive_modified_at,
+      sync_run_id = EXCLUDED.sync_run_id,
+      updated_at = now()`,
+    [
+      organizationId,
+      snapshot.documentId,
+      snapshot.title,
+      snapshot.body,
+      snapshot.sourceUrl,
+      snapshot.driveModifiedAt,
+      syncRunId,
+    ],
   );
 }
 
