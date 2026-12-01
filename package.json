@@ -10,6 +10,7 @@
     "test": "npx --yes tsx --test src/lib/sources/*.test.ts"
   },
   "dependencies": {
+    "@neon/auth": "^0.8.2",
     "@neondatabase/serverless": "^1.2.1",
     "leaflet": "^1.9.4",
     "mermaid": "^11.17.2",

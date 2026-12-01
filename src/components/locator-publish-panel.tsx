@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { publishStoreLocatorAction } from "@/app/locator/actions";
+import { publishStoreLocatorAction } from "@/app/(dashboard)/locator/actions";
 import { Panel } from "@/components/panel";
 import type { SyncState } from "@/lib/sources/types";
 

@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { NavIcon, type NavIconId } from "@/components/nav-icon";
 import { PlatformTitle } from "@/components/platform-title";
 import { ProfileMenu } from "@/components/profile-menu";
 import { primaryNav, workspaceNav } from "@/lib/nav";
+import type { SessionUser } from "@/lib/auth/types";
+import { firstNameFromSession } from "@/lib/auth/user-display";
 
 const STORAGE_KEY = "leilo-sidebar-collapsed";
 const EXPANDED_WIDTH = "13.5rem";
 const COLLAPSED_WIDTH = "4.25rem";
-const SIDEBAR_LOGO_SRC = "/Leilo WHITE logo.png";
+const SIDEBAR_LOGO_SRC = "/LeiloW1.png";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -55,12 +58,14 @@ function SidebarToggle({
 function NavLink({
   href,
   label,
+  icon,
   active,
   collapsed,
   onNavigate,
 }: {
   href: string;
   label: string;
+  icon: NavIconId;
   active: boolean;
   collapsed: boolean;
   onNavigate: () => void;
@@ -77,9 +82,9 @@ function NavLink({
         title={label}
         aria-label={label}
         aria-current={active ? "page" : undefined}
-        className={`flex h-10 w-10 items-center justify-center rounded-[10px] font-display text-lg leading-none transition-colors ${shared}`}
+        className={`flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors ${shared}`}
       >
-        <span aria-hidden="true">–</span>
+        <NavIcon id={icon} className="h-[18px] w-[18px]" />
       </Link>
     );
   }
@@ -88,15 +93,22 @@ function NavLink({
     <Link
       href={href}
       onClick={onNavigate}
-      className={`block rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${shared}`}
+      className={`flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${shared}`}
       aria-current={active ? "page" : undefined}
     >
-      {label}
+      <NavIcon id={icon} className="h-4 w-4 shrink-0 opacity-90" />
+      <span className="min-w-0 leading-snug">{label}</span>
     </Link>
   );
 }
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+export function DashboardShell({
+  children,
+  user,
+}: {
+  children: React.ReactNode;
+  user: SessionUser | null;
+}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -170,9 +182,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 src={SIDEBAR_LOGO_SRC}
                 alt="Leilo"
                 title="Leilo Sales HQ"
-                className="h-7 w-auto max-w-[2.75rem] object-contain"
-                width={44}
-                height={28}
+                className="h-[2.275rem] w-auto max-w-[3.575rem] object-contain"
+                width={57}
+                height={36}
               />
               <SidebarToggle collapsed={desktopCollapsed} onToggle={toggleCollapsed} className="hidden md:flex" />
             </div>
@@ -187,9 +199,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 <img
                   src={SIDEBAR_LOGO_SRC}
                   alt="Leilo"
-                  className="h-[3.825rem] w-auto max-w-[15.3rem] object-contain"
-                  width={245}
-                  height={61}
+                  className="h-[4.9725rem] w-auto max-w-[19.89rem] object-contain"
+                  width={319}
+                  height={79}
                 />
               </div>
             </div>
@@ -209,6 +221,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 label={item.label}
+                icon={item.icon}
                 active={isActive(pathname, item.href)}
                 collapsed={desktopCollapsed}
                 onNavigate={() => setMobileOpen(false)}
@@ -225,6 +238,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     label={item.label}
+                    icon={item.icon}
                     active={isActive(pathname, item.href)}
                     collapsed
                     onNavigate={() => setMobileOpen(false)}
@@ -278,6 +292,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                           key={item.href}
                           href={item.href}
                           label={item.label}
+                          icon={item.icon}
                           active={isActive(pathname, item.href)}
                           collapsed={false}
                           onNavigate={() => setMobileOpen(false)}
@@ -308,7 +323,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <PlatformTitle onDark />
             </Suspense>
           </div>
-          <ProfileMenu />
+          <div className="flex shrink-0 items-center gap-3">
+            {user ? (
+              <p className="whitespace-nowrap text-sm text-paper/85">
+                Hi, {firstNameFromSession(user.name, user.email)}!
+              </p>
+            ) : null}
+            <ProfileMenu user={user} />
+          </div>
         </header>
 
         <main id="main" className="px-4 py-6 md:px-8 md:py-8">

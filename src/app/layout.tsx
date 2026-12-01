@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
-import { DashboardShell } from "@/components/dashboard-shell";
 import "./globals.css";
 
 const inter = Inter({
@@ -27,9 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${inter.variable} ${manrope.variable} h-full overflow-hidden antialiased`}
     >
-      <body className="h-full overflow-hidden bg-foam font-sans">
-        <DashboardShell>{children}</DashboardShell>
-      </body>
+      <body className="h-full overflow-hidden bg-foam font-sans">{children}</body>
     </html>
   );
 }

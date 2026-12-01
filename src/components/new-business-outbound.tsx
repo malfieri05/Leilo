@@ -1,6 +1,6 @@
 import { Panel } from "@/components/panel";
 import { SymboCallWindow } from "@/components/symbo-call-window";
-import { sendHeyreachReplyAction } from "@/app/leads/actions";
+import { sendHeyreachReplyAction } from "@/app/(dashboard)/leads/actions";
 import { loadHeyreachOutboundOverview } from "@/lib/heyreach/outbound-overview";
 import { iveeOutboundFolderUrl } from "@/lib/outbound-resource-links";
 import { loadSymboCallCounts } from "@/lib/symbo/call-metrics";

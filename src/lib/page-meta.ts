@@ -1,6 +1,7 @@
 export type PageMeta = {
   title: string;
   description: string;
+  infoTitle?: string;
 };
 
 const pages: { href: string; title: string; description: string }[] = [
@@ -23,7 +24,8 @@ const pages: { href: string; title: string; description: string }[] = [
   },
   {
     href: "/spins",
-    title: "SPINS Data",
+    title: "Competition",
+    infoTitle: "SPINS Data",
     description:
       "Category scan dollars from Brand Rank, Item Rank, and the Sprouts item matrix. Sync from the SPINS Data Google Drive folder on Sources, or upload extracts. 4-packs and items under $2,000 stay out of the view.",
   },

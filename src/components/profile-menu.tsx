@@ -2,12 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-
-const PLACEHOLDER_USER = {
-  name: "Head of Sales",
-  email: "Authentication coming soon",
-  workspace: "Leilo Sales HQ",
-};
+import { authClient } from "@/lib/auth/client";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import type { SessionUser } from "@/lib/auth/types";
 
 type MenuRow = {
   id: string;
@@ -18,15 +15,8 @@ type MenuRow = {
   soon?: boolean;
 };
 
-const MENU_ROWS: MenuRow[] = [
-  { id: "account", label: "Account settings", hint: "Profile and preferences", soon: true },
-  { id: "notifications", label: "Notifications", hint: "Email and in-app alerts", soon: true },
-  { id: "help", label: "Help & documentation", href: "/reference/business-structure" },
-  { id: "sign-in", label: "Sign in", hint: "Connect your Leilo identity", soon: true },
-  { id: "sign-out", label: "Sign out", soon: true },
-];
-
-export function ProfileMenu() {
+export function ProfileMenu({ user }: { user: SessionUser | null }) {
+  const display = user ?? { name: "Signed out", email: "No active session", imageUrl: null };
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
@@ -59,15 +49,16 @@ export function ProfileMenu() {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
-        className={`flex h-9 w-9 items-center justify-center rounded-full border text-paper/80 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime ${
-          open
-            ? "border-lime/50 bg-white/15 text-paper"
-            : "border-white/20 bg-white/5 hover:bg-white/10 hover:text-paper"
+        className={`rounded-full p-0 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime ${
+          open ? "ring-2 ring-lime/50 ring-offset-2 ring-offset-slate-deep" : "hover:opacity-90"
         }`}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-current">
-          <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v1h16v-1c0-2.66-5.33-4-8-4z" />
-        </svg>
+        <ProfileAvatar
+          name={display.name}
+          imageUrl={display.imageUrl}
+          size="sm"
+          className={open ? "border-lime/40" : ""}
+        />
       </button>
 
       {open ? (
@@ -78,45 +69,47 @@ export function ProfileMenu() {
           className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-2rem,18.5rem)] overflow-hidden rounded-[12px] border border-white/15 bg-slate-deep text-paper shadow-[0_24px_48px_rgba(0,0,0,0.35)]"
         >
           <div className="border-b border-white/10 px-4 py-4">
-            <ProfileIdentity />
-            <p className="mt-3 text-xs text-paper/60">
-              Placeholder profile until sign-in is wired. Actions below are not active yet.
-            </p>
+            <UserIdentity name={display.name} email={display.email} imageUrl={display.imageUrl} />
           </div>
 
-          <ul className="py-2">
-            {MENU_ROWS.map((row) => (
-              <li key={row.id}>
-                <ProfileMenuItem row={row} onNavigate={close} />
-              </li>
-            ))}
+          <div className="border-b border-white/10 px-4 pt-3 pb-2">
+            <p className="text-center text-sm font-medium tracking-tight text-paper/55">Internal dashboard HQ</p>
+          </div>
+
+          <ul className="py-1">
+            <li>
+              <ProfileMenuItem
+                row={{ id: "help", label: "Help", hint: "Business structure notes", href: "/reference/business-structure" }}
+                onNavigate={close}
+              />
+            </li>
           </ul>
 
-          <section className="border-t border-white/10 px-4 py-3">
-            <p className="text-[0.65rem] uppercase tracking-[0.14em] text-paper/45">Workspace</p>
-            <p className="mt-1 text-sm font-medium text-paper/90">{PLACEHOLDER_USER.workspace}</p>
-          </section>
+          <div className="border-t border-white/10 p-3">
+            <button
+              type="button"
+              role="menuitem"
+              className="w-full rounded-lg border border-white/20 bg-white/[0.06] px-3 py-2.5 text-center text-sm font-medium text-paper transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+              onClick={() => {
+                close();
+                void authClient.signOut().finally(() => {
+                  window.location.assign("/login");
+                });
+              }}
+            >
+              Sign out
+            </button>
+          </div>
         </div>
       ) : null}
     </div>
   );
 }
 
-function ProfileIdentity() {
-  return <UserIdentity name={PLACEHOLDER_USER.name} email={PLACEHOLDER_USER.email} />;
-}
-
-function UserIdentity({ name, email }: { name: string; email: string }) {
+function UserIdentity({ name, email, imageUrl }: { name: string; email: string; imageUrl: string | null }) {
   return (
     <div className="flex items-center gap-3">
-      <div
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-paper"
-        aria-hidden
-      >
-        <svg viewBox="0 0 24 24" className="h-6 w-6 fill-current text-paper/85">
-          <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v1h16v-1c0-2.66-5.33-4-8-4z" />
-        </svg>
-      </div>
+      <ProfileAvatar name={name} imageUrl={imageUrl} size="md" />
       <div className="min-w-0">
         <p className="truncate font-display text-lg leading-tight text-paper">{name}</p>
         <p className="truncate text-sm text-paper/65">{email}</p>

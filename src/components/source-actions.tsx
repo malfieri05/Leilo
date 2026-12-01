@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { importFileAction, syncSourceAction } from "@/app/sources/actions";
+import { importFileAction, syncSourceAction } from "@/app/(dashboard)/sources/actions";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import type { SyncState } from "@/lib/sources/types";
 

@@ -1,19 +1,37 @@
-export const primaryNav = [
-  { href: "/sales", label: "Sales Overview", hint: "Direct, KEHE, DSD, UNFI" },
-  { href: "/spins", label: "SPINS Data", hint: "Scan dollars and units" },
-  { href: "/tracking", label: "Tracking", hint: "Shipments and samples" },
-  { href: "/customer-service", label: "Customer service", hint: "HubSpot DTC and B2B tickets" },
-  { href: "/leads", label: "New Business", hint: "Prospects and outreach" },
-  { href: "/brand", label: "Sales Assets", hint: "Logos and sell sheets" },
-  { href: "/promos", label: "Marketing", hint: "Promo calendar and forms" },
-  { href: "/finance", label: "Finance", hint: "Grocery ROI and accounting" },
-  { href: "/map", label: "Map", hint: "Doors and coverage" },
-] as const;
+import type { NavIconId } from "@/components/nav-icon";
 
-export const workspaceNav = [
-  { href: "/sources", label: "Data Sources", hint: "Connections and syncs" },
-  { href: "/reference/business-structure", label: "Business structure", hint: "Org, channels, and data sources" },
-  { href: "/reference/ark-brain", label: "ARK Brain", hint: "Live company knowledge doc" },
-  { href: "/locator", label: "Store list", hint: "Leilo locations sheet" },
-  { href: "/skus", label: "SKU info", hint: "Packs, cases, prices" },
-] as const;
+export type NavItem = {
+  href: string;
+  label: string;
+  hint: string;
+  icon: NavIconId;
+};
+
+export const primaryNav: NavItem[] = [
+  { href: "/sales", label: "Sales Overview", hint: "Direct, KEHE, DSD, UNFI", icon: "sales" },
+  { href: "/spins", label: "Competition", hint: "SPINS scan dollars and competitors", icon: "spins" },
+  { href: "/tracking", label: "Tracking", hint: "Shipments and samples", icon: "tracking" },
+  { href: "/customer-service", label: "Customer service", hint: "HubSpot DTC and B2B tickets", icon: "customer-service" },
+  { href: "/leads", label: "New Business", hint: "Prospects and outreach", icon: "leads" },
+  { href: "/promos", label: "Marketing", hint: "Promo calendar and forms", icon: "promos" },
+  { href: "/finance", label: "Finance", hint: "Grocery ROI and accounting", icon: "finance" },
+  { href: "/map", label: "Map", hint: "Doors and coverage", icon: "map" },
+];
+
+export const workspaceNav: NavItem[] = [
+  { href: "/sources", label: "Data Sources", hint: "Connections and syncs", icon: "sources" },
+  { href: "/reference/business-structure", label: "Business structure", hint: "Org, channels, and data sources", icon: "business-structure" },
+  { href: "/reference/ark-brain", label: "ARK Brain", hint: "Live company knowledge doc", icon: "ark-brain" },
+  { href: "/locator", label: "Store list", hint: "Leilo locations sheet", icon: "locator" },
+  { href: "/skus", label: "SKU info", hint: "Packs, cases, prices", icon: "skus" },
+  { href: "/brand", label: "Sales Assets", hint: "Logos and sell sheets", icon: "brand" },
+];
+
+const allNav = [...primaryNav, ...workspaceNav];
+
+export function navIconForPath(pathname: string): NavIconId | null {
+  const match = [...allNav]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  return match?.icon ?? null;
+}

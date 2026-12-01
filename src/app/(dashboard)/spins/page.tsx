@@ -11,7 +11,7 @@ import { loadSpins } from "@/lib/sources/spins-overview";
 import { parseSpinsQuery, type SpinsQuery } from "@/lib/sources/spins-model";
 import { spinsDriveLive } from "@/lib/sources/spins/spins-connection";
 
-export const metadata: Metadata = { title: "SPINS Data" };
+export const metadata: Metadata = { title: "Competition" };
 
 const chromeFallbackQuery: SpinsQuery = {
   report: "brand-rank",

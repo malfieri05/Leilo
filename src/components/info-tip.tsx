@@ -2,7 +2,15 @@
 
 import { useId } from "react";
 
-export function InfoTip({ text, onDark = false }: { text: string; onDark?: boolean }) {
+export function InfoTip({
+  text,
+  title,
+  onDark = false,
+}: {
+  text: string;
+  title?: string;
+  onDark?: boolean;
+}) {
   const tipId = useId();
   const triggerClass = onDark
     ? "border-white/25 text-paper/70 hover:border-lime hover:text-lime focus-visible:border-lime focus-visible:text-lime focus-visible:outline-lime"
@@ -22,6 +30,7 @@ export function InfoTip({ text, onDark = false }: { text: string; onDark?: boole
         role="tooltip"
         className="pointer-events-none invisible absolute top-[calc(100%+0.55rem)] left-0 z-40 w-[min(22rem,calc(100vw-2.5rem))] rounded-xl border border-line bg-paper px-3.5 py-3 text-left text-sm leading-relaxed font-normal text-muted opacity-0 shadow-[0_16px_40px_rgba(15,23,42,0.12)] transition duration-150 ease-out group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
       >
+        {title ? <span className="mb-2 block font-display text-sm font-semibold text-heading">{title}</span> : null}
         {text}
       </span>
     </span>

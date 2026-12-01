@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addCompetitorAction, type CompetitorState } from "@/app/leads/actions";
+import { addCompetitorAction, type CompetitorState } from "@/app/(dashboard)/leads/actions";
 
 const initial: CompetitorState = {};
 
