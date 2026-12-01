@@ -4,7 +4,7 @@ export type PageMeta = {
   infoTitle?: string;
 };
 
-const pages: { href: string; title: string; description: string }[] = [
+const pages: ({ href: string } & PageMeta)[] = [
   {
     href: "/sales",
     title: "Sales Overview",
