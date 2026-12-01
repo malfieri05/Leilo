@@ -92,9 +92,12 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
               className="w-full rounded-lg border border-white/20 bg-white/[0.06] px-3 py-2.5 text-center text-sm font-medium text-paper transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
               onClick={() => {
                 close();
-                void authClient.signOut().finally(() => {
-                  window.location.assign("/login");
-                });
+                void fetch("/api/auth/guest", { method: "DELETE" })
+                  .catch(() => undefined)
+                  .then(() => authClient.signOut())
+                  .finally(() => {
+                    window.location.assign("/login");
+                  });
               }}
             >
               Sign out

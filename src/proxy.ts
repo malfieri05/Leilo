@@ -1,12 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isGuestRequest } from "@/lib/auth/guest";
+import { safeNextPath } from "@/lib/auth/redirect";
 import { auth } from "@/lib/auth/server";
 
 const handle = auth.middleware({
   loginUrl: "/login",
-  publicRoutes: ["/login", "/api/webhooks", "/LeiloW1.png", "/LeiloW2.png"],
+  publicRoutes: ["/login", "/api/auth/guest", "/api/webhooks", "/LeiloW1.png", "/LeiloW2.png"],
 });
 
 export async function proxy(request: NextRequest) {
+  if (isGuestRequest(request)) {
+    if (request.nextUrl.pathname === "/login") {
+      const next = safeNextPath(request.nextUrl.searchParams.get("next") ?? undefined);
+      return NextResponse.redirect(new URL(next, request.url));
+    }
+    return NextResponse.next();
+  }
+
   const response = await handle(request);
   const location = response.headers.get("location");
   if (!location || response.status < 300 || response.status >= 400) return response;

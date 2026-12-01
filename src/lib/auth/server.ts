@@ -1,4 +1,5 @@
 import { createNeonAuth } from "@neon/auth/next/server";
+import { getGuestSessionUser } from "@/lib/auth/guest";
 import type { SessionUser } from "@/lib/auth/types";
 
 export type { SessionUser } from "@/lib/auth/types";
@@ -22,16 +23,20 @@ export const auth = createNeonAuth({
 });
 
 export async function getSessionUser(): Promise<SessionUser | null> {
-  if (!authConfigured()) return null;
-  const { data } = await auth.getSession();
-  const user = data?.user;
-  if (!user?.email) return null;
-  const image = typeof user.image === "string" ? user.image.trim() : "";
-  return {
-    name: user.name?.trim() || user.email,
-    email: user.email,
-    imageUrl: image || null,
-  };
+  if (authConfigured()) {
+    const { data } = await auth.getSession();
+    const user = data?.user;
+    if (user?.email) {
+      const image = typeof user.image === "string" ? user.image.trim() : "";
+      return {
+        name: user.name?.trim() || user.email,
+        email: user.email,
+        imageUrl: image || null,
+      };
+    }
+  }
+
+  return getGuestSessionUser();
 }
 
 export async function requireSessionUser(): Promise<{ user: SessionUser } | { error: string }> {

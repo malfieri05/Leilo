@@ -9,6 +9,13 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
 
+  function continueAsGuest() {
+    setPending(true);
+    setError(null);
+    const url = `/api/auth/guest?next=${encodeURIComponent(next)}`;
+    window.location.assign(url);
+  }
+
   async function continueWithGoogle() {
     setPending(true);
     setError(null);
@@ -59,9 +66,18 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
 
         <button
           type="button"
+          onClick={continueAsGuest}
+          disabled={pending}
+          className="mt-7 inline-flex w-full items-center justify-center rounded-full border border-white/20 bg-white/[0.06] px-4 py-3.5 text-sm font-semibold text-paper transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-70"
+        >
+          Continue as guest
+        </button>
+
+        <button
+          type="button"
           onClick={continueWithGoogle}
           disabled={pending}
-          className="mt-7 inline-flex w-full items-center justify-center gap-3 rounded-full border border-white/10 bg-paper px-4 py-3.5 text-sm font-semibold text-heading shadow-[0_2px_12px_rgba(0,0,0,0.12)] transition hover:bg-sand hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] disabled:cursor-wait disabled:opacity-70"
+          className="mt-3 inline-flex w-full items-center justify-center gap-3 rounded-full border border-white/10 bg-paper px-4 py-3.5 text-sm font-semibold text-heading shadow-[0_2px_12px_rgba(0,0,0,0.12)] transition hover:bg-sand hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] disabled:cursor-wait disabled:opacity-70"
         >
           <GoogleMark />
           {pending ? "Opening Google…" : "Continue with Google"}
