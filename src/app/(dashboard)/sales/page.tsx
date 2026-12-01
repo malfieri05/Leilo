@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales-overview-chrome";
 import { SalesChannelBody } from "@/components/sales-channel-body";
+import { SalesChannelFrame } from "@/components/sales-channel-frame";
 import { ResultsFade } from "@/components/results-fade";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
 import { parseSalesQuery, type SalesQuery } from "@/lib/sources/sales-overview-model";
@@ -53,7 +54,11 @@ async function SalesResults({
       ? normalizePartnerName(parsed.query.partner) || null
       : null;
   const query = partner ? { ...parsed.query, partner } : parsed.query;
-  return <SalesChannelBody query={query} period={parsed.period} today={parsed.today} partner={partner} />;
+  return (
+    <SalesChannelFrame channel={query.channel}>
+      <SalesChannelBody query={query} period={parsed.period} today={parsed.today} partner={partner} />
+    </SalesChannelFrame>
+  );
 }
 
 function ResultsPlaceholder() {

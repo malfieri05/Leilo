@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { InfoTip } from "@/components/info-tip";
 
 export function SalesSection({
   title,
@@ -25,13 +26,15 @@ export function SalesSection({
           </span>
         ) : null}
         <div className="min-w-0">
-          <h2
-            id={id ? `${id}-heading` : undefined}
-            className="font-display text-xl tracking-tight text-heading sm:text-[1.35rem]"
-          >
-            {title}
-          </h2>
-          {description ? <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">{description}</p> : null}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h2
+              id={id ? `${id}-heading` : undefined}
+              className="font-display text-xl tracking-tight text-heading sm:text-[1.35rem]"
+            >
+              {title}
+            </h2>
+            {description ? <InfoTip text={description} ariaLabel={`About ${title}`} /> : null}
+          </div>
         </div>
       </header>
       {children}
@@ -39,10 +42,20 @@ export function SalesSection({
   );
 }
 
-export function SalesInset({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function SalesInset({
+  children,
+  className = "",
+  contentChrome = "",
+}: {
+  children: ReactNode;
+  className?: string;
+  /** `sales-content-chrome-*` from channelAccent when set outside SalesChannelProvider scope. */
+  contentChrome?: string;
+}) {
+  const borderClass = contentChrome || "border border-line/85";
   return (
     <div
-      className={`rounded-2xl border border-line/85 bg-paper/80 p-4 shadow-[0_8px_32px_rgba(15,23,42,0.04)] sm:p-5 ${className}`}
+      className={`sales-channel-bordered rounded-2xl ${borderClass} bg-paper/80 p-4 shadow-[0_8px_32px_rgba(15,23,42,0.04)] sm:p-5 ${className}`}
     >
       {children}
     </div>

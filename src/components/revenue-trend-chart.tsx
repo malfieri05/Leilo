@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 
+import { channelTrendFillClass } from "@/lib/sales-channel-theme";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
 export type TrendChartMetric = "currency" | "count";
@@ -336,6 +337,10 @@ const SERIES_FILL = [
   "fill-lagoon/45",
 ];
 
+function seriesFillClass(series: TrendSeries, index: number) {
+  return channelTrendFillClass(series.id) ?? channelTrendFillClass(series.label) ?? SERIES_FILL[index % SERIES_FILL.length];
+}
+
 export function MultiSeriesTrendChart({
   series,
   metric = "currency",
@@ -362,7 +367,7 @@ export function MultiSeriesTrendChart({
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
         {visible.map((item, index) => (
           <li key={item.id} className="flex items-center gap-2">
-            <span className={`inline-block h-2.5 w-2.5 rounded-full ${SERIES_FILL[index % SERIES_FILL.length]}`} />
+            <span className={`inline-block h-2.5 w-2.5 rounded-full ${seriesFillClass(item, index)}`} />
             <span className="font-medium text-heading">{item.label}</span>
           </li>
         ))}
@@ -408,18 +413,20 @@ export function MultiSeriesTrendChart({
               role="button"
               aria-label={`${layout.buckets[index]}, ${format(layout.totals[index] ?? 0)}`}
             >
-              {column.segments.map((segment) => (
-                <rect
-                  key={segment.key}
-                  x={segment.x}
-                  y={segment.y}
-                  width={segment.width}
-                  height={segment.height}
-                  className={`${SERIES_FILL[segment.seriesIndex % SERIES_FILL.length]} ${
-                    highlight === index ? "opacity-100" : "opacity-80"
-                  }`}
-                />
-              ))}
+              {column.segments.map((segment) => {
+                const tone = visible[segment.seriesIndex];
+                const fill = tone ? seriesFillClass(tone, segment.seriesIndex) : SERIES_FILL[0];
+                return (
+                  <rect
+                    key={segment.key}
+                    x={segment.x}
+                    y={segment.y}
+                    width={segment.width}
+                    height={segment.height}
+                    className={`${fill} ${highlight === index ? "opacity-100" : "opacity-80"}`}
+                  />
+                );
+              })}
               <text
                 x={column.centerX}
                 y={layout.height - 10}
@@ -438,9 +445,13 @@ export function MultiSeriesTrendChart({
             <span className="tabular-nums">{format(layout.totals[highlight] ?? 0)}</span>
           </p>
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-            {visible.map((item) => (
-              <li key={item.id}>
-                {item.label} <span className="tabular-nums text-heading">{format(item.points[highlight]?.value ?? 0)}</span>
+            {visible.map((item, index) => (
+              <li key={item.id} className="flex items-center gap-1.5">
+                <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${seriesFillClass(item, index)}`} aria-hidden />
+                <span>
+                  {item.label}{" "}
+                  <span className="tabular-nums text-heading">{format(item.points[highlight]?.value ?? 0)}</span>
+                </span>
               </li>
             ))}
           </ul>

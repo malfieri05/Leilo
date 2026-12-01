@@ -1,9 +1,10 @@
 import type { Sql } from "@/lib/db";
-import { dsdThroughPredicate } from "@/lib/sources/dsd-model";
+import { dsdThroughPredicate, partnerFilterSql } from "@/lib/sources/dsd-model";
 import { salesTotals as keheUnfiThroughTotals } from "@/lib/sources/distributor-through-queries";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
-import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export type DistributorChannel = "KEHE" | "UNFI" | "DSD";
 
@@ -19,6 +20,13 @@ export type DistributorFlowRow = {
     retailers: number;
     priorRevenue: number | null;
   };
+};
+
+export type ThroughRetailerRow = {
+  name: string;
+  city: string | null;
+  state: string | null;
+  revenue: number;
 };
 
 const CHANNELS: DistributorChannel[] = ["KEHE", "DSD", "UNFI"];
@@ -76,6 +84,55 @@ export async function distributorToThroughRows(
       salesThrough: throughByChannel[channel],
     };
   });
+}
+
+export async function throughRetailersForChannel(
+  sql: Sql,
+  organizationId: string,
+  channel: DistributorChannel,
+  region: RegionKey,
+  period: Pick<ResolvedPeriod, "from" | "to">,
+  partner: string | null = null,
+): Promise<ThroughRetailerRow[]> {
+  const params: unknown[] = [organizationId];
+  const throughSql = throughPredicate(channel, params);
+  const regionSql = accountRegion(region, params);
+  const current = between("o.ship_date", period.from, period.to, params);
+  const partnerSql = channel === "DSD" ? partnerFilterSql(partner, params) : "";
+  const rows = asRows(
+    await sql.query(
+      `SELECT
+         a.name,
+         NULLIF(btrim(a.address), '') AS address,
+         NULLIF(btrim(a.region), '') AS state,
+         COALESCE(SUM(o.revenue), 0) AS revenue
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       WHERE o.organization_id = $1
+         AND ${throughSql}
+         AND ${current}
+         ${regionSql}
+         ${partnerSql}
+       GROUP BY a.id, a.name, a.address, a.region
+       HAVING COALESCE(SUM(o.revenue), 0) > 0
+       ORDER BY revenue DESC, a.name`,
+      params,
+    ),
+  );
+  return rows.map((row) => ({
+    name: text(row.name) || "Unnamed account",
+    city: cityFromAccountAddress(text(row.address) || null),
+    state: text(row.state) || null,
+    revenue: num(row.revenue),
+  }));
+}
+
+function throughPredicate(channel: DistributorChannel, params: unknown[]) {
+  if (channel === "UNFI") {
+    params.push("unfi");
+    return `o.source = $${params.length} AND o.direction = 'through' AND COALESCE(o.revenue, 0) > 0`;
+  }
+  return channelThroughPredicate(channel);
 }
 
 function sliceThrough(

@@ -4,20 +4,36 @@ import { useState } from "react";
 import type { IndustryChartSlice } from "@/components/industry-chart-slices";
 
 /** Revenue share pie with a compact legend — sits above industry tables. */
-export function IndustryPieChart({ slices }: { slices: IndustryChartSlice[] }) {
+export function IndustryPieChart({
+  slices,
+  label = "Revenue by industry type",
+  className,
+  layout = "default",
+}: {
+  slices: IndustryChartSlice[];
+  label?: string;
+  className?: string;
+  layout?: "default" | "panel";
+}) {
   const [hovered, setHovered] = useState<string | null>(null);
 
   if (slices.length === 0) return <p className="text-sm text-muted">No revenue to chart.</p>;
 
   const gradient = conicGradient(slices, hovered);
   const described = slices.map((slice) => `${slice.label} ${percent(slice.share)}`).join(", ");
+  const panel = layout === "panel";
 
   return (
     <div
-      className="mb-10 flex w-full flex-col gap-5 sm:flex-row sm:items-stretch sm:gap-3"
+      className={`flex w-full flex-col gap-5 sm:flex-row sm:items-center sm:gap-4 ${
+        panel ? "sm:min-h-[11.5rem]" : "sm:items-stretch"
+      } ${className ?? (panel ? "" : "mb-10")}`}
       onMouseLeave={() => setHovered(null)}
     >
-      <ul className="min-w-0 w-full max-w-md shrink-0 space-y-0.5" role="list">
+      <ul
+        className={`min-w-0 space-y-0.5 ${panel ? "flex-1" : "w-full max-w-md shrink-0"}`}
+        role="list"
+      >
         {slices.map((slice) => {
           const active = hovered === slice.label;
           return (
@@ -49,19 +65,19 @@ export function IndustryPieChart({ slices }: { slices: IndustryChartSlice[] }) {
           );
         })}
       </ul>
-      <div className="flex shrink-0 items-stretch justify-center sm:justify-start">
+      <div className="flex shrink-0 items-center justify-center sm:justify-end">
         <div
-          className={`relative aspect-square h-40 w-40 min-h-28 transition-[filter,transform] duration-200 sm:h-full sm:w-auto ${
-            hovered ? "drop-shadow-[0_8px_20px_rgba(15,23,42,0.12)]" : ""
-          }`}
+          className={`relative aspect-square transition-[filter,transform] duration-200 ${
+            panel ? "h-40 w-40 sm:h-44 sm:w-44" : "min-h-28 h-40 w-40 sm:h-full sm:w-auto"
+          } ${hovered ? "drop-shadow-[0_8px_20px_rgba(15,23,42,0.12)]" : ""}`}
           role="img"
-          aria-label={`Revenue by industry type: ${described}`}
+          aria-label={`${label}: ${described}`}
         >
           <div
             className="h-full w-full rounded-full shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] transition-[background] duration-200"
             style={{ background: gradient }}
           />
-          <div className="absolute inset-[26%] rounded-full bg-cream" aria-hidden />
+          <div className={`absolute inset-[26%] rounded-full ${panel ? "bg-paper" : "bg-cream"}`} aria-hidden />
         </div>
       </div>
     </div>

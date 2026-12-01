@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { resolveSalesContentBorder, useSalesContentChrome } from "@/components/sales-channel-context";
 import Link from "next/link";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -54,12 +55,13 @@ function TierBandDetails({
   const href = `/sales${salesQueryString(query, { tier: query.tier === band.id ? null : band.id })}#tier-accounts`;
   const accountLabel =
     band.accounts.length === 1 ? "1 account" : `${band.accounts.length.toLocaleString()} accounts`;
+  const borderClass = resolveSalesContentBorder(useSalesContentChrome(), "border-line/85");
 
   return (
     <details
       ref={ref}
       id={band.id === "top5" ? "tier-accounts" : undefined}
-      className="ark-surface ark-surface-flat rounded-xl border border-line/85 px-4 py-3"
+      className={`ark-surface ark-surface-flat rounded-xl px-4 py-3 ${borderClass}`}
     >
       <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3 marker:text-muted">
         <span className="font-medium text-heading">{band.label}</span>

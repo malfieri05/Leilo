@@ -3,7 +3,8 @@ import { formatMoney as money } from "@/lib/format/money";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
-import { SalesProductTypeList } from "@/components/sales-product-type-list";
+import { FirstBuyCard } from "@/components/first-buy-card";
+import { SalesContentAside } from "@/components/sales-content-aside";
 import { SalesInset, SalesSection } from "@/components/sales-section";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { IndustryTypeSection } from "@/components/industry-type-section";
@@ -13,7 +14,6 @@ import { SegmentControls } from "@/components/sales-filters";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { SalesOverviewTrends } from "@/components/sales-overview-trends";
 import { SalesTierBands } from "@/components/sales-tier-bands";
-import type { CohortWindowStats } from "@/lib/sources/cohort-retention";
 import type { AccountName, IndustryRow, MethodCard, SalesOverview } from "@/lib/sources/sales-overview";
 import {
   cohortTitle,
@@ -36,11 +36,16 @@ export function SalesOverviewView({
 }) {
   const orderCount = report.methods.reduce((sum, method) => sum + method.orders, 0);
   const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  const contentChrome = channelAccent("all").contentChrome;
   return (
     <div className="flex flex-col gap-10">
       <section aria-label="Revenue" className="flex flex-col gap-4">
         <SalesChannelKpiSection
           channel="all"
+          layout="revenue-tree"
+          query={query}
+          period={period}
+          throughFlows={report.distributorFlows}
           sectionTitle="Revenue"
           primary={{
             label: "Total revenue",
@@ -58,7 +63,7 @@ export function SalesOverviewView({
         />
 
         {report.distributorNote || report.unclassifiedOrders > 0 || report.enrichment?.shopifyAccounts ? (
-          <aside className="rounded-xl border border-line/80 bg-cream/40 px-4 py-3 text-sm leading-relaxed text-muted">
+          <SalesContentAside>
             {report.distributorNote ? <p>{report.distributorNote}</p> : null}
             {report.unclassifiedOrders > 0 ? (
               <p className={report.distributorNote ? "mt-2" : ""}>
@@ -77,38 +82,22 @@ export function SalesOverviewView({
                 </Link>
               </p>
             ) : null}
-          </aside>
+          </SalesContentAside>
         ) : null}
       </section>
 
       <SalesToThroughPanel rows={report.distributorFlows} period={period} region={query.region} query={query} />
 
-      <SalesOverviewTrends trends={report.trends} periodLabel={period.label} />
-
-      <SalesSection
-        title="Mix"
-        symbol="◫"
-        description="SKU and product family revenue for the period above. Shares use line revenue only."
-      >
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="Revenue by SKU" action={period.label} variant="refined">
-            {report.skus.length === 0 ? (
-              <p className="text-sm text-muted">
-                {report.total > 0 && report.lineRevenue === 0
-                  ? "Orders in this period have no line amounts yet."
-                  : "No revenue in this period."}
-              </p>
-            ) : (
-              <ScrollRegion>
-                <SkuTable rows={report.skus} total={report.lineRevenue} />
-              </ScrollRegion>
-            )}
-          </Panel>
-          <Panel title="Revenue by product type" action={period.label} variant="refined">
-            <SalesProductTypeList families={families} total={report.lineRevenue} barClassName={channelAccent("all").bar} />
-          </Panel>
-        </div>
-      </SalesSection>
+      <SalesOverviewTrends
+        trends={report.trends}
+        periodLabel={period.label}
+        mix={{
+          skus: report.skus,
+          families,
+          lineRevenue: report.lineRevenue,
+          orderTotal: report.total,
+        }}
+      />
 
       <SalesSection
         id="accounts"
@@ -116,7 +105,7 @@ export function SalesOverviewView({
         symbol="◎"
         description="Health counts are as of today for Direct retailers. KEHE, UNFI, and DSD partners stay out. Any later order on any channel keeps an account active."
       >
-        <SalesInset>
+        <SalesInset contentChrome={contentChrome}>
           <p className="mb-4 text-xs font-medium uppercase tracking-[0.12em] text-muted">Health snapshot</p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <CohortCard query={query} id="lifetime" value={count(report.health.lifetime)} delta="Ever ordered" glyph="∞" />
@@ -139,7 +128,7 @@ export function SalesOverviewView({
           </div>
         </SalesInset>
 
-        <SalesInset className="mt-4">
+        <SalesInset className="mt-4" contentChrome={contentChrome}>
           <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted">Retention</p>
           <p className="mb-4 text-sm text-muted">
             Uses {period.label}.{" "}
@@ -183,7 +172,7 @@ export function SalesOverviewView({
           </div>
         </SalesInset>
 
-        <SalesInset className="mt-4">
+        <SalesInset className="mt-4" contentChrome={contentChrome}>
           <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted">First purchase cohorts</p>
           <p className="mb-4 text-sm text-muted">
             First retailer purchase in the window. Repurchase rates use paid Direct, KEHE, DSD, and UNFI orders. The window
@@ -263,46 +252,8 @@ function CohortCard({
       aria-current={open ? "true" : undefined}
       className={`block rounded-xl transition-shadow duration-200 ${open ? "ring-2 ring-sky ring-offset-2 ring-offset-cream" : ""}`}
     >
-      <KpiCard label={cohortTitle(id)} value={value} delta={delta} tone="flat" flat glyph={glyph} />
+      <KpiCard label={cohortTitle(id)} value={value} delta={delta} tone="flat" flat glyph={glyph} accent="all" />
     </Link>
-  );
-}
-
-function SkuTable({ rows, total }: { rows: { sku: string; revenue: number }[]; total: number }) {
-  return (
-    <table className="sales-table w-full text-left text-sm">
-      <thead>
-        <tr>
-          <th className="pb-2">SKU</th>
-          <th className="pb-2">Revenue</th>
-          <th className="pb-2">Share</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const portion = total > 0 ? row.revenue / total : 0;
-          return (
-            <tr key={row.sku}>
-              <td className="font-medium text-heading">{row.sku}</td>
-              <td className="tabular text-ink">{money(row.revenue)}</td>
-              <td>
-                <div className="flex flex-col gap-1">
-                  <span className="tabular text-muted">{share(row.revenue, total)}</span>
-                  {portion > 0 ? (
-                    <span className="h-1 w-full max-w-[7rem] overflow-hidden rounded-full bg-heading/[0.06]">
-                      <span
-                        className="block h-full rounded-full bg-sky/80"
-                        style={{ width: `${Math.min(100, Math.round(portion * 1000) / 10)}%` }}
-                      />
-                    </span>
-                  ) : null}
-                </div>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
   );
 }
 
@@ -338,35 +289,6 @@ function AccountList({ names, total }: { names: AccountName[]; total: number }) 
         </p>
       ) : null}
     </>
-  );
-}
-
-function FirstBuyCard({ window, title }: { window: CohortWindowStats; title: string }) {
-  return (
-    <div className="ark-surface ark-surface-flat rounded-xl border border-line/85 p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 pb-3">
-        <h4 className="font-display text-base text-heading">{title}</h4>
-        <p className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">
-          {formatSpan(window.from, window.to)}
-        </p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-lg bg-cream/30 px-3 py-2.5">
-          <p className="text-xs font-medium text-muted">First purchase</p>
-          <p className="mt-1 font-display text-2xl tabular-nums text-heading">{count(window.cohortSize)}</p>
-        </div>
-        <div className="rounded-lg bg-cream/30 px-3 py-2.5">
-          <p className="text-xs font-medium text-muted">Second order or more</p>
-          <p className="mt-1 font-display text-2xl tabular-nums text-heading">{rate(window.secondOrMore, window.cohortSize)}</p>
-          <p className="mt-1 text-xs text-muted">{rateDelta(window.secondOrMore, window.cohortSize, "ordered again")}</p>
-        </div>
-        <div className="rounded-lg bg-cream/30 px-3 py-2.5">
-          <p className="text-xs font-medium text-muted">Third order or more</p>
-          <p className="mt-1 font-display text-2xl tabular-nums text-heading">{rate(window.thirdOrMore, window.cohortSize)}</p>
-          <p className="mt-1 text-xs text-muted">{rateDelta(window.thirdOrMore, window.cohortSize, "reached a third order")}</p>
-        </div>
-      </div>
-    </div>
   );
 }
 

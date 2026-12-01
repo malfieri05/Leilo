@@ -4,6 +4,8 @@ import { DsdTerritoryPanel, DsdTerritoryPlaceholder } from "@/components/dsd-ter
 import { DsdTrendPanels } from "@/components/dsd-trend-panels";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { mixChartSlices } from "@/components/industry-chart-slices";
+import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
 import { Panel } from "@/components/panel";
@@ -83,7 +85,13 @@ export function DsdView({
         <DsdTrendPanels revenueTrend={report.revenueTrend} accountsTrend={report.accountsTrend} periodLabel={period.label} />
       </SalesSection>
 
-      <SalesToThroughPanel rows={[report.distributorFlow]} period={period} region={region} channelLabel="DSD" />
+      <SalesToThroughPanel
+        rows={[report.distributorFlow]}
+        period={period}
+        region={region}
+        channelLabel="DSD"
+        partner={partner}
+      />
 
       <SalesSection title="Top accounts" symbol="▴">
         <Panel title="Leaders" action={period.label} variant="refined">
@@ -142,7 +150,15 @@ export function DsdView({
 
       <SalesSection title="Mix" symbol="◫">
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="By SKU" action={period.label} variant="refined">
+          <MixRevenuePanel
+            title="By SKU"
+            periodLabel={period.label}
+            chartLabel="DSD revenue by SKU"
+            slices={mixChartSlices(
+              report.skus.map((row) => ({ label: row.sku, revenue: row.revenue })),
+              lineTotal,
+            )}
+          >
             {report.skus.length === 0 ? (
               <Empty />
             ) : (
@@ -150,14 +166,22 @@ export function DsdView({
                 <SkuTable rows={report.skus} pods />
               </ScrollRegion>
             )}
-          </Panel>
-          <Panel title="By product type" action={period.label} variant="refined">
+          </MixRevenuePanel>
+          <MixRevenuePanel
+            title="By product type"
+            periodLabel={period.label}
+            chartLabel="DSD revenue by product type"
+            slices={mixChartSlices(
+              families.map((family) => ({ label: family.family, revenue: family.revenue })),
+              lineTotal,
+            )}
+          >
             {families.every((family) => family.revenue === 0) ? (
               <Empty />
             ) : (
               <SalesProductTypeList families={families} total={lineTotal} barClassName={accent.bar} />
             )}
-          </Panel>
+          </MixRevenuePanel>
         </div>
         <Panel title="PODs by SKU" action={period.label} variant="refined">
           {report.skus.length === 0 ? (

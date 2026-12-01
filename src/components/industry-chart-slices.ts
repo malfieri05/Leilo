@@ -27,6 +27,20 @@ function isNeedsTypeLabel(label: string) {
 
 export type IndustryChartSlice = { label: string; share: number; revenue: number; color: string };
 
+export function mixChartSlices(
+  rows: { label: string; revenue: number }[],
+  total: number,
+): IndustryChartSlice[] {
+  const denom = total > 0 ? total : rows.reduce((sum, row) => sum + row.revenue, 0);
+  return industryChartSlices(
+    rows.map((row) => ({
+      type: row.label,
+      revenue: row.revenue,
+      share: denom > 0 ? row.revenue / denom : 0,
+    })),
+  );
+}
+
 export function industryChartSlices(rows: { type: string; revenue: number; share: number }[]): IndustryChartSlice[] {
   const sorted = rows
     .filter((row) => row.revenue > 0)

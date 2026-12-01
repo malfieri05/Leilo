@@ -5,10 +5,12 @@ import { useId } from "react";
 export function InfoTip({
   text,
   title,
+  ariaLabel = "More information",
   onDark = false,
 }: {
   text: string;
   title?: string;
+  ariaLabel?: string;
   onDark?: boolean;
 }) {
   const tipId = useId();
@@ -20,7 +22,7 @@ export function InfoTip({
       <button
         type="button"
         aria-describedby={tipId}
-        aria-label="About this view"
+        aria-label={ariaLabel}
         className={`flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-semibold italic leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${triggerClass}`}
       >
         i

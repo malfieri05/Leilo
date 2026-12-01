@@ -3,6 +3,8 @@ import { KeheStockChart } from "@/components/kehe-stock-chart";
 import { KeheTrendPanels } from "@/components/kehe-trend-panels";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { mixChartSlices } from "@/components/industry-chart-slices";
+import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
 import { Panel } from "@/components/panel";
@@ -128,7 +130,15 @@ export function KeheView({
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel variant="refined" title="KEHE Revenue by SKU" action={period.label}>
+        <MixRevenuePanel
+          title="KEHE Revenue by SKU"
+          periodLabel={period.label}
+          chartLabel="KEHE revenue by SKU"
+          slices={mixChartSlices(
+            report.skus.map((row) => ({ label: row.sku, revenue: row.revenue })),
+            lineTotal,
+          )}
+        >
           {report.skus.length === 0 ? (
             <EmptySales />
           ) : (
@@ -136,14 +146,22 @@ export function KeheView({
               <SkuTable rows={report.skus} />
             </ScrollRegion>
           )}
-        </Panel>
-        <Panel variant="refined" title="KEHE Revenue by Product Type" action={period.label}>
+        </MixRevenuePanel>
+        <MixRevenuePanel
+          title="KEHE Revenue by Product Type"
+          periodLabel={period.label}
+          chartLabel="KEHE revenue by product type"
+          slices={mixChartSlices(
+            families.map((family) => ({ label: family.family, revenue: family.revenue })),
+            lineTotal,
+          )}
+        >
           {families.every((family) => family.revenue === 0) ? (
             <EmptySales />
           ) : (
             <SalesProductTypeList families={families} total={lineTotal} barClassName={accent.bar} />
           )}
-        </Panel>
+        </MixRevenuePanel>
       </div>
 
       <Panel variant="refined" title="KEHE PODs by SKU" action={period.label}>

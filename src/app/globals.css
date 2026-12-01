@@ -445,7 +445,7 @@ h2,
 .sales-hero-kehe {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--paper) 88%, var(--gold) 12%) 0%,
+    color-mix(in srgb, var(--paper) 88%, #7c5cba 12%) 0%,
     color-mix(in srgb, var(--sand) 60%, var(--paper) 40%) 100%
   );
 }
@@ -453,7 +453,7 @@ h2,
 .sales-hero-dsd {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--paper) 92%, var(--sale) 8%) 0%,
+    color-mix(in srgb, var(--paper) 92%, var(--sky) 8%) 0%,
     color-mix(in srgb, var(--sand) 65%, var(--paper) 35%) 100%
   );
 }
@@ -461,9 +461,90 @@ h2,
 .sales-hero-unfi {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--paper) 94%, var(--slate) 6%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--gold) 10%) 0%,
     color-mix(in srgb, var(--cream) 80%, var(--paper) 20%) 100%
   );
+}
+
+/* Sales Overview sticky filter card — full panel tint by ordering method. */
+.sales-filter-chrome-all {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--paper) 82%, var(--sky) 18%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--sky) 10%) 100%
+  );
+  border-color: color-mix(in srgb, var(--sky) 42%, var(--line));
+  border-left-width: 3px;
+  border-left-color: var(--sky);
+}
+
+.sales-filter-chrome-direct {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--paper) 78%, #2f6b4f 22%) 0%,
+    color-mix(in srgb, var(--paper) 88%, #2f6b4f 12%) 100%
+  );
+  border-color: color-mix(in srgb, #2f6b4f 45%, var(--line));
+  border-left-width: 3px;
+  border-left-color: #2f6b4f;
+}
+
+.sales-filter-chrome-kehe {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--paper) 78%, #7c5cba 22%) 0%,
+    color-mix(in srgb, var(--paper) 88%, #7c5cba 12%) 100%
+  );
+  border-color: color-mix(in srgb, #7c5cba 45%, var(--line));
+  border-left-width: 3px;
+  border-left-color: #7c5cba;
+}
+
+.sales-filter-chrome-dsd {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--paper) 82%, var(--sky) 18%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--sky) 10%) 100%
+  );
+  border-color: color-mix(in srgb, var(--sky) 42%, var(--line));
+  border-left-width: 3px;
+  border-left-color: var(--sky);
+}
+
+.sales-filter-chrome-unfi {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--paper) 80%, var(--gold) 20%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--gold) 10%) 100%
+  );
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--line));
+  border-left-width: 3px;
+  border-left-color: var(--gold);
+}
+
+.ark-surface-flat.sales-filter-chrome-all:hover {
+  border-color: color-mix(in srgb, var(--sky) 42%, var(--line));
+  border-left-color: var(--sky);
+}
+
+.ark-surface-flat.sales-filter-chrome-direct:hover {
+  border-color: color-mix(in srgb, #2f6b4f 45%, var(--line));
+  border-left-color: #2f6b4f;
+}
+
+.ark-surface-flat.sales-filter-chrome-kehe:hover {
+  border-color: color-mix(in srgb, #7c5cba 45%, var(--line));
+  border-left-color: #7c5cba;
+}
+
+.ark-surface-flat.sales-filter-chrome-dsd:hover {
+  border-color: color-mix(in srgb, var(--sky) 42%, var(--line));
+  border-left-color: var(--sky);
+}
+
+.ark-surface-flat.sales-filter-chrome-unfi:hover {
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--line));
+  border-left-color: var(--gold);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -512,4 +593,103 @@ h2,
 
 .ark-scroll-panel::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+/* Sales Overview data panels — channel-colored rims (must stay last in file). */
+.sales-channel-frame[data-channel="all"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
+.ark-surface.sales-content-chrome-all,
+.ark-surface-flat.sales-content-chrome-all,
+.sales-content-chrome-all {
+  border: 1.5px solid color-mix(in srgb, var(--sky) 72%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="direct"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
+
+.ark-surface.sales-content-chrome-direct,
+.ark-surface-flat.sales-content-chrome-direct,
+.sales-content-chrome-direct {
+  border: 1.5px solid color-mix(in srgb, #2f6b4f 75%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="kehe"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
+
+.ark-surface.sales-content-chrome-kehe,
+.ark-surface-flat.sales-content-chrome-kehe,
+.sales-content-chrome-kehe {
+  border: 1.5px solid color-mix(in srgb, #7c5cba 75%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="dsd"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
+
+.ark-surface.sales-content-chrome-dsd,
+.ark-surface-flat.sales-content-chrome-dsd,
+.sales-content-chrome-dsd {
+  border: 1.5px solid color-mix(in srgb, var(--sky) 72%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="unfi"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
+
+.ark-surface.sales-content-chrome-unfi,
+.ark-surface-flat.sales-content-chrome-unfi,
+.sales-content-chrome-unfi {
+  border: 1.5px solid color-mix(in srgb, var(--gold) 78%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel] :where(.ark-surface:hover, .ark-surface-flat:hover),
+.ark-surface.sales-content-chrome-all:hover,
+.ark-surface-flat.sales-content-chrome-all:hover,
+.ark-surface.sales-content-chrome-direct:hover,
+.ark-surface-flat.sales-content-chrome-direct:hover,
+.ark-surface.sales-content-chrome-kehe:hover,
+.ark-surface-flat.sales-content-chrome-kehe:hover,
+.ark-surface.sales-content-chrome-dsd:hover,
+.ark-surface-flat.sales-content-chrome-dsd:hover,
+.ark-surface.sales-content-chrome-unfi:hover,
+.ark-surface-flat.sales-content-chrome-unfi:hover {
+  transform: none;
+}
+
+.sales-channel-frame[data-channel="all"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
+  border-color: color-mix(in srgb, var(--sky) 88%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="direct"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
+  border-color: color-mix(in srgb, #2f6b4f 92%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="kehe"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
+  border-color: color-mix(in srgb, #7c5cba 92%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="dsd"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
+  border-color: color-mix(in srgb, var(--sky) 88%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="unfi"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
+  border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
+}
+
+.ark-surface.sales-content-chrome-all:hover,
+.ark-surface-flat.sales-content-chrome-all:hover {
+  border-color: color-mix(in srgb, var(--sky) 88%, var(--line)) !important;
+}
+
+.ark-surface.sales-content-chrome-direct:hover,
+.ark-surface-flat.sales-content-chrome-direct:hover {
+  border-color: color-mix(in srgb, #2f6b4f 92%, var(--line)) !important;
+}
+
+.ark-surface.sales-content-chrome-kehe:hover,
+.ark-surface-flat.sales-content-chrome-kehe:hover {
+  border-color: color-mix(in srgb, #7c5cba 92%, var(--line)) !important;
+}
+
+.ark-surface.sales-content-chrome-dsd:hover,
+.ark-surface-flat.sales-content-chrome-dsd:hover {
+  border-color: color-mix(in srgb, var(--sky) 88%, var(--line)) !important;
+}
+
+.ark-surface.sales-content-chrome-unfi:hover,
+.ark-surface-flat.sales-content-chrome-unfi:hover {
+  border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
 }

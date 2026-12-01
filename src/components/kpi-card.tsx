@@ -12,6 +12,8 @@ export function KpiCard({
   glyph,
   accent,
   shareBarClass,
+  labelClassName,
+  className = "",
 }: {
   label: string;
   value: string;
@@ -24,33 +26,38 @@ export function KpiCard({
   glyph?: string | null;
   accent?: ChannelKey;
   shareBarClass?: string;
+  /** Replaces the default muted label styles when set. */
+  labelClassName?: string;
+  className?: string;
 }) {
   const toneClass = tone === "up" ? "text-[#2f6b4f]" : tone === "down" ? "text-hibiscus" : "text-muted";
   const surface = flat ? "ark-surface ark-surface-flat" : "ark-surface";
   const hero = variant === "hero";
-  const heroSkin = accent ? channelAccent(accent).hero : "sales-hero-all";
+  const accentTheme = accent ? channelAccent(accent) : null;
+  const heroSkin = accentTheme?.hero ?? "sales-hero-all";
+  const chromeClass = accentTheme?.contentChrome ?? "";
   const barClass = shareBarClass ?? "bg-sky";
+  const neutralFlat = flat ? "border border-line/85" : "";
+  const neutralHero = "border border-sky/25";
+
+  const defaultLabelClass = hero
+    ? "text-xs font-medium uppercase tracking-[0.14em] text-muted"
+    : "text-xs uppercase tracking-[0.14em] text-muted";
 
   return (
     <article
       className={`${surface} relative h-full ${
-        hero ? `${heroSkin} border-sky/25 p-6 sm:p-7` : "p-5"
-      }`}
+        hero
+          ? `${heroSkin} p-6 sm:p-7 ${chromeClass || neutralHero}`
+          : `p-5 ${chromeClass || neutralFlat}`
+      } ${className}`}
     >
       {glyph ? (
         <span className="pointer-events-none absolute right-4 top-4 text-lg text-heading/20" aria-hidden>
           {glyph}
         </span>
       ) : null}
-      <p
-        className={
-          hero
-            ? "text-xs font-medium uppercase tracking-[0.14em] text-muted"
-            : "text-xs uppercase tracking-[0.14em] text-muted"
-        }
-      >
-        {label}
-      </p>
+      <p className={labelClassName ?? defaultLabelClass}>{label}</p>
       <p
         className={`mt-2 font-display tabular-nums text-heading ${
           hero ? "text-4xl sm:text-[2.75rem] sm:leading-none" : "mt-3 text-3xl"

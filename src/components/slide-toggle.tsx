@@ -13,6 +13,8 @@ export function SlideToggle<T extends string>({
   onChange,
   onIntent,
   size = "default",
+  selectedTextClass = "text-heading",
+  selectedTextById,
 }: {
   label: string;
   value: T;
@@ -20,6 +22,10 @@ export function SlideToggle<T extends string>({
   onChange: (id: T) => void;
   onIntent?: (id: T) => void;
   size?: "default" | "comfortable" | "compact";
+  /** Text color class for the active pill when no per-option override is set. */
+  selectedTextClass?: string;
+  /** Per-option selected text (e.g. method pills tinted by channel). */
+  selectedTextById?: Partial<Record<T, string>>;
 }) {
   const compact = size === "compact";
   const comfortable = size === "comfortable";
@@ -67,6 +73,12 @@ export function SlideToggle<T extends string>({
       />
       {options.map((option) => {
         const selected = option.id === value;
+        const selectedText =
+          selected && selectedTextById?.[option.id]
+            ? selectedTextById[option.id]
+            : selected
+              ? selectedTextClass
+              : undefined;
         return (
           <button
             key={option.id}
@@ -83,7 +95,7 @@ export function SlideToggle<T extends string>({
                 : comfortable
                   ? "px-3 py-1.5 text-[11px] tracking-[0.07em]"
                   : "px-3.5 py-1.5 text-[11px] tracking-[0.08em]"
-            } ${selected ? "text-heading" : "text-muted hover:text-heading"}`}
+            } ${selectedText ?? "text-muted hover:text-heading"}`}
           >
             {option.label}
           </button>

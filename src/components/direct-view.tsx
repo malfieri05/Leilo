@@ -5,6 +5,8 @@ import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { Panel } from "@/components/panel";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { mixChartSlices } from "@/components/industry-chart-slices";
+import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
 import { TrendTrackPanel } from "@/components/trend-track-panel";
@@ -147,7 +149,15 @@ export function DirectView({
 
       <SalesSection title="Mix" symbol="◫" description="Product and family revenue for the period.">
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="By product" action={period.label} variant="refined">
+          <MixRevenuePanel
+            title="By product"
+            periodLabel={period.label}
+            chartLabel="Direct revenue by product"
+            slices={mixChartSlices(
+              report.skus.map((row) => ({ label: row.sku, revenue: row.revenue })),
+              lineTotal,
+            )}
+          >
             {report.skus.length === 0 ? (
               <Empty />
             ) : (
@@ -155,14 +165,22 @@ export function DirectView({
                 <SkuTable rows={report.skus} pods />
               </ScrollRegion>
             )}
-          </Panel>
-          <Panel title="By product type" action={period.label} variant="refined">
+          </MixRevenuePanel>
+          <MixRevenuePanel
+            title="By product type"
+            periodLabel={period.label}
+            chartLabel="Direct revenue by product type"
+            slices={mixChartSlices(
+              families.map((family) => ({ label: family.family, revenue: family.revenue })),
+              lineTotal,
+            )}
+          >
             {families.every((family) => family.revenue === 0) ? (
               <Empty />
             ) : (
               <SalesProductTypeList families={families} total={lineTotal} barClassName={accent.bar} />
             )}
-          </Panel>
+          </MixRevenuePanel>
         </div>
       </SalesSection>
 

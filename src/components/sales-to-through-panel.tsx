@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { Panel } from "@/components/panel";
+import { SalesFlowCard } from "@/components/sales-flow-card";
 import { SalesSection } from "@/components/sales-section";
-import { ScrollRegion } from "@/components/scroll-region";
+import { ThroughRetailersButton } from "@/components/through-retailers-dialog";
 import type { DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import { salesQueryString, type RegionKey, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
+
+const FLOW_GRID =
+  "grid w-full grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)] items-start";
+
+const FLOW_VALUE = "font-display text-lg font-semibold tabular-nums text-heading";
 
 export function SalesToThroughPanel({
   rows,
@@ -11,6 +17,7 @@ export function SalesToThroughPanel({
   region,
   channelLabel,
   query,
+  partner = null,
 }: {
   rows: DistributorFlowRow[];
   period: ResolvedPeriod;
@@ -18,142 +25,189 @@ export function SalesToThroughPanel({
   /** When set, renders a single-channel summary (no channel links column). */
   channelLabel?: string;
   query?: SalesQuery;
+  partner?: string | null;
 }) {
   const single = channelLabel != null;
-  const title = single ? `${channelLabel} sales to and through` : "Sales to and through";
+  const title = single ? `${channelLabel} sales TO & sales THROUGH` : "Sales TO & Sales THROUGH";
 
   return (
     <SalesSection
       title={title}
       symbol="⇄"
-      description="Sales to is Leilo's Shopify invoice to the distributor. Sales through is the distributor report to stores. These rows stay separate from total revenue above."
+      description="Sales TO is Leilo's Shopify invoice to the distributor. Sales THROUGH is the distributor report to stores. These rows stay separate from total revenue above."
     >
       <Panel title="By channel" action={period.label} variant="refined">
         {region !== "nationwide" ? (
           <p className="mb-4 text-sm leading-relaxed text-muted">
-            Sales to stays nationwide. Warehouse invoices are not split by retailer state. Sales through uses the{" "}
+            Sales TO stays nationwide. Warehouse invoices are not split by retailer state. Sales THROUGH uses the{" "}
             {region === "california" ? "California" : "Southeast"} filter.
           </p>
         ) : null}
         {single && rows[0] ? (
-          <SingleFlow row={rows[0]} period={period} region={region} />
+          <SingleFlow row={rows[0]} period={period} region={region} partner={partner} />
         ) : (
-          <ScrollRegion compact>
-            <table className="sales-table w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr>
-                  <th className="pb-2">Channel</th>
-                  <th className="pb-2">Sales to</th>
-                  <th className="pb-2">Sales through</th>
-                  <th className="pb-2">Retailers</th>
-                </tr>
-              </thead>
-            <tbody>
+          <div className="overflow-x-auto text-sm">
+            <div className="min-w-[720px]">
+              <div
+                className={`${FLOW_GRID} border-b border-line/70 pb-2 text-center text-xs font-semibold uppercase tracking-[0.1em] text-muted`}
+              >
+                <div>Sales TO</div>
+                <div aria-hidden />
+                <div>Channel</div>
+                <div aria-hidden />
+                <div>Sales THROUGH</div>
+                <div aria-hidden />
+                <div>Retailers</div>
+              </div>
               {rows.map((row) => (
-                <tr key={row.channel} className="border-t border-line align-top">
-                  <td className="py-3 font-medium">
-                    {query ? (
-                      <Link
-                        href={`/sales${salesQueryString(query, { channel: row.channel.toLowerCase() as SalesQuery["channel"] })}`}
-                        className="text-heading underline-offset-2 hover:underline"
-                      >
-                        {row.channel}
-                      </Link>
-                    ) : (
-                      row.channel
-                    )}
-                  </td>
-                  <ToCell row={row} period={period} region={region} />
-                  <td className="py-3">
-                    <p className="font-medium">{money(row.salesThrough.revenue)}</p>
-                    <PriorCompare
-                      current={row.salesThrough.revenue}
-                      prior={row.salesThrough.priorRevenue}
-                      period={period}
-                      className="mt-0.5 text-xs"
-                    />
-                  </td>
-                  <td className="py-3 text-muted">
-                    {row.salesThrough.retailers > 0 ? row.salesThrough.retailers.toLocaleString() : "—"}
-                  </td>
-                </tr>
+                <div key={row.channel} className={`${FLOW_GRID} border-t border-line py-4`}>
+                  <ToBlock row={row} period={period} region={region} />
+                  <FlowArrowBetween />
+                  <ChannelBlock row={row} query={query} />
+                  <FlowArrowBetween />
+                  <ThroughBlock row={row} period={period} />
+                  <FlowArrowBetween />
+                  <RetailersBlock row={row} period={period} region={region} partner={partner} />
+                </div>
               ))}
-            </tbody>
-          </table>
-          </ScrollRegion>
+            </div>
+          </div>
         )}
       </Panel>
     </SalesSection>
   );
 }
 
-function SingleFlow({ row, period, region }: { row: DistributorFlowRow; period: ResolvedPeriod; region: RegionKey }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <FlowCard
-        label="Sales to"
-        row={row}
-        period={period}
-        region={region}
-        kind="to"
-      />
-      <FlowCard
-        label="Sales through"
-        row={row}
-        period={period}
-        region={region}
-        kind="through"
-      />
-    </div>
-  );
-}
-
-function FlowCard({
-  label,
+function SingleFlow({
   row,
   period,
   region,
-  kind,
+  partner,
 }: {
-  label: string;
   row: DistributorFlowRow;
   period: ResolvedPeriod;
   region: RegionKey;
-  kind: "to" | "through";
+  partner: string | null;
 }) {
-  const revenue = kind === "to" ? row.salesTo.revenue : row.salesThrough.revenue;
-  const prior = kind === "to" ? row.salesTo.priorRevenue : row.salesThrough.priorRevenue;
-  const detail =
-    kind === "to"
-      ? row.salesTo.orders > 0
-        ? `${row.salesTo.orders.toLocaleString()} invoice${row.salesTo.orders === 1 ? "" : "s"}`
-        : region !== "nationwide"
-          ? "Not split by retailer state"
-          : "No invoices in this period"
-      : row.salesThrough.retailers > 0
-        ? `${row.salesThrough.retailers.toLocaleString()} retailer${row.salesThrough.retailers === 1 ? "" : "s"}`
-        : "No retailer sales in this period";
-
   return (
-    <div className="rounded-xl border border-line/85 bg-cream/25 px-4 py-4 sm:px-5 sm:py-5">
-      <p className="text-xs font-medium text-muted">
-        <span className="mr-1.5 text-sky" aria-hidden>
-          {kind === "to" ? "→" : "⋯"}
-        </span>
-        {label}
-      </p>
-      <p className="mt-2 font-display text-2xl text-heading sm:text-3xl">{money(revenue)}</p>
-      <PriorCompare current={revenue} prior={prior} period={period} className="mt-2 text-sm" />
-      <p className="mt-2 text-sm text-muted">{detail}</p>
+    <>
+      <div className="flex flex-col gap-4 lg:hidden">
+        <SalesFlowCard label="Sales TO" row={row} period={period} region={region} kind="to" />
+        <SalesFlowCard label="Sales THROUGH" row={row} period={period} region={region} kind="through" />
+      </div>
+      <div className={`${FLOW_GRID} hidden min-w-0 lg:grid`}>
+      <div className="min-w-0">
+        <SalesFlowCard label="Sales TO" row={row} period={period} region={region} kind="to" />
+      </div>
+      <FlowArrowBetween />
+      <div className="flex items-center justify-center rounded-xl border border-line/80 bg-cream/30 px-3 py-4 text-center">
+        <span className={FLOW_VALUE}>{row.channel}</span>
+      </div>
+      <FlowArrowBetween />
+      <div className="min-w-0">
+        <SalesFlowCard label="Sales THROUGH" row={row} period={period} region={region} kind="through" />
+      </div>
+      <FlowArrowBetween />
+      <div className="sales-channel-bordered flex flex-col justify-center rounded-xl border border-line/80 bg-paper px-3 py-4">
+        <ThroughRetailersButton
+          className="font-display text-lg font-semibold tabular-nums"
+          channel={row.channel}
+          region={region}
+          from={period.from}
+          to={period.to}
+          periodLabel={period.label}
+          partner={partner}
+          count={row.salesThrough.retailers}
+          throughRevenue={row.salesThrough.revenue}
+        />
+      </div>
+    </div>
+    </>
+  );
+}
+
+function FlowArrowBetween() {
+  return (
+    <div className="flex w-full items-center justify-center pt-1.5" aria-hidden>
+      <span className="sr-only"> flows to </span>
+      <FlowArrowGraphic />
     </div>
   );
 }
 
-function ToCell({ row, period, region }: { row: DistributorFlowRow; period: ResolvedPeriod; region: RegionKey }) {
+function FlowArrowGraphic() {
   return (
-    <td className="py-3">
-      <p className="font-medium">{money(row.salesTo.revenue)}</p>
-      <PriorCompare current={row.salesTo.revenue} prior={row.salesTo.priorRevenue} period={period} className="mt-0.5 text-xs" />
+    <svg className="h-3.5 w-[4.25rem] text-sky" viewBox="0 0 68 14" fill="none" role="presentation">
+      <line x1="1" y1="7" x2="52" y2="7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M50 1.5 L67 7 L50 12.5 Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ChannelBlock({ row, query }: { row: DistributorFlowRow; query?: SalesQuery }) {
+  return (
+    <div className="min-w-0 text-center">
+      {query ? (
+        <Link
+          href={`/sales${salesQueryString(query, { channel: row.channel.toLowerCase() as SalesQuery["channel"] })}`}
+          className={`${FLOW_VALUE} underline-offset-2 hover:underline`}
+        >
+          {row.channel}
+        </Link>
+      ) : (
+        <span className={FLOW_VALUE}>{row.channel}</span>
+      )}
+    </div>
+  );
+}
+
+function ThroughBlock({ row, period }: { row: DistributorFlowRow; period: ResolvedPeriod }) {
+  return (
+    <div className="min-w-0 text-center">
+      <p className={FLOW_VALUE}>{money(row.salesThrough.revenue)}</p>
+      <PriorCompare
+        current={row.salesThrough.revenue}
+        prior={row.salesThrough.priorRevenue}
+        period={period}
+        className="mt-1 text-xs"
+      />
+    </div>
+  );
+}
+
+function RetailersBlock({
+  row,
+  period,
+  region,
+  partner,
+}: {
+  row: DistributorFlowRow;
+  period: ResolvedPeriod;
+  region: RegionKey;
+  partner: string | null;
+}) {
+  return (
+    <div className="min-w-0 text-center">
+      <ThroughRetailersButton
+        className="font-display text-lg font-semibold tabular-nums"
+        channel={row.channel}
+        region={region}
+        from={period.from}
+        to={period.to}
+        periodLabel={period.label}
+        partner={partner}
+        count={row.salesThrough.retailers}
+        throughRevenue={row.salesThrough.revenue}
+      />
+    </div>
+  );
+}
+
+function ToBlock({ row, period, region }: { row: DistributorFlowRow; period: ResolvedPeriod; region: RegionKey }) {
+  return (
+    <div className="min-w-0 text-center">
+      <p className={FLOW_VALUE}>{money(row.salesTo.revenue)}</p>
+      <PriorCompare current={row.salesTo.revenue} prior={row.salesTo.priorRevenue} period={period} className="mt-1 text-xs" />
       <p className="mt-1 text-xs text-muted">
         {row.salesTo.orders > 0
           ? `${row.salesTo.orders.toLocaleString()} invoice${row.salesTo.orders === 1 ? "" : "s"}`
@@ -161,7 +215,7 @@ function ToCell({ row, period, region }: { row: DistributorFlowRow; period: Reso
             ? "Not split by retailer state"
             : "No invoices in this period"}
       </p>
-    </td>
+    </div>
   );
 }
 

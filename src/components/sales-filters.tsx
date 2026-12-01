@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
 import { channelDescriptions, channelTitles } from "@/lib/sales-channel";
-import { channelAccent } from "@/lib/sales-channel-theme";
+import { channelAccent, channelToggleSelectedText } from "@/lib/sales-channel-theme";
 import {
   channelKeys,
   rangeKeys,
@@ -102,12 +102,12 @@ export function SalesFilters({
   return (
     <div className="sticky top-16 z-40 mb-5">
       <div
-        className={`ark-surface ark-surface-flat rounded-2xl border border-line/90 px-3.5 py-3 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-4 ${
-          showChannelFilter ? accent.chromeBorder : ""
+        className={`ark-surface ark-surface-flat rounded-2xl px-3.5 py-3 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-4 ${
+          showChannelFilter ? accent.chromePanel : "border border-line/90"
         }`}
       >
         {showChannelFilter ? (
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}
@@ -141,6 +141,9 @@ export function SalesFilters({
                 label="Ordering method"
                 value={query.channel}
                 options={channelKeys.map((channel) => ({ id: channel, label: channelLabels[channel] }))}
+                selectedTextById={Object.fromEntries(
+                  channelKeys.map((channel) => [channel, channelToggleSelectedText(channel)]),
+                ) as Partial<Record<ChannelKey, string>>}
                 onIntent={(channel) => intent({ channel, partner: channel === "dsd" ? query.partner : null })}
                 onChange={(channel) => {
                   const patch: Partial<SalesQuery> = { channel };
@@ -156,6 +159,7 @@ export function SalesFilters({
               size="comfortable"
               label="Region"
               value={query.region}
+              selectedTextClass="text-sky"
               options={regionKeys.map((region) => ({
                 id: region,
                 label: regionLabels[region],
@@ -170,6 +174,7 @@ export function SalesFilters({
               size="comfortable"
               label="Period"
               value={periodValue}
+              selectedTextClass="text-sky"
               options={rangeKeys.map((range) => ({
                 id: range,
                 label: rangeLabels[range],

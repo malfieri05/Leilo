@@ -1,24 +1,28 @@
+"use client";
+
 export function Panel({
   title,
   action,
   children,
   variant = "default",
+  className = "",
 }: {
   title: string;
   action?: React.ReactNode;
   children: React.ReactNode;
   /** Refined cards for Sales Overview and similar dense dashboards */
   variant?: "default" | "refined";
+  className?: string;
 }) {
   const actionLooksLikeLabel = typeof action === "string";
   const refined = variant === "refined";
   return (
     <section
-      className={
+      className={`${
         refined
-          ? "ark-surface ark-surface-flat rounded-2xl border border-line/90 p-5 sm:p-6"
+          ? "ark-surface ark-surface-flat rounded-2xl p-5 sm:p-6"
           : "ark-surface p-5"
-      }
+      } ${className}`.trim()}
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className={`font-display text-heading ${refined ? "text-lg sm:text-xl" : "text-xl"}`}>{title}</h3>
