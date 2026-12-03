@@ -381,6 +381,15 @@ export const schemaStatements = [
     rebuilt_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (organization_id, account_id, ordering_method, direction)
   )`,
+  `CREATE TABLE IF NOT EXISTS hubspot_sync_state (
+    organization_id uuid PRIMARY KEY REFERENCES organizations (id),
+    mode text NOT NULL DEFAULT 'backfill',
+    stream text NOT NULL DEFAULT 'companies',
+    last_object_id text NOT NULL DEFAULT '0',
+    watermark timestamptz,
+    note text,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

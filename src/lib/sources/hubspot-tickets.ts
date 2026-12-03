@@ -14,6 +14,7 @@ import type {
   HubSpotTicketPipelineDraft,
   HubSpotTicketStageDraft,
 } from "@/lib/sources/types";
+import { cursorObjectId, type HubSpotSyncState } from "@/lib/sources/hubspot-sync-cursor";
 
 const MAX_TICKET_PROPERTY_DROPS = 8;
 
@@ -195,6 +196,72 @@ export async function pullHubSpotTickets(token: string): Promise<{
   };
 }
 
+export async function pullHubSpotTicketSlice(
+  token: string,
+  input: { state: HubSpotSyncState; deadlineMs: number },
+): Promise<{
+  tickets: HubSpotTicketDraft[];
+  pipelines: HubSpotTicketPipelineDraft[];
+  exhausted: boolean;
+  lastObjectId: string;
+}> {
+  const pipelines = await listTicketPipelines(token);
+  const tracked = pipelines.filter((pipeline) => pipelineKindFromLabel(pipeline.label));
+  const owners = await listOwners(token);
+  const pipelineDrafts: HubSpotTicketPipelineDraft[] = [];
+  const stageByPipeline = new Map<string, Map<string, HubSpotTicketStageDraft>>();
+  for (const pipeline of tracked) {
+    const kind = pipelineKindFromLabel(pipeline.label);
+    if (!kind) continue;
+    const stages = (pipeline.stages ?? [])
+      .map((stage) => ({
+        id: stage.id,
+        label: stage.label,
+        displayOrder: stage.displayOrder,
+        isClosed: stage.metadata?.isClosed === "true",
+      }))
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+    pipelineDrafts.push({ pipelineId: pipeline.id, label: pipeline.label, kind, stages });
+    stageByPipeline.set(pipeline.id, new Map(stages.map((stage) => [stage.id, stage])));
+  }
+  const modified =
+    input.state.mode === "incremental" && input.state.watermark ? Date.parse(input.state.watermark) : null;
+  const found = await searchTicketsUntil(token, cursorObjectId(input.state.lastObjectId), modified, input.deadlineMs);
+  const trackedIds = new Set(pipelineDrafts.map((pipeline) => pipeline.pipelineId));
+  const tickets: HubSpotTicketDraft[] = [];
+  for (const row of found.rows) {
+    const properties = row.properties ?? {};
+    const pipelineId = properties.hs_pipeline ?? "";
+    if (!trackedIds.has(pipelineId)) continue;
+    const pipeline = pipelineDrafts.find((item) => item.pipelineId === pipelineId);
+    const stage = pipeline ? stageByPipeline.get(pipeline.pipelineId)?.get(properties.hs_pipeline_stage ?? "") : undefined;
+    if (!pipeline || !stage) continue;
+    const ownerId = blankToNull(properties.hubspot_owner_id);
+    tickets.push({
+      externalId: row.id,
+      pipelineId,
+      pipelineKind: pipeline.kind,
+      stageId: stage.id,
+      stageLabel: stage.label,
+      stageDisplayOrder: stage.displayOrder,
+      subject: blankToNull(properties.subject) ?? `(Ticket ${row.id})`,
+      description: blankToNull(properties.content),
+      priority: formatTicketPriority(properties.hs_ticket_priority),
+      ownerId,
+      ownerName: ownerId ? (owners.get(ownerId) ?? null) : null,
+      createdAt: blankToNull(properties.createdate),
+      closedAt: blankToNull(properties.closed_date),
+      isClosed: stage.isClosed || Boolean(blankToNull(properties.closed_date)),
+    });
+  }
+  return {
+    tickets,
+    pipelines: pipelineDrafts,
+    exhausted: found.exhausted,
+    lastObjectId: found.lastId,
+  };
+}
+
 async function listTicketPipelines(token: string) {
   const response = await hubspotFetch(hubspotPipelinesUrl("tickets"), {
     headers: hubspotAuthHeaders(token),
@@ -265,6 +332,70 @@ async function listTickets(token: string) {
   }
 
   return { rows, rateLimited };
+}
+
+async function searchTicketsUntil(token: string, startId: string, modifiedSinceMs: number | null, deadlineMs: number) {
+  const rows: NonNullable<HubSpotSearchResponse["results"]> = [];
+  let lastId = startId || "0";
+  let properties: string[] = [...TICKET_SEARCH_PROPERTIES];
+  let propertyDrops = 0;
+  let exhausted = false;
+  const filters: { propertyName: string; operator: string; value: string }[] = [];
+  if (modifiedSinceMs != null && Number.isFinite(modifiedSinceMs)) {
+    filters.push({ propertyName: "hs_lastmodifieddate", operator: "GTE", value: String(modifiedSinceMs) });
+  }
+  for (let page = 0; page < 400; page += 1) {
+    if (Date.now() >= deadlineMs) break;
+    if (page > 0 && SEARCH_PAGE_DELAY_MS > 0) await sleep(SEARCH_PAGE_DELAY_MS);
+    const response = await hubspotFetch(hubspotObjectsUrl("tickets", "/search"), {
+      method: "POST",
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filterGroups: [{ filters: [...filters, { propertyName: "hs_object_id", operator: "GT", value: lastId }] }],
+        sorts: [{ propertyName: "hs_object_id", direction: "ASCENDING" }],
+        properties,
+        limit: SEARCH_PAGE_LIMIT,
+      }),
+    });
+    if (response.status === 401 || response.status === 403) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure("HubSpot refused the ticket search", response.status, errorBody));
+    }
+    if (response.status === 400 && propertyDrops < MAX_TICKET_PROPERTY_DROPS) {
+      const errorBody = await readHubSpotError(response);
+      const next = propertiesAfterSearch400(properties, errorBody);
+      if (next) {
+        properties = next;
+        propertyDrops += 1;
+        page -= 1;
+        continue;
+      }
+      throw new Error(formatHubSpotFailure("HubSpot ticket search failed", response.status, errorBody));
+    }
+    if (!response.ok) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure("HubSpot ticket search failed", response.status, errorBody));
+    }
+    const body = (await response.json()) as HubSpotSearchResponse;
+    const pageRows = body.results ?? [];
+    if (pageRows.length === 0) {
+      exhausted = true;
+      break;
+    }
+    rows.push(...pageRows);
+    const nextId = pageRows[pageRows.length - 1]?.id;
+    if (!nextId || nextId === lastId) {
+      exhausted = true;
+      break;
+    }
+    lastId = nextId;
+    if (rows.length >= 2000) break;
+    if (pageRows.length < SEARCH_PAGE_LIMIT) {
+      exhausted = true;
+      break;
+    }
+  }
+  return { rows, lastId, exhausted };
 }
 
 async function listOwners(token: string) {

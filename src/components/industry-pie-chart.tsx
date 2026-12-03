@@ -23,17 +23,16 @@ export function IndustryPieChart({
   const described = slices.map((slice) => `${slice.label} ${percent(slice.share)}`).join(", ");
   const panel = layout === "panel";
 
+  const chartSize = panel ? "h-36 w-36 sm:h-40 sm:w-40" : "h-32 w-32 sm:h-36 sm:w-36";
+
   return (
     <div
-      className={`flex w-full flex-col gap-5 sm:flex-row sm:items-center sm:gap-4 ${
-        panel ? "sm:min-h-[11.5rem]" : "sm:items-stretch"
+      className={`w-full min-w-0 flex flex-col gap-5 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6 ${
+        panel ? "sm:min-h-[11.5rem]" : ""
       } ${className ?? (panel ? "" : "mb-10")}`}
       onMouseLeave={() => setHovered(null)}
     >
-      <ul
-        className={`min-w-0 space-y-0.5 ${panel ? "flex-1" : "w-full max-w-md shrink-0"}`}
-        role="list"
-      >
+      <ul className="min-w-0 space-y-0.5" role="list">
         {slices.map((slice) => {
           const active = hovered === slice.label;
           return (
@@ -65,11 +64,11 @@ export function IndustryPieChart({
           );
         })}
       </ul>
-      <div className="flex shrink-0 items-center justify-center sm:justify-end">
+      <div className="flex shrink-0 items-center justify-center sm:justify-end sm:pl-2">
         <div
-          className={`relative aspect-square transition-[filter,transform] duration-200 ${
-            panel ? "h-40 w-40 sm:h-44 sm:w-44" : "min-h-28 h-40 w-40 sm:h-full sm:w-auto"
-          } ${hovered ? "drop-shadow-[0_8px_20px_rgba(15,23,42,0.12)]" : ""}`}
+          className={`relative aspect-square shrink-0 transition-[filter,transform] duration-200 ${chartSize} ${
+            hovered ? "drop-shadow-[0_8px_20px_rgba(15,23,42,0.12)]" : ""
+          }`}
           role="img"
           aria-label={`${label}: ${described}`}
         >

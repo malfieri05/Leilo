@@ -28,15 +28,14 @@ export const primaryNav: NavItem[] = [
   { href: "/promos", label: "Marketing", hint: "Promo calendar and forms", icon: "promos" },
   { href: "/finance", label: "Finance", hint: "Grocery ROI and accounting", icon: "finance" },
   { href: "/map", label: "Map", hint: "Doors and coverage", icon: "map" },
+  { href: "/brand", label: "Sales Assets", hint: "Logos and sell sheets", icon: "brand" },
 ];
 
 export const workspaceNav: NavItem[] = [
   { href: "/sources", label: "Data Sources", hint: "Connections and syncs", icon: "sources" },
-  { href: "/reference/business-structure", label: "Business structure", hint: "Org, channels, and data sources", icon: "business-structure" },
   { href: "/reference/ark-brain", label: "ARK Brain", hint: "Live company knowledge doc", icon: "ark-brain" },
   { href: "/locator", label: "Store list", hint: "Leilo locations sheet", icon: "locator" },
   { href: "/skus", label: "SKU info", hint: "Packs, cases, prices", icon: "skus" },
-  { href: "/brand", label: "Sales Assets", hint: "Logos and sell sheets", icon: "brand" },
 ];
 
 const allNav = [salesNavGroup, ...salesNavGroup.children, ...primaryNav, ...workspaceNav];

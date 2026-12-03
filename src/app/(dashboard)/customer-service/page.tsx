@@ -49,7 +49,7 @@ async function CustomerServiceResults({
 }) {
   await connection();
   const raw = await searchParams;
-  const pipeline = raw.pipeline === "b2b" ? "b2b" : "dtc";
+  const pipeline = raw.pipeline === "dtc" ? "dtc" : "b2b";
   const board = await loadCustomerServiceBoard(pipeline);
 
   if (board.state === "no-database") {

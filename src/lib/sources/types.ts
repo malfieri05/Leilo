@@ -233,6 +233,8 @@ export type PullResult = {
   hubspotTicketPipelines?: HubSpotTicketPipelineDraft[];
   shipments: ShipmentDraft[];
   raw: RawDraft[];
+  /** HubSpot slices omit raw payloads so a catch-up does not store every order JSON. */
+  skipRaw?: boolean;
   inventory?: KeheInventoryDraft[];
   spinsRows?: SpinsRowDraft[];
   skuCatalog?: SkuCatalogDraft[];
@@ -245,6 +247,8 @@ export type PullResult = {
 export type SyncResult = {
   ok: boolean;
   message: string;
+  /** HubSpot checkpoint still has another slice. */
+  continue?: boolean;
 };
 
 /** Last sync note on Sources actions; `null` before the first run. */

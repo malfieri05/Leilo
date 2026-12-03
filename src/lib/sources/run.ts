@@ -5,6 +5,7 @@ import { pullArkBrainDoc } from "@/lib/sources/connectors/ark-brain-doc";
 import { pullGoogleSheets } from "@/lib/sources/connectors/google-sheets";
 import { keheStockSheetConfigured, pullKeheStockFromGoogleSheet } from "@/lib/sources/connectors/kehe-google-sheets";
 import { pullHubSpot } from "@/lib/sources/connectors/hubspot";
+import { runHubSpotSyncSlice } from "@/lib/sources/hubspot-sync-run";
 import { pullShipStation } from "@/lib/sources/connectors/shipstation";
 import { pullShopify } from "@/lib/sources/connectors/shopify";
 import { pullZoomInfo } from "@/lib/sources/connectors/zoominfo";
@@ -67,6 +68,7 @@ export async function runConnector(source: string): Promise<SyncResult> {
       message: "DSD sales through is HubSpot #DSD- orders. Sync HubSpot on Data Sources.",
     };
   }
+  if (source === "hubspot") return executeHubSpotSlice();
   const pull = pullers[source];
   if (!pull) return { ok: false, message: "That source has no connector." };
   if (source === "google_sheets") {
@@ -171,6 +173,10 @@ export async function runConfiguredSources(): Promise<SyncResult> {
   const messages: string[] = [];
   let ok = true;
   for (const spec of ready) {
+    if (spec.source === "hubspot") {
+      messages.push("HubSpot: use the HubSpot row. Each sync continues where the last slice stopped.");
+      continue;
+    }
     const result = await runConnector(spec.source);
     ok = ok && result.ok;
     messages.push(`${spec.name}: ${result.message}`);
@@ -267,6 +273,34 @@ function asReportKind(value: string): SpinsReportKind | null {
 function asPeriodWeeks(value: string): SpinsPeriodWeeks | null {
   const weeks = Number(value);
   return SPINS_PERIOD_WEEKS.includes(weeks as SpinsPeriodWeeks) ? (weeks as SpinsPeriodWeeks) : null;
+}
+
+export async function runHubSpotConnector(): Promise<SyncResult> {
+  return executeHubSpotSlice();
+}
+
+async function executeHubSpotSlice(): Promise<SyncResult> {
+  const sql = getSql();
+  if (!sql) return { ok: false, message: "DATABASE_URL is not set." };
+  const spec = specFor("hubspot");
+  if (!spec) return { ok: false, message: "HubSpot is not in the source catalog." };
+  try {
+    await ensureSchema();
+    const organizationId = await leiloOrganizationId(sql);
+    const connectionId = await upsertConnection(sql, organizationId, "hubspot", "", spec.method);
+    const syncRunId = await startRun(sql, connectionId);
+    try {
+      const pulled = await runHubSpotSyncSlice(sql, organizationId, syncRunId);
+      await finishRun(sql, syncRunId, pulled.ok ? "ok" : "error", 0, pulled.message);
+      return pulled;
+    } catch (error) {
+      const message = publicError(error);
+      await finishRun(sql, syncRunId, "error", 0, message);
+      return { ok: false, message };
+    }
+  } catch (error) {
+    return { ok: false, message: publicError(error) };
+  }
 }
 
 async function execute(

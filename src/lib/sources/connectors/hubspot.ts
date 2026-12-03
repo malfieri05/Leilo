@@ -18,7 +18,12 @@ import {
 } from "@/lib/sources/hubspot-api";
 import { contactFullName, pickPrimaryContact } from "@/lib/sources/hubspot-contacts";
 import { classifyHubSpotOverviewOrder } from "@/lib/sources/hubspot-sales-segment";
-import { pullHubSpotTickets } from "@/lib/sources/hubspot-tickets";
+import { pullHubSpotTickets, pullHubSpotTicketSlice } from "@/lib/sources/hubspot-tickets";
+import {
+  cursorObjectId,
+  searchFiltersForState,
+  type HubSpotSyncState,
+} from "@/lib/sources/hubspot-sync-cursor";
 import {
   HUBSPOT_ORDER_SEARCHES,
   ORDER_OPTIONAL_PROPERTIES,
@@ -31,7 +36,7 @@ import {
   type HubSpotSearchFilter,
 } from "@/lib/sources/hubspot-order-map";
 import { emptyPull } from "@/lib/sources/persist";
-import type { HubSpotContactDraft, PullResult } from "@/lib/sources/types";
+import type { AccountDraft, HubSpotContactDraft, PullResult } from "@/lib/sources/types";
 
 const COMPANY_PROPERTIES = [
   "name",
@@ -278,6 +283,10 @@ async function primaryContactsForCompanies(
     });
   }
   return { drafts, emailSkipped: details.emailSkipped };
+}
+
+export async function hubspotContactsForCompanies(token: string, companyIds: string[]) {
+  return primaryContactsForCompanies(token, companyIds);
 }
 
 async function readContacts(token: string, contactIds: string[]) {
@@ -570,4 +579,231 @@ function numberOrNull(value: string | null | undefined) {
   if (!value) return null;
   const amount = Number(value);
   return Number.isFinite(amount) ? amount : null;
+}
+
+export type HubSpotStreamPage = {
+  accounts: AccountDraft[];
+  orders: PullResult["orders"];
+  hubspotContacts: HubSpotContactDraft[];
+  hubspotTickets: NonNullable<PullResult["hubspotTickets"]>;
+  hubspotTicketPipelines: NonNullable<PullResult["hubspotTicketPipelines"]>;
+  exhausted: boolean;
+  lastObjectId: string;
+};
+
+export async function fetchHubSpotStreamPage(
+  token: string,
+  state: HubSpotSyncState,
+  deadlineMs: number,
+  contactCompanyIds: string[],
+  contactPageExhausted = contactCompanyIds.length < 300,
+): Promise<HubSpotStreamPage> {
+  const empty: HubSpotStreamPage = {
+    accounts: [],
+    orders: [],
+    hubspotContacts: [],
+    hubspotTickets: [],
+    hubspotTicketPipelines: [],
+    exhausted: false,
+    lastObjectId: cursorObjectId(state.lastObjectId),
+  };
+  if (state.stream === "contacts") {
+    if (contactCompanyIds.length === 0) return { ...empty, exhausted: true, lastObjectId: state.lastObjectId };
+    const contacts = await hubspotContactsForCompanies(token, contactCompanyIds);
+    return {
+      ...empty,
+      hubspotContacts: contacts.drafts,
+      exhausted: contactCompanyIds.length === 0 || contactPageExhausted,
+      lastObjectId: contactCompanyIds[contactCompanyIds.length - 1] ?? state.lastObjectId,
+    };
+  }
+  if (state.stream === "tickets") {
+    const tickets = await pullHubSpotTicketSlice(token, { state, deadlineMs });
+    return {
+      ...empty,
+      hubspotTickets: tickets.tickets,
+      hubspotTicketPipelines: tickets.pipelines,
+      exhausted: tickets.exhausted,
+      lastObjectId: tickets.lastObjectId,
+    };
+  }
+  if (state.stream === "companies") {
+    const found = await searchUntil(token, "companies", searchFiltersForState(state), [...COMPANY_PROPERTIES], OPTIONAL_COMPANY_PROPERTIES, cursorObjectId(state.lastObjectId), deadlineMs);
+    return {
+      ...empty,
+      accounts: found.rows.flatMap((row) => {
+        const account = accountFromCompany(row);
+        return account ? [account] : [];
+      }),
+      exhausted: found.exhausted,
+      lastObjectId: found.lastId,
+    };
+  }
+  const found = await searchUntil(token, "orders", searchFiltersForState(state), [...ORDER_READ_PROPERTIES], [...ORDER_OPTIONAL_PROPERTIES], cursorObjectId(state.lastObjectId), deadlineMs);
+  const drafts = await ordersFromRows(token, found.rows);
+  return { ...empty, ...drafts, exhausted: found.exhausted, lastObjectId: found.lastId };
+}
+
+function accountFromCompany(company: HubSpotObjectRow): AccountDraft | null {
+  const properties = company.properties ?? {};
+  const name = blankToNull(normalizeAccountName(properties.name));
+  if (!name) return null;
+  return {
+    externalId: company.id,
+    name,
+    address: blankToNull([properties.address, properties.city, properties.state].filter(Boolean).join(", ")),
+    region: blankToNull(properties.state),
+    industryType: hubspotResolvedIndustryType(properties),
+    customerType: blankToNull(properties.type) ?? blankToNull(properties.customer_type),
+    orderingMethod: blankToNull(properties.ordering_method),
+    distributorTerritory: blankToNull(properties.territory) ?? blankToNull(properties.distributor_territory),
+    dsdPartner: blankToNull(properties.dsd_distributor),
+  };
+}
+
+async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
+  const companyLinks = await companiesForOrders(token, rows.map((order) => order.id));
+  const missing = rows.filter((order) => (companyLinks.get(order.id) ?? []).length === 0).map((order) => order.id);
+  const fromContacts = await companyIdsFromOrderContacts(token, missing);
+  const companyIds = [...new Set([...companyLinks.values()].flat().concat([...fromContacts.values()]))];
+  const accounts = await readCompaniesByIds(token, companyIds);
+  const companyById = new Map(accounts.map((account) => [account.externalId, account]));
+  const orders: PullResult["orders"] = [];
+  for (const order of rows) {
+    const properties = order.properties ?? {};
+    const linked = (companyLinks.get(order.id) ?? [])
+      .map((id) => {
+        const profile = companyById.get(id);
+        if (!profile) return null;
+        return { id, name: profile.name, industryType: profile.industryType };
+      })
+      .filter((row): row is HubSpotLinkedCompany => Boolean(row));
+    const orderKey = properties.kehe_order_key || properties.dsd_order_key || null;
+    const companyId = pickHubSpotRetailerCompany(linked, orderKey) ?? fromContacts.get(order.id) ?? null;
+    const profile = companyId ? companyById.get(companyId) : undefined;
+    const classified = classifyHubSpotOverviewOrder({
+      orderName: properties.hs_order_name,
+      companyName: profile?.name ?? null,
+      companyIndustryType: profile?.industryType ?? null,
+      sourceStore: properties.hs_source_store,
+    });
+    if (classified.segment === "ignore") continue;
+    const partnerName =
+      classified.orderingMethod === "DSD" && classified.direction === "through"
+        ? dsdPartnerFromHubSpotOrder({
+            sourceStore: properties.hs_source_store,
+            dsdOrderKey: properties.dsd_order_key,
+            companyPartner: profile?.dsdPartner ?? null,
+          })
+        : "";
+    const revenue = numberOrNull(properties.hs_total_price);
+    const orderName = properties.hs_order_name ?? "";
+    const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
+    const tagParts = [orderName, classified.reviewReason, returned ? "return" : "", blankToNull(properties.hs_source_store)].filter(Boolean);
+    orders.push({
+      externalId: properties.hs_external_order_id || order.id,
+      accountExternalId: companyId,
+      orderingMethod: classified.orderingMethod,
+      direction: classified.direction,
+      shipDate: hubspotOrderShipDate(properties),
+      revenue,
+      currency: blankToNull(properties.hs_currency_code),
+      tags: tagParts.join(" | "),
+      excludeFromDirect: classified.excludeFromDirect,
+      partner: partnerName,
+      lines: revenue != null && revenue !== 0 ? [{ sku: orderName || null, productType: null, quantity: 1, revenue }] : [],
+    });
+  }
+  return { accounts, orders };
+}
+
+async function readCompaniesByIds(token: string, companyIds: string[]) {
+  const accounts: AccountDraft[] = [];
+  let properties = [...COMPANY_PROPERTIES];
+  for (let index = 0; index < companyIds.length; index += 100) {
+    const group = companyIds.slice(index, index + 100);
+    let response = await hubspotFetchWithRetry(hubspotObjectsUrl("companies", "/batch/read"), {
+      method: "POST",
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ properties, inputs: group.map((id) => ({ id })) }),
+    });
+    if (response.status === 400) {
+      const errorBody = await readHubSpotError(response);
+      const next = propertiesAfterSearch400(properties, errorBody, OPTIONAL_COMPANY_PROPERTIES);
+      if (next) {
+        properties = next;
+        index -= 100;
+        continue;
+      }
+    }
+    if (!response.ok) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure("HubSpot company batch read failed", response.status, errorBody));
+    }
+    const body = (await response.json()) as { results?: HubSpotObjectRow[] };
+    for (const row of body.results ?? []) {
+      if (!row.id) continue;
+      const account = accountFromCompany(row);
+      if (account) accounts.push(account);
+    }
+  }
+  return accounts;
+}
+
+async function searchUntil(
+  token: string,
+  object: string,
+  filters: { propertyName: string; operator: string; value: string }[],
+  startProperties: string[],
+  optional: readonly string[],
+  startId: string,
+  deadlineMs: number,
+) {
+  const rows: HubSpotObjectRow[] = [];
+  let lastId = startId || "0";
+  let properties = startProperties;
+  let drops = 0;
+  for (let page = 0; page < ORDER_SEARCH_PAGE_CAP; page += 1) {
+    if (Date.now() >= deadlineMs) return { rows, lastId, exhausted: false };
+    if (page > 0) await sleep(ORDER_SEARCH_DELAY_MS);
+    const response = await hubspotFetchWithRetry(hubspotObjectsUrl(object, "/search"), {
+      method: "POST",
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filterGroups: [{ filters: [...filters, { propertyName: "hs_object_id", operator: "GT", value: lastId }] }],
+        sorts: [{ propertyName: "hs_object_id", direction: "ASCENDING" }],
+        properties,
+        limit: ORDER_SEARCH_PAGE_LIMIT,
+      }),
+    });
+    if (response.status === 401 || response.status === 403) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure(`HubSpot refused the ${object} search`, response.status, errorBody));
+    }
+    if (response.status === 400 && drops < optional.length + 2) {
+      const errorBody = await readHubSpotError(response);
+      const next = propertiesAfterSearch400(properties, errorBody, optional);
+      if (next) {
+        properties = next;
+        drops += 1;
+        page -= 1;
+        continue;
+      }
+      throw new Error(formatHubSpotFailure(`HubSpot ${object} search failed`, response.status, errorBody));
+    }
+    if (!response.ok) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure(`HubSpot ${object} search failed`, response.status, errorBody));
+    }
+    const body = (await response.json()) as HubSpotPage;
+    const pageRows = body.results ?? [];
+    if (pageRows.length === 0) return { rows, lastId, exhausted: true };
+    rows.push(...pageRows);
+    const nextId = pageRows[pageRows.length - 1]?.id;
+    if (!nextId || nextId === lastId) return { rows, lastId, exhausted: true };
+    lastId = nextId;
+    if (rows.length >= 2000) return { rows, lastId, exhausted: false };
+    if (pageRows.length < ORDER_SEARCH_PAGE_LIMIT) return { rows, lastId, exhausted: true };
+  }
+  return { rows, lastId, exhausted: false };
 }

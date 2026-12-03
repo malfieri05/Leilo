@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { importFileAction, syncSourceAction } from "@/app/(dashboard)/sources/actions";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import type { SyncState } from "@/lib/sources/types";
@@ -10,13 +10,27 @@ const buttonClass =
 
 export function SyncButton({ source, disabled }: { source: string; disabled: boolean }) {
   const [state, action, pending] = useActionState(syncSourceAction, null as SyncState);
+  const formRef = useRef<HTMLFormElement>(null);
+  const hops = useRef(0);
+  useEffect(() => {
+    if (source !== "hubspot" || !state?.ok || !state.continue || hops.current >= 20) return;
+    hops.current += 1;
+    formRef.current?.requestSubmit();
+  }, [source, state]);
   return (
-    <form action={action} className="flex max-w-xs flex-col items-start gap-1">
+    <form ref={formRef} action={action} className="flex max-w-sm flex-col items-start gap-1">
       <input type="hidden" name="source" value={source} />
-      <button type="submit" className={buttonClass} disabled={disabled || pending}>
+      <button
+        type="submit"
+        className={buttonClass}
+        disabled={disabled || pending}
+        onClick={() => {
+          hops.current = 0;
+        }}
+      >
         {pending ? "Syncing" : "Sync"}
       </button>
-      {state && !state.ok ? <ActionNote state={state} /> : null}
+      {state?.message ? <ActionNote state={state} /> : null}
     </form>
   );
 }

@@ -262,6 +262,6 @@ Classifier already has THROUGH UNFI / TO UNFI. No special UNFI hunt until the fi
 
 ## Ingest coverage
 
-Search uses `hs_object_id` cursors (not HubSpot’s 10k `after` window). Filters: `#B-` / `#K-` / `#DSD-` / `#U-` plus Source Store UNFI when rows arrive without a `#U-` prefix. Deduped by HubSpot object id. On Vercel Hobby, sync is capped at 300 seconds per run; sync from localhost if you need more headroom.
+HubSpot sync is a checkpointed worker, not one full dump. Each Sources click or the daily cron (`/api/cron/hubspot`, Hobby schedule `0 11 * * *` UTC) runs about four minutes, then saves a cursor in `hubspot_sync_state`. The first cycle walks companies, `#B-`, `#K-`, `#DSD-`, `#U-`, UNFI Source Store, tickets, and contacts. The Sources button continues automatically. After that cycle, later runs only read rows with `hs_lastmodifieddate` at or after the watermark (ten-minute overlap) and still page with `hs_object_id` so a busy day never hits HubSpot's 10k search cap. Orders and accounts upsert. Tickets and contacts upsert too, so a short slice cannot wipe the board. Set `CRON_SECRET` on Vercel; cron sends `Authorization: Bearer`.
 
 Still open: line items (private-app scopes), company `prior_3_months_fill_rate` as a stored ARK column.

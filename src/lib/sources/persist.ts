@@ -34,6 +34,7 @@ type Stored = {
   hubspotTickets?: HubSpotTicketDraft[];
   hubspotTicketPipelines?: HubSpotTicketPipelineDraft[];
   arkBrainSnapshot?: ArkBrainSnapshotDraft;
+  skipRaw?: boolean;
 };
 
 export async function persistBundle(
@@ -77,20 +78,20 @@ export async function persistBundle(
     await replaceHubspotContacts(sql, input.organizationId, input.bundle.hubspotContacts);
   }
   if (input.bundle.hubspotTicketPipelines?.length) {
-    await replaceHubspotTicketPipelines(sql, input.organizationId, input.bundle.hubspotTicketPipelines);
+    await upsertHubspotTicketPipelines(sql, input.organizationId, input.bundle.hubspotTicketPipelines);
   }
   if (input.bundle.hubspotTickets?.length) {
-    await replaceHubspotTicketRows(sql, input.organizationId, input.bundle.hubspotTickets);
+    await upsertHubspotTicketRows(sql, input.organizationId, input.bundle.hubspotTickets);
   }
   if (input.bundle.arkBrainSnapshot) {
     await replaceArkBrainSnapshot(sql, input.organizationId, input.syncRunId, input.bundle.arkBrainSnapshot);
   }
-  await insertRaw(sql, input, input.bundle.raw);
+  if (!input.bundle.skipRaw) await insertRaw(sql, input, input.bundle.raw);
   const driveFile = driveFileName(input.bundle.raw);
   if (driveFile) {
     await sql.query(`UPDATE sync_runs SET drive_file = $2 WHERE id = $1`, [input.syncRunId, driveFile]);
   }
-  if (accounts.length > 0 || orders.length > 0 || input.source === "hubspot") {
+  if (accounts.length > 0 || orders.length > 0) {
     await rebuildReadModels(sql, input.organizationId);
   }
 }
@@ -636,12 +637,11 @@ async function replaceArkBrainSnapshot(
   );
 }
 
-async function replaceHubspotTicketPipelines(
+async function upsertHubspotTicketPipelines(
   sql: Sql,
   organizationId: string,
   pipelines: HubSpotTicketPipelineDraft[],
 ) {
-  await sql.query(`DELETE FROM hubspot_ticket_pipelines WHERE organization_id = $1`, [organizationId]);
   for (const group of chunk(pipelines, 20)) {
     const params: unknown[] = [];
     const values = group.map((pipeline, index) => {
@@ -653,14 +653,19 @@ async function replaceHubspotTicketPipelines(
     await sql.query(
       `INSERT INTO hubspot_ticket_pipelines (
         organization_id, pipeline_id, label, pipeline_kind, stages
-      ) VALUES ${values.join(", ")}`,
+      ) VALUES ${values.join(", ")}
+      ON CONFLICT (organization_id, pipeline_id)
+      DO UPDATE SET
+        label = EXCLUDED.label,
+        pipeline_kind = EXCLUDED.pipeline_kind,
+        stages = EXCLUDED.stages,
+        updated_at = now()`,
       params,
     );
   }
 }
 
-async function replaceHubspotTicketRows(sql: Sql, organizationId: string, tickets: HubSpotTicketDraft[]) {
-  await sql.query(`DELETE FROM hubspot_tickets WHERE organization_id = $1`, [organizationId]);
+async function upsertHubspotTicketRows(sql: Sql, organizationId: string, tickets: HubSpotTicketDraft[]) {
   for (const group of chunk(tickets, 25)) {
     const params: unknown[] = [];
     const values = group.map((ticket, index) => {
@@ -690,14 +695,29 @@ async function replaceHubspotTicketRows(sql: Sql, organizationId: string, ticket
         organization_id, external_id, pipeline_id, pipeline_kind, stage_id, stage_label,
         stage_display_order, subject, description, priority, owner_id, owner_name,
         created_at, closed_at, is_closed
-      ) VALUES ${values.join(", ")}`,
+      ) VALUES ${values.join(", ")}
+      ON CONFLICT (organization_id, external_id)
+      DO UPDATE SET
+        pipeline_id = EXCLUDED.pipeline_id,
+        pipeline_kind = EXCLUDED.pipeline_kind,
+        stage_id = EXCLUDED.stage_id,
+        stage_label = EXCLUDED.stage_label,
+        stage_display_order = EXCLUDED.stage_display_order,
+        subject = EXCLUDED.subject,
+        description = EXCLUDED.description,
+        priority = EXCLUDED.priority,
+        owner_id = EXCLUDED.owner_id,
+        owner_name = EXCLUDED.owner_name,
+        created_at = EXCLUDED.created_at,
+        closed_at = EXCLUDED.closed_at,
+        is_closed = EXCLUDED.is_closed,
+        updated_at = now()`,
       params,
     );
   }
 }
 
 async function replaceHubspotContacts(sql: Sql, organizationId: string, contacts: HubSpotContactDraft[]) {
-  await sql.query(`DELETE FROM hubspot_contacts WHERE organization_id = $1`, [organizationId]);
   for (const group of chunk(contacts, 40)) {
     const params: unknown[] = [];
     const values = group.map((contact, index) => {

@@ -12,7 +12,7 @@ export function CustomerServiceChromeLive({
 }) {
   const search = useSearchParams();
   const router = useRouter();
-  const pipeline = search.get("pipeline") === "b2b" ? "b2b" : "dtc";
+  const pipeline: CustomerServicePipeline = search.get("pipeline") === "dtc" ? "dtc" : "b2b";
 
   return (
     <div className="rounded-2xl border border-line bg-paper px-4 py-3 sm:px-5 sm:py-4">
@@ -20,13 +20,13 @@ export function CustomerServiceChromeLive({
         label="Ticket pipeline"
         value={pipeline}
         options={[
-          { id: "dtc", label: pipelineLabels.dtc },
           { id: "b2b", label: pipelineLabels.b2b },
+          { id: "dtc", label: pipelineLabels.dtc },
         ]}
         onChange={(next) => {
           const params = new URLSearchParams(search.toString());
-          if (next === "dtc") params.delete("pipeline");
-          else params.set("pipeline", "b2b");
+          if (next === "b2b") params.delete("pipeline");
+          else params.set("pipeline", "dtc");
           const query = params.toString();
           router.push(query ? `/customer-service?${query}` : "/customer-service");
         }}

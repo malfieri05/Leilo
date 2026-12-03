@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth/server";
 
 const handle = auth.middleware({
   loginUrl: "/login",
-  publicRoutes: ["/login", "/api/auth/guest", "/api/webhooks", "/LeiloW1.png", "/LeiloW2.png"],
+  publicRoutes: ["/login", "/api/auth/guest", "/api/webhooks", "/api/cron", "/LeiloW1.png", "/LeiloW2.png"],
 });
 
 export async function proxy(request: NextRequest) {
