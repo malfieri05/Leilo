@@ -1,10 +1,8 @@
 import type { Sql } from "@/lib/db";
-import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
-import { NON_REVENUE_TAG_REGEX, SAMPLE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { addDays } from "@/lib/sources/sales-overview-model";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql } from "@/lib/sources/direct-model";
-import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { HUBSPOT_ORDER_SOURCE, hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 
 /** Rebuild summary tables from source rows. Source tables are not modified. */
 export async function rebuildReadModels(sql: Sql, organizationId: string, today?: string) {
@@ -45,18 +43,8 @@ async function rebuildIndustryLookup(sql: Sql, organizationId: string) {
   );
 }
 
-function paidOrderSql(tagParam: string, alias = "o") {
-  return `(
-    (${alias}.source = 'shopify'
-      AND ${alias}.ordering_method = 'Direct'
-      AND ${alias}.direction = 'direct'
-      AND ${alias}.exclude_from_direct = false
-      AND ${alias}.revenue > 0
-      AND NOT (COALESCE(${alias}.tags, '') ~* ${tagParam}))
-    OR (${channelThroughPredicate("KEHE", alias)})
-    OR (${channelThroughPredicate("DSD", alias)})
-    OR (${alias}.source = 'unfi' AND ${alias}.direction = 'through' AND ${alias}.revenue > 0)
-  )`;
+function paidOrderSql(alias = "o") {
+  return hubspotRetailerPaidSql(alias);
 }
 
 async function rebuildAccountCommerce(
@@ -66,15 +54,15 @@ async function rebuildAccountCommerce(
   d90: string,
   d365: string,
 ) {
-  const paid = paidOrderSql("$2");
+  const paid = paidOrderSql();
   await sql.query(`DELETE FROM account_commerce WHERE organization_id = $1`, [organizationId]);
   await sql.query(
     `WITH ${hubspotIndustryCte()},
      last_paid AS (
        SELECT o.account_id,
               MAX(o.ship_date) AS last_ship,
-              COALESCE(SUM(o.revenue) FILTER (WHERE o.ship_date >= $4::date), 0) AS revenue_90,
-              COALESCE(SUM(o.revenue) FILTER (WHERE o.ship_date >= $5::date), 0) AS revenue_365
+              COALESCE(SUM(o.revenue) FILTER (WHERE o.ship_date >= $2::date), 0) AS revenue_90,
+              COALESCE(SUM(o.revenue) FILTER (WHERE o.ship_date >= $3::date), 0) AS revenue_365
        FROM orders o
        JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
@@ -96,16 +84,7 @@ async function rebuildAccountCommerce(
              AND o.ship_date IS NOT NULL
              AND ${paid}
          )
-         AND (
-           (${resolvedCustomerSql()}) ILIKE '%prospect%'
-           OR EXISTS (
-             SELECT 1 FROM orders s
-             WHERE s.account_id = a.id
-               AND s.organization_id = $1
-               AND s.source = 'shopify'
-               AND s.tags ~* $3
-           )
-         )
+         AND (${resolvedCustomerSql()}) ILIKE '%prospect%'
      )
      INSERT INTO account_commerce (
        organization_id, account_id, last_ship, is_prospect, revenue_90, revenue_365, rebuilt_at
@@ -118,7 +97,7 @@ async function rebuildAccountCommerce(
      WHERE a.organization_id = $1
        AND (last_paid.last_ship IS NOT NULL OR prospect_accounts.id IS NOT NULL)
        ${excludeDistributorAccountSql("a.name")}`,
-    [organizationId, NON_REVENUE_TAG_REGEX, SAMPLE_TAG_REGEX, d90, d365],
+    [organizationId, d90, d365],
   );
   await sql.query(
     `WITH line_rev AS (
@@ -131,9 +110,8 @@ async function rebuildAccountCommerce(
        WHERE o.organization_id = $1
          AND o.source = $2
          AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
-         AND o.ship_date >= $4::date
-         AND o.ship_date <= $5::date
+         AND o.ship_date >= $3::date
+         AND o.ship_date <= $4::date
          ${excludeDistributorAccountSql("a.name")}
        GROUP BY o.account_id, 2
      ),
@@ -153,7 +131,7 @@ async function rebuildAccountCommerce(
      SET top_skus = packed.top_skus
      FROM packed
      WHERE c.organization_id = $1 AND c.account_id = packed.account_id`,
-    [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX, d365, today],
+    [organizationId, HUBSPOT_ORDER_SOURCE, d365, today],
   );
 }
 

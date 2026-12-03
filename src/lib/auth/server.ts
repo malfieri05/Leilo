@@ -1,5 +1,13 @@
+import { cookies } from "next/headers";
 import { createNeonAuth } from "@neon/auth/next/server";
 import { getGuestSessionUser } from "@/lib/auth/guest";
+import {
+  NEON_SESSION_DATA_COOKIE,
+  SESSION_DATA_TTL_SECONDS,
+  isCookieMutationError,
+  sessionUserFromAuthUser,
+  sessionUserFromSignedCookie,
+} from "@/lib/auth/session-cookie";
 import type { SessionUser } from "@/lib/auth/types";
 
 export type { SessionUser } from "@/lib/auth/types";
@@ -19,24 +27,39 @@ export const auth = createNeonAuth({
   baseUrl: process.env.NEON_AUTH_BASE_URL?.trim() || "https://auth.invalid.local/neondb/auth",
   cookies: {
     secret: cookieSecret(),
+    sessionDataTtl: SESSION_DATA_TTL_SECONDS,
   },
 });
 
 export async function getSessionUser(): Promise<SessionUser | null> {
   if (authConfigured()) {
-    const { data } = await auth.getSession();
-    const user = data?.user;
-    if (user?.email) {
-      const image = typeof user.image === "string" ? user.image.trim() : "";
-      return {
-        name: user.name?.trim() || user.email,
-        email: user.email,
-        imageUrl: image || null,
-      };
+    const cached = await cachedSessionUser();
+    if (cached) return cached;
+    try {
+      const { data } = await auth.getSession();
+      const user = sessionUserFromAuthUser(data?.user);
+      if (user) return user;
+    } catch (error) {
+      if (!isCookieMutationError(error)) throw error;
     }
   }
 
   return getGuestSessionUser();
+}
+
+/** Rewrite the session cache while a Server Action may still set cookies. */
+export async function refreshSessionCache() {
+  if (!authConfigured()) return;
+  try {
+    await auth.getSession({ query: { disableCookieCache: "true" } });
+  } catch {
+    /* The page can still render from the signed session cookie. */
+  }
+}
+
+async function cachedSessionUser() {
+  const store = await cookies();
+  return sessionUserFromSignedCookie(store.get(NEON_SESSION_DATA_COOKIE)?.value, cookieSecret());
 }
 
 export async function requireSessionUser(): Promise<{ user: SessionUser } | { error: string }> {

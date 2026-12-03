@@ -3,9 +3,10 @@ import { describe, it } from "node:test";
 import { hubspotResolvedIndustryType, normalizeAccountName } from "@/lib/sources/fields";
 
 describe("hubspotResolvedIndustryType", () => {
-  it("prefers industry_type over standard industry", () => {
+  it("uses only industry_type", () => {
     assert.equal(hubspotResolvedIndustryType({ industry_type: "Kava Bars", industry: "FOOD_BEVERAGES" }), "Kava Bars");
-    assert.equal(hubspotResolvedIndustryType({ industry_type: "  ", industry: "Retail" }), "Retail");
+    assert.equal(hubspotResolvedIndustryType({ industry_type: "  ", industry: "Retail" }), null);
+    assert.equal(hubspotResolvedIndustryType({ industry_type: null, industry: "Retail" }), null);
     assert.equal(hubspotResolvedIndustryType({ industry_type: null, industry: null }), null);
   });
 });

@@ -105,7 +105,7 @@ export const loadCustomerServiceBoard = cache(async (pipeline: "dtc" | "b2b"): P
         syncNote,
         message: syncNote
           ? `Last HubSpot sync did not load tickets. ${syncNote}`
-          : "No HubSpot ticket board yet. Sync HubSpot on Data Sources (tickets need crm.objects.tickets.read on the private app). Tickets sync at the start of the HubSpot run.",
+          : "No HubSpot ticket board yet. Sync HubSpot on Data Sources (the private app needs crm.objects.tickets.read; regenerate the token after adding scopes). Tickets sync at the start of the HubSpot run.",
       };
     }
 
@@ -145,7 +145,7 @@ function ticketSyncNote(message: string | null) {
   if (!message) return null;
   const ticketChunk = message.includes("HubSpot tickets:") ? message.slice(message.indexOf("HubSpot tickets:")) : null;
   if (ticketChunk) return ticketChunk.trim();
-  if (/ticket search failed \(429\)/i.test(message)) return "HubSpot ticket search hit rate limits (429). Wait 1–2 minutes and sync again.";
+  if (/ticket (search|list) failed \(429\)/i.test(message)) return "HubSpot ticket list hit rate limits (429). Wait 1–2 minutes and sync again.";
   if (/ticket/i.test(message)) {
     const parts = message.split(".").filter((part) => /ticket/i.test(part));
     return parts.join(". ").trim() || null;

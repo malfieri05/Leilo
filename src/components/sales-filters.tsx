@@ -1,16 +1,15 @@
 "use client";
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
-import { channelDescriptions, channelTitles } from "@/lib/sales-channel";
+import { channelDescriptions, channelTitles, salesHref } from "@/lib/sales-channel";
 import { channelAccent, channelToggleSelectedText } from "@/lib/sales-channel-theme";
 import {
   channelKeys,
   rangeKeys,
   regionKeys,
-  salesQueryString,
   segmentLabel,
   type ChannelKey,
   type RangeKey,
@@ -46,15 +45,17 @@ export function SalesFilters({
   periodLabel,
   compareLabel,
   showChannelFilter = false,
+  showMethodToggle = false,
 }: {
   query: SalesQuery;
   periodLabel: string;
   compareLabel: string | null;
-  /** When set, mounts the period-only sticky bar used on Leads and similar tabs. */
+  /** When set, mounts the channel heading and accent used on Sales pages. */
   showChannelFilter?: boolean;
+  /** In-page method switch. Sales channels live in the sidebar instead. */
+  showMethodToggle?: boolean;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [, startTransition] = useTransition();
   const [customOpen, setCustomOpen] = useState(query.range === "custom");
   const [from, setFrom] = useState(query.from ?? "");
@@ -74,14 +75,10 @@ export function SalesFilters({
       if (range === "custom") continue;
       router.prefetch(hrefFor({ range, from: null, to: null }));
     }
-    if (!showChannelFilter) return;
-    for (const channel of channelKeys) {
-      router.prefetch(hrefFor({ channel, partner: channel === "dsd" ? query.partner : null }));
-    }
-  }, [pathname, query, router, showChannelFilter]);
+  }, [query, router]);
 
   function hrefFor(patch: Partial<SalesQuery>) {
-    return `${pathname}${salesQueryString(query, patch)}`;
+    return salesHref(query, patch);
   }
 
   function go(patch: Partial<SalesQuery>) {
@@ -134,7 +131,7 @@ export function SalesFilters({
         )}
 
         <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-x-4 md:gap-y-2">
-          {showChannelFilter ? (
+          {showChannelFilter && showMethodToggle ? (
             <FilterStrip label="Method">
               <SlideToggle
                 size="comfortable"
@@ -251,11 +248,10 @@ function FilterStrip({
 
 export function SegmentControls({ query, options }: { query: SalesQuery; options: string[] }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [, startTransition] = useTransition();
 
   function go(patch: Partial<SalesQuery>) {
-    const href = `${pathname}${salesQueryString(query, patch)}`;
+    const href = salesHref(query, patch);
     startTransition(() => {
       router.push(href, { scroll: false });
     });

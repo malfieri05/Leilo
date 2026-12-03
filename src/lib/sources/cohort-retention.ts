@@ -1,6 +1,5 @@
 import type { Sql } from "@/lib/db";
 import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
-import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { regionStates, type SalesQuery } from "@/lib/sources/sales-overview-model";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 
@@ -56,9 +55,9 @@ export async function loadFirstBuyCohorts(
 ): Promise<FirstBuyCohorts> {
   const twelve = cohortWindowBounds(today, 12);
   const twentyFour = cohortWindowBounds(today, 24);
-  const params: unknown[] = [organizationId, NON_REVENUE_TAG_REGEX, twelve.from, twelve.to, twentyFour.from];
+  const params: unknown[] = [organizationId, twelve.from, twelve.to, twentyFour.from];
   const region = accountRegion(query.region, params);
-  const paid = retailerRevenueOrderSql("$2");
+  const paid = retailerRevenueOrderSql();
   const rows = asRows(
     await sql.query(
       `WITH firsts AS (
@@ -77,19 +76,19 @@ export async function loadFirstBuyCohorts(
          GROUP BY a.id
        )
        SELECT
-         COUNT(*) FILTER (WHERE first_ship >= $3::date AND first_ship <= $4::date)::int AS n12,
+         COUNT(*) FILTER (WHERE first_ship >= $2::date AND first_ship <= $3::date)::int AS n12,
          COUNT(*) FILTER (
-           WHERE first_ship >= $3::date AND first_ship <= $4::date AND lifetime_orders >= 2
+           WHERE first_ship >= $2::date AND first_ship <= $3::date AND lifetime_orders >= 2
          )::int AS second12,
          COUNT(*) FILTER (
-           WHERE first_ship >= $3::date AND first_ship <= $4::date AND lifetime_orders >= 3
+           WHERE first_ship >= $2::date AND first_ship <= $3::date AND lifetime_orders >= 3
          )::int AS third12,
-         COUNT(*) FILTER (WHERE first_ship >= $5::date AND first_ship <= $4::date)::int AS n24,
+         COUNT(*) FILTER (WHERE first_ship >= $4::date AND first_ship <= $3::date)::int AS n24,
          COUNT(*) FILTER (
-           WHERE first_ship >= $5::date AND first_ship <= $4::date AND lifetime_orders >= 2
+           WHERE first_ship >= $4::date AND first_ship <= $3::date AND lifetime_orders >= 2
          )::int AS second24,
          COUNT(*) FILTER (
-           WHERE first_ship >= $5::date AND first_ship <= $4::date AND lifetime_orders >= 3
+           WHERE first_ship >= $4::date AND first_ship <= $3::date AND lifetime_orders >= 3
          )::int AS third24
        FROM firsts`,
       params,

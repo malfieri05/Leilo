@@ -1,10 +1,14 @@
 # DSD tab
 
-This tab is DSD partners’ sales **through** to retailers. Leilo’s Shopify invoice **to** a DSD partner stays on Sales Overview. Weekly HubSpot orders named `#DSD-` are that through data, tied to the retailer company. The company’s **DSD Partner** property names the distributor. Until those orders sync, uploaded partner reports still fill the tab.
+This tab is DSD partners’ sales **through** to retailers. Leilo’s invoice **to** a DSD partner is HubSpot `#B-` on Sales Overview. Through data is HubSpot `#DSD-`, tied to the retailer company. The company’s **DSD Partner** (`dsd_distributor`) names the distributor.
 
-## Live sync (Google Drive)
+## Live sync
 
-Share **ALL SALES REPORTS** with the ARK service account. Each **subfolder** is one DSD partner. Sync on Sources → **DSD partners** reads the **newest** spreadsheet or Excel file in each folder.
+Sync **HubSpot** on Data Sources. DSD Drive ALL SALES REPORTS is no longer the sales source.
+
+## Historical Drive notes
+
+Share **ALL SALES REPORTS** with the ARK service account was the old ingest. Each **subfolder** is one DSD partner. That sync is disconnected.
 
 Default folder id (override with `GOOGLE_DRIVE_DSD_REPORTS_FOLDER_ID`): `1oaDSJkEOTiYO-61gbZFQx068Rff9eN1P`. Partner folders with no file yet are skipped; the tab still works for partners that have data.
 

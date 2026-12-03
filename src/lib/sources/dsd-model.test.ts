@@ -23,12 +23,15 @@ describe("DSD partners", () => {
     assert.equal(normalizePartnerName("Gold Coast"), "gold-coast");
     assert.equal(normalizePartnerName("SMNR"), "infd");
     assert.equal(normalizePartnerName("MexCor"), "mexcor");
+    assert.equal(normalizePartnerName("PIB"), "premier-island");
+    assert.equal(normalizePartnerName("Gold Coast Distribution"), "gold-coast");
     assert.equal(partnerLabel("gold-coast"), "Gold Coast");
   });
 
-  it("keeps through-partner orders separate from Shopify invoices", () => {
+  it("keeps through-partner orders on HubSpot #DSD-", () => {
     assert.match(dsdThroughPredicate(), /direction = 'through'/);
-    assert.match(dsdThroughPredicate(), /source IN \('dsd', 'encompass'\)/);
+    assert.match(dsdThroughPredicate(), /source = 'hubspot'/);
+    assert.match(dsdThroughPredicate(), /ordering_method = 'DSD'/);
     const params: unknown[] = [];
     assert.equal(partnerFilterSql(null, params), "");
     assert.match(partnerFilterSql("gold-coast", params), /o\.partner = \$1/);

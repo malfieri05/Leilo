@@ -42,11 +42,11 @@ export function DsdView({
         channel="dsd"
         meta={
           <>
-            {hasSales ? "Partner reports in ARK are included below." : "No partner reports are stored yet."}{" "}
+            {hasSales ? "HubSpot #DSD- orders in this period." : "No HubSpot #DSD- orders in this period."}{" "}
             <Link href="/sources" className="font-medium text-hibiscus underline">
-              Sync DSD on Data Sources
-            </Link>{" "}
-            or upload a CSV per partner. Industry type comes from a matching HubSpot company name.
+              Sync HubSpot on Data Sources
+            </Link>
+            . Industry type is the HubSpot company industry_type. Partner comes from dsd_distributor.
           </>
         }
       />
@@ -73,6 +73,14 @@ export function DsdView({
         />
       </SalesSection>
 
+      <SalesToThroughPanel
+        rows={[report.distributorFlow]}
+        period={period}
+        region={region}
+        channelLabel="DSD"
+        partner={partner}
+      />
+
       {territory.state === "ready" ? (
         <DsdTerritoryPanel territory={territory} />
       ) : territory.state === "error" ? (
@@ -84,14 +92,6 @@ export function DsdView({
       <SalesSection title="Trends" symbol="↗">
         <DsdTrendPanels revenueTrend={report.revenueTrend} accountsTrend={report.accountsTrend} periodLabel={period.label} />
       </SalesSection>
-
-      <SalesToThroughPanel
-        rows={[report.distributorFlow]}
-        period={period}
-        region={region}
-        channelLabel="DSD"
-        partner={partner}
-      />
 
       <SalesSection title="Top accounts" symbol="▴">
         <Panel title="Leaders" action={period.label} variant="refined">

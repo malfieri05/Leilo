@@ -1,0 +1,201 @@
+import type { OrderingMethod, SalesDirection } from "@/lib/sources/types";
+
+/** DSD sales-to industries on a `#B-` order. Mainline stays out of this set. */
+export const HUBSPOT_DSD_INDUSTRIES = [
+  "Regional Distributor",
+  "Independent Distributor",
+  "Smoke Shop Cash and Carry/Distributor",
+  "Smoke Shop",
+  "Cash and Carry/Distributor",
+] as const;
+
+export const HUBSPOT_MAINLINE_INDUSTRY = "Mainline Distributor";
+
+const DSD_INDUSTRY_KEYS = new Set(HUBSPOT_DSD_INDUSTRIES.map((value) => value.toLowerCase()));
+
+export type HubSpotSalesSegment =
+  | "direct"
+  | "to-kehe"
+  | "to-unfi"
+  | "to-dsd"
+  | "through-kehe"
+  | "through-dsd"
+  | "through-unfi"
+  | "unclassified"
+  | "ignore";
+
+export type HubSpotSalesClassification = {
+  segment: HubSpotSalesSegment;
+  orderingMethod: OrderingMethod;
+  direction: SalesDirection;
+  excludeFromDirect: boolean;
+  reviewReason: string | null;
+};
+
+export function normalizeHubSpotOrderName(name: string | null | undefined) {
+  return (name ?? "").trim().replace(/\s+/g, " ").replace(/[\u2013\u2014]/g, "-");
+}
+
+export function normalizeHubSpotCompanyName(name: string | null | undefined) {
+  return (name ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[.,;]+$/g, "")
+    .toLowerCase();
+}
+
+/** `#B-`, `B-`, `#K-`, `#DSD-`, `#U-`, including a unicode dash. */
+export function hubspotOrderPrefix(name: string | null | undefined): "B" | "K" | "DSD" | "U" | null {
+  const text = normalizeHubSpotOrderName(name).replace(/^#/, "");
+  if (/^dsd-/i.test(text)) return "DSD";
+  if (/^b-/i.test(text)) return "B";
+  if (/^k-/i.test(text)) return "K";
+  if (/^u-/i.test(text)) return "U";
+  return null;
+}
+
+/** When the order name has no prefix, Source Store still maps the channel. */
+export function hubspotSourceStoreChannel(store: string | null | undefined): "B" | "K" | "DSD" | "U" | null {
+  const text = (store ?? "").trim();
+  if (!text) return null;
+  if (/^kehe$/i.test(text)) return "K";
+  if (/^unfi$/i.test(text)) return "U";
+  if (/^dsd\b/i.test(text)) return "DSD";
+  return null;
+}
+
+export function isHubSpotKeheCompany(name: string | null | undefined) {
+  const key = normalizeHubSpotCompanyName(name);
+  return key === "kehe distributors, llc" || key === "kehe distributors llc";
+}
+
+export function isHubSpotUnfiCompany(name: string | null | undefined) {
+  const key = normalizeHubSpotCompanyName(name);
+  return key === "unfi";
+}
+
+export function isHubSpotDsdIndustry(industry: string | null | undefined) {
+  return DSD_INDUSTRY_KEYS.has((industry ?? "").trim().toLowerCase());
+}
+
+export function isHubSpotMainlineIndustry(industry: string | null | undefined) {
+  return (industry ?? "").trim().toLowerCase() === HUBSPOT_MAINLINE_INDUSTRY.toLowerCase();
+}
+
+/** HubSpot Sales Overview orders. Other prefixes are ignored unless Source Store maps the channel. */
+export function classifyHubSpotOverviewOrder(input: {
+  orderName: string | null | undefined;
+  companyName: string | null | undefined;
+  companyIndustryType: string | null | undefined;
+  sourceStore?: string | null | undefined;
+}): HubSpotSalesClassification {
+  const prefix = hubspotOrderPrefix(input.orderName) ?? hubspotSourceStoreChannel(input.sourceStore);
+  if (prefix === "K") return through("KEHE", "through-kehe");
+  if (prefix === "DSD") return through("DSD", "through-dsd");
+  if (prefix === "U") return through("UNFI", "through-unfi");
+  if (prefix !== "B") return ignored();
+
+  const companyName = input.companyName?.trim() ?? "";
+  const industry = input.companyIndustryType?.trim() ?? "";
+  if (!companyName && !industry) {
+    return review("Unclassified", "to", "missing_company_association");
+  }
+  if (isHubSpotKeheCompany(companyName)) return invoice("KEHE", "to", "to-kehe");
+  if (isHubSpotUnfiCompany(companyName)) return invoice("UNFI", "to", "to-unfi");
+  if (isHubSpotDsdIndustry(industry)) return invoice("DSD", "to", "to-dsd");
+  if (isHubSpotMainlineIndustry(industry)) {
+    return review("Unclassified", "to", "mainline_distributor");
+  }
+  return {
+    segment: "direct",
+    orderingMethod: "Direct",
+    direction: "direct",
+    excludeFromDirect: false,
+    reviewReason: null,
+  };
+}
+
+export const HUBSPOT_ORDER_SOURCE = "hubspot";
+
+/** Sales Overview method cards: HubSpot `#B-` rows already classified as Direct or sales TO. */
+export function hubspotOverviewToSql(alias = "o") {
+  return `${alias}.source = 'hubspot'
+    AND COALESCE(${alias}.revenue, 0) > 0
+    AND (
+      (${alias}.ordering_method = 'Direct' AND ${alias}.direction = 'direct' AND ${alias}.exclude_from_direct = false)
+      OR (${alias}.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND ${alias}.direction = 'to')
+    )`;
+}
+
+/** Paid retailer orders: HubSpot Direct plus sales through KEHE / DSD / UNFI. Through includes returns (negative). */
+export function hubspotRetailerPaidSql(alias = "o") {
+  return `${alias}.source = 'hubspot'
+    AND (
+      (${alias}.ordering_method = 'Direct' AND ${alias}.direction = 'direct' AND ${alias}.exclude_from_direct = false AND COALESCE(${alias}.revenue, 0) > 0)
+      OR (${alias}.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND ${alias}.direction = 'through' AND COALESCE(${alias}.revenue, 0) <> 0)
+    )`;
+}
+
+export function hubspotOverviewChannelSql(channel: "all" | "direct" | "kehe" | "dsd" | "unfi", alias = "o") {
+  const paid = `COALESCE(${alias}.revenue, 0) > 0`;
+  switch (channel) {
+    case "direct":
+      return `${alias}.source = 'hubspot' AND ${paid} AND ${alias}.ordering_method = 'Direct' AND ${alias}.direction = 'direct' AND ${alias}.exclude_from_direct = false`;
+    case "kehe":
+      return `${alias}.source = 'hubspot' AND ${paid} AND ${alias}.ordering_method = 'KEHE' AND ${alias}.direction = 'to'`;
+    case "dsd":
+      return `${alias}.source = 'hubspot' AND ${paid} AND ${alias}.ordering_method = 'DSD' AND ${alias}.direction = 'to'`;
+    case "unfi":
+      return `${alias}.source = 'hubspot' AND ${paid} AND ${alias}.ordering_method = 'UNFI' AND ${alias}.direction = 'to'`;
+    default:
+      return hubspotOverviewToSql(alias);
+  }
+}
+
+function through(orderingMethod: "KEHE" | "DSD" | "UNFI", segment: HubSpotSalesSegment): HubSpotSalesClassification {
+  return {
+    segment,
+    orderingMethod,
+    direction: "through",
+    excludeFromDirect: true,
+    reviewReason: null,
+  };
+}
+
+function invoice(
+  orderingMethod: "KEHE" | "DSD" | "UNFI",
+  direction: "to",
+  segment: HubSpotSalesSegment,
+): HubSpotSalesClassification {
+  return {
+    segment,
+    orderingMethod,
+    direction,
+    excludeFromDirect: true,
+    reviewReason: null,
+  };
+}
+
+function review(
+  orderingMethod: OrderingMethod,
+  direction: SalesDirection,
+  reviewReason: string,
+): HubSpotSalesClassification {
+  return {
+    segment: "unclassified",
+    orderingMethod,
+    direction,
+    excludeFromDirect: true,
+    reviewReason,
+  };
+}
+
+function ignored(): HubSpotSalesClassification {
+  return {
+    segment: "ignore",
+    orderingMethod: "Unclassified",
+    direction: "to",
+    excludeFromDirect: true,
+    reviewReason: null,
+  };
+}

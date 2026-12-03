@@ -31,8 +31,8 @@ export type RevenueReport =
       sourceNote: string;
     };
 
-/** Shopify wholesale orders only; HubSpot orders excluded until dedupe rules exist. */
-export const REVENUE_ORDER_SOURCE = "shopify";
+/** HubSpot Commerce orders (`#B-`, `#K-`, `#DSD-`, `#U-`). */
+export const REVENUE_ORDER_SOURCE = "hubspot";
 
 export async function revenueByOrderingMethod(): Promise<RevenueReport> {
   if (!hasDatabase()) return { state: "no-database" };
@@ -141,7 +141,7 @@ export async function revenueByOrderingMethod(): Promise<RevenueReport> {
       },
       reviewOrders: Number(meta[0]?.review_orders ?? 0),
       nonRevenueOrders: Number(meta[0]?.non_revenue_orders ?? 0),
-      sourceNote: "Shopify wholesale (leilosupply) only. HubSpot orders are excluded.",
+      sourceNote: "HubSpot orders with Sales Overview prefixes (#B-, #K-, #DSD-, #U-).",
     };
   } catch (error) {
     return { state: "error", message: publicError(error) };

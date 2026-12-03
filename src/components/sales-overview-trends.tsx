@@ -46,7 +46,7 @@ export function SalesOverviewTrends({
           points={trends.accounts}
           metric="count"
           valueColumn="Accounts"
-          caption="Distinct retailers with a qualifying Shopify invoice in each bucket."
+          caption="Distinct retailers with a qualifying HubSpot invoice in each bucket."
           emptyMessage="No ordering accounts in this period."
           variant="refined"
         />

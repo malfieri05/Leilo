@@ -7,8 +7,20 @@ export type NavItem = {
   icon: NavIconId;
 };
 
+export const salesNavGroup: NavItem & { children: NavItem[] } = {
+  href: "/sales",
+  label: "Sales Overview",
+  hint: "All methods",
+  icon: "sales",
+  children: [
+    { href: "/sales/direct", label: "Direct", hint: "Retailers on leilosupply", icon: "sales" },
+    { href: "/sales/dsd", label: "DSD", hint: "Partner sales through", icon: "sales" },
+    { href: "/sales/kehe", label: "KEHE", hint: "Sales through to retailers", icon: "sales" },
+    { href: "/sales/unfi", label: "UNFI", hint: "Sales through to retailers", icon: "sales" },
+  ],
+};
+
 export const primaryNav: NavItem[] = [
-  { href: "/sales", label: "Sales Overview", hint: "Direct, KEHE, DSD, UNFI", icon: "sales" },
   { href: "/spins", label: "Competition", hint: "SPINS scan dollars and competitors", icon: "spins" },
   { href: "/tracking", label: "Tracking", hint: "Shipments and samples", icon: "tracking" },
   { href: "/customer-service", label: "Customer service", hint: "HubSpot DTC and B2B tickets", icon: "customer-service" },
@@ -27,7 +39,7 @@ export const workspaceNav: NavItem[] = [
   { href: "/brand", label: "Sales Assets", hint: "Logos and sell sheets", icon: "brand" },
 ];
 
-const allNav = [...primaryNav, ...workspaceNav];
+const allNav = [salesNavGroup, ...salesNavGroup.children, ...primaryNav, ...workspaceNav];
 
 export function navIconForPath(pathname: string): NavIconId | null {
   const match = [...allNav]

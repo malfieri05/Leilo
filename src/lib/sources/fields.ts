@@ -10,9 +10,9 @@ export function blankToNull(value: string | null | undefined) {
   return trimmed ? trimmed : null;
 }
 
-/** HubSpot company: Weston Industry Type (`industry_type`), then standard `industry` when custom is blank. */
+/** HubSpot company Industry Type (`industry_type` only; standard `industry` is not used). */
 export function hubspotResolvedIndustryType(properties: Record<string, string | null | undefined>) {
-  return blankToNull(properties.industry_type) ?? blankToNull(properties.industry);
+  return blankToNull(properties.industry_type);
 }
 
 /** Retailer display name for HubSpot name matching (shipping company on B2B orders). */

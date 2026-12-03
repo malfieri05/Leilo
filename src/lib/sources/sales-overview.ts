@@ -7,7 +7,6 @@ import {
 } from "@/lib/sources/direct-model";
 import { accountEnrichmentStats } from "@/lib/sources/accounts";
 import { distributorToThroughRows, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
-import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import {
   lookupAccountStatus,
   loadAccountStatusLookup,
@@ -17,7 +16,7 @@ import {
 } from "@/lib/sources/account-status";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { loadFirstBuyCohorts, type FirstBuyCohorts } from "@/lib/sources/cohort-retention";
-import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { HUBSPOT_ORDER_SOURCE, hubspotOverviewChannelSql, hubspotOverviewToSql } from "@/lib/sources/hubspot-sales-segment";
 import { loadSalesTrends } from "@/lib/sources/sales-overview-trends";
 import type { SalesTrends } from "@/lib/sources/trend-buckets";
 import {
@@ -44,7 +43,6 @@ import {
 } from "@/lib/sources/sales-overview-shape";
 
 
-const SAMPLE_TAG_REGEX = "(^|,\\s*)sample(\\s*,|$)";
 /** Kehe and UNFI ship to a warehouse. That account is not a retailer door. */
 const NOT_DISTRIBUTOR_ACCOUNT = `AND a.name !~* '\\m(kehe|unfi)\\M'`;
 const NAME_LIMIT = 200;
@@ -244,7 +242,6 @@ export async function loadSalesOverview(
 
 const COUNTING = `
   o.revenue > 0
-  AND NOT (o.tags ~* $tag)
   AND (
     (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
     OR (o.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND o.direction = 'to')
@@ -252,7 +249,7 @@ const COUNTING = `
 `;
 
 async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const params: unknown[] = [organizationId, HUBSPOT_ORDER_SOURCE];
   const region = revenueRegion(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
@@ -271,7 +268,11 @@ async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery,
        WHERE o.organization_id = $1
          AND o.source = $2
          AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
+         AND (
+           (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
+           OR (o.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND o.direction = 'to')
+           OR o.ordering_method = 'Unclassified'
+         )
          ${region}
        GROUP BY o.ordering_method, o.direction, o.exclude_from_direct`,
       params,
@@ -287,22 +288,20 @@ async function everLanded(sql: Sql, organizationId: string) {
        WHERE organization_id = $1
          AND source = $2
          AND revenue > 0
-         AND NOT (tags ~* $3)
          AND (
            (ordering_method = 'Direct' AND direction = 'direct' AND exclude_from_direct = false)
            OR (ordering_method IN ('KEHE', 'UNFI', 'DSD') AND direction = 'to')
          )
        GROUP BY ordering_method`,
-      [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX],
+      [organizationId, HUBSPOT_ORDER_SOURCE],
     ),
   );
 }
 
 async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const params: unknown[] = [organizationId];
   const region = revenueRegion(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
-  const counting = countingSql(3);
   return rows(
     await sql.query(
       `SELECT
@@ -313,8 +312,7 @@ async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, pe
        JOIN orders o ON o.id = l.order_id
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND ${counting}
+         AND ${hubspotOverviewToSql("o")}
          AND ${current}
          AND l.revenue > 0
          ${region}
@@ -372,7 +370,7 @@ async function retentionTotals(sql: Sql, organizationId: string, query: SalesQue
 }
 
 async function prospectTotal(sql: Sql, organizationId: string, query: SalesQuery) {
-  const params: unknown[] = [organizationId, NON_REVENUE_TAG_REGEX, SAMPLE_TAG_REGEX];
+  const params: unknown[] = [organizationId];
   const region = accountRegion(query.region, params);
   const result = rows(
     await sql.query(
@@ -398,7 +396,7 @@ async function tierAccounts(
   period: ResolvedPeriod,
   today: string,
 ) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const params: unknown[] = [organizationId];
   const region = accountRegion(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const yearStart = bind(params, addDays(today, -365));
@@ -406,12 +404,7 @@ async function tierAccounts(
   const day90 = bind(params, addDays(today, -90));
   const rolling12 = `o.ship_date >= ${yearStart}::date AND o.ship_date <= ${yearEnd}::date`;
   const rolling90 = `o.ship_date >= ${day90}::date AND o.ship_date <= ${yearEnd}::date`;
-  const directOrder = `o.ordering_method = 'Direct'
-         AND o.direction = 'direct'
-         AND o.exclude_from_direct = false
-         AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
-         AND o.ship_date IS NOT NULL`;
+  const directOrder = `${hubspotOverviewChannelSql("direct")} AND o.ship_date IS NOT NULL`;
   const result = rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
@@ -422,7 +415,6 @@ async function tierAccounts(
          JOIN order_lines l ON l.order_id = o.id
          JOIN accounts a ON a.id = o.account_id
          WHERE o.organization_id = $1
-           AND o.source = $2
            AND ${directOrder}
            AND ${rolling90}
            AND l.revenue > 0
@@ -446,7 +438,6 @@ async function tierAccounts(
        ${hubspotIndustryJoin()}
        LEFT JOIN sku_90 sk ON sk.account_id = a.id
        WHERE o.organization_id = $1
-         AND o.source = $2
          AND ${directOrder}
          ${region}
          ${NOT_DISTRIBUTOR_ACCOUNT}
@@ -491,7 +482,7 @@ async function industryAccountCounts(sql: Sql, organizationId: string, query: Sa
 }
 
 async function industryRevenueTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const params: unknown[] = [organizationId];
   const region = revenueRegion(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   return rows(
@@ -502,8 +493,7 @@ async function industryRevenueTotals(sql: Sql, organizationId: string, query: Sa
        JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND ${countingSql(3)}
+         AND ${hubspotOverviewToSql("o")}
          AND ${current}
          ${region}
        GROUP BY 1`,
@@ -523,7 +513,7 @@ async function blankIndustry(sql: Sql, organizationId: string, query: SalesQuery
        FROM accounts a
        ${hubspotIndustryJoin()}
        WHERE a.organization_id = $1
-         AND a.source = 'shopify'
+         AND a.source = 'hubspot'
          AND ${needsType}
          ${region}`,
       params,
@@ -534,7 +524,7 @@ async function blankIndustry(sql: Sql, organizationId: string, query: SalesQuery
        FROM accounts a
        ${hubspotIndustryJoin()}
        WHERE a.organization_id = $1
-         AND a.source = 'shopify'
+         AND a.source = 'hubspot'
          AND ${needsType}
          ${region}
        ORDER BY a.name
@@ -659,7 +649,7 @@ function retentionCohortTotal(
 }
 
 async function prospectNames(sql: Sql, organizationId: string, query: SalesQuery) {
-  const params: unknown[] = [organizationId, NON_REVENUE_TAG_REGEX, SAMPLE_TAG_REGEX];
+  const params: unknown[] = [organizationId];
   const region = accountRegion(query.region, params);
   return rows(
     await sql.query(
@@ -680,8 +670,7 @@ async function prospectNames(sql: Sql, organizationId: string, query: SalesQuery
 function rolled(organizationId: string, query: SalesQuery, today: string) {
   const params: unknown[] = [];
   const org = bind(params, organizationId);
-  const tags = bind(params, NON_REVENUE_TAG_REGEX);
-  const paid = retailerRevenueOrderSql(tags);
+  const paid = retailerRevenueOrderSql();
   const d90 = bind(params, addDays(today, -90));
   const d150 = bind(params, addDays(today, -150));
   const year = bind(params, addDays(today, -365));
@@ -735,9 +724,8 @@ function cohortWhere(cohort: CohortId, d90: string, d150: string) {
 function retentionRolled(organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [];
   const org = bind(params, organizationId);
-  const source = bind(params, REVENUE_ORDER_SOURCE);
-  bind(params, NON_REVENUE_TAG_REGEX);
-  const counting = countingSql(3);
+  const source = bind(params, HUBSPOT_ORDER_SOURCE);
+  const counting = COUNTING;
   const region = revenueRegion(query.region, params);
   const inPeriod = between("o.ship_date", period.from, period.to, params);
   const allTime = !period.from || !period.to;
@@ -771,22 +759,9 @@ function prospectPredicate() {
     WHERE o.account_id = a.id
       AND o.organization_id = $1
       AND o.ship_date IS NOT NULL
-      AND ${retailerRevenueOrderSql("$2")}
+      AND ${retailerRevenueOrderSql()}
   )
-  AND (
-    (${resolvedCustomerSql()}) ILIKE '%prospect%'
-    OR EXISTS (
-      SELECT 1 FROM orders s
-      WHERE s.account_id = a.id
-        AND s.organization_id = $1
-        AND s.source = 'shopify'
-        AND s.tags ~* $3
-    )
-  )`;
-}
-
-function countingSql(tagSlot: number) {
-  return COUNTING.replaceAll("$tag", `$${tagSlot}`);
+  AND (${resolvedCustomerSql()}) ILIKE '%prospect%'`;
 }
 
 function revenueRegion(region: SalesQuery["region"], params: unknown[]) {

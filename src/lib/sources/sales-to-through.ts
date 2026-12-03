@@ -2,8 +2,7 @@ import type { Sql } from "@/lib/db";
 import { dsdThroughPredicate, partnerFilterSql } from "@/lib/sources/dsd-model";
 import { salesTotals as keheUnfiThroughTotals } from "@/lib/sources/distributor-through-queries";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
-import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
-import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { HUBSPOT_ORDER_SOURCE } from "@/lib/sources/hubspot-sales-segment";
 import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export type DistributorChannel = "KEHE" | "UNFI" | "DSD";
@@ -50,7 +49,7 @@ function emptyFlow(channel: DistributorChannel, period: ResolvedPeriod): Distrib
   };
 }
 
-/** Leilo invoice to the distributor (Shopify) vs distributor sales to stores (imports). */
+/** Leilo invoice to the distributor (HubSpot `#B-`) vs sales through to stores (`#K-` / `#DSD-` / `#U-`). */
 export async function distributorToThroughRows(
   sql: Sql,
   organizationId: string,
@@ -127,11 +126,7 @@ export async function throughRetailersForChannel(
   }));
 }
 
-function throughPredicate(channel: DistributorChannel, params: unknown[]) {
-  if (channel === "UNFI") {
-    params.push("unfi");
-    return `o.source = $${params.length} AND o.direction = 'through' AND COALESCE(o.revenue, 0) > 0`;
-  }
+function throughPredicate(channel: DistributorChannel, _params: unknown[]) {
   return channelThroughPredicate(channel);
 }
 
@@ -149,7 +144,7 @@ function sliceThrough(
 type ToRow = { method: DistributorChannel; revenue: number; orders: number; priorRevenue: number | null };
 
 async function salesToTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const params: unknown[] = [organizationId, HUBSPOT_ORDER_SOURCE];
   const regionSql = revenueRegion(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
@@ -165,7 +160,6 @@ async function salesToTotals(sql: Sql, organizationId: string, region: RegionKey
        WHERE o.organization_id = $1
          AND o.source = $2
          AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
          AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
          AND o.direction = 'to'
          ${regionSql}

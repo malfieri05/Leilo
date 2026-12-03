@@ -33,11 +33,11 @@ export function UnfiView({
         channel="unfi"
         meta={
           <>
-            Last sales file {when(report.salesSyncedAt)}.{" "}
+            HubSpot sales {when(report.salesSyncedAt)}.{" "}
             <Link href="/sources" className="font-medium text-slate underline">
-              Upload on Data Sources
+              Sync HubSpot on Data Sources
             </Link>
-            . Use the sales through export for UNFI retailer revenue.
+            . UNFI through is HubSpot #U- orders.
             {fileNote(report.latestShip, period.to)}
           </>
         }
@@ -145,7 +145,7 @@ function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number
 }
 
 function EmptySales() {
-  return <p className="text-sm text-muted">No UNFI sales through in this period. Upload a file on Data Sources.</p>;
+  return <p className="text-sm text-muted">No UNFI sales through in this period. Sync HubSpot (#U- orders) on Data Sources.</p>;
 }
 
 function priorDelta(current: number, prior: number | null) {

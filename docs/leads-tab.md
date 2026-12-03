@@ -4,15 +4,15 @@ Three lists, each split by channel. The partner filter from other tabs is ignore
 
 ## Channels
 
-- **KEHE:** `source = 'kehe'` and `direction = 'through'`.
-- **Direct:** Shopify Direct, with the same distributor-industry and warehouse rules as the Direct tab.
-- **DSD:** `source` is `dsd` or `encompass` and `direction = 'through'`.
+- **KEHE:** HubSpot `#K-` (`ordering_method = KEHE`, `direction = through`).
+- **Direct:** HubSpot `#B-` Direct, with the same distributor-industry and warehouse rules as the Direct tab.
+- **DSD:** HubSpot `#DSD-` (`ordering_method = DSD`, `direction = through`).
 
 ## At Risk and Past
 
 Status uses the last ship date on that channel against today. At Risk is more than 90 days and within 150. Past is more than 150. An account can be Past on Direct and Active on KEHE. Switching the period does not change who is on these lists.
 
-Each row shows the HubSpot primary contact (lowest contact id on the company), the company name, last order, **channel revenue**, and **all-channel lifetime revenue**. Contacts appear after a HubSpot sync. **Past customers** rank within each channel by **lifetime revenue on that channel**. **At Risk** ranks by revenue in the selected period. Each cohort shows at most 40 accounts per channel.
+Each row shows the HubSpot primary contact (lowest contact id on the company), the company name, last order, **channel revenue**, and **all-channel lifetime revenue**. Contacts appear after a HubSpot sync. The private app needs `crm.objects.contacts.read` (and `crm.objects.contacts.sensitive.read.v2` when email should sync). Regenerate the token after adding scopes. **Past customers** rank within each channel by **lifetime revenue on that channel**. **At Risk** ranks by revenue in the selected period. Each cohort shows at most 40 accounts per channel.
 
 ## Shipper opportunities
 

@@ -1,38 +1,29 @@
 import type { OrderingMethod } from "@/lib/sources/types";
+import { classifyHubSpotOverviewOrder } from "@/lib/sources/hubspot-sales-segment";
 
 export type HubSpotThroughOrder = {
-  orderingMethod: Extract<OrderingMethod, "KEHE" | "DSD">;
+  orderingMethod: Extract<OrderingMethod, "KEHE" | "DSD" | "UNFI">;
   direction: "through";
 };
 
-/** HubSpot order names Weston uses for distributor sales to retailers. */
+/** HubSpot order names for distributor sales through to retailers. */
 export function classifyHubSpotChannelOrder(name: string | null | undefined): HubSpotThroughOrder | null {
-  const trimmed = (name ?? "").trim();
-  if (/^#?K-/i.test(trimmed)) return { orderingMethod: "KEHE", direction: "through" };
-  if (/^#?DSD-/i.test(trimmed)) return { orderingMethod: "DSD", direction: "through" };
-  return null;
+  const classified = classifyHubSpotOverviewOrder({
+    orderName: name,
+    companyName: null,
+    companyIndustryType: null,
+  });
+  if (classified.direction !== "through") return null;
+  if (classified.orderingMethod !== "KEHE" && classified.orderingMethod !== "DSD" && classified.orderingMethod !== "UNFI") {
+    return null;
+  }
+  return { orderingMethod: classified.orderingMethod, direction: "through" };
 }
 
-/**
- * Sales through to retailers. HubSpot `#K-` / `#DSD-` orders win once any exist.
- * Uploaded KEHE and DSD reports stay in place until that weekly HubSpot pull lands.
- */
-export function channelThroughPredicate(channel: "KEHE" | "DSD", alias = "o") {
-  const fileSource = channel === "KEHE" ? `${alias}.source = 'kehe'` : `${alias}.source IN ('dsd', 'encompass')`;
-  return `${alias}.direction = 'through'
-    AND COALESCE(${alias}.revenue, 0) > 0
-    AND (
-      (${alias}.source = 'hubspot' AND ${alias}.ordering_method = '${channel}')
-      OR (
-        ${fileSource}
-        AND NOT EXISTS (
-          SELECT 1 FROM orders hubspot_through
-          WHERE hubspot_through.organization_id = ${alias}.organization_id
-            AND hubspot_through.source = 'hubspot'
-            AND hubspot_through.ordering_method = '${channel}'
-            AND hubspot_through.direction = 'through'
-            AND COALESCE(hubspot_through.revenue, 0) > 0
-        )
-      )
-    )`;
+/** Sales through to retailers: HubSpot `#K-`, `#DSD-`, and `#U-` only. */
+export function channelThroughPredicate(channel: "KEHE" | "DSD" | "UNFI", alias = "o") {
+  return `${alias}.source = 'hubspot'
+    AND ${alias}.direction = 'through'
+    AND ${alias}.ordering_method = '${channel}'
+    AND COALESCE(${alias}.revenue, 0) <> 0`;
 }

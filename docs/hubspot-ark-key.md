@@ -1,0 +1,267 @@
+# HubSpot → ARK key
+
+Field map for Leilo B2B sales. Portal `21506788`. ARK reads orders through the private-app token (`HUBSPOT_ACCESS_TOKEN`), not a logged-in user.
+
+Counts below are from 3 Dec 2026. They move as HubSpot syncs.
+
+Related: [revenue-truth.md](revenue-truth.md), [hubspot-overview-segmentation.md](hubspot-overview-segmentation.md).
+
+## What the client wants, in HubSpot terms
+
+Four ordering methods: Direct, DSD, KEHE, UNFI. UNFI has **no orders yet** and will not for a few months. When it does, it is the same shape as KEHE.
+
+Keep **sales to** (Leilo’s invoice) apart from **sales through** (distributor’s sale to the store).
+
+| Intent | Lives on | Name prefix | `direction` |
+| --- | --- | --- | --- |
+| Retailer buys from Leilo | Shopify → HubSpot order | `#B-` | `direct` |
+| Leilo invoices KEHE / UNFI / a DSD partner | `#B-` whose company is that distributor | `#B-` | `to` |
+| KEHE sells to a store | Imported HubSpot order | `#K-` | `through` |
+| DSD partner sells to a store | Imported HubSpot order | `#DSD-` | `through` |
+| UNFI sells to a store | Same import pattern as KEHE, later | `#U-` | `through` |
+
+Object type for all of those is HubSpot Commerce **Orders** (`0-123`). Deals are a separate object (some `#B-` names also exist as deals). ARK uses orders, not deals.
+
+---
+
+## Orders
+
+API listed **112** order properties. The Properties UI shows **76** (hidden/calculated fields omitted).
+
+### Prefixes and pipelines
+
+| Prefix | Count | Pipeline | Stages | How it got into HubSpot |
+| --- | --- | --- | --- | --- |
+| `#B-` | ~12.7k search / ~15.4k `Source Store` Shopify | **Order Pipeline** | Open → Processed → Shipped → Delivered / Cancelled | Shopify integration |
+| `#K-` | 23,004 | **KEHE Orders** | Shipped only | Import (`KEHE Orders - full load…`) |
+| `#DSD-` | 8,621 shipped | **DSD to Retailer Orders** | Shipped | Import (`DSD Orders - full load…`) |
+| `#DSD-R-` | 79 | **DSD to Retailer Orders** | Returned | Import (`DSD Orders - returns`) |
+| `#U-` | 0 | (none yet) | — | Will follow KEHE |
+
+`#DSD-R-` totals are negative. Classifier currently keeps any `#DSD-` name. Net through revenue should include them as returns, or drop the Returned stage on purpose — do not treat them as extra positive volume.
+
+There is no `unfi_order_key` on the order object yet. Add it when UNFI import starts, matching `kehe_order_key`.
+
+### Source Store (`hs_source_store`) — 100% fill
+
+This is the channel label on the order. Use it before company `ordering_method`.
+
+| `hs_source_store` | Orders | ARK channel | Partner slug |
+| --- | --- | --- | --- |
+| `florida-leilo.myshopify.com` | 15,410 | Direct / sales-to (by company) | — |
+| `KEHE` | 23,004 | KEHE through | — |
+| `UNFI` | 0 | UNFI through | — |
+| `DSD – LAD` | 2,478 | DSD through | LAD |
+| `DSD – Briggs Distributing` | 1,492 | DSD through | Briggs |
+| `DSD – INFD` | 1,463 | DSD through | SMNR / INFD |
+| `DSD – Alabev` | 727 | DSD through | Alabev |
+| `DSD – Elite Brands` | 377 | DSD through | Elite |
+| `DSD – Premier Island Brokerage` | 224 | DSD through | PIB |
+| `DSD – Mexcor` | 193 | DSD through | Mexcor |
+| `DSD – John Lenore` | 140 | DSD through | John Lenore |
+| `DSD – My Beverage Company` | 35 | DSD through | My Beverage Company |
+| `DSD – Gold Coast Distribution` (and similar) | ~1,201 | DSD through | Gold Coast |
+
+Partner on DSD through: parse `DSD – {name}` from Source Store, or the second token of `dsd_order_key` (`DSD\|LAD\|61611500700\|2026-11-25`). Company `dsd_distributor` is the same idea as a checkbox on the **retailer**, not on the order.
+
+INFD on Source Store is SMNR in `dsd_order_key` and in the DSD Partner enum (`SMNR`). Map both to one partner.
+
+DSD Partner enum values that may still have little or no Source Store volume: Romano, Empire, Botanical Channel, Bellweather, James Mullen, Cali Sober. Structure still accepts a new `DSD – …` store name.
+
+### Dates — do not use create date for through
+
+| Property | UI label | `#B-` Shopify | `#K-` / `#DSD-` |
+| --- | --- | --- | --- |
+| `hs_createdate` | Object create date/time | Order created in Shopify | **HubSpot import time** (batch on 29 Nov 2026) |
+| `hs_external_created_date` | Created Date | Shopify created | empty |
+| `hs_processed_date` | Processed Date | Same day as Shopify | **Ship / report date** |
+| `fulfilled_date` | Fulfilled Date (custom, Ethan Blattman) | Calendar ship date (~32% fill, Shopify-shaped) | empty |
+| `hs_closed_date` | Closed Date | After fulfillment | Same as import time on through |
+
+ARK today stores `shipDate` from `hs_createdate`, which piles every `#K-` / `#DSD-` onto the import day.
+
+**Rule:** `fulfilled_date` first (Shopify calendar ship when present), then `hs_processed_date` (KEHE/DSD report date), then `hs_external_created_date`, then `hs_createdate`.
+
+### Money
+
+| Property | UI label | Notes |
+| --- | --- | --- |
+| `hs_total_price` | Total Amount | What ARK stores as revenue today |
+| `hs_subtotal_price` | Subtotal Amount | Product dollars. Shopify `#B-16420` was $107.64 subtotal / $127.64 total (shipping $20) |
+| `hs_shipping_cost` | Shipping Cost | Shopify only in samples |
+| `hs_tax` | Tax Amount | |
+| `hs_order_discount` | Discount | |
+
+Through `#K-` / `#DSD-` samples have total only (no shipping line). For Direct, decide whether headline revenue is total or subtotal. Client “revenue is the top-line number the source already shows” → Shopify total includes shipping; KEHE/DSD totals look like product dollars.
+
+### Idempotency keys (custom)
+
+| Property | Example | Meaning |
+| --- | --- | --- |
+| `kehe_order_key` | `KEHE\|2026-01-10\|FOOD FOR THOUGHT - MARATHON, FL` | Channel \| processed date \| retailer label |
+| `dsd_order_key` | `DSD\|Briggs\|61611036975\|2025-12-29` | Channel \| partner \| HubSpot company id \| date |
+| Returns | `DSD-R\|LAD\|58304424886\|2026-11-24` | Same, with `DSD-R` |
+
+Prefer these over HubSpot record id when upserting through rows. UNFI should get `UNFI|{date}|{retailer}` when import starts.
+
+### Other order fields worth pulling
+
+| Internal name | UI label | Use |
+| --- | --- | --- |
+| `hs_order_name` | Name | Prefix classifier |
+| `hs_pipeline` / `hs_pipeline_stage` | Pipeline / Stage | Returned vs Shipped; Shopify Shipped vs Processed |
+| `hs_fulfillment_status` | Fulfillment Status | Shopify: Fulfilled |
+| `hs_tags` | Tags | Shopify: `airgoods`, `ParcelDelivery`, `stack` |
+| `hs_object_source_detail_1` | Record source detail 1 | `Shopify` vs import batch name |
+| `hs_shipping_address_*` | Shipping City / State / Street | Shopify Direct. Empty on `#K-` / `#DSD-` samples |
+| `shipping_region` | Shipping Region | Custom; empty on samples |
+| `hs_shipping_tracking_number` | Shipping Tracking Number | Shopify |
+| `hs_external_order_id` | Order ID | Shopify numeric id |
+
+---
+
+## Line items (SKU)
+
+The UI shows them. Associations exist (`orders` → `line_items`, 1–5 ids on samples). The **private app cannot read them**.
+
+- Association batch: **200**
+- Line-item schema: **403** — needs `deal-line-item-read`
+- Line-item records: **403** — missing scopes (`crm.objects.line_items.read` is not enough on this token)
+- Product schema: **403** — needs `inbounddb-product-library-read`
+
+Shopify UI example (`#B-16420`): `Variety Packs (36-Pack) | Classic Variety` × 1 at $107.64.
+
+Until the token can read line items, ARK fakes one line with `sku = order name`. That is why SKU mix is “Unmapped”.
+
+Cases ordered / shipped are **not** order properties. Fill at SKU grain needs line-item qty (and later UNFI/KEHE cases). Account-level KEHE fill already exists on the **company** (below).
+
+---
+
+## Companies
+
+ARK already pulls companies. Two ingest names are wrong:
+
+| ARK asks for | Actual HubSpot name | UI label |
+| --- | --- | --- |
+| `industry_type` | `industry_type` | Industry Type |
+| `type` | `type` | Type |
+| `customer_type` | **does not exist** | — |
+| `ordering_method` | `ordering_method` | Ordering Method |
+| `dsd_distributor` | `dsd_distributor` | DSD Partner |
+| `distributor_territory` | **`territory`** | Distributor Territory |
+| `industry` | `industry` | Industry (HubSpot default — **do not use** for Industry Type) |
+
+### Industry Type (`industry_type`) — custom enum
+
+Kava Bars; Smoke/Head Shop; C-Stores; Non-Alcoholic Bottle Shop; Cafe/Coffee Shop; Health, Wellness, and Fitness; Hospitality; **Mainline Distributor**; **Regional Distributor**; **Independent Distributor**; **Smoke Shop Cash and Carry/Distributor**; Independent Grocery; Conventional Grocery; Natural Chain Grocery; Supermarket; Alternative Health; On-Premise; Manufacturer; Universities/Colleges; Liquor Store; Supplement; Drug Store/Pharmacy; Specialty Retail; Partner; Misc; Sub-Distributor; Online Retailer.
+
+Classifier DSD-to industries stay the distributor rows. Grocery / c-store / kava bar rows are Direct or through-retailer.
+
+### Type (`type`) — HubSpot default, used as Customer Type
+
+New Customer; Mature Customer; Distributor Customer; Past Customer; Prospect; Vendor; Partner; Reseller; Other; Key Customer; At Risk Customer; Prospect – Distributor; Active Distributor; Past Distributor.
+
+API may return `PROSPECT` while the UI shows Prospect. Through retailers are often **Distributor Customer**. Some DSD stores with orders are still Prospect in HubSpot (data quality, not ARK).
+
+This is **not** the 90/150-day Active / At Risk / Past rule. That rule is computed in ARK from last ship date. Do not overwrite HubSpot Type with the computed bucket unless the client asks.
+
+### Ordering Method (`ordering_method`) — checkbox
+
+DSD, Direct, UNFI, KEHE, Wholesale Site, Faire, Distributor, Affiliate.
+
+A company can have more than one. Do not use this alone to classify an **order** — use the order prefix + Source Store.
+
+### DSD Partner (`dsd_distributor`) — checkbox on the retailer
+
+PIB, Elite, Alabev, Romano, Empire, LAD, Mexcor, CCHG, Briggs, 6th City, John Lenore, SMNR, Gold Coast, Botanical Channel, Bellweather, James Mullen, Cali Sober, Gusto, My Beverage Company.
+
+### KEHE / UNFI fields already on the company
+
+KEHE and UNFI are **parallel**. UNFI values are empty until go-live.
+
+| KEHE | UNFI | Notes |
+| --- | --- | --- |
+| `kehe_dc` | `unfi_dc` | KEHE codes `01`…`55`. UNFI named DCs (Allentown, Atlanta, …) |
+| `kehe_internal_company_name` | `unfi_internal_company_name` | Chain name, e.g. Sprouts Farmers Market |
+| `kehe_first_order` | `unfi_first_order` | |
+| `kehe_recent_order_date` | `unfi_recent_order_date` | |
+| `kehe_prior_90_days_revenue` | `unfi_prior_90_days_revenue` | |
+| `kehe_total_revenue` | `unfi_total_revenue` | |
+| `kehe_skus` / `kehe_skus_3_months` | `unfi_skus_all_time` | |
+| `prior_3_months_fill_rate` | `unfi_prior_3_months_fill_rate` | KEHE fill is **0–1** (0.769 = 76.9%). Not cases ordered/shipped |
+
+There is also `kehe_order_key` on the **order**, and no UNFI twin yet.
+
+### Order → company associations
+
+| Prefix | Typical association |
+| --- | --- |
+| `#B-` Shopify | Often **none**. Company is on the contact (e.g. Airgoods Inc on Lisa Aguilera). Classifier then marks `missing_company_association` |
+| `#K-` | Retailer. Sometimes **chain + store + extra** (Foodtown + Foodtown #587 + ARS) |
+| `#DSD-` | Retailer (`Kava Roots The Vault`, `5K Liquor`) |
+
+ARK currently takes `to[0]`. For KEHE that can be the parent chain instead of the door. Prefer the company whose name looks like a store (`#39 – Scottsdale`) when several are linked; keep the chain as parent later.
+
+---
+
+## Contacts
+
+Primary contact is already pulled (lowest HubSpot contact id per company). Shopify Direct needs the reverse path: order → contact → company, or HubSpot has to associate the company on the order.
+
+---
+
+## What ARK stores vs what HubSpot has
+
+| ARK field | Ingest |
+| --- | --- |
+| Segment | Prefix, then Source Store; `#B-` split by company name / `industry_type` |
+| Ship date | `fulfilled_date` → `hs_processed_date` → `hs_external_created_date` → `hs_createdate` |
+| Revenue | `hs_total_price` (Shopify total includes shipping) |
+| SKU lines | One line = order name until line-item scopes land |
+| DSD partner | Order `hs_source_store` / `dsd_order_key`, then company `dsd_distributor` |
+| Territory | Company `territory`, then `distributor_territory` |
+| Customer Type | `type` |
+| KEHE fill | Company `prior_3_months_fill_rate` is on the company (not yet a stored ARK column); sheet still for DC stock |
+| Returns | `#DSD-R-` stored with negative totals; through SQL nets them |
+| UNFI through | `#U-` / Source Store `UNFI`; 0 rows until import |
+
+---
+
+## Private app scopes still missing
+
+User HubSpot scopes are not the ingest token. The service key still cannot:
+
+| Need | Scope HubSpot asked for |
+| --- | --- |
+| Line-item schema | `deal-line-item-read` |
+| Line-item records | `crm.objects.line_items.read` (and regenerate the token) |
+| Product / SKU library | `inbounddb-product-library-read` |
+
+After those are on the **private app** and the token is replaced in `.env.local`, restart `next dev` and sync HubSpot.
+
+---
+
+## UNFI when it starts
+
+No HubSpot orders, Source Store `UNFI` = 0, no `#U-` names, no order-level UNFI key.
+
+Company object already has the UNFI twins of every KEHE rollup (DC, first/recent order, 90-day and total revenue, SKUs, 3-month fill). Ordering Method already includes UNFI.
+
+When they import, expect:
+
+1. Names `#U-` (same role as `#K-`).
+2. `hs_source_store` = `UNFI`.
+3. Pipeline like **UNFI Orders** / Shipped (mirror **KEHE Orders**).
+4. `hs_processed_date` as ship date.
+5. Optional `unfi_order_key` like `UNFI|{date}|{retailer}`.
+6. Company association to the store, plus `unfi_internal_company_name` for the chain.
+
+Classifier already has THROUGH UNFI / TO UNFI. No special UNFI hunt until the first file is imported.
+
+---
+
+## Ingest coverage
+
+Search uses `hs_object_id` cursors (not HubSpot’s 10k `after` window). Filters: `#B-` / `#K-` / `#DSD-` / `#U-` plus Source Store KEHE / UNFI / DSD (Shopify Source Store also has non-`#B-` names; those stay out of B2B). Deduped by HubSpot object id. Re-sync HubSpot on Data Sources after deploy; the run can take several minutes.
+
+Still open: line items (private-app scopes), company `prior_3_months_fill_rate` as a stored ARK column.

@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { enumerateBuckets, shopifyMethodPredicate } from "@/lib/sources/sales-overview-trends";
+import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
+import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
 
 describe("sales overview trends", () => {
-  it("keeps Shopify method charts on invoice direction", () => {
-    assert.match(shopifyMethodPredicate("all"), /ordering_method = 'Direct'/);
-    assert.match(shopifyMethodPredicate("all"), /direction = 'to'/);
-    assert.match(shopifyMethodPredicate("kehe"), /ordering_method = 'KEHE'/);
-    assert.doesNotMatch(shopifyMethodPredicate("direct"), /UNFI/);
+  it("keeps HubSpot overview charts on invoice direction", () => {
+    assert.match(hubspotOverviewChannelSql("all"), /source = 'hubspot'/);
+    assert.match(hubspotOverviewChannelSql("all"), /ordering_method = 'Direct'/);
+    assert.match(hubspotOverviewChannelSql("all"), /direction = 'to'/);
+    assert.match(hubspotOverviewChannelSql("kehe"), /ordering_method = 'KEHE'/);
+    assert.doesNotMatch(hubspotOverviewChannelSql("direct"), /UNFI/);
   });
 
   it("lists month starts across the selected range", () => {

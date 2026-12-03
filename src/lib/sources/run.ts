@@ -3,12 +3,7 @@ import { canApiSync } from "@/lib/sources/api-pullers";
 import { sourceCatalog, sourceConfigured, specFor } from "@/lib/sources/catalog";
 import { pullArkBrainDoc } from "@/lib/sources/connectors/ark-brain-doc";
 import { pullGoogleSheets } from "@/lib/sources/connectors/google-sheets";
-import {
-  keheSalesSheetConfigured,
-  keheStockSheetConfigured,
-  pullKeheSalesFromGoogleSheet,
-  pullKeheStockFromGoogleSheet,
-} from "@/lib/sources/connectors/kehe-google-sheets";
+import { keheStockSheetConfigured, pullKeheStockFromGoogleSheet } from "@/lib/sources/connectors/kehe-google-sheets";
 import { pullHubSpot } from "@/lib/sources/connectors/hubspot";
 import { pullShipStation } from "@/lib/sources/connectors/shipstation";
 import { pullShopify } from "@/lib/sources/connectors/shopify";
@@ -66,8 +61,11 @@ export async function runConnector(source: string): Promise<SyncResult> {
   if (source === "spins" && spinsDriveLive()) {
     return syncSpinsFromDrive(spec.method);
   }
-  if (source === "dsd" && dsdDriveLive()) {
-    return syncDsdFromDrive(spec.method);
+  if (source === "dsd") {
+    return {
+      ok: false,
+      message: "DSD sales through is HubSpot #DSD- orders. Sync HubSpot on Data Sources.",
+    };
   }
   const pull = pullers[source];
   if (!pull) return { ok: false, message: "That source has no connector." };
@@ -83,12 +81,6 @@ async function syncGoogleSheetsBundle(method: string): Promise<SyncResult> {
   const hub = await execute("google_sheets", "", method, pullGoogleSheets);
   ok = ok && Boolean(hub.ok);
   parts.push(hub.message ?? "Google Sheets: no message.");
-
-  if (keheSalesSheetConfigured()) {
-    const sales = await execute("kehe", "sales-through", "Google Sheet pivot or Chains and Stores", pullKeheSalesFromGoogleSheet);
-    ok = ok && Boolean(sales.ok);
-    parts.push(sales.message ?? "KEHE sales: no message.");
-  }
 
   if (keheStockSheetConfigured()) {
     const stock = await execute("kehe", "stock-status", "Google Sheet Stock Status", pullKeheStockFromGoogleSheet);

@@ -16,14 +16,14 @@ export const sourceCatalog: SourceSpec[] = [
   {
     source: "shopify",
     name: "Shopify",
-    method: "Admin API, Dev Dashboard app, client-credentials grant",
+    method: "Admin API for tracking and sample tags. B2B sales KPIs read HubSpot orders",
     kind: "api",
     env: ["SHOPIFY_SHOP", "SHOPIFY_CLIENT_ID", "SHOPIFY_CLIENT_SECRET"],
   },
   {
     source: "hubspot",
     name: "HubSpot",
-    method: "Service key. Companies, contacts, orders, and tickets (crm.objects.tickets.read)",
+    method: "Service key. Companies and orders (#B-, #K-, #DSD-, #U-) for all sales tabs; contacts and tickets",
     kind: "api",
     env: ["HUBSPOT_ACCESS_TOKEN"],
   },
@@ -66,23 +66,23 @@ export const sourceCatalog: SourceSpec[] = [
   {
     source: "kehe",
     name: "KEHE",
-    method: "CSV export from Connect Supplier. Fill rate is cases shipped divided by cases ordered",
+    method: "Stock status Google Sheet only. KEHE sales through is HubSpot #K- orders",
     kind: "file",
     env: [],
   },
   {
     source: "unfi",
     name: "UNFI",
-    method: "CSV sales-through (same column map as KEHE Connect doc)",
+    method: "UNFI sales through is HubSpot #U- orders",
     kind: "file",
     env: [],
   },
   {
     source: "dsd",
     name: "DSD partners",
-    method: "Google Drive ALL SALES REPORTS (newest file per partner folder), or CSV upload",
+    method: "DSD sales through is HubSpot #DSD- orders. Partner comes from the company dsd_distributor field",
     kind: "hybrid",
-    env: ["GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_DRIVE_DSD_REPORTS_FOLDER_ID"],
+    env: [],
   },
   {
     source: "encompass",
@@ -128,7 +128,6 @@ export function sheetIdsConfigured() {
     ...(ltl ? ["GOOGLE_SHEET_LTL_ID"] : []),
     "GOOGLE_SHEET_LOCATOR_ID",
     "GOOGLE_SHEET_PROMO_ID",
-    "GOOGLE_SHEET_KEHE_SALES_ID",
     "GOOGLE_SHEET_KEHE_STOCK_ID",
   ].filter((key) => Boolean(process.env[key]?.trim()));
 }

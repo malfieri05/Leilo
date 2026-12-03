@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { classifyHubSpotOverviewOrder, hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
+
+describe("classifyHubSpotOverviewOrder", () => {
+  it("maps through prefixes without a company", () => {
+    assert.equal(classifyHubSpotOverviewOrder({ orderName: "#K-1044", companyName: null, companyIndustryType: null }).segment, "through-kehe");
+    assert.equal(classifyHubSpotOverviewOrder({ orderName: "#DSD-88", companyName: "Store", companyIndustryType: "Grocery" }).orderingMethod, "DSD");
+    assert.equal(classifyHubSpotOverviewOrder({ orderName: "#U–12", companyName: null, companyIndustryType: null }).segment, "through-unfi");
+    assert.equal(classifyHubSpotOverviewOrder({ orderName: "K-9", companyName: null, companyIndustryType: null }).direction, "through");
+  });
+
+  it("splits #B- invoices by company name, then industry type", () => {
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "#B-100",
+        companyName: "KEHE Distributors, LLC",
+        companyIndustryType: "Grocery",
+      }).segment,
+      "to-kehe",
+    );
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "B-200",
+        companyName: "UNFI",
+        companyIndustryType: "Mainline Distributor",
+      }).segment,
+      "to-unfi",
+    );
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "#B-300",
+        companyName: "Acme DSD",
+        companyIndustryType: "Regional Distributor",
+      }).segment,
+      "to-dsd",
+    );
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "#B-301",
+        companyName: "Smoke Shop Co",
+        companyIndustryType: "Smoke Shop",
+      }).segment,
+      "to-dsd",
+    );
+    const direct = classifyHubSpotOverviewOrder({
+      orderName: "#B-400",
+      companyName: "Corner Store",
+      companyIndustryType: "Grocery",
+    });
+    assert.equal(direct.segment, "direct");
+    assert.equal(direct.direction, "direct");
+    assert.equal(direct.excludeFromDirect, false);
+  });
+
+  it("holds mainline and missing companies out of Direct and TO DSD", () => {
+    const mainline = classifyHubSpotOverviewOrder({
+      orderName: "#B-500",
+      companyName: "National House",
+      companyIndustryType: "Mainline Distributor",
+    });
+    assert.equal(mainline.segment, "unclassified");
+    assert.equal(mainline.reviewReason, "mainline_distributor");
+
+    const missing = classifyHubSpotOverviewOrder({
+      orderName: "#B-501",
+      companyName: null,
+      companyIndustryType: null,
+    });
+    assert.equal(missing.reviewReason, "missing_company_association");
+  });
+
+  it("ignores order names outside the overview prefixes", () => {
+    assert.equal(
+      classifyHubSpotOverviewOrder({ orderName: "#S-1", companyName: "Corner Store", companyIndustryType: "Grocery" }).segment,
+      "ignore",
+    );
+  });
+
+  it("uses Source Store for through channels when the name has no prefix", () => {
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "Shopify 18422",
+        companyName: "Corner Store",
+        companyIndustryType: "Grocery",
+        sourceStore: "florida-leilo.myshopify.com",
+      }).segment,
+      "ignore",
+    );
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "row-9",
+        companyName: "Store",
+        companyIndustryType: null,
+        sourceStore: "KEHE",
+      }).segment,
+      "through-kehe",
+    );
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "row-9",
+        companyName: "Store",
+        companyIndustryType: null,
+        sourceStore: "DSD – LAD",
+      }).segment,
+      "through-dsd",
+    );
+  });
+
+  it("keeps #DSD-R- as through DSD", () => {
+    assert.equal(
+      classifyHubSpotOverviewOrder({ orderName: "#DSD-R-00074", companyName: "Store", companyIndustryType: null }).segment,
+      "through-dsd",
+    );
+  });
+
+  it("counts HubSpot Direct plus through, not sales TO", () => {
+    const sql = hubspotRetailerPaidSql("o");
+    assert.match(sql, /source = 'hubspot'/);
+    assert.match(sql, /direction = 'direct'/);
+    assert.match(sql, /direction = 'through'/);
+    assert.match(sql, /revenue, 0\) <> 0/);
+    assert.doesNotMatch(sql, /direction = 'to'/);
+  });
+});

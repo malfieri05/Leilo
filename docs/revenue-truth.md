@@ -1,49 +1,31 @@
-# Revenue truth (Milestone 1)
+# Revenue truth
 
-Canonical Shopify wholesale rules live in `src/lib/sources/revenue-classification.ts` and `src/lib/sources/sales-to-registry.ts`. Sales Overview, Direct, and `revenueByOrderingMethod()` use the same filters.
+All B2B sales KPIs (Sales Overview, Direct, KEHE, DSD, UNFI) read HubSpot orders. Classifier: `classifyHubSpotOverviewOrder` in `src/lib/sources/hubspot-sales-segment.ts`. See [hubspot-overview-segmentation.md](hubspot-overview-segmentation.md).
 
-## Source of truth (current)
+## Source of truth
 
-- **Sales Overview and Direct:** `orders` where `source = 'shopify'` only. HubSpot does not replace those Shopify invoices.
-- **KEHE and DSD sales through:** HubSpot orders named `#K-` (KEHE to retailers) and `#DSD-` (DSD to retailers), once the private app can read orders. The company property **DSD Partner** (`dsd_distributor`) is the distributor on a DSD retailer. Uploaded KEHE and DSD reports remain until at least one of those HubSpot orders is stored. Industry Type stays the HubSpot company `industry_type`.
-- **Ship date:** `processed_at` else `created_at` on ingest (unchanged).
-- **Shopify scope:** The Leilo ARK app needs `read_all_orders` for full history; sync paginates up to 30k orders per pull.
+- **Orders:** HubSpot Commerce, `source = 'hubspot'`. Prefixes `#B-`, `#K-`, `#DSD-`, `#U-`.
+- **Direct and sales TO:** `#B-` classified by company name and `industry_type`.
+- **Sales through:** `#K-` KEHE, `#DSD-` DSD, `#U-` UNFI.
+- **Industry Type:** HubSpot company `industry_type` only.
+- **Ship date:** `fulfilled_date`, then `hs_processed_date`, then `hs_external_created_date`. See [hubspot-ark-key.md](hubspot-ark-key.md).
+- **Shopify:** tracking and sample tags only. Not used for B2B revenue.
+- **KEHE Google Sheet:** stock status only. Not used for sales through.
+- **DSD Drive ALL SALES REPORTS:** not used for sales through.
 
-## Sales to vs Direct
+Re-sync **HubSpot** from Data Sources after deploy. Overview and channel tabs stay on previous rows until that sync finishes.
 
-| Intent | `ordering_method` | `direction` | In Direct KPI |
-| --- | --- | --- | --- |
-| Leilo → retailer (confident) | `Direct` | `direct` | Yes, when `exclude_from_direct = false` |
-| Leilo → KEHE / UNFI / DSD | channel name | `to` | No (channel KPI) |
-| Ambiguous / needs review | `Unclassified` | `direct` or `to` | No |
-| Cancelled, sample, POS, merch | `Unclassified` | — | No (`revenue` 0 or tag excluded) |
+## Sales to vs Direct vs through
 
-### Classification order (Shopify ingest)
+| Intent | Prefix | `ordering_method` | `direction` | In headline / Direct KPI |
+| --- | --- | --- | --- | --- |
+| Leilo → retailer | `#B-` | Direct | direct | Yes |
+| Leilo → KEHE / UNFI / DSD | `#B-` | channel | to | Overview method cards; not Direct |
+| Distributor → store | `#K-` / `#DSD-` / `#U-` | channel | through | Channel tabs only |
 
-1. Cancelled and non-revenue tags (sample, POS, merch).
-2. **Ship-to identity:** Shopify customer name and shipping company matched against `sales-to-registry.ts` (ARK Brain distributor list).
-3. Tag/note keywords (`kehe`, `unfi`, `dsd`, `encompass`) as fallback.
-4. **Confident Direct:** `#B-` / `B-` wholesale order name, whole tag `direct`, or note/tag containing “direct” without “distributor”.
-5. Otherwise **Unclassified** (excluded from Overview method totals).
-
-## Sales Overview enrichment
-
-- **Shopify account name:** `shipping_address.company` when set; else buyer name; else email. Normalized on ingest for HubSpot name matching.
-- **Industry Type / Customer Type:** Industry Type on the dashboard prefers the matched **HubSpot company** (`industry_type`, then standard `industry` when the custom field is blank). The Shopify account value is used only when that HubSpot company field is blank. Customer Type still prefers Shopify, then HubSpot company property **`type`**.
-- **Ordering method on each order** stays Shopify classification. HubSpot **Ordering Method** on the company is display-only on Accounts and tiers.
-- **Account health cohorts:** Retailer accounts only; KEHE, UNFI, and DSD partner names from the registry are excluded.
-
-Re-sync **Shopify** after deploy so account names align with shipping companies, then re-sync **HubSpot** for industry and type.
-
-**Sales Overview** also shows **sales to** (Shopify invoice to KEHE, UNFI, or DSD) beside **sales through** (distributor reports to stores) in one panel. Those through dollars are not added into the headline total revenue KPI.
-
-## Non-revenue tags (documented)
-
-Whole-tag match: `sample`, `pos`, `merch`, `merchandise` (from client context). Other tags may still count in revenue until rules are confirmed.
+`#B-` plus Mainline Distributor, or `#B-` with no company, is Unclassified.
 
 ## Still open
 
-- “Other wholesale buyers at distributor pricing” in ARK Brain — not on the DSD registry; ship-to rules treat them as Direct or Unclassified until listed.
-- Full list of POS/merch tag variants in production Shopify.
-
-Re-sync Shopify on Sources after rule changes so `orders` rows pick up new classification.
+- HubSpot line items (SKU mix currently stores one line per order total).
+- Order-level cases ordered/shipped are not on the order object. Company `prior_3_months_fill_rate` is KEHE account fill (0–1).

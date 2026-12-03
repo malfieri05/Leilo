@@ -1,8 +1,9 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { salesHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import { salesQueryString, type SalesQuery } from "@/lib/sources/sales-overview-model";
+import type { SalesQuery } from "@/lib/sources/sales-overview-model";
 
 export function DsdPartnerFilter({
   query,
@@ -12,7 +13,6 @@ export function DsdPartnerFilter({
   options: { slug: string; label: string }[];
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const accent = channelAccent("dsd");
 
   return (
@@ -23,7 +23,7 @@ export function DsdPartnerFilter({
           value={query.partner ?? ""}
           onChange={(event) => {
             const partner = event.target.value || null;
-            router.push(`${pathname}${salesQueryString(query, { partner, channel: "dsd" })}`);
+            router.push(salesHref(query, { partner, channel: "dsd" }));
           }}
           className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink"
         >

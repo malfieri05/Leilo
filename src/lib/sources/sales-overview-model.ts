@@ -1,6 +1,6 @@
 export const SOUTHEAST_STATES = ["FL", "GA", "SC", "NC", "MS", "TN", "AL"] as const;
 
-export const channelKeys = ["all", "direct", "kehe", "dsd", "unfi"] as const;
+export const channelKeys = ["all", "direct", "dsd", "kehe", "unfi"] as const;
 export type ChannelKey = (typeof channelKeys)[number];
 
 export const regionKeys = ["nationwide", "california", "southeast"] as const;
@@ -241,7 +241,6 @@ export function salesQueryString(query: SalesQuery, patch: Partial<SalesQuery> =
   if (next.segmentValue) params.set("segmentValue", next.segmentValue);
   if (next.cohort) params.set("cohort", next.cohort);
   if (next.tier) params.set("tier", next.tier);
-  if (next.channel !== "all") params.set("channel", next.channel);
   if (next.partner) params.set("partner", next.partner);
   const text = params.toString();
   return text ? `?${text}` : "";

@@ -3,7 +3,6 @@ import { normalizeDoorAddress, normalizeDoorLabel } from "@/lib/door-match-keys"
 import type { DoorCommerceSnapshot } from "@/lib/door-commerce";
 import type { StoreLocation } from "@/lib/store-location-types";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
-import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
 import { addDays } from "@/lib/sources/sales-overview-model";
 
@@ -20,7 +19,7 @@ export type AccountLastShipIndex = AccountDoorIndex;
 export type OrderActivityWindow = "all" | "90" | "150" | "180";
 
 export async function loadAccountDoorIndex(sql: Sql, organizationId: string): Promise<AccountDoorIndex> {
-  const paid = retailerRevenueOrderSql("$2");
+  const paid = retailerRevenueOrderSql();
   const rows = asRows(
     await sql.query(
       `SELECT a.id::text AS account_id, a.name, NULLIF(btrim(a.address), '') AS address, MAX(o.ship_date)::text AS last_ship
@@ -31,7 +30,7 @@ export async function loadAccountDoorIndex(sql: Sql, organizationId: string): Pr
          AND ${paid}
          ${excludeDistributorAccountSql("a.name")}
        GROUP BY a.id, a.name, a.address`,
-      [organizationId, NON_REVENUE_TAG_REGEX],
+      [organizationId],
     ),
   );
 

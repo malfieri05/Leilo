@@ -6,7 +6,9 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
 import { PlatformTitle } from "@/components/platform-title";
 import { ProfileMenu } from "@/components/profile-menu";
-import { primaryNav, workspaceNav } from "@/lib/nav";
+import { channelAccent } from "@/lib/sales-channel-theme";
+import { primaryNav, salesNavGroup, workspaceNav } from "@/lib/nav";
+import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 import type { SessionUser } from "@/lib/auth/types";
 import { firstNameFromSession } from "@/lib/auth/user-display";
 
@@ -17,7 +19,12 @@ const SIDEBAR_LOGO_SRC = "/LeiloW1.png";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
+  if (href === "/sales") return pathname === "/sales";
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function salesSectionActive(pathname: string) {
+  return pathname === "/sales" || pathname.startsWith("/sales/");
 }
 
 function SidebarToggle({
@@ -55,17 +62,62 @@ function SidebarToggle({
   );
 }
 
+const salesChildChannel: Record<string, Exclude<ChannelKey, "all">> = {
+  "/sales/direct": "direct",
+  "/sales/kehe": "kehe",
+  "/sales/dsd": "dsd",
+  "/sales/unfi": "unfi",
+};
+
+/** Channel hues light enough to read on the dark sidebar. */
+const salesChildMarkClass: Record<Exclude<ChannelKey, "all">, string> = {
+  direct: "text-[#8fbfa4]",
+  kehe: "text-[#c4b0ea]",
+  dsd: "text-sky",
+  unfi: "text-[#f5c061]",
+};
+
+function NavGlyph({
+  icon,
+  mark,
+  markClassName,
+  collapsed,
+}: {
+  icon?: NavIconId;
+  mark?: string;
+  markClassName?: string;
+  collapsed: boolean;
+}) {
+  if (mark) {
+    return (
+      <span
+        aria-hidden
+        className={`flex shrink-0 items-center justify-center font-medium leading-none ${markClassName ?? ""} ${
+          collapsed ? "h-[18px] w-[18px] text-base" : "h-4 w-4 text-[0.95rem]"
+        }`}
+      >
+        {mark}
+      </span>
+    );
+  }
+  return <NavIcon id={icon ?? "sales"} className={collapsed ? "h-[18px] w-[18px]" : "h-4 w-4 shrink-0 opacity-90"} />;
+}
+
 function NavLink({
   href,
   label,
   icon,
+  mark,
+  markClassName,
   active,
   collapsed,
   onNavigate,
 }: {
   href: string;
   label: string;
-  icon: NavIconId;
+  icon?: NavIconId;
+  mark?: string;
+  markClassName?: string;
   active: boolean;
   collapsed: boolean;
   onNavigate: () => void;
@@ -73,6 +125,7 @@ function NavLink({
   const shared = active
     ? "bg-white/10 text-lime"
     : "text-paper/85 hover:bg-white/5 hover:text-paper";
+  const glyph = <NavGlyph icon={icon} mark={mark} markClassName={markClassName} collapsed={collapsed} />;
 
   if (collapsed) {
     return (
@@ -84,7 +137,7 @@ function NavLink({
         aria-current={active ? "page" : undefined}
         className={`flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors ${shared}`}
       >
-        <NavIcon id={icon} className="h-[18px] w-[18px]" />
+        {glyph}
       </Link>
     );
   }
@@ -96,9 +149,128 @@ function NavLink({
       className={`flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${shared}`}
       aria-current={active ? "page" : undefined}
     >
-      <NavIcon id={icon} className="h-4 w-4 shrink-0 opacity-90" />
+      {glyph}
       <span className="min-w-0 leading-snug">{label}</span>
     </Link>
+  );
+}
+
+function salesChildMark(href: string) {
+  const channel = salesChildChannel[href];
+  if (!channel) return null;
+  return { symbol: channelAccent(channel).symbol, className: salesChildMarkClass[channel] };
+}
+
+function SalesNavGroup({
+  pathname,
+  collapsed,
+  open,
+  onToggle,
+  onNavigate,
+}: {
+  pathname: string;
+  collapsed: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+}) {
+  const parentActive = pathname === salesNavGroup.href;
+
+  if (collapsed) {
+    return (
+      <>
+        <NavLink
+          href={salesNavGroup.href}
+          label={salesNavGroup.label}
+          icon={salesNavGroup.icon}
+          active={parentActive}
+          collapsed
+          onNavigate={onNavigate}
+        />
+        {salesNavGroup.children.map((item) => {
+          const mark = salesChildMark(item.href);
+          return (
+            <NavLink
+              key={item.href}
+              href={item.href}
+              label={item.label}
+              mark={mark?.symbol}
+              markClassName={mark?.className}
+              active={isActive(pathname, item.href)}
+              collapsed
+              onNavigate={onNavigate}
+            />
+          );
+        })}
+      </>
+    );
+  }
+
+  return (
+    <div>
+      <div className={`flex items-center rounded-[10px] ${parentActive ? "bg-white/10" : ""}`}>
+        <Link
+          href={salesNavGroup.href}
+          onClick={onNavigate}
+          aria-current={parentActive ? "page" : undefined}
+          className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${
+            parentActive ? "text-lime" : "text-paper/85 hover:bg-white/5 hover:text-paper"
+          }`}
+        >
+          <NavIcon id={salesNavGroup.icon} className="h-4 w-4 shrink-0 opacity-90" />
+          <span className="min-w-0 leading-snug">{salesNavGroup.label}</span>
+        </Link>
+        <button
+          type="button"
+          className={`mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] transition-colors ${
+            parentActive ? "text-lime hover:bg-white/10" : "text-paper/70 hover:bg-white/5 hover:text-paper"
+          }`}
+          aria-expanded={open}
+          aria-controls="sales-nav"
+          aria-label={open ? "Collapse Sales Overview" : "Expand Sales Overview"}
+          onClick={onToggle}
+        >
+          <svg
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+            className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}
+          >
+            <path
+              d="M5 8l5 5 5-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+      <div
+        id="sales-nav"
+        className={`grid transition-[grid-template-rows] duration-200 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="overflow-hidden">
+          <div className="flex flex-col gap-1 pt-1 pl-2">
+            {salesNavGroup.children.map((item) => {
+              const mark = salesChildMark(item.href);
+              return (
+                <NavLink
+                  key={item.href}
+                  href={item.href}
+                  label={item.label}
+                  mark={mark?.symbol}
+                  markClassName={mark?.className}
+                  active={isActive(pathname, item.href)}
+                  collapsed={false}
+                  onNavigate={onNavigate}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -114,7 +286,13 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const [ready, setReady] = useState(false);
   const workspaceActive = workspaceNav.some((item) => isActive(pathname, item.href));
+  const salesActive = salesSectionActive(pathname);
   const [workspaceOpen, setWorkspaceOpen] = useState(workspaceActive);
+  const [salesOpen, setSalesOpen] = useState(salesActive);
+
+  useEffect(() => {
+    if (salesActive) setSalesOpen(true);
+  }, [salesActive]);
 
   useEffect(() => {
     try {
@@ -216,6 +394,13 @@ export function DashboardShell({
           aria-label="Primary"
         >
           <div className={desktopCollapsed ? "flex flex-col items-center gap-1" : "flex flex-col gap-1"}>
+            <SalesNavGroup
+              pathname={pathname}
+              collapsed={desktopCollapsed}
+              open={salesOpen}
+              onToggle={() => setSalesOpen((current) => !current)}
+              onNavigate={() => setMobileOpen(false)}
+            />
             {primaryNav.map((item) => (
               <NavLink
                 key={item.href}

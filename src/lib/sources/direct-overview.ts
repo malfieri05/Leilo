@@ -6,8 +6,6 @@ import {
   resolvedIndustrySql,
   warehouseAccountSql,
 } from "@/lib/sources/direct-model";
-import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
-import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
@@ -52,7 +50,6 @@ export type DirectOverview =
       active30: number;
       active60: number;
       active90: number;
-      shopifySyncedAt: string | null;
       hubspotSyncedAt: string | null;
     };
 
@@ -101,7 +98,6 @@ export async function loadDirectOverview(
       active30: activity.d30,
       active60: activity.d60,
       active90: activity.d90,
-      shopifySyncedAt: syncs.shopify,
       hubspotSyncedAt: syncs.hubspot,
     };
   } catch (error) {
@@ -110,17 +106,17 @@ export async function loadDirectOverview(
 }
 
 function scope(region: RegionKey, params: unknown[]) {
-  return `${directOrderPredicate("$3")} ${accountRegion(region, params)} ${warehouseAccountSql(region)}`;
+  return `${directOrderPredicate()} ${accountRegion(region, params)} ${warehouseAccountSql(region)}`;
 }
 
 function directScope(organizationId: string, region: RegionKey) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
-  const whereSql = `o.source = $2 AND ${scope(region, params)}`;
+  const params: unknown[] = [organizationId];
+  const whereSql = scope(region, params);
   return { params, whereSql };
 }
 
 async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const params: unknown[] = [organizationId];
   const where = scope(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
@@ -134,12 +130,11 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
-         AND o.source = $2
          AND ${where}`,
       params,
     ),
   );
-  const cutParams: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const cutParams: unknown[] = [organizationId];
   const cutWhere = scope(region, cutParams);
   const cutCurrent = between("o.ship_date", period.from, period.to, cutParams);
   const cuts = first(
@@ -154,7 +149,6 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
-         AND o.source = $2
          AND ${cutWhere}
          AND ${cutCurrent}`,
       cutParams,
@@ -174,7 +168,7 @@ async function skuCuts(
   period: ResolvedPeriod,
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
 ) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const params: unknown[] = [organizationId];
   const where = scope(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const rows = asRows(
@@ -190,7 +184,6 @@ async function skuCuts(
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
-         AND o.source = $2
          AND ${where}
          AND ${current}
        GROUP BY 1, 2`,
@@ -225,7 +218,7 @@ async function skuCuts(
 }
 
 async function industryTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX];
+  const params: unknown[] = [organizationId];
   const where = scope(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const rows = asRows(
@@ -239,7 +232,6 @@ async function industryTotals(sql: Sql, organizationId: string, region: RegionKe
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
-         AND o.source = $2
          AND ${where}
          AND ${current}
        GROUP BY 1`,
@@ -264,8 +256,6 @@ async function industryTotals(sql: Sql, organizationId: string, region: RegionKe
 async function activityWindows(sql: Sql, organizationId: string, region: RegionKey, today: string) {
   const params: unknown[] = [
     organizationId,
-    REVENUE_ORDER_SOURCE,
-    NON_REVENUE_TAG_REGEX,
     addDays(today, -30),
     addDays(today, -60),
     addDays(today, -90),
@@ -275,14 +265,13 @@ async function activityWindows(sql: Sql, organizationId: string, region: RegionK
     await sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT
-         COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $4::date)::int AS d30,
-         COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $5::date)::int AS d60,
-         COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $6::date)::int AS d90
+         COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $2::date)::int AS d30,
+         COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $3::date)::int AS d60,
+         COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $4::date)::int AS d90
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
-         AND o.source = $2
          AND o.ship_date IS NOT NULL
          AND ${where}`,
       params,
@@ -299,14 +288,13 @@ async function syncTimes(sql: Sql, organizationId: string) {
        JOIN source_connections c ON c.id = r.connection_id
        WHERE c.organization_id = $1
          AND r.status = 'ok'
-         AND c.source IN ('shopify', 'hubspot')
+         AND c.source = 'hubspot'
        GROUP BY c.source`,
       [organizationId],
     ),
   );
-  const shopify = rows.find((row) => text(row.source) === "shopify");
   const hubspot = rows.find((row) => text(row.source) === "hubspot");
-  return { shopify: stamp(shopify?.finished_at), hubspot: stamp(hubspot?.finished_at) };
+  return { hubspot: stamp(hubspot?.finished_at) };
 }
 
 function accountRegion(region: RegionKey, params: unknown[]) {

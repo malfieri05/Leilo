@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { salesHref, salesRollupRedirect } from "@/lib/sales-channel";
 import {
   addDays,
   assignTiers,
@@ -9,7 +10,43 @@ import {
   regionStates,
   resolvePeriod,
   shiftYears,
+  type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
+
+const baseQuery: SalesQuery = {
+  channel: "all",
+  region: "nationwide",
+  range: "ytd",
+  from: null,
+  to: null,
+  segment: "industry",
+  segmentValue: "",
+  cohort: null,
+  tier: null,
+  partner: null,
+};
+
+describe("salesHref", () => {
+  it("keeps the all-methods rollup on /sales without a channel query", () => {
+    assert.equal(salesHref({ ...baseQuery, region: "california" }), "/sales?region=california");
+  });
+
+  it("encodes a channel in the path and keeps the other filters", () => {
+    assert.equal(
+      salesHref(baseQuery, { channel: "kehe", region: "southeast" }),
+      "/sales/kehe?region=southeast",
+    );
+    assert.equal(salesHref({ ...baseQuery, channel: "dsd", partner: "acme" }), "/sales/dsd?partner=acme");
+  });
+
+  it("sends legacy /sales?channel= bookmarks to the channel path", () => {
+    assert.equal(
+      salesRollupRedirect({ channel: "direct", region: "california" }),
+      "/sales/direct?region=california",
+    );
+    assert.equal(salesRollupRedirect({ region: "california" }), null);
+  });
+});
 
 describe("resolvePeriod", () => {
   it("uses year to date through today, compared with the same dates last year", () => {

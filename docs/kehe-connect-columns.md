@@ -1,9 +1,9 @@
 # KEHE Connect columns
 
-KEHE has no supplier API in this app. Use either:
+KEHE **sales through** on the KEHE tab is HubSpot `#K-` orders. Sync HubSpot. This file is kept for **fill rate** (cases ordered / shipped) and **stock status** only:
 
-1. **Google Sheet (live):** Share the workbook with the ARK service account, set `GOOGLE_SHEET_KEHE_SALES_ID` (and optionally stock id), then **Sync** on **Google Sheets** on Sources.
-2. **CSV upload:** Export from Connect or download the sheet as CSV, then import on Sources → KEHE with the matching report type.
+1. **Stock Google Sheet (live):** Share the stock workbook with the ARK service account, set `GOOGLE_SHEET_KEHE_STOCK_ID`, then **Sync** on **Google Sheets** on Sources.
+2. **CSV upload (stock or historical fill):** Sources → KEHE with the matching report type.
 
 Do not store Connect passwords in the repo.
 

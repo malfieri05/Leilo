@@ -1,3 +1,4 @@
+import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
 
 /** HubSpot company Industry Types that are distributors, not Direct retailers. */
@@ -15,7 +16,7 @@ export function isDirectDistributorIndustry(value: string | null | undefined) {
   return DIRECT_DISTRIBUTOR_KEYS.includes(trimmed);
 }
 
-/** HubSpot company Industry Type wins. Shopify is the fallback when HubSpot is blank. */
+/** HubSpot company Industry Type wins. Blank HubSpot is Needs a type. */
 export function resolvedIndustryType(shopifyIndustry: string | null | undefined, hubspotIndustry: string | null | undefined) {
   const hubspot = hubspotIndustry?.trim() ?? "";
   if (hubspot) return hubspot;
@@ -78,14 +79,9 @@ export function distributorIndustryPredicate() {
   return `lower(btrim(${resolvedIndustrySql()})) IN (${list})`;
 }
 
-/** Confident Shopify Direct, with distributor industries removed. `tagParam` is a `$n` slot. */
-export function directOrderPredicate(tagParam: string) {
-  return `o.ordering_method = 'Direct'
-    AND o.direction = 'direct'
-    AND o.exclude_from_direct = false
-    AND o.revenue > 0
-    AND NOT (COALESCE(o.tags, '') ~* ${tagParam})
-    AND NOT (${distributorIndustryPredicate()})`;
+/** HubSpot `#B-` Direct, with distributor industries removed. */
+export function directOrderPredicate() {
+  return `${hubspotOverviewChannelSql("direct")} AND NOT (${distributorIndustryPredicate()})`;
 }
 
 /** Warehouse invoices stay in Nationwide. California and the Southeast drop them. */

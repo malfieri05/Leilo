@@ -19,7 +19,6 @@ import {
   uniqueCatalogSlots,
   type CatalogSlot,
 } from "@/lib/sources/leads-model";
-import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
 import { SPINS_COMPETITOR_BRANDS } from "@/lib/sources/spins-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import { loadAccountStatusLookup, lookupAccountStatus, type AccountStatusId } from "@/lib/sources/account-status";
@@ -142,7 +141,6 @@ async function cohort(
   const listParams: unknown[] = [organizationId];
   const listWhere = channelWhere(channel, region, listParams);
   const current = between("o.ship_date", period.from, period.to, listParams);
-  const allTag = bind(listParams, NON_REVENUE_TAG_REGEX);
   const listWindow = healthWindow(kind, listParams, today);
   const rows = asRows(
       await sql.query(
@@ -167,7 +165,7 @@ async function cohort(
                WHERE rev.organization_id = $1
                  AND rev.account_id = a.id
                  AND rev.ship_date IS NOT NULL
-                 AND ${retailerRevenueOrderSql(allTag, "rev")}
+                 AND ${retailerRevenueOrderSql("rev")}
              ) AS revenue_all,
              ${resolvedIndustrySql()} AS industry
            FROM orders o
@@ -370,8 +368,7 @@ function channelWhere(channel: LeadChannel, region: RegionKey, params: unknown[]
     return `${channelThroughPredicate("KEHE")} ${regionSql}`;
   }
   if (channel === "DSD") return `${dsdThroughPredicate()} ${regionSql}`;
-  const tag = bind(params, NON_REVENUE_TAG_REGEX);
-  return `o.source = 'shopify' AND ${directOrderPredicate(tag)} ${regionSql} ${warehouseAccountSql(region)}`;
+  return `${directOrderPredicate()} ${regionSql} ${warehouseAccountSql(region)}`;
 }
 
 const STARTER_COMPETITORS = ["Kaviva", "Melo", "Kava Haven", "Recess"];

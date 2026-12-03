@@ -3,15 +3,21 @@
 import { useSearchParams } from "next/navigation";
 import { SalesFilters } from "@/components/sales-filters";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
-import { formatSpan, parseSalesQuery, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
+import {
+  formatSpan,
+  parseSalesQuery,
+  type ChannelKey,
+  type ResolvedPeriod,
+  type SalesQuery,
+} from "@/lib/sources/sales-overview-model";
 
-export function SalesOverviewChromeLive() {
+export function SalesOverviewChromeLive({ defaultChannel }: { defaultChannel: ChannelKey }) {
   const search = useSearchParams();
   const input: Record<string, string> = {};
   search.forEach((value, key) => {
     input[key] = value;
   });
-  const parsed = parseSalesQuery(input);
+  const parsed = parseSalesQuery({ ...input, channel: defaultChannel });
   const partner =
     parsed.query.channel === "dsd" && parsed.query.partner
       ? normalizePartnerName(parsed.query.partner) || null

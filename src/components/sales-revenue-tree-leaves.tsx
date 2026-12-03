@@ -1,13 +1,13 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useTransition, type KeyboardEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { ThroughRetailersLauncher } from "@/components/through-retailers-dialog";
+import { salesHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DistributorChannel } from "@/lib/sources/sales-to-through";
 import {
-  salesQueryString,
   type ChannelKey,
   type RegionKey,
   type SalesQuery,
@@ -61,14 +61,14 @@ export function SalesRevenueTreeLeaves({
   periodLabel: string;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [, startTransition] = useTransition();
+  const hasThrough = (throughLeaves?.length ?? 0) > 0;
   const throughByChannel = new Map((throughLeaves ?? []).map((leaf) => [leaf.channel, leaf]));
 
   function hrefFor(channel: ChannelKey) {
     const patch: Partial<SalesQuery> = { channel };
     if (channel !== "dsd") patch.partner = null;
-    return `${pathname}${salesQueryString(query, patch)}`;
+    return salesHref(query, patch);
   }
 
   function go(channel: ChannelKey) {
@@ -88,15 +88,19 @@ export function SalesRevenueTreeLeaves({
   }
 
   return (
-    <ul className="grid w-full grid-cols-2 grid-rows-[auto_2.5rem_auto] gap-x-3 lg:grid-cols-4 lg:gap-x-4">
+    <ul
+      className={`grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 ${
+        hasThrough ? "grid-rows-[auto_2.5rem_auto] gap-x-3 lg:gap-x-4" : ""
+      }`}
+    >
       {metrics.map((metric) => {
         const methodKey = methodChannelKey[metric.label] ?? "all";
         const methodAccent = channelAccent(methodKey);
-        const through = throughByChannel.get(metric.label as DistributorChannel);
+        const through = hasThrough ? throughByChannel.get(metric.label as DistributorChannel) : undefined;
         return (
           <li
             key={metric.label}
-            className="sales-revenue-tree__leaf col-span-1 row-span-3 grid min-w-0 grid-rows-subgrid"
+            className={`sales-revenue-tree__leaf col-span-1 min-w-0 ${hasThrough ? "row-span-3 grid grid-rows-subgrid" : ""}`}
           >
             <div
               role="button"
@@ -122,19 +126,26 @@ export function SalesRevenueTreeLeaves({
                 className="h-full"
               />
             </div>
-            {through ? <RevenueTreeStem /> : <div aria-hidden />}
-            {through ? (
-              <ThroughRetailersLeaf
-                leaf={through}
-                region={region}
-                from={from}
-                to={to}
-                periodLabel={periodLabel}
-                partner={query.partner}
-              />
-            ) : (
-              <div aria-hidden />
-            )}
+            {hasThrough ? (
+              through ? (
+                <>
+                  <RevenueTreeStem />
+                  <ThroughRetailersLeaf
+                    leaf={through}
+                    region={region}
+                    from={from}
+                    to={to}
+                    periodLabel={periodLabel}
+                    partner={query.partner}
+                  />
+                </>
+              ) : (
+                <>
+                  <div aria-hidden />
+                  <div aria-hidden />
+                </>
+              )
+            ) : null}
           </li>
         );
       })}

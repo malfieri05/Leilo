@@ -21,11 +21,12 @@ describe("Direct industry", () => {
     assert.match(distributorIndustryPredicate(), /independent distributor/);
     assert.match(distributorIndustryPredicate(), /mainline distributor/);
     assert.match(distributorIndustryPredicate(), /smoke shop cash and carry\/distributor/);
-    assert.match(directOrderPredicate("$3"), /ordering_method = 'Direct'/);
-    assert.match(directOrderPredicate("$3"), /NOT \(lower/);
+    assert.match(directOrderPredicate(), /source = 'hubspot'/);
+    assert.match(directOrderPredicate(), /ordering_method = 'Direct'/);
+    assert.match(directOrderPredicate(), /NOT \(lower/);
   });
 
-  it("uses the HubSpot company type, then Shopify, then Needs a type", () => {
+  it("uses the HubSpot company type, then Needs a type", () => {
     assert.equal(resolvedIndustryType("Smoke Shop", "Grocery"), "Grocery");
     assert.equal(resolvedIndustryType("Smoke Shop", "  "), "Smoke Shop");
     assert.equal(resolvedIndustryType(null, "  "), "Needs a type");

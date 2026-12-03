@@ -4,12 +4,15 @@ import { SalesFlowCard } from "@/components/sales-flow-card";
 import { SalesSection } from "@/components/sales-section";
 import { ThroughRetailersButton } from "@/components/through-retailers-dialog";
 import type { DistributorFlowRow } from "@/lib/sources/sales-to-through";
-import { salesQueryString, type RegionKey, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
+import { salesHref } from "@/lib/sales-channel";
+import { type RegionKey, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 const FLOW_GRID =
   "grid w-full grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)] items-start";
 
 const FLOW_VALUE = "font-display text-lg font-semibold tabular-nums text-heading";
+
+const TO_ONLY_GRID = "grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] items-start gap-4";
 
 export function SalesToThroughPanel({
   rows,
@@ -18,6 +21,7 @@ export function SalesToThroughPanel({
   channelLabel,
   query,
   partner = null,
+  mode = "full",
 }: {
   rows: DistributorFlowRow[];
   period: ResolvedPeriod;
@@ -26,25 +30,53 @@ export function SalesToThroughPanel({
   channelLabel?: string;
   query?: SalesQuery;
   partner?: string | null;
+  /** Overview: invoice to distributors only. Channel tabs use full TO and THROUGH. */
+  mode?: "full" | "to-only";
 }) {
   const single = channelLabel != null;
-  const title = single ? `${channelLabel} sales TO & sales THROUGH` : "Sales TO & Sales THROUGH";
+  const toOnly = mode === "to-only" && !single;
+  const title = single
+    ? `${channelLabel} sales TO & sales THROUGH`
+    : toOnly
+      ? "Sales TO distributors"
+      : "Sales TO & Sales THROUGH";
+  const description = toOnly
+    ? "HubSpot #B- invoices to KEHE, DSD, and UNFI for this period. Retailer sales through each distributor are on that channel tab."
+    : "Sales TO is HubSpot #B- invoices to the distributor. Sales THROUGH is #K-, #DSD-, or #U- to stores. These rows stay separate from total revenue above.";
 
   return (
-    <SalesSection
-      title={title}
-      symbol="⇄"
-      description="Sales TO is Leilo's Shopify invoice to the distributor. Sales THROUGH is the distributor report to stores. These rows stay separate from total revenue above."
-    >
-      <Panel title="By channel" action={period.label} variant="refined">
-        {region !== "nationwide" ? (
+    <SalesSection title={title} symbol={toOnly ? "→" : "⇄"} description={description}>
+      <Panel title={toOnly ? "Invoices by channel" : "By channel"} action={period.label} variant="refined">
+        {region !== "nationwide" && !toOnly ? (
           <p className="mb-4 text-sm leading-relaxed text-muted">
             Sales TO stays nationwide. Warehouse invoices are not split by retailer state. Sales THROUGH uses the{" "}
             {region === "california" ? "California" : "Southeast"} filter.
           </p>
         ) : null}
+        {toOnly && region !== "nationwide" ? (
+          <p className="mb-4 text-sm leading-relaxed text-muted">
+            Sales TO stays nationwide. Warehouse invoices are not split by retailer state.
+          </p>
+        ) : null}
         {single && rows[0] ? (
           <SingleFlow row={rows[0]} period={period} region={region} partner={partner} />
+        ) : toOnly ? (
+          <div className="overflow-x-auto text-sm">
+            <div className="min-w-[280px]">
+              <div
+                className={`${TO_ONLY_GRID} border-b border-line/70 pb-2 text-center text-xs font-semibold uppercase tracking-[0.1em] text-muted`}
+              >
+                <div>Channel</div>
+                <div>Sales TO</div>
+              </div>
+              {rows.map((row) => (
+                <div key={row.channel} className={`${TO_ONLY_GRID} border-t border-line py-4`}>
+                  <ChannelBlock row={row} query={query} />
+                  <ToBlock row={row} period={period} region={region} />
+                </div>
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="overflow-x-auto text-sm">
             <div className="min-w-[720px]">
@@ -149,7 +181,7 @@ function ChannelBlock({ row, query }: { row: DistributorFlowRow; query?: SalesQu
     <div className="min-w-0 text-center">
       {query ? (
         <Link
-          href={`/sales${salesQueryString(query, { channel: row.channel.toLowerCase() as SalesQuery["channel"] })}`}
+          href={salesHref(query, { channel: row.channel.toLowerCase() as SalesQuery["channel"], partner: null })}
           className={`${FLOW_VALUE} underline-offset-2 hover:underline`}
         >
           {row.channel}

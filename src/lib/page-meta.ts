@@ -1,3 +1,5 @@
+import { channelDescriptions } from "@/lib/sales-channel";
+
 export type PageMeta = {
   title: string;
   description: string;
@@ -8,7 +10,27 @@ const pages: ({ href: string } & PageMeta)[] = [
   {
     href: "/sales",
     title: "Sales Overview",
-    description: "",
+    description: channelDescriptions.all,
+  },
+  {
+    href: "/sales/direct",
+    title: "Direct",
+    description: channelDescriptions.direct,
+  },
+  {
+    href: "/sales/dsd",
+    title: "DSD",
+    description: channelDescriptions.dsd,
+  },
+  {
+    href: "/sales/kehe",
+    title: "KEHE",
+    description: channelDescriptions.kehe,
+  },
+  {
+    href: "/sales/unfi",
+    title: "UNFI",
+    description: channelDescriptions.unfi,
   },
   {
     href: "/",

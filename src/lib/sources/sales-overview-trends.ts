@@ -1,12 +1,10 @@
 import type { Sql } from "@/lib/db";
 import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
-import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
-import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import {
   productFamilies,
   productFamily,
   regionStates,
-  type ChannelKey,
   type ProductFamily,
   type ResolvedPeriod,
   type SalesQuery,
@@ -25,24 +23,6 @@ import { shiftMonths } from "@/lib/sources/cohort-retention";
 export type { SalesTrends, TrendSeries };
 
 const CHANNELS = ["Direct", "DSD", "KEHE", "UNFI"] as const;
-
-/** Shopify invoice methods, matching Sales Overview method cards. */
-export function shopifyMethodPredicate(channel: ChannelKey) {
-  const direct = `o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false`;
-  const warehouse = `o.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND o.direction = 'to'`;
-  switch (channel) {
-    case "direct":
-      return direct;
-    case "kehe":
-      return `o.ordering_method = 'KEHE' AND o.direction = 'to'`;
-    case "dsd":
-      return `o.ordering_method = 'DSD' AND o.direction = 'to'`;
-    case "unfi":
-      return `o.ordering_method = 'UNFI' AND o.direction = 'to'`;
-    default:
-      return `((${direct}) OR (${warehouse}))`;
-  }
-}
 
 /** Bucket starts from `from` through `to`, matching Postgres date_trunc week (Monday) or month. */
 export function enumerateBuckets(from: string, to: string, grain: "week" | "month") {
@@ -95,9 +75,9 @@ function trendRange(period: ResolvedPeriod, today: string): Range {
 }
 
 async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX, range.from, range.to];
+  const params: unknown[] = [organizationId, range.from, range.to];
   const region = revenueRegion(query.region, params);
-  const method = shopifyMethodPredicate(query.channel);
+  const method = hubspotOverviewChannelSql(query.channel);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
@@ -111,11 +91,8 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
-         AND o.ship_date >= $4::date
-         AND o.ship_date <= $5::date
+         AND o.ship_date >= $2::date
+         AND o.ship_date <= $3::date
          AND ${method}
          ${region}
        GROUP BY 1, 2
@@ -126,9 +103,9 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
 }
 
 async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX, range.from, range.to];
+  const params: unknown[] = [organizationId, range.from, range.to];
   const region = revenueRegion(query.region, params);
-  const method = shopifyMethodPredicate(query.channel);
+  const method = hubspotOverviewChannelSql(query.channel);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
@@ -136,12 +113,9 @@ async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
          AND o.ship_date IS NOT NULL
-         AND o.ship_date >= $4::date
-         AND o.ship_date <= $5::date
+         AND o.ship_date >= $2::date
+         AND o.ship_date <= $3::date
          AND ${method}
          ${region}
        GROUP BY 1
@@ -152,9 +126,9 @@ async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery
 }
 
 async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
-  const params: unknown[] = [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX, range.from, range.to];
+  const params: unknown[] = [organizationId, range.from, range.to];
   const region = revenueRegion(query.region, params);
-  const method = shopifyMethodPredicate(query.channel);
+  const method = hubspotOverviewChannelSql(query.channel);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
@@ -165,11 +139,8 @@ async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, r
        JOIN orders o ON o.id = l.order_id
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND o.revenue > 0
-         AND NOT (o.tags ~* $3)
-         AND o.ship_date >= $4::date
-         AND o.ship_date <= $5::date
+         AND o.ship_date >= $2::date
+         AND o.ship_date <= $3::date
          AND l.revenue > 0
          AND ${method}
          ${region}
@@ -180,9 +151,9 @@ async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, r
 }
 
 async function atRiskCounts(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
-  const params: unknown[] = [organizationId, NON_REVENUE_TAG_REGEX, range.from, range.to];
+  const params: unknown[] = [organizationId, range.from, range.to];
   const region = accountRegion(query.region, params);
-  const paid = retailerRevenueOrderSql("$2");
+  const paid = retailerRevenueOrderSql();
   return asRows(
     await sql.query(
       `WITH spine AS (
@@ -192,8 +163,8 @@ async function atRiskCounts(sql: Sql, organizationId: string, query: SalesQuery,
                   ELSE (gs::date + interval '1 month' - interval '1 day')::date
                 END AS bucket_end
          FROM generate_series(
+           date_trunc('${range.grain}', $2::timestamp),
            date_trunc('${range.grain}', $3::timestamp),
-           date_trunc('${range.grain}', $4::timestamp),
            interval '1 ${range.grain}'
          ) gs
        ),
@@ -204,7 +175,7 @@ async function atRiskCounts(sql: Sql, organizationId: string, query: SalesQuery,
          WHERE o.organization_id = $1
            AND a.organization_id = $1
            AND o.ship_date IS NOT NULL
-           AND o.ship_date <= $4::date
+           AND o.ship_date <= $3::date
            AND ${paid}
            ${region}
            ${excludeDistributorAccountSql("a.name")}

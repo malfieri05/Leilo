@@ -3,9 +3,9 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { KpiCard } from "@/components/kpi-card";
+import { salesHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { ChannelKey, SalesQuery } from "@/lib/sources/sales-overview-model";
-import { salesQueryString } from "@/lib/sources/sales-overview-model";
 
 type Metric = {
   label: string;
@@ -30,10 +30,10 @@ export function RevenueTreeMethodCard({
   const methodAccent = channelAccent(methodKey);
   const selected = query.channel === methodKey;
 
-  const href = `/sales${salesQueryString(query, {
+  const href = salesHref(query, {
     channel: methodKey,
     ...(methodKey !== "dsd" ? { partner: null } : {}),
-  })}`;
+  });
 
   function navigate() {
     startTransition(() => {

@@ -1,7 +1,6 @@
 import type { Sql } from "@/lib/db";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
-import { NON_REVENUE_TAG_REGEX } from "@/lib/sources/revenue-classification";
-import { REVENUE_ORDER_SOURCE } from "@/lib/sources/revenue";
+import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { addDays } from "@/lib/sources/sales-overview-model";
 
 export type DoorSkuRow = { sku: string; revenue: number };
@@ -29,14 +28,12 @@ export async function loadAccountCommerceMap(
          JOIN accounts a ON a.id = o.account_id
          WHERE o.organization_id = $1
            AND o.account_id IS NOT NULL
-           AND o.source = $2
-           AND o.revenue > 0
-           AND NOT (o.tags ~* $3)
-           AND o.ship_date >= $4::date
-           AND o.ship_date <= $5::date
+           AND ${hubspotRetailerPaidSql("o")}
+           AND o.ship_date >= $2::date
+           AND o.ship_date <= $3::date
            ${excludeDistributorAccountSql("a.name")}
          GROUP BY o.account_id`,
-        [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX, from, to],
+        [organizationId, from, to],
       ),
     ),
     asRows(
@@ -50,11 +47,9 @@ export async function loadAccountCommerceMap(
            JOIN accounts a ON a.id = o.account_id
            JOIN order_lines l ON l.order_id = o.id
            WHERE o.organization_id = $1
-             AND o.source = $2
-             AND o.revenue > 0
-             AND NOT (o.tags ~* $3)
-             AND o.ship_date >= $4::date
-             AND o.ship_date <= $5::date
+             AND ${hubspotRetailerPaidSql("o")}
+             AND o.ship_date >= $2::date
+             AND o.ship_date <= $3::date
              ${excludeDistributorAccountSql("a.name")}
            GROUP BY o.account_id, 2
          ),
@@ -67,7 +62,7 @@ export async function loadAccountCommerceMap(
          SELECT account_id::text AS account_id, sku, revenue
          FROM ranked
          WHERE rn <= 6`,
-        [organizationId, REVENUE_ORDER_SOURCE, NON_REVENUE_TAG_REGEX, from, to],
+        [organizationId, from, to],
       ),
     ),
   ]);

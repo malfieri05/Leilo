@@ -8,6 +8,9 @@ import { listSources } from "@/lib/sources/status";
 
 export const metadata = { title: "Sources" };
 
+/** HubSpot sales ingest pages past the 10k search cap and can run several minutes. */
+export const maxDuration = 800;
+
 export default function SourcesPage() {
   return (
     <Suspense fallback={<Panel title="Connections">Loading source status.</Panel>}>

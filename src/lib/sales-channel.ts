@@ -1,5 +1,5 @@
 import { parseDsdQuery } from "@/lib/sources/dsd-query";
-import { parseSalesQuery, salesQueryString, type ChannelKey } from "@/lib/sources/sales-overview-model";
+import { parseSalesQuery, salesQueryString, type ChannelKey, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 export const channelTitles: Record<ChannelKey, string> = {
   all: "All",
@@ -18,13 +18,33 @@ export const channelDescriptions: Record<ChannelKey, string> = {
   unfi: "UNFI’s sales through to retailers, using the same data points as KEHE. This is not Leilo’s invoice to UNFI. The channel stays empty until a sales-through file is imported.",
 };
 
+const childChannels = ["direct", "dsd", "kehe", "unfi"] as const;
+
+export function salesPath(channel: ChannelKey) {
+  return channel === "all" ? "/sales" : `/sales/${channel}`;
+}
+
+/** Path encodes the channel. Query string keeps region, period, and the rest. */
+export function salesHref(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
+  const next: SalesQuery = { ...query, ...patch };
+  return `${salesPath(next.channel)}${salesQueryString(next)}`;
+}
+
 export function salesChannelRedirect(
   channel: Exclude<ChannelKey, "all">,
   input: Record<string, string | string[] | undefined>,
 ) {
   if (channel === "dsd") {
-    return `/sales${salesQueryString(parseDsdQuery({ ...input, channel: "dsd" }).query)}`;
+    return salesHref(parseDsdQuery({ ...input, channel: "dsd" }).query);
   }
   const { query } = parseSalesQuery({ ...input, channel });
-  return `/sales${salesQueryString(query)}`;
+  return salesHref(query);
+}
+
+/** Old `/sales?channel=direct` bookmarks land on `/sales/direct`. */
+export function salesRollupRedirect(input: Record<string, string | string[] | undefined>) {
+  const raw = Array.isArray(input.channel) ? input.channel[0] : input.channel;
+  if (!raw || raw === "all") return null;
+  if (!childChannels.includes(raw as (typeof childChannels)[number])) return null;
+  return salesChannelRedirect(raw as Exclude<ChannelKey, "all">, input);
 }

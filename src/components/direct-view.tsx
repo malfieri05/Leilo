@@ -34,11 +34,11 @@ export function DirectView({
         channel="direct"
         meta={
           <>
-            Shopify synced {when(report.shopifySyncedAt)}. HubSpot companies synced {when(report.hubspotSyncedAt)}.{" "}
+            HubSpot synced {when(report.hubspotSyncedAt)}.{" "}
             <Link href="/sources" className="font-medium text-[#2f6b4f] underline">
               Data Sources
             </Link>
-            . Industry type comes from HubSpot when set, otherwise Shopify.
+            . Direct is HubSpot #B- retailer orders. Industry type is the company industry_type.
           </>
         }
         tip={
@@ -49,14 +49,14 @@ export function DirectView({
             </Link>{" "}
             when codes match.
             {unmapped > 0
-              ? ` Unmapped product type is ${money(unmapped)} in this period. That bucket often includes lines that still need a master match or Shopify shipping rolled into order revenue.`
-              : " Unmapped lines often need a master SKU match or include Shopify shipping in order revenue."}{" "}
-            Sync Shopify on Data Sources if the split looks wrong.
+              ? ` Unmapped product type is ${money(unmapped)} in this period. HubSpot lines are the order total until line items sync.`
+              : " Unmapped lines often need a master SKU match."}{" "}
+            Sync HubSpot on Data Sources if the split looks wrong.
           </>
         }
       />
 
-      <SalesSection title="Direct revenue" symbol={accent.symbol} description="Shopify invoice revenue to retailers.">
+      <SalesSection title="Direct revenue" symbol={accent.symbol} description="HubSpot #B- invoice revenue to retailers.">
         <SalesChannelKpiSection
           channel="direct"
           primary={{

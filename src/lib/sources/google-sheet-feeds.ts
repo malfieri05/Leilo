@@ -40,14 +40,6 @@ export const GOOGLE_SHEET_FEEDS: GoogleSheetFeed[] = [
     method: "Company store list — address, channel, and coordinates",
   },
   {
-    id: "kehe-sales",
-    name: "KEHE sales-through (Google Sheet)",
-    syncLabel: "KEHE sales-through",
-    sheetEnv: "GOOGLE_SHEET_KEHE_SALES_ID",
-    gidEnv: "GOOGLE_SHEET_KEHE_SALES_GID",
-    method: "Pivot or Chains and Stores — sales through to retailers",
-  },
-  {
     id: "kehe-stock",
     name: "KEHE stock status (Google Sheet)",
     syncLabel: "KEHE stock status",

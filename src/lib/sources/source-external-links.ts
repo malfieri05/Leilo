@@ -1,4 +1,3 @@
-import { dsdDriveFolderLink, dsdDriveLive } from "@/lib/sources/dsd/dsd-connection";
 import { driveFolderUrl } from "@/lib/sources/google/drive-list";
 import { feedSheetUrl, googleSheetEditUrl, GOOGLE_SHEET_FEEDS } from "@/lib/sources/google-sheet-feeds";
 import { spinsApiLive, spinsDriveFolderId, spinsDriveLive } from "@/lib/sources/spins/spins-connection";
@@ -34,9 +33,7 @@ export function infoLinkForCatalogSource(source: string, partner: string): Sourc
       return { url: "https://www.spins.com/", label: "Open SPINS" };
     }
     case "dsd":
-      return dsdDriveLive()
-        ? { url: dsdDriveFolderLink(), label: "Open ALL SALES REPORTS folder" }
-        : null;
+      return { url: "https://app.hubspot.com/", label: "Open HubSpot" };
     case "kehe":
       return { url: "https://connect.kehe.com/", label: "Open KEHE Connect" };
     case "unfi":
@@ -51,8 +48,6 @@ export function infoLinkForCatalogSource(source: string, partner: string): Sourc
       const url = feed ? feedSheetUrl(feed) : null;
       return url ? { url, label: "Open promotion calendar sheet" } : null;
     }
-    case "dsd":
-      return null;
     case "encompass":
       return { url: "https://www.encompass8.com/", label: "Open Encompass" };
     default:

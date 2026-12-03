@@ -1,13 +1,35 @@
 import {
   blankToNull,
   hubspotResolvedIndustryType,
-  isoDate,
   normalizeAccountName,
 } from "@/lib/sources/fields";
+import {
+  CONTACT_READ_PROPERTIES,
+  contactPropertiesWithoutEmail,
+  contactReadForbiddenMessage,
+  formatHubSpotFailure,
+  hubspotAccessToken,
+  hubspotAssociationsUrl,
+  hubspotAuthHeaders,
+  hubspotFetchWithRetry,
+  hubspotObjectsUrl,
+  propertiesAfterSearch400,
+  readHubSpotError,
+} from "@/lib/sources/hubspot-api";
 import { contactFullName, pickPrimaryContact } from "@/lib/sources/hubspot-contacts";
-import { classifyHubSpotChannelOrder } from "@/lib/sources/hubspot-channel-orders";
+import { classifyHubSpotOverviewOrder } from "@/lib/sources/hubspot-sales-segment";
 import { pullHubSpotTickets } from "@/lib/sources/hubspot-tickets";
-import { normalizePartnerName } from "@/lib/sources/dsd/partners";
+import {
+  HUBSPOT_ORDER_SEARCHES,
+  ORDER_OPTIONAL_PROPERTIES,
+  ORDER_READ_PROPERTIES,
+  dsdPartnerFromHubSpotOrder,
+  hubspotOrderShipDate,
+  isHubSpotDsdReturn,
+  pickHubSpotRetailerCompany,
+  type HubSpotLinkedCompany,
+  type HubSpotSearchFilter,
+} from "@/lib/sources/hubspot-order-map";
 import { emptyPull } from "@/lib/sources/persist";
 import type { HubSpotContactDraft, PullResult } from "@/lib/sources/types";
 
@@ -21,12 +43,14 @@ const COMPANY_PROPERTIES = [
   "address",
   "city",
   "state",
+  "territory",
   "distributor_territory",
   "dsd_distributor",
 ];
 
 const OPTIONAL_COMPANY_PROPERTIES = [
   "dsd_distributor",
+  "territory",
   "distributor_territory",
   "ordering_method",
   "customer_type",
@@ -35,16 +59,27 @@ const OPTIONAL_COMPANY_PROPERTIES = [
   "industry",
 ];
 
-type HubSpotPage = {
-  results?: {
-    id: string;
-    properties?: Record<string, string | null>;
-  }[];
-  paging?: { next?: { after?: string } };
+type HubSpotObjectRow = {
+  id: string;
+  properties?: Record<string, string | null>;
 };
 
+type HubSpotPage = {
+  results?: HubSpotObjectRow[];
+  paging?: { next?: { after?: string } };
+  total?: number;
+};
+
+const COMPANY_LIST_PAGE_CAP = 200;
+const ORDER_SEARCH_PAGE_LIMIT = 200;
+const ORDER_SEARCH_PAGE_CAP = 400;
+const ORDER_SEARCH_DELAY_MS = Number(process.env.HUBSPOT_ORDER_SEARCH_DELAY_MS ?? 180);
+
 export async function pullHubSpot(): Promise<PullResult> {
-  const token = process.env.HUBSPOT_ACCESS_TOKEN ?? "";
+  const token = hubspotAccessToken();
+  if (!token) {
+    throw new Error("HUBSPOT_ACCESS_TOKEN is empty. Set it in .env.local and restart the dev server.");
+  }
   const result = emptyPull("");
 
   let ticketNote = "";
@@ -76,7 +111,7 @@ export async function pullHubSpot(): Promise<PullResult> {
       industryType: hubspotResolvedIndustryType(properties),
       customerType: blankToNull(properties.type) ?? blankToNull(properties.customer_type),
       orderingMethod: blankToNull(methodText),
-      distributorTerritory: blankToNull(properties.distributor_territory),
+      distributorTerritory: blankToNull(properties.territory) ?? blankToNull(properties.distributor_territory),
       dsdPartner: blankToNull(properties.dsd_distributor),
     });
     result.raw.push({ kind: "reference", externalId: company.id, payload: company });
@@ -84,45 +119,81 @@ export async function pullHubSpot(): Promise<PullResult> {
 
   let orderNote = "HubSpot orders were not available on this portal.";
   try {
-    const orders = await listObjects(token, "orders", [
-      "hs_order_name",
-      "hs_total_price",
-      "hs_currency_code",
-      "hs_external_order_id",
-      "hs_createdate",
-    ]);
-    const companies = await companyIdsForOrders(
+    const orders = await listSalesOrders(token);
+    const companyLinks = await companiesForOrders(
       token,
       orders.rows.map((order) => order.id),
     );
-    const partnerByCompany = new Map(
-      result.accounts.map((account) => [account.externalId, account.dsdPartner ?? ""]),
+    const companyById = new Map(
+      result.accounts.map((account) => [
+        account.externalId,
+        { name: account.name, industryType: account.industryType, dsdPartner: account.dsdPartner ?? "" },
+      ]),
     );
+    const missingCompanyOrderIds = orders.rows
+      .filter((order) => (companyLinks.get(order.id) ?? []).length === 0)
+      .map((order) => order.id);
+    const companiesFromContacts = await companyIdsFromOrderContacts(token, missingCompanyOrderIds);
+
     let kept = 0;
+    let unclassified = 0;
+    let returns = 0;
     for (const order of orders.rows) {
       const properties = order.properties ?? {};
-      const channel = classifyHubSpotChannelOrder(properties.hs_order_name);
-      if (!channel) continue;
-      const companyId = companies.get(order.id) ?? null;
-      const partnerName = companyId ? partnerByCompany.get(companyId) : "";
-      const created = properties.hs_createdate ?? "";
+      const linked = (companyLinks.get(order.id) ?? [])
+        .map((id) => {
+          const profile = companyById.get(id);
+          if (!profile) return null;
+          return { id, name: profile.name, industryType: profile.industryType } satisfies HubSpotLinkedCompany;
+        })
+        .filter((row): row is HubSpotLinkedCompany => Boolean(row));
+      const orderKey = properties.kehe_order_key || properties.dsd_order_key || null;
+      const companyId =
+        pickHubSpotRetailerCompany(linked, orderKey) ?? companiesFromContacts.get(order.id) ?? null;
+      const profile = companyId ? companyById.get(companyId) : undefined;
+      const classified = classifyHubSpotOverviewOrder({
+        orderName: properties.hs_order_name,
+        companyName: profile?.name ?? null,
+        companyIndustryType: profile?.industryType ?? null,
+        sourceStore: properties.hs_source_store,
+      });
+      if (classified.segment === "ignore") continue;
+      const partnerName =
+        classified.orderingMethod === "DSD" && classified.direction === "through"
+          ? dsdPartnerFromHubSpotOrder({
+              sourceStore: properties.hs_source_store,
+              dsdOrderKey: properties.dsd_order_key,
+              companyPartner: profile?.dsdPartner ?? null,
+            })
+          : "";
+      const revenue = numberOrNull(properties.hs_total_price);
+      const orderName = properties.hs_order_name ?? "";
+      const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
+      if (returned) returns += 1;
+      const tagParts = [
+        orderName,
+        classified.reviewReason,
+        returned ? "return" : "",
+        blankToNull(properties.hs_source_store),
+      ].filter(Boolean);
       result.orders.push({
         externalId: properties.hs_external_order_id || order.id,
         accountExternalId: companyId,
-        orderingMethod: channel.orderingMethod,
-        direction: channel.direction,
-        shipDate: isoDate(created),
-        revenue: numberOrNull(properties.hs_total_price),
+        orderingMethod: classified.orderingMethod,
+        direction: classified.direction,
+        shipDate: hubspotOrderShipDate(properties),
+        revenue,
         currency: blankToNull(properties.hs_currency_code),
-        tags: properties.hs_order_name ?? "",
-        excludeFromDirect: true,
-        partner: channel.orderingMethod === "DSD" && partnerName ? normalizePartnerName(partnerName) : "",
-        lines: [],
+        tags: tagParts.join(" | "),
+        excludeFromDirect: classified.excludeFromDirect,
+        partner: partnerName,
+        lines: revenue != null && revenue !== 0 ? [{ sku: orderName || null, productType: null, quantity: 1, revenue }] : [],
       });
       result.raw.push({ kind: "sale", externalId: order.id, payload: order });
       kept += 1;
+      if (classified.segment === "unclassified") unclassified += 1;
     }
-    orderNote = `HubSpot returned ${orders.rows.length} orders. ${kept} are KEHE (#K-) or DSD-to-retailer (#DSD-) sales through. Other HubSpot orders stay off Sales Overview, which still reads Shopify.`;
+    orderNote = salesOrderNote(orders, kept, unclassified, returns);
   } catch (error) {
     const message = error instanceof Error ? error.message : "HubSpot orders could not be read.";
     orderNote = message.includes("403")
@@ -133,8 +204,13 @@ export async function pullHubSpot(): Promise<PullResult> {
   const companyIds = result.accounts.map((account) => account.externalId);
   let contactNote = "";
   try {
-    result.hubspotContacts = await primaryContactsForCompanies(token, companyIds);
-    contactNote = ` ${result.hubspotContacts.length} companies have a primary contact (lowest HubSpot contact id).`;
+    const contacts = await primaryContactsForCompanies(token, companyIds);
+    result.hubspotContacts = contacts.drafts;
+    contactNote = ` ${contacts.drafts.length} companies have a primary contact (lowest HubSpot contact id).`;
+    if (contacts.emailSkipped) {
+      contactNote +=
+        " Contact email was skipped. Add crm.objects.contacts.sensitive.read.v2 and regenerate the token to include email.";
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "HubSpot contacts could not be read.";
     contactNote = ` ${message}`;
@@ -143,34 +219,40 @@ export async function pullHubSpot(): Promise<PullResult> {
   result.rowCount = result.accounts.length + result.orders.length + (result.hubspotContacts?.length ?? 0) + (result.hubspotTickets?.length ?? 0);
   const industryNote = companies.droppedIndustry
     ? " industry_type, type, or ordering_method is not a company property yet, so those fields were left blank."
-    : " Industry Type uses industry_type, then standard industry when custom is blank. Customer Type uses type, not HubSpot's default Industry.";
+    : " Industry Type uses industry_type only. Customer Type uses type, not HubSpot's default Industry.";
   result.message = `HubSpot returned ${result.accounts.length} companies. ${orderNote}${industryNote}${contactNote}${ticketNote}`;
   return result;
 }
 
-async function primaryContactsForCompanies(token: string, companyIds: string[]): Promise<HubSpotContactDraft[]> {
+async function primaryContactsForCompanies(
+  token: string,
+  companyIds: string[],
+): Promise<{ drafts: HubSpotContactDraft[]; emailSkipped: boolean }> {
   const byCompany = new Map<string, { id: string }[]>();
   for (let index = 0; index < companyIds.length; index += 100) {
     const group = companyIds.slice(index, index + 100);
-    const response = await fetch("https://api.hubapi.com/crm/v4/associations/companies/contacts/batch/read", {
+    const response = await hubspotFetchWithRetry(hubspotAssociationsUrl("companies", "contacts"), {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
       body: JSON.stringify({ inputs: group.map((id) => ({ id })) }),
     });
     if (response.status === 401 || response.status === 403) {
-      throw new Error(`HubSpot refused the contact association read (${response.status}).`);
+      const errorBody = await readHubSpotError(response);
+      const formatted = formatHubSpotFailure("HubSpot refused the contact association read", response.status, errorBody);
+      const hint = formatted.includes("Missing scopes")
+        ? " Regenerate the private app token after adding scopes."
+        : " Add crm.objects.contacts.read on the private app and regenerate the token.";
+      throw new Error(`${formatted}${hint}`);
     }
-    if (!response.ok) throw new Error(`HubSpot contact associations failed (${response.status}).`);
-    const body = (await response.json()) as {
-      results?: { from?: { id?: string }; to?: { toObjectId?: number | string }[] }[];
-    };
+    if (!response.ok && response.status !== 207) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure("HubSpot contact associations failed", response.status, errorBody));
+    }
+    const body = (await response.json()) as AssociationBatch;
     for (const row of body.results ?? []) {
       const companyId = row.from?.id;
       if (!companyId) continue;
-      const contacts = (row.to ?? [])
-        .map((link) => (link.toObjectId == null ? "" : String(link.toObjectId)))
-        .filter(Boolean)
-        .map((id) => ({ id }));
+      const contacts = associationTargetIds(row).map((id) => ({ id }));
       byCompany.set(String(companyId), contacts);
     }
   }
@@ -183,7 +265,7 @@ async function primaryContactsForCompanies(token: string, companyIds: string[]):
 
   const details = await readContacts(token, [...chosen.keys()]);
   const drafts: HubSpotContactDraft[] = [];
-  for (const contact of details) {
+  for (const contact of details.rows) {
     const companyExternalId = chosen.get(contact.id);
     if (!companyExternalId) continue;
     const fullName = contactFullName(contact.firstName, contact.lastName, contact.email);
@@ -195,53 +277,186 @@ async function primaryContactsForCompanies(token: string, companyIds: string[]):
       email: contact.email,
     });
   }
-  return drafts;
+  return { drafts, emailSkipped: details.emailSkipped };
 }
 
 async function readContacts(token: string, contactIds: string[]) {
   const rows: { id: string; firstName: string | null; lastName: string | null; email: string | null }[] = [];
+  let properties: string[] = [...CONTACT_READ_PROPERTIES];
+  let emailSkipped = false;
   for (let index = 0; index < contactIds.length; index += 100) {
     const group = contactIds.slice(index, index + 100);
-    const response = await fetch("https://api.hubapi.com/crm/v3/objects/contacts/batch/read", {
+    let response = await hubspotFetchWithRetry(hubspotObjectsUrl("contacts", "/batch/read"), {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
       body: JSON.stringify({
-        properties: ["firstname", "lastname", "email"],
+        properties,
         inputs: group.map((id) => ({ id })),
       }),
     });
-    if (!response.ok) throw new Error(`HubSpot contacts request failed (${response.status}).`);
+    if (response.status === 403) {
+      const errorBody = await readHubSpotError(response);
+      const withoutEmail = contactPropertiesWithoutEmail(properties);
+      if (withoutEmail) {
+        properties = withoutEmail;
+        emailSkipped = true;
+        response = await hubspotFetchWithRetry(hubspotObjectsUrl("contacts", "/batch/read"), {
+          method: "POST",
+          headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+          body: JSON.stringify({
+            properties,
+            inputs: group.map((id) => ({ id })),
+          }),
+        });
+      }
+      if (!response.ok) {
+        const retryBody = response.bodyUsed ? errorBody : await readHubSpotError(response);
+        throw new Error(contactReadForbiddenMessage(response.status, retryBody));
+      }
+    } else if (!response.ok) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure("HubSpot contacts request failed", response.status, errorBody));
+    }
     const body = (await response.json()) as {
       results?: { id?: string; properties?: Record<string, string | null> }[];
     };
     for (const row of body.results ?? []) {
       if (!row.id) continue;
-      const properties = row.properties ?? {};
+      const fields = row.properties ?? {};
       rows.push({
         id: String(row.id),
-        firstName: properties.firstname ?? null,
-        lastName: properties.lastname ?? null,
-        email: properties.email ?? null,
+        firstName: fields.firstname ?? null,
+        lastName: fields.lastname ?? null,
+        email: fields.email ?? null,
       });
     }
   }
-  return rows;
+  return { rows, emailSkipped };
+}
+
+async function listSalesOrders(token: string) {
+  const byId = new Map<string, HubSpotObjectRow>();
+  const hits: { label: string; found: number; added: number; total: number | null; capped: boolean }[] = [];
+  let properties: string[] = [...ORDER_READ_PROPERTIES];
+
+  for (const search of HUBSPOT_ORDER_SEARCHES) {
+    const found = await searchOrdersExhaustive(token, search.filters, properties);
+    properties = found.properties;
+    let added = 0;
+    for (const row of found.rows) {
+      if (byId.has(row.id)) continue;
+      byId.set(row.id, row);
+      added += 1;
+    }
+    hits.push({
+      label: search.label,
+      found: found.rows.length,
+      added,
+      total: found.reportedTotal,
+      capped: found.capped,
+    });
+  }
+
+  return { rows: [...byId.values()], hits };
+}
+
+function salesOrderNote(
+  orders: Awaited<ReturnType<typeof listSalesOrders>>,
+  kept: number,
+  unclassified: number,
+  returns: number,
+) {
+  const parts = orders.hits
+    .filter((hit) => hit.found > 0 || (hit.total ?? 0) > 0)
+    .map((hit) => {
+      const cap = hit.capped ? " (page cap)" : "";
+      const total = hit.total != null && hit.total !== hit.found ? ` of ${hit.total}` : "";
+      return `${hit.found}${total} ${hit.label}${cap}`;
+    });
+  const searched = parts.length ? ` Searched ${parts.join("; ")}.` : "";
+  const returnNote = returns > 0 ? ` ${returns} are DSD returns.` : "";
+  return `HubSpot returned ${orders.rows.length} distinct sales orders.${searched} ${kept} match Sales Overview prefixes or Source Store (#B-, #K-, #DSD-, #U-). ${unclassified} are unclassified.${returnNote}`;
+}
+
+async function searchOrdersExhaustive(token: string, filters: HubSpotSearchFilter[], startProperties: string[]) {
+  const rows: HubSpotObjectRow[] = [];
+  let lastId = "0";
+  let properties = startProperties;
+  let propertyDrops = 0;
+  let reportedTotal: number | null = null;
+  let capped = false;
+
+  for (let page = 0; page < ORDER_SEARCH_PAGE_CAP; page += 1) {
+    if (page > 0) await sleep(ORDER_SEARCH_DELAY_MS);
+    const response = await hubspotFetchWithRetry(hubspotObjectsUrl("orders", "/search"), {
+      method: "POST",
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filterGroups: [
+          {
+            filters: [...filters, { propertyName: "hs_object_id", operator: "GT", value: lastId }],
+          },
+        ],
+        sorts: [{ propertyName: "hs_object_id", direction: "ASCENDING" }],
+        properties,
+        limit: ORDER_SEARCH_PAGE_LIMIT,
+      }),
+    });
+    if (response.status === 401 || response.status === 403) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure("HubSpot refused the order search", response.status, errorBody));
+    }
+    if (response.status === 400 && propertyDrops < ORDER_OPTIONAL_PROPERTIES.length + 2) {
+      const errorBody = await readHubSpotError(response);
+      const next = propertiesAfterSearch400(properties, errorBody, ORDER_OPTIONAL_PROPERTIES);
+      if (next) {
+        properties = next;
+        propertyDrops += 1;
+        page -= 1;
+        continue;
+      }
+      throw new Error(formatHubSpotFailure("HubSpot order search failed", response.status, errorBody));
+    }
+    if (!response.ok) {
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure("HubSpot order search failed", response.status, errorBody));
+    }
+    const body = (await response.json()) as HubSpotPage;
+    if (reportedTotal == null && typeof body.total === "number") reportedTotal = body.total;
+    const pageRows = body.results ?? [];
+    if (pageRows.length === 0) break;
+    rows.push(...pageRows);
+    const nextId = pageRows[pageRows.length - 1]?.id;
+    if (!nextId || nextId === lastId) break;
+    lastId = nextId;
+    if (pageRows.length < ORDER_SEARCH_PAGE_LIMIT) break;
+    if (page === ORDER_SEARCH_PAGE_CAP - 1) capped = true;
+  }
+
+  return { rows, properties, reportedTotal, capped };
+}
+
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 async function listObjects(token: string, object: string, properties: string[]) {
-  const rows: NonNullable<HubSpotPage["results"]> = [];
+  const rows: HubSpotObjectRow[] = [];
   let droppedIndustry = false;
   let after: string | null = null;
   let activeProperties = properties;
 
-  for (let page = 0; page < 200; page += 1) {
-    const url = new URL(`https://api.hubapi.com/crm/v3/objects/${object}`);
+  for (let page = 0; page < COMPANY_LIST_PAGE_CAP; page += 1) {
+    const url = new URL(hubspotObjectsUrl(object));
     url.searchParams.set("limit", "100");
     url.searchParams.set("properties", activeProperties.join(","));
     if (after) url.searchParams.set("after", after);
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    const response = await hubspotFetchWithRetry(url.toString(), { headers: hubspotAuthHeaders(token) });
     if (response.status === 401 || response.status === 403) {
-      throw new Error(`HubSpot refused the ${object} read (${response.status}).`);
+      const errorBody = await readHubSpotError(response);
+      throw new Error(formatHubSpotFailure(`HubSpot refused the ${object} read`, response.status, errorBody));
     }
     if (response.status === 400) {
       const optional = OPTIONAL_COMPANY_PROPERTIES.find((name) => activeProperties.includes(name));
@@ -265,24 +480,88 @@ async function listObjects(token: string, object: string, properties: string[]) 
   return { rows, droppedIndustry };
 }
 
-async function companyIdsForOrders(token: string, orderIds: string[]) {
-  const map = new Map<string, string>();
+type AssociationBatch = {
+  results?: {
+    from?: { id?: string };
+    to?: { toObjectId?: number | string; id?: string | number }[];
+  }[];
+};
+
+function associationTargetIds(row: NonNullable<AssociationBatch["results"]>[number]) {
+  return (row.to ?? [])
+    .map((link) => {
+      if (link.toObjectId != null) return String(link.toObjectId);
+      if (link.id != null) return String(link.id);
+      return "";
+    })
+    .filter(Boolean);
+}
+
+async function companiesForOrders(token: string, orderIds: string[]) {
+  const map = new Map<string, string[]>();
   for (let index = 0; index < orderIds.length; index += 100) {
     const group = orderIds.slice(index, index + 100);
-    const response = await fetch("https://api.hubapi.com/crm/v4/associations/orders/companies/batch/read", {
+    const response = await hubspotFetchWithRetry(hubspotAssociationsUrl("orders", "companies"), {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
       body: JSON.stringify({ inputs: group.map((id) => ({ id })) }),
     });
-    if (!response.ok) break;
-    const body = (await response.json()) as {
-      results?: { from?: { id?: string }; to?: { toObjectId?: number | string }[] }[];
-    };
+    if (!response.ok && response.status !== 207) continue;
+    const body = (await response.json()) as AssociationBatch;
     for (const row of body.results ?? []) {
       const orderId = row.from?.id;
-      const companyId = row.to?.[0]?.toObjectId;
-      if (orderId && companyId != null) map.set(String(orderId), String(companyId));
+      if (!orderId) continue;
+      map.set(String(orderId), associationTargetIds(row));
     }
+  }
+  return map;
+}
+
+async function companyIdsFromOrderContacts(token: string, orderIds: string[]) {
+  const map = new Map<string, string>();
+  if (orderIds.length === 0) return map;
+  const contactsByOrder = new Map<string, string[]>();
+  for (let index = 0; index < orderIds.length; index += 100) {
+    const group = orderIds.slice(index, index + 100);
+    const response = await hubspotFetchWithRetry(hubspotAssociationsUrl("orders", "contacts"), {
+      method: "POST",
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ inputs: group.map((id) => ({ id })) }),
+    });
+    if (response.status === 401 || response.status === 403) return map;
+    if (!response.ok && response.status !== 207) continue;
+    const body = (await response.json()) as AssociationBatch;
+    for (const row of body.results ?? []) {
+      const orderId = row.from?.id;
+      if (!orderId) continue;
+      const contacts = associationTargetIds(row);
+      if (contacts.length) contactsByOrder.set(String(orderId), contacts);
+    }
+  }
+
+  const contactIds = [...new Set([...contactsByOrder.values()].flat())];
+  const companyByContact = new Map<string, string[]>();
+  for (let index = 0; index < contactIds.length; index += 100) {
+    const group = contactIds.slice(index, index + 100);
+    const response = await hubspotFetchWithRetry(hubspotAssociationsUrl("contacts", "companies"), {
+      method: "POST",
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ inputs: group.map((id) => ({ id })) }),
+    });
+    if (response.status === 401 || response.status === 403) return map;
+    if (!response.ok && response.status !== 207) continue;
+    const body = (await response.json()) as AssociationBatch;
+    for (const row of body.results ?? []) {
+      const contactId = row.from?.id;
+      if (!contactId) continue;
+      companyByContact.set(String(contactId), associationTargetIds(row));
+    }
+  }
+
+  for (const [orderId, contacts] of contactsByOrder) {
+    const companies = [...new Set(contacts.flatMap((id) => companyByContact.get(id) ?? []))];
+    if (companies.length === 1 && companies[0]) map.set(orderId, companies[0]);
+    else if (companies.length > 1 && companies[0]) map.set(orderId, companies[0]);
   }
   return map;
 }

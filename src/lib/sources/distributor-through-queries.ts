@@ -37,11 +37,7 @@ export async function salesTotals(
   period: ResolvedPeriod,
 ): Promise<ThroughSalesTotals> {
   const params: unknown[] = [organizationId];
-  const through =
-    source === "kehe"
-      ? channelThroughPredicate("KEHE")
-      : "o.source = $2 AND o.direction = 'through' AND COALESCE(o.revenue, 0) > 0";
-  if (source !== "kehe") params.push(source);
+  const through = source === "kehe" ? channelThroughPredicate("KEHE") : channelThroughPredicate("UNFI");
   const regionSql = accountRegion(region, params);
   const current = dateWindow("o.ship_date", period.from, period.to, params);
   const prior = dateWindow("o.ship_date", period.compareFrom, period.compareTo, params);
@@ -52,7 +48,7 @@ export async function salesTotals(
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue,
          (SELECT MAX(ship_date) FROM orders latest
-           WHERE latest.organization_id = $1 AND ${source === "kehe" ? channelThroughPredicate("KEHE", "latest") : "latest.source = $2 AND latest.direction = 'through' AND COALESCE(latest.revenue, 0) > 0"}) AS latest_ship
+           WHERE latest.organization_id = $1 AND ${source === "kehe" ? channelThroughPredicate("KEHE", "latest") : channelThroughPredicate("UNFI", "latest")}) AS latest_ship
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
@@ -61,7 +57,7 @@ export async function salesTotals(
       params,
     ),
   );
-  const cutParams: unknown[] = [organizationId, source];
+  const cutParams: unknown[] = [organizationId];
   const cutRegion = accountRegion(region, cutParams);
   const cutCurrent = dateWindow("o.ship_date", period.from, period.to, cutParams);
   const cuts = first(
@@ -75,9 +71,7 @@ export async function salesTotals(
        JOIN order_lines l ON l.order_id = o.id
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND o.direction = 'through'
-         AND o.revenue > 0
+         AND ${through}
          AND ${cutCurrent}
          ${cutRegion}`,
       cutParams,
@@ -100,7 +94,8 @@ export async function skuCuts(
   region: RegionKey,
   period: ResolvedPeriod,
 ): Promise<ThroughSkuCuts> {
-  const params: unknown[] = [organizationId, source];
+  const through = source === "kehe" ? channelThroughPredicate("KEHE") : channelThroughPredicate("UNFI");
+  const params: unknown[] = [organizationId];
   const regionSql = accountRegion(region, params);
   const current = dateWindow("o.ship_date", period.from, period.to, params);
   const rows = asRows(
@@ -114,9 +109,7 @@ export async function skuCuts(
        JOIN order_lines l ON l.order_id = o.id
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = $2
-         AND o.direction = 'through'
-         AND o.revenue > 0
+         AND ${through}
          AND ${current}
          ${regionSql}
        GROUP BY 1, 2`,
@@ -158,11 +151,7 @@ export async function industryTotals(
   period: ResolvedPeriod,
 ): Promise<ThroughIndustryRow[]> {
   const params: unknown[] = [organizationId];
-  const through =
-    source === "kehe"
-      ? channelThroughPredicate("KEHE")
-      : "o.source = $2 AND o.direction = 'through' AND COALESCE(o.revenue, 0) > 0";
-  if (source !== "kehe") params.push(source);
+  const through = source === "kehe" ? channelThroughPredicate("KEHE") : channelThroughPredicate("UNFI");
   const regionSql = accountRegion(region, params);
   const current = dateWindow("o.ship_date", period.from, period.to, params);
   const rows = asRows(
@@ -200,17 +189,16 @@ export async function industryTotals(
     });
 }
 
-export async function salesSyncedAt(sql: Sql, organizationId: string, source: ThroughSource) {
+export async function salesSyncedAt(sql: Sql, organizationId: string, _source?: ThroughSource) {
   const row = first(
     await sql.query(
       `SELECT MAX(r.finished_at) AS finished_at
        FROM sync_runs r
        JOIN source_connections c ON c.id = r.connection_id
        WHERE c.organization_id = $1
-         AND c.source = $2
-         AND r.status = 'ok'
-         AND c.partner = 'sales-through'`,
-      [organizationId, source],
+         AND c.source = 'hubspot'
+         AND r.status = 'ok'`,
+      [organizationId],
     ),
   );
   return stamp(row.finished_at);

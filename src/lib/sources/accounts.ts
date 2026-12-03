@@ -152,7 +152,7 @@ export async function accountEnrichmentStats(sql: Sql, organizationId: string): 
          FROM accounts a
          ${hubspotIndustryJoin()}
          WHERE a.organization_id = $1
-           AND a.source = 'shopify'`,
+           AND a.source = 'hubspot'`,
         [organizationId],
       ),
     );
@@ -194,7 +194,7 @@ export async function listEnrichedShopifyAccounts(input: EnrichedListInput = {})
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     const params: unknown[] = [organizationId];
-    const parts = ["a.organization_id = $1", "a.source = 'shopify'"];
+    const parts = ["a.organization_id = $1", "a.source = 'hubspot'"];
     const needsType = `NULLIF(btrim(${resolvedIndustrySql()}), '') IS NULL`;
     if (input.needsType) parts.push(needsType);
     if (input.needsHubSpotMatch) parts.push("h.hubspot_external_id IS NULL");

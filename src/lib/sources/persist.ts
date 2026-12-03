@@ -169,7 +169,7 @@ async function upsertOrders(
   accountIds: Map<string, string>,
 ) {
   const ids = new Map<string, string>();
-  for (const group of chunk(orders, 30)) {
+  for (const group of chunk(orders, 80)) {
     const params: unknown[] = [];
     const values = group.map((order, index) => {
       const base = index * 14;
@@ -732,7 +732,7 @@ async function insertRaw(
   input: { organizationId: string; source: string; partner: string; syncRunId: string },
   raw: RawDraft[],
 ) {
-  for (const group of chunk(raw, 40)) {
+  for (const group of chunk(raw, 80)) {
     const params: unknown[] = [];
     const values = group.map((item, index) => {
       const base = index * 7;

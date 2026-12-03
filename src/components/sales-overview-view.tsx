@@ -6,6 +6,7 @@ import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { FirstBuyCard } from "@/components/first-buy-card";
 import { SalesContentAside } from "@/components/sales-content-aside";
 import { SalesInset, SalesSection } from "@/components/sales-section";
+import { salesHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -18,7 +19,6 @@ import type { AccountName, IndustryRow, MethodCard, SalesOverview } from "@/lib/
 import {
   cohortTitle,
   formatSpan,
-  salesQueryString,
   segmentLabel,
   type CohortId,
   type ResolvedPeriod,
@@ -45,7 +45,6 @@ export function SalesOverviewView({
           layout="revenue-tree"
           query={query}
           period={period}
-          throughFlows={report.distributorFlows}
           sectionTitle="Revenue"
           primary={{
             label: "Total revenue",
@@ -68,15 +67,14 @@ export function SalesOverviewView({
             {report.unclassifiedOrders > 0 ? (
               <p className={report.distributorNote ? "mt-2" : ""}>
                 {report.unclassifiedOrders.toLocaleString()} orders ({money(report.unclassifiedRevenue)}) sit outside
-                these method totals. Sync Shopify on Data Sources if classification rules changed.
+                these method totals. Sync HubSpot on Data Sources if classification rules changed.
               </p>
             ) : null}
             {report.enrichment && report.enrichment.shopifyAccounts > 0 ? (
               <p className={report.distributorNote || report.unclassifiedOrders > 0 ? "mt-2" : ""}>
-                HubSpot matched {percent(report.enrichment.hubspotMatched / report.enrichment.shopifyAccounts)} of{" "}
-                {report.enrichment.shopifyAccounts.toLocaleString()} Shopify retailers. Industry type comes from HubSpot
-                when the field is set, otherwise Shopify. {report.enrichment.needsType.toLocaleString()} accounts still
-                need industry type.{" "}
+                {report.enrichment.shopifyAccounts.toLocaleString()} HubSpot companies in view.{" "}
+                {report.enrichment.withIndustry.toLocaleString()} have industry_type.{" "}
+                {report.enrichment.needsType.toLocaleString()} still need industry type.{" "}
                 <Link href="/accounts?filter=needs-type" className="font-medium text-heading underline">
                   Review accounts
                 </Link>
@@ -86,7 +84,13 @@ export function SalesOverviewView({
         ) : null}
       </section>
 
-      <SalesToThroughPanel rows={report.distributorFlows} period={period} region={query.region} query={query} />
+      <SalesToThroughPanel
+        rows={report.distributorFlows}
+        period={period}
+        region={query.region}
+        query={query}
+        mode="to-only"
+      />
 
       <SalesOverviewTrends
         trends={report.trends}
@@ -245,7 +249,7 @@ function CohortCard({
   glyph?: string;
 }) {
   const open = query.cohort === id;
-  const href = `/sales${salesQueryString(query, { cohort: open ? null : id })}${open ? "" : "#accounts"}`;
+  const href = `${salesHref(query, { cohort: open ? null : id })}${open ? "" : "#accounts"}`;
   return (
     <Link
       href={href}

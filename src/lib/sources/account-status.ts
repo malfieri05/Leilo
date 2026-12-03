@@ -7,8 +7,7 @@ import {
   resolvedCustomerSql,
 } from "@/lib/sources/direct-model";
 import { addDays } from "@/lib/sources/sales-overview-model";
-import { NON_REVENUE_TAG_REGEX, SAMPLE_TAG_REGEX } from "@/lib/sources/revenue-classification";
-import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
+import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 
 export const accountStatusIds = ["active", "at-risk", "past", "prospect"] as const;
@@ -19,19 +18,9 @@ export type AccountStatusLookup = {
   byNameKey: Map<string, AccountStatusId>;
 };
 
-/** Paid retailer orders that count toward shelf presence (any ordering method). */
-export function retailerRevenueOrderSql(tagParam: string, alias = "o") {
-  return `(
-    (${alias}.source = 'shopify'
-      AND ${alias}.ordering_method = 'Direct'
-      AND ${alias}.direction = 'direct'
-      AND ${alias}.exclude_from_direct = false
-      AND ${alias}.revenue > 0
-      AND NOT (COALESCE(${alias}.tags, '') ~* ${tagParam}))
-    OR (${channelThroughPredicate("KEHE", alias)})
-    OR (${channelThroughPredicate("DSD", alias)})
-    OR (${alias}.source = 'unfi' AND ${alias}.direction = 'through' AND ${alias}.revenue > 0)
-  )`;
+/** Paid retailer orders that count toward shelf presence (HubSpot Direct + through). */
+export function retailerRevenueOrderSql(alias = "o") {
+  return hubspotRetailerPaidSql(alias);
 }
 
 export function statusFromLastShip(lastShip: string | null, today: string): AccountStatusId | null {
@@ -114,8 +103,8 @@ async function queryStatusFromCommerce(sql: Sql, organizationId: string, today: 
 }
 
 async function queryStatusLookup(sql: Sql, organizationId: string, today: string): Promise<AccountStatusLookup> {
-  const params: unknown[] = [organizationId, NON_REVENUE_TAG_REGEX, SAMPLE_TAG_REGEX];
-  const paidSql = retailerRevenueOrderSql("$2");
+  const params: unknown[] = [organizationId];
+  const paidSql = retailerRevenueOrderSql();
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
@@ -142,16 +131,7 @@ async function queryStatusLookup(sql: Sql, organizationId: string, today: string
                AND o.ship_date IS NOT NULL
                AND ${paidSql}
            )
-           AND (
-             (${resolvedCustomerSql()}) ILIKE '%prospect%'
-             OR EXISTS (
-               SELECT 1 FROM orders s
-               WHERE s.account_id = a.id
-                 AND s.organization_id = $1
-                 AND s.source = 'shopify'
-                 AND s.tags ~* $3
-             )
-           )
+           AND (${resolvedCustomerSql()}) ILIKE '%prospect%'
        )
        SELECT
          a.id::text AS id,

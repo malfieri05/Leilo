@@ -5,8 +5,9 @@ import { resolveSalesContentBorder, useSalesContentChrome } from "@/components/s
 import Link from "next/link";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { ScrollRegion } from "@/components/scroll-region";
+import { salesHref } from "@/lib/sales-channel";
 import type { TierAccount, TierBand } from "@/lib/sources/sales-overview-model";
-import { salesQueryString, type SalesQuery } from "@/lib/sources/sales-overview-model";
+import type { SalesQuery } from "@/lib/sources/sales-overview-model";
 
 export function SalesTierBands({
   query,
@@ -52,7 +53,7 @@ function TierBandDetails({
     }
   }, [openDefault]);
 
-  const href = `/sales${salesQueryString(query, { tier: query.tier === band.id ? null : band.id })}#tier-accounts`;
+  const href = `${salesHref(query, { tier: query.tier === band.id ? null : band.id })}#tier-accounts`;
   const accountLabel =
     band.accounts.length === 1 ? "1 account" : `${band.accounts.length.toLocaleString()} accounts`;
   const borderClass = resolveSalesContentBorder(useSalesContentChrome(), "border-line/85");

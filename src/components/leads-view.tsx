@@ -426,7 +426,7 @@ function EmptyChannel({ channel }: { channel: LeadChannel }) {
   if (channel === "KEHE") {
     return (
       <p className="text-sm text-muted">
-        No KEHE sales through to stores yet. Upload Chains and Stores on{" "}
+        No KEHE sales through to stores yet. Sync HubSpot (#K- orders) on{" "}
         <Link href="/sources" className="font-semibold text-heading underline">
           Sources
         </Link>

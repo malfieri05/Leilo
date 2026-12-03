@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { connection } from "next/server";
-import { requireSessionUser } from "@/lib/auth/server";
+import { refreshSessionCache, requireSessionUser } from "@/lib/auth/server";
 import { importSourceFile, runConfiguredSources, runConnector } from "@/lib/sources/run";
 import type { SyncState } from "@/lib/sources/types";
 
@@ -10,6 +10,7 @@ export async function syncSourceAction(_prev: SyncState, formData: FormData): Pr
   await connection();
   const session = await requireSessionUser();
   if ("error" in session) return { ok: false, message: session.error };
+  await refreshSessionCache();
   const source = String(formData.get("source") ?? "");
   const result = source === "all" ? await runConfiguredSources() : await runConnector(source);
   revalidatePath("/sources");

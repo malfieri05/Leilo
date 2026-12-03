@@ -36,11 +36,11 @@ export function KeheView({
         channel="kehe"
         meta={
           <>
-            Last sales file {when(report.salesSyncedAt)}. Last stock file {when(report.stockSyncedAt)}.{" "}
+            HubSpot sales {when(report.salesSyncedAt)}. Last stock file {when(report.stockSyncedAt)}.{" "}
             <Link href="/sources" className="font-medium text-[#9a6b1a] underline">
-              Upload on Data Sources
+              Data Sources
             </Link>
-            . Use Chains and Stores for sales or Stock Status for the DC chart.
+            . KEHE through is HubSpot #K- orders. Stock still comes from the KEHE stock sheet.
             {fileNote(report.latestShip, period.to)}
           </>
         }
@@ -85,6 +85,13 @@ export function KeheView({
         />
       </SalesSection>
 
+      <SalesToThroughPanel
+        rows={[report.distributorFlow]}
+        period={period}
+        region={region}
+        channelLabel="KEHE"
+      />
+
       <SalesSection title="Trends" symbol="↗">
         <KeheTrendPanels
           revenueTrend={report.revenueTrend}
@@ -92,13 +99,6 @@ export function KeheView({
           periodLabel={period.label}
         />
       </SalesSection>
-
-      <SalesToThroughPanel
-        rows={[report.distributorFlow]}
-        period={period}
-        region={region}
-        channelLabel="KEHE"
-      />
 
       <Panel variant="refined" title="Top KEHE retailers" action={period.label}>
         {report.topRetailers.length === 0 ? (
@@ -187,7 +187,7 @@ export function KeheView({
           <p className="text-sm text-muted">
             {report.casesOrdered > 0
               ? "No retailer shipped fewer cases than were ordered in this period."
-              : "Upload Chains and Stores with cases ordered and cases shipped to see short ships."}
+              : "Fill rate still needs cases ordered and shipped. KEHE revenue is HubSpot #K- orders."}
           </p>
         ) : (
           <ScrollRegion>
@@ -403,7 +403,7 @@ function NameList({ names }: { names: string[] }) {
 
 function EmptySales() {
   return (
-    <p className="text-sm text-muted">No KEHE sales through in this period. Upload Chains and Stores on Data Sources.</p>
+    <p className="text-sm text-muted">No KEHE sales through in this period. Sync HubSpot (#K- orders) on Data Sources.</p>
   );
 }
 
