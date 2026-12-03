@@ -37,15 +37,13 @@ export type HubSpotSearchFilter = {
   value: string;
 };
 
-/** Prefix plus Source Store nets. Deduped by HubSpot object id. */
+/** Prefix searches are exhaustive (object-id cursor). Source Store only where UNFI may lack a `#U-` name yet. */
 export const HUBSPOT_ORDER_SEARCHES: { label: string; filters: HubSpotSearchFilter[] }[] = [
   { label: "#B-", filters: [{ propertyName: "hs_order_name", operator: "CONTAINS_TOKEN", value: "#B-" }] },
   { label: "#K-", filters: [{ propertyName: "hs_order_name", operator: "CONTAINS_TOKEN", value: "#K-" }] },
   { label: "#DSD-", filters: [{ propertyName: "hs_order_name", operator: "CONTAINS_TOKEN", value: "#DSD-" }] },
   { label: "#U-", filters: [{ propertyName: "hs_order_name", operator: "CONTAINS_TOKEN", value: "#U-" }] },
   { label: "UNFI store", filters: [{ propertyName: "hs_source_store", operator: "EQ", value: "UNFI" }] },
-  { label: "KEHE store", filters: [{ propertyName: "hs_source_store", operator: "EQ", value: "KEHE" }] },
-  { label: "DSD stores", filters: [{ propertyName: "hs_source_store", operator: "CONTAINS_TOKEN", value: "DSD" }] },
 ];
 
 export type HubSpotLinkedCompany = {

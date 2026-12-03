@@ -262,6 +262,6 @@ Classifier already has THROUGH UNFI / TO UNFI. No special UNFI hunt until the fi
 
 ## Ingest coverage
 
-Search uses `hs_object_id` cursors (not HubSpot’s 10k `after` window). Filters: `#B-` / `#K-` / `#DSD-` / `#U-` plus Source Store KEHE / UNFI / DSD (Shopify Source Store also has non-`#B-` names; those stay out of B2B). Deduped by HubSpot object id. Re-sync HubSpot on Data Sources after deploy; the run can take several minutes.
+Search uses `hs_object_id` cursors (not HubSpot’s 10k `after` window). Filters: `#B-` / `#K-` / `#DSD-` / `#U-` plus Source Store UNFI when rows arrive without a `#U-` prefix. Deduped by HubSpot object id. On Vercel Hobby, sync is capped at 300 seconds per run; sync from localhost if you need more headroom.
 
 Still open: line items (private-app scopes), company `prior_3_months_fill_rate` as a stored ARK column.

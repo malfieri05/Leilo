@@ -8,8 +8,8 @@ import { listSources } from "@/lib/sources/status";
 
 export const metadata = { title: "Sources" };
 
-/** HubSpot sales ingest pages past the 10k search cap and can run several minutes. */
-export const maxDuration = 800;
+/** HubSpot sync can approach Vercel Hobby’s 300s function cap; Pro allows higher. */
+export const maxDuration = 300;
 
 export default function SourcesPage() {
   return (
