@@ -13,8 +13,9 @@ import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
   bucketStamp,
-  formatTrendBucket,
+  priorYearFetchFrom,
   trendGrain,
+  trendPointsFromMap,
   type SalesTrends,
   type TrendSeries,
 } from "@/lib/sources/trend-buckets";
@@ -46,11 +47,12 @@ export async function loadSalesTrends(
   today: string,
 ): Promise<SalesTrends> {
   const range = trendRange(period, today);
+  const fetchRange: Range = { ...range, from: priorYearFetchFrom(range.from, range.grain) };
   const [channels, accounts, skuRows, atRisk, skuNames] = await Promise.all([
-    channelRevenue(sql, organizationId, query, range),
-    accountCounts(sql, organizationId, query, range),
-    skuBuckets(sql, organizationId, query, range),
-    atRiskCounts(sql, organizationId, query, range),
+    channelRevenue(sql, organizationId, query, fetchRange),
+    accountCounts(sql, organizationId, query, fetchRange),
+    skuBuckets(sql, organizationId, query, fetchRange),
+    atRiskCounts(sql, organizationId, query, fetchRange),
     loadSkuDisplayMap(sql, organizationId),
   ]);
   const spine = enumerateBuckets(range.from, range.to, range.grain);
@@ -223,25 +225,39 @@ function topSkuSeries(
     series.set(bucket, (series.get(bucket) ?? 0) + revenue);
     bySku.set(key, series);
   }
-  const ranked = [...totals.values()].sort((a, b) => b.revenue - a.revenue || a.label.localeCompare(b.label));
+  const display = new Set(spine);
+  const ranked = [...totals.entries()]
+    .map(([label, item]) => {
+      let revenue = 0;
+      const buckets = bySku.get(label);
+      if (buckets) {
+        for (const [bucket, amount] of buckets) {
+          if (display.has(bucket)) revenue += amount;
+        }
+      }
+      return { ...item, revenue };
+    })
+    .sort((a, b) => b.revenue - a.revenue || a.label.localeCompare(b.label));
   const top = ranked.slice(0, 5);
   const rest = new Set(ranked.slice(5).map((item) => item.label));
   const series = top.map((item) => ({
     id: item.label,
     label: item.label,
-    points: spine.map((bucket) => ({
-      label: formatTrendBucket(bucket, grain),
-      value: bySku.get(item.label)?.get(bucket) ?? 0,
-    })),
+    points: trendPointsFromMap(spine, bySku.get(item.label) ?? new Map(), grain),
   }));
   if (rest.size > 0) {
+    const otherMap = new Map<string, number>();
+    for (const label of rest) {
+      const source = bySku.get(label);
+      if (!source) continue;
+      for (const [bucket, value] of source) {
+        otherMap.set(bucket, (otherMap.get(bucket) ?? 0) + value);
+      }
+    }
     series.push({
       id: "other",
       label: "Other",
-      points: spine.map((bucket) => ({
-        label: formatTrendBucket(bucket, grain),
-        value: [...rest].reduce((sum, label) => sum + (bySku.get(label)?.get(bucket) ?? 0), 0),
-      })),
+      points: trendPointsFromMap(spine, otherMap, grain),
     });
   }
   return series.filter((item) => item.points.some((point) => point.value > 0));
@@ -261,10 +277,7 @@ function familySeries(rows: Record<string, unknown>[], spine: string[], grain: "
     .map((family) => ({
       id: family,
       label: family,
-      points: spine.map((bucket) => ({
-        label: formatTrendBucket(bucket, grain),
-        value: byFamily.get(family)?.get(bucket) ?? 0,
-      })),
+      points: trendPointsFromMap(spine, byFamily.get(family) ?? new Map(), grain),
     }))
     .filter((item) => item.points.some((point) => point.value > 0));
 }
@@ -287,14 +300,15 @@ function seriesFromRows(
     byId.set(id, series);
   }
   return catalog
-    .filter((item) => byId.has(item.id))
+    .filter((item) => {
+      const series = byId.get(item.id);
+      if (!series) return false;
+      return spine.some((bucket) => (series.get(bucket) ?? 0) > 0);
+    })
     .map((item) => ({
       id: item.id,
       label: item.label,
-      points: spine.map((bucket) => ({
-        label: formatTrendBucket(bucket, grain),
-        value: byId.get(item.id)?.get(bucket) ?? 0,
-      })),
+      points: trendPointsFromMap(spine, byId.get(item.id) ?? new Map(), grain),
     }));
 }
 
@@ -305,10 +319,7 @@ function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine
     if (!bucket) continue;
     byBucket.set(bucket, num(row[valueKey]));
   }
-  return spine.map((bucket) => ({
-    label: formatTrendBucket(bucket, grain),
-    value: byBucket.get(bucket) ?? 0,
-  }));
+  return trendPointsFromMap(spine, byBucket, grain);
 }
 
 function revenueRegion(region: SalesQuery["region"], params: unknown[]) {

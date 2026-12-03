@@ -33,12 +33,6 @@ const pages: ({ href: string } & PageMeta)[] = [
     description: channelDescriptions.unfi,
   },
   {
-    href: "/",
-    title: "Overview",
-    description:
-      "Synced revenue by ordering method is first. The cards and charts below stay labeled as sample data until that source has landed rows.",
-  },
-  {
     href: "/leads",
     title: "New Business",
     description:

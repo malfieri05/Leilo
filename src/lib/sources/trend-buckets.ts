@@ -1,6 +1,6 @@
-import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import { addDays, shiftYears, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
-export type TrendPoint = { label: string; value: number };
+export type TrendPoint = { label: string; value: number; priorYearValue?: number };
 
 export type TrendSeries = { id: string; label: string; points: TrendPoint[] };
 
@@ -15,6 +15,37 @@ export type SalesTrends = {
 export function trendGrain(period: ResolvedPeriod): "week" | "month" {
   if (period.from && period.to && period.from.slice(0, 7) === period.to.slice(0, 7)) return "week";
   return "month";
+}
+
+/** Same month last year, or 52 weeks earlier for weekly grain. */
+export function priorYearBucket(iso: string, grain: "week" | "month") {
+  return grain === "month" ? shiftYears(iso, -1) : addDays(iso, -364);
+}
+
+export function priorYearFetchFrom(from: string, grain: "week" | "month") {
+  return priorYearBucket(from, grain);
+}
+
+export function bucketValueMap(rows: Record<string, unknown>[], valueKey: string) {
+  const byBucket = new Map<string, number>();
+  for (const row of rows) {
+    const bucket = bucketStamp(row.bucket);
+    if (!bucket) continue;
+    byBucket.set(bucket, (byBucket.get(bucket) ?? 0) + num(row[valueKey]));
+  }
+  return byBucket;
+}
+
+export function trendPointsFromMap(
+  spine: string[],
+  byBucket: Map<string, number>,
+  grain: "week" | "month",
+): TrendPoint[] {
+  return spine.map((bucket) => ({
+    label: formatTrendBucket(bucket, grain),
+    value: byBucket.get(bucket) ?? 0,
+    priorYearValue: byBucket.get(priorYearBucket(bucket, grain)) ?? 0,
+  }));
 }
 
 export function formatTrendBucket(iso: string | null, grain: "week" | "month") {

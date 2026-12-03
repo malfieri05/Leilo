@@ -11,6 +11,7 @@ export type ChannelAccent = {
   bar: string;
   chip: string;
   toggleSelected: string;
+  toggleThumbRing: string;
 };
 
 const accents: Record<ChannelKey, ChannelAccent> = {
@@ -25,6 +26,7 @@ const accents: Record<ChannelKey, ChannelAccent> = {
     bar: "bg-sky",
     chip: "bg-sky/15 text-sky",
     toggleSelected: "text-sky",
+    toggleThumbRing: "ring-sky",
   },
   direct: {
     symbol: "↑",
@@ -37,6 +39,7 @@ const accents: Record<ChannelKey, ChannelAccent> = {
     bar: "bg-[#2f6b4f]",
     chip: "bg-[#2f6b4f]/12 text-[#2f6b4f]",
     toggleSelected: "text-[#2f6b4f]",
+    toggleThumbRing: "ring-[#2f6b4f]",
   },
   kehe: {
     symbol: "◎",
@@ -49,6 +52,7 @@ const accents: Record<ChannelKey, ChannelAccent> = {
     bar: "bg-[#7c5cba]",
     chip: "bg-[#7c5cba]/15 text-[#7c5cba]",
     toggleSelected: "text-[#7c5cba]",
+    toggleThumbRing: "ring-[#7c5cba]",
   },
   dsd: {
     symbol: "↗",
@@ -61,6 +65,7 @@ const accents: Record<ChannelKey, ChannelAccent> = {
     bar: "bg-sky",
     chip: "bg-sky/15 text-sky",
     toggleSelected: "text-sky",
+    toggleThumbRing: "ring-sky",
   },
   unfi: {
     symbol: "□",
@@ -73,6 +78,7 @@ const accents: Record<ChannelKey, ChannelAccent> = {
     bar: "bg-[#f5c061]",
     chip: "bg-[#f5c061]/25 text-[#b8860b]",
     toggleSelected: "text-[#b8860b]",
+    toggleThumbRing: "ring-[#b8860b]",
   },
 };
 

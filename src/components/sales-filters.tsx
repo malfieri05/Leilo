@@ -103,34 +103,28 @@ export function SalesFilters({
           showChannelFilter ? accent.chromePanel : "border border-line/90"
         }`}
       >
-        {showChannelFilter ? (
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}
-                aria-hidden
-              >
-                {accent.symbol}
-              </span>
-              <h2
-                id="sales-channel-heading"
-                className="truncate font-display text-xl font-semibold tracking-tight text-heading"
-              >
-                {channelTitles[query.channel]}
-              </h2>
-              <InfoTip text={channelDescriptions[query.channel]} />
-            </div>
-            <p className="max-w-[min(100%,24rem)] truncate text-right text-xs leading-snug text-muted" title={periodDetail}>
-              {periodDetail}
-            </p>
-          </div>
-        ) : (
-          <p className="mb-2.5 truncate text-xs text-muted" title={periodDetail}>
-            {periodDetail}
-          </p>
-        )}
+        <div className="flex items-center gap-x-3">
+          {showChannelFilter ? (
+            <>
+              <div className="inline-flex shrink-0 items-center gap-2">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}
+                  aria-hidden
+                >
+                  {accent.symbol}
+                </span>
+                <h2
+                  id="sales-channel-heading"
+                  className="whitespace-nowrap font-display text-lg font-semibold tracking-tight text-heading"
+                >
+                  {channelTitles[query.channel]}
+                </h2>
+                <InfoTip text={channelDescriptions[query.channel]} />
+              </div>
+              <span className="-my-3 w-px shrink-0 self-stretch bg-heading/45" aria-hidden />
+            </>
+          ) : null}
 
-        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-x-4 md:gap-y-2">
           {showChannelFilter && showMethodToggle ? (
             <FilterStrip label="Method">
               <SlideToggle
@@ -141,6 +135,7 @@ export function SalesFilters({
                 selectedTextById={Object.fromEntries(
                   channelKeys.map((channel) => [channel, channelToggleSelectedText(channel)]),
                 ) as Partial<Record<ChannelKey, string>>}
+                thumbRingClass={accent.toggleThumbRing}
                 onIntent={(channel) => intent({ channel, partner: channel === "dsd" ? query.partner : null })}
                 onChange={(channel) => {
                   const patch: Partial<SalesQuery> = { channel };
@@ -156,7 +151,8 @@ export function SalesFilters({
               size="comfortable"
               label="Region"
               value={query.region}
-              selectedTextClass="text-sky"
+              selectedTextClass={accent.toggleSelected}
+              thumbRingClass={accent.toggleThumbRing}
               options={regionKeys.map((region) => ({
                 id: region,
                 label: regionLabels[region],
@@ -166,12 +162,13 @@ export function SalesFilters({
             />
           </FilterStrip>
 
-          <FilterStrip label="Period" className="min-w-0 flex-1">
+          <FilterStrip label="Period">
             <SlideToggle
               size="comfortable"
               label="Period"
               value={periodValue}
-              selectedTextClass="text-sky"
+              selectedTextClass={accent.toggleSelected}
+              thumbRingClass={accent.toggleThumbRing}
               options={rangeKeys.map((range) => ({
                 id: range,
                 label: rangeLabels[range],
@@ -191,7 +188,7 @@ export function SalesFilters({
             />
             {customOpen ? (
               <form
-                className="flex flex-wrap items-center gap-2 rounded-lg border border-line/80 bg-cream/40 px-2.5 py-1.5"
+                className="flex flex-nowrap items-center gap-2 rounded-lg border border-line/80 bg-cream/40 px-2.5 py-1.5"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (from && to) go({ range: "custom", from, to });
@@ -223,6 +220,10 @@ export function SalesFilters({
               </form>
             ) : null}
           </FilterStrip>
+
+          <p className="ml-auto hidden min-w-0 truncate text-right text-xs leading-snug text-muted xl:block" title={periodDetail}>
+            {periodDetail}
+          </p>
         </div>
       </div>
     </div>
@@ -239,9 +240,9 @@ function FilterStrip({
   className?: string;
 }) {
   return (
-    <div className={`flex min-w-0 flex-wrap items-center gap-1.5 ${className}`}>
-      <span className="w-[4.5rem] shrink-0 text-xs font-medium text-muted">{label}</span>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 overflow-x-auto">{children}</div>
+    <div className={`inline-flex min-w-0 items-center gap-1.5 ${className}`}>
+      <span className="shrink-0 text-xs font-medium italic text-muted">{label}</span>
+      <div className="flex items-center gap-1.5">{children}</div>
     </div>
   );
 }

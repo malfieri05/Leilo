@@ -7,8 +7,11 @@ import {
   type ThroughIndustryRow,
   type ThroughSkuRow,
 } from "@/lib/sources/distributor-through-queries";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
+import { accountRegionSql, revenueTrendBuckets } from "@/lib/sources/channel-trends";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import type { ProductFamily, RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
 export type UnfiOverview =
   | { state: "no-database" }
@@ -26,9 +29,10 @@ export type UnfiOverview =
       salesSyncedAt: string | null;
       latestShip: string | null;
       distributorFlow: DistributorFlowRow;
+      revenueTrend: TrendPoint[];
     };
 
-export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod): Promise<UnfiOverview> {
+export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiOverview> {
   if (!hasDatabase()) return { state: "no-database" };
   const sql = getSql();
   if (!sql) return { state: "no-database" };
@@ -36,12 +40,14 @@ export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const [sales, cuts, industry, synced, distributorFlow] = await Promise.all([
+    const trendScope = unfiScope(organizationId, region);
+    const [sales, cuts, industry, synced, distributorFlow, revenueTrend] = await Promise.all([
       salesTotals(sql, organizationId, "unfi", region, period),
       skuCuts(sql, organizationId, "unfi", region, period),
       industryTotals(sql, organizationId, "unfi", region, period),
       salesSyncedAt(sql, organizationId, "unfi"),
       distributorFlowForChannel(sql, organizationId, "UNFI", region, period),
+      revenueTrendBuckets(sql, trendScope, period, today),
     ]);
     return {
       state: "ready",
@@ -56,8 +62,15 @@ export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod
       salesSyncedAt: synced,
       latestShip: sales.latestShip,
       distributorFlow,
+      revenueTrend,
     };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
+}
+
+function unfiScope(organizationId: string, region: RegionKey) {
+  const params: unknown[] = [organizationId];
+  const regionSql = accountRegionSql(region, params);
+  return { params, whereSql: `${channelThroughPredicate("UNFI")} ${regionSql}` };
 }

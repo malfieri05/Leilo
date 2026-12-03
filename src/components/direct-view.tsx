@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
+import { CHANNEL_COLORS } from "@/components/analytics";
 import { DirectRevenueTrack } from "@/components/direct-revenue-track";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { Panel } from "@/components/panel";
@@ -65,6 +66,8 @@ export function DirectView({
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
           }}
+          trend={report.revenueTrend}
+          trendEmptyMessage="No Direct revenue in this period."
           metrics={[
             { label: "Total PODs", value: count(report.pods), delta: "Account × SKU", tone: "flat", glyph: "×" },
             { label: "Accounts 30d", value: count(report.active30), delta: "As of today", tone: "flat" },
@@ -89,6 +92,7 @@ export function DirectView({
             caption="Distinct retailers with a Direct order in each bucket."
             emptyMessage="No Direct accounts in this period."
             variant="refined"
+            accentColor={CHANNEL_COLORS.direct}
           />
           <Panel title="Account health over time" action={period.label} variant="refined">
             <MultiSeriesTrendChart

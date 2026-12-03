@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ChartEmpty, ChartTooltip, formatCurrency } from "@/components/analytics";
 import type { IndustryChartSlice } from "@/components/industry-chart-slices";
 
-/** Revenue share pie with a compact legend — sits above industry tables. */
 export function IndustryPieChart({
   slices,
   label = "Revenue by industry type",
@@ -16,49 +16,66 @@ export function IndustryPieChart({
   layout?: "default" | "panel";
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const donutRef = useRef<HTMLDivElement>(null);
 
-  if (slices.length === 0) return <p className="text-sm text-muted">No revenue to chart.</p>;
+  if (slices.length === 0) return <ChartEmpty message="No revenue to chart." />;
 
   const gradient = conicGradient(slices, hovered);
   const described = slices.map((slice) => `${slice.label} ${percent(slice.share)}`).join(", ");
   const panel = layout === "panel";
-
+  const active = hovered ? slices.find((slice) => slice.label === hovered) : null;
   const chartSize = panel ? "h-36 w-36 sm:h-40 sm:w-40" : "h-32 w-32 sm:h-36 sm:w-36";
+
+  function focusSlice(slice: IndustryChartSlice, el: HTMLElement | null) {
+    setHovered(slice.label);
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      setAnchor({ x: rect.right, y: rect.top + rect.height / 2 });
+    } else if (donutRef.current) {
+      const rect = donutRef.current.getBoundingClientRect();
+      setAnchor({ x: rect.left + rect.width / 2, y: rect.top });
+    }
+  }
 
   return (
     <div
-      className={`w-full min-w-0 flex flex-col gap-5 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6 ${
+      className={`flex w-full min-w-0 flex-col gap-5 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6 ${
         panel ? "sm:min-h-[11.5rem]" : ""
       } ${className ?? (panel ? "" : "mb-10")}`}
-      onMouseLeave={() => setHovered(null)}
+      onMouseLeave={() => {
+        setHovered(null);
+        setAnchor(null);
+      }}
     >
       <ul className="min-w-0 space-y-0.5" role="list">
         {slices.map((slice) => {
-          const active = hovered === slice.label;
+          const isActive = hovered === slice.label;
           return (
             <li
               key={slice.label}
-              className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-md px-2 py-1.5 text-sm transition-colors ${
-                active ? "bg-sand" : "hover:bg-sand"
+              className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-md px-2 py-1.5 text-sm transition-colors duration-150 motion-reduce:transition-none ${
+                isActive ? "bg-sand" : "hover:bg-sand"
               }`}
-              onMouseEnter={() => setHovered(slice.label)}
-              onFocus={() => setHovered(slice.label)}
-              onBlur={() => setHovered(null)}
+              onPointerEnter={(event) => focusSlice(slice, event.currentTarget)}
+              onFocus={(event) => focusSlice(slice, event.currentTarget)}
+              onBlur={() => {
+                setHovered(null);
+                setAnchor(null);
+              }}
               tabIndex={0}
             >
               <span
-                className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm ring-2 ring-transparent transition-shadow"
+                className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
                 style={{
                   backgroundColor: slice.color,
-                  boxShadow: active ? `0 0 0 2px ${slice.color}` : undefined,
+                  boxShadow: isActive ? `0 0 0 2px ${slice.color}` : undefined,
                 }}
                 aria-hidden
               />
-              <span className="min-w-0 truncate font-medium text-heading" title={slice.label}>
-                {slice.label}
-              </span>
+              <span className="min-w-0 truncate font-medium text-heading">{slice.label}</span>
               <span className="whitespace-nowrap pl-2 text-right text-muted tabular-nums">
-                {percent(slice.share)} · {money(slice.revenue)}
+                {percent(slice.share)} · {formatCurrency(slice.revenue)}
               </span>
             </li>
           );
@@ -66,19 +83,29 @@ export function IndustryPieChart({
       </ul>
       <div className="flex shrink-0 items-center justify-center sm:justify-end sm:pl-2">
         <div
-          className={`relative aspect-square shrink-0 transition-[filter,transform] duration-200 ${chartSize} ${
-            hovered ? "drop-shadow-[0_8px_20px_rgba(15,23,42,0.12)]" : ""
-          }`}
+          ref={donutRef}
+          className={`relative aspect-square shrink-0 ${chartSize} ${hovered ? "drop-shadow-[0_8px_20px_rgba(15,23,42,0.12)]" : ""}`}
           role="img"
           aria-label={`${label}: ${described}`}
         >
           <div
-            className="h-full w-full rounded-full shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] transition-[background] duration-200"
+            className="h-full w-full rounded-full shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
             style={{ background: gradient }}
           />
           <div className={`absolute inset-[26%] rounded-full ${panel ? "bg-paper" : "bg-cream"}`} aria-hidden />
         </div>
       </div>
+
+      <ChartTooltip
+        model={{
+          open: Boolean(active && anchor),
+          title: active?.label ?? "",
+          total: active ? formatCurrency(active.revenue) : undefined,
+          totalComparison: active ? `${percent(active.share)} of mix` : null,
+        }}
+        anchorX={anchor?.x ?? null}
+        anchorY={anchor?.y ?? null}
+      />
     </div>
   );
 }
@@ -99,11 +126,7 @@ function conicGradient(slices: IndustryChartSlice[], hovered: string | null) {
 function gradientSliceColor(slice: IndustryChartSlice, hovered: string | null) {
   if (!hovered) return slice.color;
   if (slice.label === hovered) return slice.color;
-  return `color-mix(in srgb, ${slice.color} 24%, #faf9f7)`;
-}
-
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+  return `color-mix(in srgb, ${slice.color} 28%, #faf9f7)`;
 }
 
 function percent(share: number) {

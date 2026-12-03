@@ -1,0 +1,71 @@
+import { channelTrendFillClass } from "@/lib/sales-channel-theme";
+import type { TrendSeries } from "@/lib/sources/trend-buckets";
+
+/** Direct green, DSD sky, KEHE purple, UNFI gold — same hues as sales chrome. */
+export const CHANNEL_COLORS = {
+  direct: "#2f6b4f",
+  dsd: "#57c3ee",
+  kehe: "#7c5cba",
+  unfi: "#f5c061",
+} as const;
+
+/** Non-channel series (SKU, product type). Distinct hues, not slate. */
+export const SERIES_COLORS = [
+  "#0d9488",
+  "#d97706",
+  "#7c3aed",
+  "#e11d48",
+  "#2563eb",
+  "#ea580c",
+  "#db2777",
+  "#4f46e5",
+] as const;
+
+export const SINGLE_SERIES_COLOR = "#57c3ee";
+
+const CHANNEL_BY_KEY: Record<string, keyof typeof CHANNEL_COLORS> = {
+  direct: "direct",
+  dsd: "dsd",
+  kehe: "kehe",
+  unfi: "unfi",
+};
+
+const STATUS_COLORS: Record<string, string> = {
+  active: CHANNEL_COLORS.direct,
+  "at-risk": "#d97706",
+  "at risk": "#d97706",
+  past: "#e35c5c",
+};
+
+export type SeriesPaint = {
+  color: string;
+  fillClass: string;
+};
+
+export function channelColor(idOrLabel: string): string | null {
+  const key = CHANNEL_BY_KEY[idOrLabel.trim().toLowerCase()];
+  return key ? CHANNEL_COLORS[key] : null;
+}
+
+export function seriesPaint(series: Pick<TrendSeries, "id" | "label">, index: number): SeriesPaint {
+  const status = STATUS_COLORS[series.id.trim().toLowerCase()] ?? STATUS_COLORS[series.label.trim().toLowerCase()];
+  const color =
+    channelColor(series.id) ?? channelColor(series.label) ?? status ?? SERIES_COLORS[index % SERIES_COLORS.length];
+  return { color, fillClass: `fill-[${color}]` };
+}
+
+/** @deprecated Use seriesPaint().color — kept for existing fill-class call sites. */
+export function seriesFillClass(series: Pick<TrendSeries, "id" | "label">, index: number) {
+  return seriesPaint(series, index).fillClass;
+}
+
+export function fillClassToSwatch(fillClass: string) {
+  if (fillClass.startsWith("fill-")) return `bg-${fillClass.slice(5)}`;
+  return fillClass;
+}
+
+export function legendSwatchClass(series: Pick<TrendSeries, "id" | "label">, index: number) {
+  return fillClassToSwatch(seriesFillClass(series, index));
+}
+
+export { channelTrendFillClass };

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Panel } from "@/components/panel";
+import { HubSpotSyncInfoTip } from "@/components/hubspot-sync-info-tip";
 import { SourceInfoLink } from "@/components/source-info-link";
 import { ImportForm, SyncAllButton, SyncButton } from "@/components/source-actions";
 import { fileSources } from "@/lib/sources/catalog";
@@ -50,7 +51,14 @@ async function SourcesBody() {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.key} className="border-t border-line align-top">
+                <tr
+                  key={row.key}
+                  className={
+                    row.source === "hubspot"
+                      ? "sources-hubspot-row border-t align-top"
+                      : "border-t border-line align-top"
+                  }
+                >
                   <td className="py-3 font-medium">
                     <span className="inline-flex items-center gap-0.5">
                       {row.name}
@@ -64,7 +72,12 @@ async function SourcesBody() {
                     <span className="block">{row.status}</span>
                     {row.detail ? <span className="mt-1 block text-xs text-muted">{row.detail}</span> : null}
                   </td>
-                  <td className="py-3 text-muted">{row.lastSuccess}</td>
+                  <td className="py-3 text-muted">
+                    <span className="inline-flex items-center gap-2">
+                      {row.source === "hubspot" ? <HubSpotSyncInfoTip /> : null}
+                      <span>{row.lastSuccess}</span>
+                    </span>
+                  </td>
                   <td className="py-3">
                     {row.kind === "file" ? (
                       <span className="text-xs uppercase tracking-[0.08em] text-muted">Upload below</span>

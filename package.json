@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "npx --yes tsx --test src/lib/sources/*.test.ts"
+    "test": "npx --yes tsx --test src/lib/sources/*.test.ts src/components/analytics/*.test.ts src/components/sales-charts.test.ts"
   },
   "dependencies": {
     "@neon/auth": "^0.8.2",

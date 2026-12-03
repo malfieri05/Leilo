@@ -12,7 +12,14 @@ import {
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
 import { accountRegionSql, topAccounts, type TopAccountRow } from "@/lib/sources/channel-trends";
-import { mapTrendRows, trendGrain, type TrendPoint } from "@/lib/sources/trend-buckets";
+import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
+import {
+  bucketValueMap,
+  priorYearFetchFrom,
+  trendGrain,
+  trendPointsFromMap,
+  type TrendPoint,
+} from "@/lib/sources/trend-buckets";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
 
 export type DsdPartnerRow = {
@@ -167,8 +174,9 @@ async function revenueTrendBuckets(
 ) {
   const params: unknown[] = [organizationId];
   const where = scope(region, partner, params);
-  const current = between("o.ship_date", period.from, period.to, params);
   const grain = trendGrain(period);
+  const fetchFrom = period.from ? priorYearFetchFrom(period.from, grain) : period.from;
+  const current = between("o.ship_date", fetchFrom, period.to, params);
   const rows = asRows(
     await sql.query(
       `SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
@@ -184,7 +192,7 @@ async function revenueTrendBuckets(
       params,
     ),
   );
-  return mapTrendRows(rows, grain, "revenue");
+  return dsdTrendPoints(rows, "revenue", grain, period);
 }
 
 async function accountsTrendBuckets(
@@ -196,8 +204,9 @@ async function accountsTrendBuckets(
 ) {
   const params: unknown[] = [organizationId];
   const where = scope(region, partner, params);
-  const current = between("o.ship_date", period.from, period.to, params);
   const grain = trendGrain(period);
+  const fetchFrom = period.from ? priorYearFetchFrom(period.from, grain) : period.from;
+  const current = between("o.ship_date", fetchFrom, period.to, params);
   const rows = asRows(
     await sql.query(
       `SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
@@ -213,7 +222,20 @@ async function accountsTrendBuckets(
       params,
     ),
   );
-  return mapTrendRows(rows, grain, "accounts");
+  return dsdTrendPoints(rows, "accounts", grain, period);
+}
+
+function dsdTrendPoints(
+  rows: Record<string, unknown>[],
+  valueKey: string,
+  grain: "week" | "month",
+  period: ResolvedPeriod,
+) {
+  const byBucket = bucketValueMap(rows, valueKey);
+  if (period.from && period.to) {
+    return trendPointsFromMap(enumerateBuckets(period.from, period.to, grain), byBucket, grain);
+  }
+  return trendPointsFromMap([...byBucket.keys()].sort(), byBucket, grain);
 }
 
 async function distributorTotals(

@@ -109,7 +109,7 @@ export async function SalesChannelBody({
     );
   }
 
-  const report = await loadUnfiOverview(query.region, period);
+  const report = await loadUnfiOverview(query.region, period, today);
   if (report.state === "no-database") {
     return (
       <Panel title="UNFI">

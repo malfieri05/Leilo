@@ -1,42 +1,72 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
-import { channelTrendFillClass } from "@/lib/sales-channel-theme";
+import {
+  ChartCrosshair,
+  ChartEmpty,
+  ChartFrame,
+  ChartLegend,
+  ChartTooltip,
+  compactMetricAxis,
+  formatMetricValue,
+  seriesPaint,
+  SINGLE_SERIES_COLOR,
+  svgToClient,
+  useChartFocus,
+  type ChartLegendItem,
+  type ChartMetric,
+} from "@/components/analytics";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
-export type TrendChartMetric = "currency" | "count";
+export type TrendChartMetric = ChartMetric;
 
-/**
- * Vertical time-series columns for ship-date buckets.
- * Time reads left → right; a light trend line and summary strip support quick YTD reads.
- */
 export function RevenueTrendChart({
   points,
   metric = "currency",
   emptyMessage = "No data in this period to chart.",
+  accentColor = SINGLE_SERIES_COLOR,
 }: {
   points: TrendPoint[];
   metric?: TrendChartMetric;
   emptyMessage?: string;
+  accentColor?: string;
 }) {
   const chartId = useId();
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const focus = useChartFocus(points.length);
+  const format = (value: number) => formatMetricValue(value, metric);
 
   const summary = useMemo(() => summarize(points), [points]);
   const layout = useMemo(() => buildLayout(points, metric), [metric, points]);
-  const format = metric === "count" ? formatCount : money;
   const accessibleTitle = useMemo(
     () => `Trends by period: ${points.map((point) => `${point.label} ${format(point.value)}`).join(", ")}`,
     [format, points],
   );
 
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    if (focus.activeIndex == null) {
+      setAnchor(null);
+      return;
+    }
+    const bar = layout.bars[focus.activeIndex];
+    if (!bar) {
+      setAnchor(null);
+      return;
+    }
+    setAnchor(svgToClient(svgRef.current, bar.centerX, bar.y));
+  }, [focus.activeIndex, layout]);
+
   if (points.length === 0) {
-    return <p className="text-sm text-muted">{emptyMessage}</p>;
+    return <ChartEmpty message={emptyMessage} />;
   }
 
-  const highlight = activeIndex ?? summary.peakIndex;
-  const focus = points[highlight];
+  const activeIndex = focus.activeIndex;
+  const point = activeIndex != null ? points[activeIndex] : null;
+  const bar = activeIndex != null ? layout.bars[activeIndex] : null;
+  const mom = activeIndex != null ? summary.momByIndex[activeIndex] : null;
+  const innerBottom = layout.plot.top + (layout.height - layout.plot.top - layout.plot.bottom);
 
   return (
     <div className="flex flex-col gap-4">
@@ -47,27 +77,31 @@ export function RevenueTrendChart({
           value={format(summary.peakValue)}
           detail={points[summary.peakIndex]?.label ?? "—"}
         />
-        <Stat
-          label="Latest vs prior"
-          value={summary.momLabel}
-          detail={summary.momDetail}
-          tone={summary.momTone}
-        />
+        <Stat label="Latest vs prior year" value={summary.momLabel} detail={summary.momDetail} tone={summary.momTone} />
       </dl>
 
-      <div
-        className="relative rounded-xl border border-line/85 bg-paper px-2 pb-1 pt-4 sm:px-4"
-        onMouseLeave={() => setActiveIndex(null)}
+      <ChartFrame
+        ref={focus.containerRef}
+        tabIndex={0}
+        onMouseLeave={focus.onContainerLeave}
+        onKeyDown={focus.onKeyDown}
       >
+        <span id={chartId} className="sr-only">
+          {accessibleTitle}
+        </span>
         <svg
+          ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           className="h-auto w-full max-h-[280px] min-h-[200px]"
           role="img"
-          aria-labelledby={`${chartId}-title`}
+          aria-labelledby={chartId}
         >
-          <title id={`${chartId}-title`} suppressHydrationWarning>
-            {accessibleTitle}
-          </title>
+          <defs>
+            <linearGradient id={`${chartId}-bar`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={accentColor} stopOpacity="1" />
+              <stop offset="100%" stopColor={accentColor} stopOpacity="0.72" />
+            </linearGradient>
+          </defs>
 
           {layout.ticks.map((tick) => (
             <g key={tick.value}>
@@ -76,70 +110,92 @@ export function RevenueTrendChart({
                 x2={layout.width - layout.plot.right}
                 y1={tick.y}
                 y2={tick.y}
-                className="stroke-line"
+                stroke="currentColor"
+                className="text-line"
                 strokeWidth={1}
-                strokeDasharray="4 4"
-                opacity={0.65}
+                opacity={tick.value === 0 ? 0.9 : 0.45}
               />
-              <text
-                x={layout.plot.left - 8}
-                y={tick.y + 4}
-                textAnchor="end"
-                className="fill-muted text-[10px] font-medium"
-              >
+              <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-[10px] font-medium">
                 {tick.label}
               </text>
             </g>
           ))}
 
+          {activeIndex != null ? (
+            <ChartCrosshair
+              x={bar?.centerX ?? null}
+              top={layout.plot.top}
+              bottom={innerBottom}
+              markerY={bar?.y ?? null}
+              color={accentColor}
+            />
+          ) : null}
+
           <path
             d={layout.trendPath}
             fill="none"
-            className="stroke-heading/25"
+            stroke={accentColor}
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
+            opacity={0.85}
             pointerEvents="none"
           />
 
-          {layout.bars.map((bar, index) => {
-            const isActive = highlight === index;
+          {layout.bars.map((barItem, index) => {
+            const isActive = activeIndex === index;
+            const idle = activeIndex == null;
             return (
               <g
-                key={bar.key}
+                key={barItem.key}
                 className="cursor-pointer"
-                onMouseEnter={() => setActiveIndex(index)}
-                onFocus={() => setActiveIndex(index)}
-                onBlur={() => setActiveIndex(null)}
+                onPointerEnter={() => focus.focusBucket(index, "pointer")}
+                onFocus={() => focus.focusBucket(index, "keyboard")}
                 tabIndex={0}
                 role="button"
                 aria-label={`${points[index].label}, ${format(points[index].value)}`}
               >
                 <rect
-                  x={bar.x}
-                  y={bar.y}
-                  width={bar.width}
-                  height={bar.height}
-                  rx={bar.width / 2.8}
-                  className={`transition-[fill,opacity] duration-150 ${
-                    isActive ? "fill-lagoon" : "fill-lagoon/55"
-                  }`}
+                  x={barItem.hitX}
+                  y={layout.plot.top}
+                  width={barItem.hitWidth}
+                  height={innerBottom - layout.plot.top}
+                  fill="transparent"
+                />
+                <rect
+                  x={barItem.x}
+                  y={barItem.y}
+                  width={barItem.width}
+                  height={barItem.height}
+                  rx={4}
+                  fill={`url(#${chartId}-bar)`}
+                  opacity={idle ? 0.92 : isActive ? 1 : 0.38}
+                  className="transition-opacity duration-150 motion-reduce:transition-none"
                 />
                 <text
-                  x={bar.centerX}
+                  x={barItem.centerX}
                   y={layout.height - 10}
                   textAnchor="middle"
-                  className={`text-[10px] font-medium ${isActive ? "fill-heading" : "fill-muted"}`}
+                  className={`text-[10px] font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
                 >
-                  {bar.xLabel}
+                  {barItem.xLabel}
                 </text>
               </g>
             );
           })}
         </svg>
 
-        <FocusCaption point={focus} index={highlight} total={points.length} mom={summary.momByIndex[highlight]} format={format} />
-      </div>
+        <ChartTooltip
+          model={{
+            open: activeIndex != null && Boolean(point),
+            title: point?.label ?? "",
+            total: point ? format(point.value) : undefined,
+            totalComparison: mom?.label ?? null,
+          }}
+          anchorX={anchor?.x ?? null}
+          anchorY={anchor?.y ?? null}
+        />
+      </ChartFrame>
     </div>
   );
 }
@@ -165,42 +221,6 @@ function Stat({
   );
 }
 
-function FocusCaption({
-  point,
-  index,
-  total,
-  mom,
-  format,
-}: {
-  point: TrendPoint;
-  index: number;
-  total: number;
-  mom: { label: string; tone: "up" | "down" | "flat" } | null;
-  format: (value: number) => string;
-}) {
-  if (!point) return null;
-  const momClass =
-    mom?.tone === "up" ? "text-[#2f6b4f]" : mom?.tone === "down" ? "text-hibiscus" : "text-muted";
-  return (
-    <div className="border-t border-line px-2 py-3 sm:px-1">
-      <p className="text-sm text-muted">
-        <span className="font-semibold text-heading">{point.label}</span>
-        <span className="mx-2 text-line">·</span>
-        <span className="tabular-nums text-heading">{format(point.value)}</span>
-        {mom ? (
-          <>
-            <span className="mx-2 text-line">·</span>
-            <span className={`tabular-nums font-medium ${momClass}`}>{mom.label}</span>
-          </>
-        ) : null}
-        <span className="ml-2 text-xs text-muted">
-          {index + 1} of {total}
-        </span>
-      </p>
-    </div>
-  );
-}
-
 function summarize(points: TrendPoint[]) {
   const total = points.reduce((sum, point) => sum + point.value, 0);
   let peakIndex = 0;
@@ -212,29 +232,37 @@ function summarize(points: TrendPoint[]) {
     }
   });
 
-  const momByIndex: ({ label: string; tone: "up" | "down" | "flat" } | null)[] = points.map((point, index) => {
-    if (index === 0) return null;
-    const prior = points[index - 1].value;
-    if (prior <= 0) return { label: "No prior bucket", tone: "flat" as const };
-    const change = Math.round(((point.value - prior) / prior) * 100);
-    const sign = change > 0 ? "+" : "";
-    return {
-      label: `${sign}${change}% vs prior`,
-      tone: change > 0 ? "up" : change < 0 ? "down" : "flat",
-    };
-  });
+  const momByIndex = points.map((point) => yearOverYearTone(point.value, point.priorYearValue));
 
   const last = points.length - 1;
-  const latestMom = last > 0 ? momByIndex[last] : null;
+  const latest = last >= 0 ? momByIndex[last] : null;
   return {
     total,
     peakIndex,
     peakValue,
     momByIndex,
-    momLabel: latestMom?.label ?? (points.length === 1 ? "Single bucket" : "—"),
-    momDetail: points.length > 1 ? points[last]?.label ?? "" : "Add another bucket to compare",
-    momTone: latestMom?.tone ?? "flat",
+    momLabel: latest?.label ?? "—",
+    momDetail: points[last]?.label ?? "",
+    momTone: latest?.tone ?? "flat",
   };
+}
+
+function yearOverYearTone(current: number, prior: number | undefined) {
+  const baseline = prior ?? 0;
+  const label = bucketChangeLabel(current, baseline) ?? "No prior year";
+  if (baseline <= 0) return { label, tone: "flat" as const };
+  const change = Math.round(((current - baseline) / baseline) * 100);
+  return {
+    label,
+    tone: change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("flat" as const),
+  };
+}
+
+export function bucketChangeLabel(current: number, prior: number) {
+  if (prior <= 0) return current > 0 ? "No prior year" : null;
+  const change = Math.round(((current - prior) / prior) * 100);
+  const sign = change > 0 ? "+" : "";
+  return `${sign}${change}% vs prior year`;
 }
 
 function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
@@ -249,11 +277,11 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((fraction) => {
     const value = yMax * fraction;
     const y = plot.top + innerH - (value / yMax) * innerH;
-    return { value, y, label: metric === "count" ? compactCount(value) : compactMoney(value) };
+    return { value, y, label: compactMetricAxis(value, metric) };
   });
 
   const slot = innerW / points.length;
-  const barWidth = Math.min(40, Math.max(12, slot * 0.55));
+  const barWidth = Math.min(36, Math.max(10, slot * 0.48));
   const baseline = plot.top + innerH;
 
   const bars = points.map((point, index) => {
@@ -269,6 +297,8 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
       width: barWidth,
       height: barHeight,
       centerX,
+      hitX: plot.left + slot * index,
+      hitWidth: slot,
       xLabel: shortBucketLabel(point.label, points),
     };
   });
@@ -276,12 +306,10 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
   const trendPoints = bars.filter((_, index) => points[index].value > 0);
   const trendPath =
     trendPoints.length > 1
-      ? trendPoints
-          .map((bar, index) => `${index === 0 ? "M" : "L"} ${bar.centerX} ${bar.y + 4}`)
-          .join(" ")
+      ? trendPoints.map((item, index) => `${index === 0 ? "M" : "L"} ${item.centerX} ${item.y}`).join(" ")
       : "";
 
-  return { width, height, plot, ticks, bars, trendPath, yMax };
+  return { width, height, plot, ticks, bars, trendPath, yMax, baseline };
 }
 
 function shortBucketLabel(label: string, all: TrendPoint[]) {
@@ -306,41 +334,6 @@ function niceCeil(value: number, metric: TrendChartMetric) {
   return Math.ceil(normalized / step) * step * magnitude;
 }
 
-function compactCount(value: number) {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 10_000) return `${Math.round(value / 1000)}k`;
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
-  return Math.round(value).toLocaleString("en-US");
-}
-
-function formatCount(value: number) {
-  return Math.round(value).toLocaleString("en-US");
-}
-
-function compactMoney(value: number) {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 10_000) return `$${Math.round(value / 1000)}k`;
-  if (value >= 1000) return `$${(value / 1000).toFixed(1)}k`;
-  return money(value);
-}
-
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
-
-const SERIES_FILL = [
-  "fill-lagoon",
-  "fill-lagoon-deep",
-  "fill-heading",
-  "fill-hibiscus",
-  "fill-muted",
-  "fill-lagoon/45",
-];
-
-function seriesFillClass(series: TrendSeries, index: number) {
-  return channelTrendFillClass(series.id) ?? channelTrendFillClass(series.label) ?? SERIES_FILL[index % SERIES_FILL.length];
-}
-
 export function MultiSeriesTrendChart({
   series,
   metric = "currency",
@@ -351,40 +344,102 @@ export function MultiSeriesTrendChart({
   emptyMessage?: string;
 }) {
   const chartId = useId();
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const visible = series.filter((item) => item.points.some((point) => point.value > 0));
-  const layout = useMemo(() => buildStackedLayout(visible, metric), [metric, visible]);
-  const format = metric === "count" ? formatCount : money;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
+  const [legendHoverId, setLegendHoverId] = useState<string | null>(null);
 
-  if (visible.length === 0 || layout.buckets.length === 0) {
-    return <p className="text-sm text-muted">{emptyMessage}</p>;
+  const withData = useMemo(
+    () => series.filter((item) => item.points.some((point) => point.value > 0)),
+    [series],
+  );
+  const visible = useMemo(
+    () => withData.filter((item) => !hiddenIds.has(item.id)),
+    [hiddenIds, withData],
+  );
+
+  const layout = useMemo(() => buildStackedLayout(visible, metric), [metric, visible]);
+  const focus = useChartFocus(layout.buckets.length);
+  const format = (value: number) => formatMetricValue(value, metric);
+
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    if (focus.activeIndex == null) {
+      setAnchor(null);
+      return;
+    }
+    const column = layout.columns[focus.activeIndex];
+    if (!column) {
+      setAnchor(null);
+      return;
+    }
+    setAnchor(svgToClient(svgRef.current, column.centerX, column.topY));
+  }, [focus.activeIndex, layout]);
+
+  if (withData.length === 0 || layout.buckets.length === 0) {
+    return <ChartEmpty message={emptyMessage} />;
   }
 
-  const highlight = activeIndex ?? layout.buckets.length - 1;
+  if (visible.length === 0) {
+    return (
+      <div className="flex flex-col gap-3">
+        <ChartLegend
+          items={legendItems(withData, hiddenIds, legendHoverId)}
+          onToggle={toggleSeries(setHiddenIds)}
+          onHover={setLegendHoverId}
+        />
+        <ChartEmpty message="Show at least one series to chart." />
+      </div>
+    );
+  }
+
+  const activeIndex = focus.activeIndex;
+  const column = activeIndex != null ? layout.columns[activeIndex] : null;
+  const total = activeIndex != null ? (layout.totals[activeIndex] ?? 0) : 0;
+  const priorTotal =
+    activeIndex == null
+      ? 0
+      : visible.reduce((sum, item) => sum + (item.points[activeIndex]?.priorYearValue ?? 0), 0);
+  const innerBottom = layout.plot.top + (layout.height - layout.plot.top - layout.plot.bottom);
+
+  const tooltipSeries =
+    activeIndex == null
+      ? []
+      : visible.map((item, index) => {
+          const paint = seriesPaint(item, index);
+          const value = item.points[activeIndex]?.value ?? 0;
+          const prior = item.points[activeIndex]?.priorYearValue ?? 0;
+          return {
+            id: item.id,
+            label: item.label,
+            color: paint.color,
+            value: format(value),
+            comparison: bucketChangeLabel(value, prior),
+          };
+        });
 
   return (
-    <div className="flex flex-col gap-4">
-      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
-        {visible.map((item, index) => (
-          <li key={item.id} className="flex items-center gap-2">
-            <span className={`inline-block h-2.5 w-2.5 rounded-full ${seriesFillClass(item, index)}`} />
-            <span className="font-medium text-heading">{item.label}</span>
-          </li>
-        ))}
-      </ul>
-      <div
-        className="relative rounded-xl border border-line/85 bg-paper px-2 pb-1 pt-4 sm:px-4"
-        onMouseLeave={() => setActiveIndex(null)}
+    <div className="flex flex-col gap-3">
+      <ChartLegend
+        items={legendItems(withData, hiddenIds, legendHoverId)}
+        onToggle={toggleSeries(setHiddenIds)}
+        onHover={setLegendHoverId}
+      />
+      <ChartFrame
+        ref={focus.containerRef}
+        tabIndex={0}
+        onMouseLeave={focus.onContainerLeave}
+        onKeyDown={focus.onKeyDown}
       >
+        <span id={chartId} className="sr-only">
+          {layout.buckets.map((bucket, index) => `${bucket}: ${format(layout.totals[index] ?? 0)}`).join(", ")}
+        </span>
         <svg
+          ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           className="h-auto w-full max-h-[280px] min-h-[200px]"
           role="img"
-          aria-labelledby={`${chartId}-title`}
+          aria-labelledby={chartId}
         >
-          <title id={`${chartId}-title`}>
-            {layout.buckets.map((bucket, index) => `${bucket}: ${format(layout.totals[index] ?? 0)}`).join(", ")}
-          </title>
           {layout.ticks.map((tick) => (
             <g key={tick.value}>
               <line
@@ -392,73 +447,117 @@ export function MultiSeriesTrendChart({
                 x2={layout.width - layout.plot.right}
                 y1={tick.y}
                 y2={tick.y}
-                className="stroke-line"
+                stroke="currentColor"
+                className="text-line"
                 strokeWidth={1}
-                strokeDasharray="4 4"
-                opacity={0.65}
+                opacity={tick.value === 0 ? 0.9 : 0.45}
               />
               <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-[10px] font-medium">
                 {tick.label}
               </text>
             </g>
           ))}
-          {layout.columns.map((column, index) => (
-            <g
-              key={column.key}
-              className="cursor-pointer"
-              onMouseEnter={() => setActiveIndex(index)}
-              onFocus={() => setActiveIndex(index)}
-              onBlur={() => setActiveIndex(null)}
-              tabIndex={0}
-              role="button"
-              aria-label={`${layout.buckets[index]}, ${format(layout.totals[index] ?? 0)}`}
-            >
-              {column.segments.map((segment) => {
-                const tone = visible[segment.seriesIndex];
-                const fill = tone ? seriesFillClass(tone, segment.seriesIndex) : SERIES_FILL[0];
-                return (
-                  <rect
-                    key={segment.key}
-                    x={segment.x}
-                    y={segment.y}
-                    width={segment.width}
-                    height={segment.height}
-                    className={`${fill} ${highlight === index ? "opacity-100" : "opacity-80"}`}
-                  />
-                );
-              })}
-              <text
-                x={column.centerX}
-                y={layout.height - 10}
-                textAnchor="middle"
-                className={`text-[10px] font-medium ${highlight === index ? "fill-heading" : "fill-muted"}`}
+
+          {activeIndex != null ? (
+            <ChartCrosshair
+              x={column?.centerX ?? null}
+              top={layout.plot.top}
+              bottom={innerBottom}
+              markerY={column?.topY ?? null}
+            />
+          ) : null}
+
+          {layout.columns.map((col, index) => {
+            const isActive = activeIndex === index;
+            const idle = activeIndex == null;
+            return (
+              <g
+                key={col.key}
+                className="cursor-pointer"
+                onPointerEnter={() => focus.focusBucket(index, "pointer")}
+                onFocus={() => focus.focusBucket(index, "keyboard")}
+                tabIndex={0}
+                role="button"
+                aria-label={`${layout.buckets[index]}, ${format(layout.totals[index] ?? 0)}`}
               >
-                {column.xLabel}
-              </text>
-            </g>
-          ))}
+                <rect
+                  x={col.hitX}
+                  y={layout.plot.top}
+                  width={col.hitWidth}
+                  height={innerBottom - layout.plot.top}
+                  fill="transparent"
+                />
+                {col.segments.map((segment) => {
+                  const item = visible[segment.seriesIndex];
+                  if (!item) return null;
+                  const paint = seriesPaint(item, segment.seriesIndex);
+                  const emphasize = !legendHoverId || legendHoverId === item.id;
+                  const opacity = idle ? (emphasize ? 0.95 : 0.28) : isActive ? (emphasize ? 1 : 0.28) : emphasize ? 0.42 : 0.22;
+                  return (
+                    <rect
+                      key={segment.key}
+                      x={segment.x}
+                      y={segment.y}
+                      width={segment.width}
+                      height={segment.height}
+                      rx={segment.isTop ? 3 : 0}
+                      fill={paint.color}
+                      opacity={opacity}
+                      className="transition-opacity duration-150 motion-reduce:transition-none"
+                    />
+                  );
+                })}
+                <text
+                  x={col.centerX}
+                  y={layout.height - 10}
+                  textAnchor="middle"
+                  className={`text-[10px] font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
+                >
+                  {col.xLabel}
+                </text>
+              </g>
+            );
+          })}
         </svg>
-        <div className="border-t border-line px-2 py-3 sm:px-1">
-          <p className="text-sm text-heading">
-            <span className="font-semibold">{layout.buckets[highlight]}</span>
-            <span className="mx-2 text-line">·</span>
-            <span className="tabular-nums">{format(layout.totals[highlight] ?? 0)}</span>
-          </p>
-          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-            {visible.map((item, index) => (
-              <li key={item.id} className="flex items-center gap-1.5">
-                <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${seriesFillClass(item, index)}`} aria-hidden />
-                <span>
-                  {item.label}{" "}
-                  <span className="tabular-nums text-heading">{format(item.points[highlight]?.value ?? 0)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+
+        <ChartTooltip
+          model={{
+            open: activeIndex != null,
+            title: activeIndex != null ? (layout.buckets[activeIndex] ?? "") : "",
+            total: activeIndex != null ? format(total) : undefined,
+            totalComparison: activeIndex != null ? bucketChangeLabel(total, priorTotal) : null,
+            series: tooltipSeries,
+          }}
+          anchorX={anchor?.x ?? null}
+          anchorY={anchor?.y ?? null}
+        />
+      </ChartFrame>
     </div>
   );
+}
+
+function legendItems(withData: TrendSeries[], hiddenIds: Set<string>, legendHoverId: string | null): ChartLegendItem[] {
+  return withData.map((item, index) => {
+    const paint = seriesPaint(item, index);
+    return {
+      id: item.id,
+      label: item.label,
+      color: paint.color,
+      hidden: hiddenIds.has(item.id),
+      muted: legendHoverId != null && legendHoverId !== item.id,
+    };
+  });
+}
+
+function toggleSeries(setHiddenIds: Dispatch<SetStateAction<Set<string>>>) {
+  return (id: string) => {
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 }
 
 function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
@@ -474,29 +573,31 @@ function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
   const ticks = [0, 0.5, 1].map((fraction) => {
     const value = yMax * fraction;
     const y = plot.top + innerH - (value / yMax) * innerH;
-    return { value, y, label: metric === "count" ? compactCount(value) : compactMoney(value) };
+    return { value, y, label: compactMetricAxis(value, metric) };
   });
   const slot = labels.length > 0 ? innerW / labels.length : innerW;
-  const barWidth = Math.min(36, Math.max(10, slot * 0.55));
+  const barWidth = Math.min(32, Math.max(10, slot * 0.48));
   const baseline = plot.top + innerH;
   const columns = labels.map((label, index) => {
     const centerX = plot.left + slot * index + slot / 2;
     const x = centerX - barWidth / 2;
     let cursor = baseline;
-    const segments = series
-      .map((item, seriesIndex) => {
-        const value = item.points[index]?.value ?? 0;
-        const heightRatio = value / yMax;
-        const barHeight = heightRatio * innerH;
-        cursor -= barHeight;
-        return { key: `${item.id}-${label}`, x, y: cursor, width: barWidth, height: barHeight, seriesIndex };
-      })
-      .filter((segment) => segment.height > 0);
+    const raw = series.map((item, seriesIndex) => {
+      const value = item.points[index]?.value ?? 0;
+      const barHeight = (value / yMax) * innerH;
+      cursor -= barHeight;
+      return { key: `${item.id}-${label}`, x, y: cursor, width: barWidth, height: barHeight, seriesIndex, value };
+    });
+    const segments = raw.filter((segment) => segment.height > 0);
+    const topSegment = segments[segments.length - 1];
     return {
       key: label,
       centerX,
+      topY: topSegment?.y ?? baseline,
+      hitX: plot.left + slot * index,
+      hitWidth: slot,
       xLabel: shortBucketLabel(label, series[0]?.points ?? []),
-      segments,
+      segments: segments.map((segment) => ({ ...segment, isTop: segment === topSegment })),
     };
   });
   return { width, height, plot, ticks, columns, buckets: labels, totals };

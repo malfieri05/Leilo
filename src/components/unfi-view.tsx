@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
+import { ChartEmpty } from "@/components/analytics";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
@@ -52,6 +53,8 @@ export function UnfiView({
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
           }}
+          trend={report.revenueTrend}
+          trendEmptyMessage="No UNFI through revenue in this period."
           metrics={[
             { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat" },
             { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat" },
@@ -145,7 +148,13 @@ function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number
 }
 
 function EmptySales() {
-  return <p className="text-sm text-muted">No UNFI sales through in this period. Sync HubSpot (#U- orders) on Data Sources.</p>;
+  return (
+    <ChartEmpty
+      message="No UNFI sales through in this period."
+      hint="#U- orders are not in HubSpot yet. The tab stays ready for the same mix and industry layout as KEHE."
+      showSourcesLink
+    />
+  );
 }
 
 function priorDelta(current: number, prior: number | null) {

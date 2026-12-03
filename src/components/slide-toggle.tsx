@@ -15,6 +15,7 @@ export function SlideToggle<T extends string>({
   size = "default",
   selectedTextClass = "text-heading",
   selectedTextById,
+  thumbRingClass = "ring-lime",
 }: {
   label: string;
   value: T;
@@ -26,9 +27,12 @@ export function SlideToggle<T extends string>({
   selectedTextClass?: string;
   /** Per-option selected text (e.g. method pills tinted by channel). */
   selectedTextById?: Partial<Record<T, string>>;
+  /** Ring on the sliding paper thumb. */
+  thumbRingClass?: string;
 }) {
   const compact = size === "compact";
   const comfortable = size === "comfortable";
+  const radius = comfortable ? "rounded-2xl" : "rounded-full";
   const trackRef = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState({ left: 0, width: 0, ready: false });
 
@@ -56,13 +60,13 @@ export function SlideToggle<T extends string>({
       ref={trackRef}
       role="tablist"
       aria-label={label}
-      className={`relative inline-flex max-w-full items-center rounded-full bg-heading/[0.06] ${
+      className={`relative inline-flex max-w-full items-center bg-heading/[0.06] ${radius} ${
         compact ? "p-0.5" : comfortable ? "p-[3px]" : "p-1"
       }`}
     >
       <span
         aria-hidden
-        className={`absolute rounded-full bg-paper shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ring-lime ${
+        className={`absolute bg-paper shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ${radius} ${thumbRingClass} ${
           compact ? "top-0.5 bottom-0.5" : comfortable ? "top-[3px] bottom-[3px]" : "top-1 bottom-1"
         } ${
           thumb.ready
@@ -89,7 +93,7 @@ export function SlideToggle<T extends string>({
             onMouseEnter={() => onIntent?.(option.id)}
             onFocus={() => onIntent?.(option.id)}
             title={option.label}
-            className={`relative z-10 rounded-full font-semibold uppercase transition-colors duration-300 motion-reduce:transition-none ${
+            className={`relative z-10 font-semibold uppercase transition-colors duration-300 motion-reduce:transition-none ${radius} ${
               compact
                 ? "px-2.5 py-1 text-[10px] tracking-[0.06em]"
                 : comfortable

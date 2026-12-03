@@ -38,3 +38,26 @@ ARK-computed retailer status (**Active**, **At Risk**, **Past**, **Prospect**) i
 Every Leaflet map must call **`addMapViewResetControl`** from `src/lib/leaflet/map-view-reset.ts` right after the map and tile layer are created. That adds the circular-arrow **Reset map view** button in the **top-left**, stacked **under** Leaflet’s built-in **+ / −** zoom control.
 
 Maps should use the `store-map` class on the map container so reset button styles in `globals.css` apply. Default view is `MAP_USA_DEFAULT_VIEW` unless the map needs a different home center/zoom—pass a custom `MapDefaultView` as the third argument.
+
+## Analytics charts (Stage 0 foundation)
+
+Shared presentation primitives live in `src/components/analytics/`. Stage 1+ wires these into existing SVG charts **without** new data queries.
+
+| Export | Use |
+| --- | --- |
+| `ChartFrame` | Bordered chart well inside a `Panel`; use `ark-surface-flat` behavior — **do not** rely on hover lift on chart shells. |
+| `ChartTooltip` | Single portaled tooltip; parent supplies formatted values and comparison strings from existing chart summaries. |
+| `ChartCrosshair` | Vertical SVG guide at bucket `centerX`. |
+| `ChartLegend` | Interactive series list; `aria-pressed` reflects visibility. |
+| `ChartEmpty` / `ChartLoading` | Empty and skeleton states — no fabricated metrics. |
+| `useChartFocus` | Pointer, keyboard, and touch bucket focus. |
+| `chart-format` | Currency/count display — same strings as legacy trend charts. |
+| `chart-palette` | Series `fill-*` classes via `channelTrendFillClass`. |
+
+**Chart vs table:** Keep the existing **`SlideToggle`** pattern in `TrendTrackPanel` and `MixRevenuePanel` (`Chart` / `Table`, `Pie` / `List`). Do not add parallel tables or new SQL.
+
+**Motion:** Tooltip opacity ~100ms; bar transitions ≤200ms; respect `motion-reduce`. Fast filter changes should clear focus rather than stack animations.
+
+**Tooltips:** Parents pass comparison text when already computed (e.g. MoM from `summarize()`). The tooltip layer must not compute revenue.
+
+See `docs/analytics-ui-implementation-spec.md` for stages and the Stage 1 visual approval gate before channel tabs.

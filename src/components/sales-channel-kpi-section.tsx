@@ -1,9 +1,11 @@
+import { CHANNEL_COLORS, HeroAreaChart } from "@/components/analytics";
 import { KpiCard } from "@/components/kpi-card";
 import { SalesRevenueTreeLeaves, type RevenueTreeThroughLeaf } from "@/components/sales-revenue-tree-leaves";
 import { formatMoney } from "@/lib/format/money";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { ChannelKey, ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
 import type { DistributorFlowRow } from "@/lib/sources/sales-to-through";
+import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
 type Metric = {
   label: string;
@@ -32,6 +34,8 @@ export function SalesChannelKpiSection({
   query,
   period,
   throughFlows,
+  trend,
+  trendEmptyMessage,
 }: {
   channel: ChannelKey;
   sectionTitle?: string;
@@ -43,6 +47,8 @@ export function SalesChannelKpiSection({
   query?: SalesQuery;
   period?: ResolvedPeriod;
   throughFlows?: DistributorFlowRow[];
+  trend?: TrendPoint[];
+  trendEmptyMessage?: string;
 }) {
   const accent = channelAccent(channel);
   const useTree = layout === "revenue-tree" && channel === "all" && metrics.length >= 4;
@@ -65,33 +71,45 @@ export function SalesChannelKpiSection({
         />
       ) : (
         <>
-          <KpiCard
-            variant="hero"
-            flat
-            accent={channel}
-            shareBarClass={accent.bar}
-            label={primary.label}
-            value={primary.value}
-            delta={primary.delta}
-            tone={primary.tone}
-          />
-          {metrics.length > 0 ? (
-            <div className={`mt-4 grid gap-3 sm:grid-cols-2 ${metrics.length > 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
-              {metrics.map((metric) => (
-                <KpiCard
-                  key={metric.label}
-                  flat
-                  shareBarClass={accent.bar}
-                  label={metric.label}
-                  value={metric.value}
-                  delta={metric.delta}
-                  tone={metric.tone}
-                  share={metric.share}
-                  glyph={metric.glyph}
-                />
-              ))}
-            </div>
-          ) : null}
+          {trend ? (
+            <HeroRevenueCard
+              channel={channel}
+              primary={primary}
+              points={trend}
+              emptyMessage={trendEmptyMessage}
+              metrics={metrics}
+            />
+          ) : (
+            <>
+              <KpiCard
+                variant="hero"
+                flat
+                accent={channel}
+                shareBarClass={accent.bar}
+                label={primary.label}
+                value={primary.value}
+                delta={primary.delta}
+                tone={primary.tone}
+              />
+              {metrics.length > 0 ? (
+                <div className={`mt-4 grid gap-3 sm:grid-cols-2 ${metrics.length > 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+                  {metrics.map((metric) => (
+                    <KpiCard
+                      key={metric.label}
+                      flat
+                      shareBarClass={accent.bar}
+                      label={metric.label}
+                      value={metric.value}
+                      delta={metric.delta}
+                      tone={metric.tone}
+                      share={metric.share}
+                      glyph={metric.glyph}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </>
+          )}
         </>
       )}
     </div>
@@ -247,6 +265,62 @@ function throughDelta(row: DistributorFlowRow) {
 function throughTone(current: number, prior: number | null): "up" | "down" | "flat" {
   if (prior == null || prior === 0 || current === prior) return "flat";
   return current > prior ? "up" : "down";
+}
+
+function HeroRevenueCard({
+  channel,
+  primary,
+  points,
+  emptyMessage,
+  metrics,
+}: {
+  channel: ChannelKey;
+  primary: Metric;
+  points: TrendPoint[];
+  emptyMessage?: string;
+  metrics: Metric[];
+}) {
+  const accent = channelAccent(channel);
+  const toneClass = primary.tone === "up" ? "text-[#2f6b4f]" : primary.tone === "down" ? "text-hibiscus" : "text-muted";
+  const color =
+    channel === "direct"
+      ? CHANNEL_COLORS.direct
+      : channel === "kehe"
+        ? CHANNEL_COLORS.kehe
+        : channel === "unfi"
+          ? CHANNEL_COLORS.unfi
+          : CHANNEL_COLORS.dsd;
+
+  return (
+    <article className={`ark-surface ark-surface-flat ${accent.hero} ${accent.contentChrome} border border-line/80 p-5 sm:p-6`}>
+      <div className="grid gap-5 lg:grid-cols-[minmax(14.5rem,18.5rem)_minmax(0,1fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-2 self-start">
+          <div className="px-0.5 pb-4">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">{primary.label}</p>
+            <p className="mt-2 font-display text-4xl tabular-nums leading-none text-heading sm:text-[2.75rem]">{primary.value}</p>
+            <p className={`mt-3 text-sm leading-snug ${toneClass}`}>{primary.delta}</p>
+          </div>
+          {metrics.map((metric) => (
+            <KpiCard
+              key={metric.label}
+              variant="compact"
+              flat
+              shareBarClass={accent.bar}
+              label={metric.label}
+              value={metric.value}
+              delta={metric.delta}
+              tone={metric.tone}
+              share={metric.share}
+              glyph={metric.glyph}
+            />
+          ))}
+        </div>
+        <div className="flex min-h-[18.7rem] min-w-0 items-center justify-center self-stretch">
+          <HeroAreaChart points={points} color={color} emptyMessage={emptyMessage} className="w-[85%]" />
+        </div>
+      </div>
+    </article>
+  );
 }
 
 function channelLabel(channel: ChannelKey) {

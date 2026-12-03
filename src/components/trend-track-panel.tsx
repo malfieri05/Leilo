@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Panel } from "@/components/panel";
+import { ChartEmpty, formatMetricValue } from "@/components/analytics";
 import { RevenueTrendChart, type TrendChartMetric } from "@/components/revenue-trend-chart";
 import { SlideToggle } from "@/components/slide-toggle";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
@@ -17,6 +18,7 @@ export function TrendTrackPanel({
   caption,
   emptyMessage,
   variant = "default",
+  accentColor,
 }: {
   title: string;
   periodLabel: string;
@@ -26,6 +28,7 @@ export function TrendTrackPanel({
   caption: string;
   emptyMessage?: string;
   variant?: "default" | "refined";
+  accentColor?: string;
 }) {
   const [mode, setMode] = useState<ViewMode>("chart");
 
@@ -50,7 +53,7 @@ export function TrendTrackPanel({
     >
       <p className="mb-4 text-sm leading-relaxed text-muted">{caption}</p>
       {mode === "chart" ? (
-        <RevenueTrendChart points={points} metric={metric} emptyMessage={emptyMessage} />
+        <RevenueTrendChart points={points} metric={metric} emptyMessage={emptyMessage} accentColor={accentColor} />
       ) : (
         <TrendTable points={points} valueColumn={valueColumn} metric={metric} emptyMessage={emptyMessage} />
       )}
@@ -70,7 +73,7 @@ function TrendTable({
   emptyMessage?: string;
 }) {
   if (points.length === 0) {
-    return <p className="text-sm text-muted">{emptyMessage ?? "No data in this period."}</p>;
+    return <ChartEmpty message={emptyMessage ?? "No data in this period."} />;
   }
   return (
     <table className="sales-table w-full text-left text-sm">
@@ -93,6 +96,5 @@ function TrendTable({
 }
 
 function formatValue(value: number, metric: TrendChartMetric) {
-  if (metric === "count") return value.toLocaleString();
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+  return formatMetricValue(value, metric);
 }

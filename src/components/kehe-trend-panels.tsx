@@ -1,5 +1,6 @@
 "use client";
 
+import { CHANNEL_COLORS } from "@/components/analytics";
 import { TrendTrackPanel } from "@/components/trend-track-panel";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
@@ -23,6 +24,7 @@ export function KeheTrendPanels({
         caption={`Sales through KEHE to retailers by ship date (${periodLabel.toLowerCase()}).`}
         emptyMessage="No KEHE through revenue in this period."
         variant="refined"
+        accentColor={CHANNEL_COLORS.kehe}
       />
       <TrendTrackPanel
         title="KEHE accounts over time"
@@ -33,6 +35,7 @@ export function KeheTrendPanels({
         caption={`Distinct retailers with KEHE through orders in each bucket (${periodLabel.toLowerCase()}).`}
         emptyMessage="No KEHE retailer accounts in this period."
         variant="refined"
+        accentColor={CHANNEL_COLORS.kehe}
       />
     </div>
   );

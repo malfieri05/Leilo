@@ -39,12 +39,13 @@ export async function listSources(): Promise<{ database: boolean; error: string 
     return {
       database,
       error: null,
-      rows: sourceCatalog
-        .flatMap((spec) => {
+      rows: orderSourceRows(
+        sourceCatalog.flatMap((spec) => {
           if (spec.source === "google_sheets") return googleSheetRows([], false, null);
           if (spec.source === "promo-calendar" && promoSheetLive()) return [];
           return [present(spec, spec.name, "", null, false)];
         }),
+      ),
     };
   }
 
@@ -67,19 +68,26 @@ export async function listSources(): Promise<{ database: boolean; error: string 
       if (!spec) continue;
       rows.push(present(spec, `${spec.name} · ${extra.partner}`, extra.partner, extra, true));
     }
-    return { database, error: null, rows };
+    return { database, error: null, rows: orderSourceRows(rows) };
   } catch (error) {
     return {
       database,
       error: publicError(error),
-      rows: sourceCatalog
-        .flatMap((spec) => {
+      rows: orderSourceRows(
+        sourceCatalog.flatMap((spec) => {
           if (spec.source === "google_sheets") return googleSheetRows([], false, null);
           if (spec.source === "promo-calendar" && promoSheetLive()) return [];
           return [present(spec, spec.name, "", null, false)];
         }),
+      ),
     };
   }
+}
+
+function orderSourceRows(rows: SourceRow[]): SourceRow[] {
+  const hubspot = rows.filter((row) => row.source === "hubspot");
+  const rest = rows.filter((row) => row.source !== "hubspot");
+  return [...hubspot, ...rest];
 }
 
 function googleSheetRows(

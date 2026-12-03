@@ -19,7 +19,7 @@ export function KpiCard({
   value: string;
   delta: string;
   tone: "up" | "down" | "flat";
-  variant?: "default" | "hero";
+  variant?: "default" | "hero" | "compact";
   /** 0–1 share of total revenue; draws a bar when set */
   share?: number | null;
   flat?: boolean;
@@ -33,6 +33,7 @@ export function KpiCard({
   const toneClass = tone === "up" ? "text-[#2f6b4f]" : tone === "down" ? "text-hibiscus" : "text-muted";
   const surface = flat ? "ark-surface ark-surface-flat" : "ark-surface";
   const hero = variant === "hero";
+  const compact = variant === "compact";
   const accentTheme = accent ? channelAccent(accent) : null;
   const heroSkin = accentTheme?.hero ?? "sales-hero-all";
   const chromeClass = accentTheme?.contentChrome ?? "";
@@ -40,33 +41,40 @@ export function KpiCard({
   const neutralFlat = flat ? "border border-line/85" : "";
   const neutralHero = "border border-sky/25";
 
-  const defaultLabelClass = hero
-    ? "text-xs font-medium uppercase tracking-[0.14em] text-muted"
-    : "text-xs uppercase tracking-[0.14em] text-muted";
+  const defaultLabelClass = compact
+    ? "text-[11px] font-medium uppercase tracking-[0.12em] text-muted"
+    : hero
+      ? "text-xs font-medium uppercase tracking-[0.14em] text-muted"
+      : "text-xs uppercase tracking-[0.14em] text-muted";
 
   return (
     <article
-      className={`${surface} relative h-full ${
+      className={`${surface} relative ${compact ? "h-auto" : "h-full"} ${
         hero
           ? `${heroSkin} p-6 sm:p-7 ${chromeClass || neutralHero}`
-          : `p-5 ${chromeClass || neutralFlat}`
+          : compact
+            ? `px-3 py-2.5 ${chromeClass || neutralFlat}`
+            : `p-5 ${chromeClass || neutralFlat}`
       } ${className}`}
     >
       {glyph ? (
-        <span className="pointer-events-none absolute right-4 top-4 text-lg text-heading/20" aria-hidden>
+        <span
+          className={`pointer-events-none absolute text-heading/20 ${compact ? "right-2.5 top-2 text-sm" : "right-4 top-4 text-lg"}`}
+          aria-hidden
+        >
           {glyph}
         </span>
       ) : null}
       <p className={labelClassName ?? defaultLabelClass}>{label}</p>
       <p
-        className={`mt-2 font-display tabular-nums text-heading ${
-          hero ? "text-4xl sm:text-[2.75rem] sm:leading-none" : "mt-3 text-3xl"
+        className={`font-display tabular-nums leading-none text-heading ${
+          hero ? "mt-2 text-4xl sm:text-[2.75rem] sm:leading-none" : compact ? "mt-1 text-xl" : "mt-3 text-3xl"
         }`}
       >
         {value}
       </p>
       {share != null && share > 0 ? (
-        <div className="mt-4">
+        <div className={compact ? "mt-2" : "mt-4"}>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-heading/[0.07]">
             <div
               className={`h-full rounded-full ${barClass} transition-[width] duration-500 motion-reduce:transition-none`}
@@ -75,7 +83,9 @@ export function KpiCard({
           </div>
         </div>
       ) : null}
-      <p className={`${share != null && share > 0 ? "mt-3" : hero ? "mt-3" : "mt-2"} text-sm leading-snug ${toneClass}`}>
+      <p
+        className={`${share != null && share > 0 ? (compact ? "mt-1.5" : "mt-3") : compact ? "mt-1" : hero ? "mt-3" : "mt-2"} leading-snug ${compact ? "text-xs" : "text-sm"} ${toneClass}`}
+      >
         {delta}
       </p>
     </article>

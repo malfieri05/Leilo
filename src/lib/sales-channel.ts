@@ -2,7 +2,7 @@ import { parseDsdQuery } from "@/lib/sources/dsd-query";
 import { parseSalesQuery, salesQueryString, type ChannelKey, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 export const channelTitles: Record<ChannelKey, string> = {
-  all: "All",
+  all: "Sales overview",
   direct: "Direct",
   kehe: "KEHE",
   dsd: "DSD",

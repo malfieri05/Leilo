@@ -5,8 +5,9 @@ import { shiftMonths } from "@/lib/sources/cohort-retention";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
 import {
   bucketStamp,
-  formatTrendBucket,
+  priorYearFetchFrom,
   trendGrain,
+  trendPointsFromMap,
   type TrendPoint,
   type TrendSeries,
 } from "@/lib/sources/trend-buckets";
@@ -54,7 +55,7 @@ export function accountRegionSql(region: RegionKey, params: unknown[]) {
 
 export async function revenueTrendBuckets(sql: Sql, scope: ChannelScope, period: ResolvedPeriod, today: string) {
   const range = trendRange(period, today);
-  const params = [...scope.params, range.from, range.to];
+  const params = [...scope.params, queryFrom(range), range.to];
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
   const rows = asRows(
@@ -80,7 +81,7 @@ export async function revenueTrendBuckets(sql: Sql, scope: ChannelScope, period:
 
 export async function accountsTrendBuckets(sql: Sql, scope: ChannelScope, period: ResolvedPeriod, today: string) {
   const range = trendRange(period, today);
-  const params = [...scope.params, range.from, range.to];
+  const params = [...scope.params, queryFrom(range), range.to];
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
   const rows = asRows(
@@ -140,7 +141,7 @@ export async function healthSnapshot(sql: Sql, scope: ChannelScope, today: strin
 
 export async function healthTrendBuckets(sql: Sql, scope: ChannelScope, period: ResolvedPeriod, today: string): Promise<HealthTrend> {
   const range = trendRange(period, today);
-  const params = [...scope.params, range.from, range.to];
+  const params = [...scope.params, queryFrom(range), range.to];
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
   const rows = asRows(
@@ -206,7 +207,7 @@ export async function industryRevenueTrend(
   today: string,
 ): Promise<TrendSeries[]> {
   const range = trendRange(period, today);
-  const params = [...scope.params, range.from, range.to];
+  const params = [...scope.params, queryFrom(range), range.to];
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
   const rows = asRows(
@@ -292,6 +293,10 @@ export function trendRange(period: ResolvedPeriod, today: string): Range {
   return { from: shiftMonths(today, -35), to: today, grain: "month" };
 }
 
+function queryFrom(range: Range) {
+  return priorYearFetchFrom(range.from, range.grain);
+}
+
 function alignPoints(rows: Record<string, unknown>[], valueKey: string, range: Range): TrendPoint[] {
   const byBucket = new Map<string, number>();
   for (const row of rows) {
@@ -299,10 +304,7 @@ function alignPoints(rows: Record<string, unknown>[], valueKey: string, range: R
     if (!bucket) continue;
     byBucket.set(bucket, num(row[valueKey]));
   }
-  return enumerateBuckets(range.from, range.to, range.grain).map((bucket) => ({
-    label: formatTrendBucket(bucket, range.grain),
-    value: byBucket.get(bucket) ?? 0,
-  }));
+  return trendPointsFromMap(enumerateBuckets(range.from, range.to, range.grain), byBucket, range.grain);
 }
 
 function topSeries(
@@ -312,6 +314,8 @@ function topSeries(
   range: Range,
   limit: number,
 ): TrendSeries[] {
+  const spine = enumerateBuckets(range.from, range.to, range.grain);
+  const display = new Set(spine);
   const totals = new Map<string, number>();
   const byId = new Map<string, Map<string, number>>();
   for (const row of rows) {
@@ -319,7 +323,7 @@ function topSeries(
     const bucket = bucketStamp(row.bucket);
     if (!bucket) continue;
     const value = num(row[valueKey]);
-    totals.set(id, (totals.get(id) ?? 0) + value);
+    if (display.has(bucket)) totals.set(id, (totals.get(id) ?? 0) + value);
     const series = byId.get(id) ?? new Map<string, number>();
     series.set(bucket, (series.get(bucket) ?? 0) + value);
     byId.set(id, series);
@@ -327,23 +331,24 @@ function topSeries(
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const top = ranked.slice(0, limit).map(([id]) => id);
   const rest = new Set(ranked.slice(limit).map(([id]) => id));
-  const spine = enumerateBuckets(range.from, range.to, range.grain);
   const series = top.map((id) => ({
     id,
     label: id,
-    points: spine.map((bucket) => ({
-      label: formatTrendBucket(bucket, range.grain),
-      value: byId.get(id)?.get(bucket) ?? 0,
-    })),
+    points: trendPointsFromMap(spine, byId.get(id) ?? new Map(), range.grain),
   }));
   if (rest.size > 0) {
+    const otherMap = new Map<string, number>();
+    for (const id of rest) {
+      const source = byId.get(id);
+      if (!source) continue;
+      for (const [bucket, value] of source) {
+        otherMap.set(bucket, (otherMap.get(bucket) ?? 0) + value);
+      }
+    }
     series.push({
       id: "other",
       label: "Other",
-      points: spine.map((bucket) => ({
-        label: formatTrendBucket(bucket, range.grain),
-        value: [...rest].reduce((sum, id) => sum + (byId.get(id)?.get(bucket) ?? 0), 0),
-      })),
+      points: trendPointsFromMap(spine, otherMap, range.grain),
     });
   }
   return series.filter((item) => item.points.some((point) => point.value > 0));

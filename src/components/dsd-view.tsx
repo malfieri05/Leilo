@@ -60,6 +60,8 @@ export function DsdView({
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
           }}
+          trend={report.revenueTrend}
+          trendEmptyMessage="No DSD through revenue in this period."
           metrics={[
             {
               label: "Total accounts",
