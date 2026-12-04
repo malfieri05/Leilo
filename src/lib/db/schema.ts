@@ -1,4 +1,7 @@
+import { arkStateCodeFunctionSql } from "@/lib/sources/landed-state";
+
 export const schemaStatements = [
+  arkStateCodeFunctionSql(),
   `CREATE TABLE IF NOT EXISTS organizations (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name text NOT NULL UNIQUE,
@@ -79,6 +82,7 @@ export const schemaStatements = [
   )`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS reference text`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS ship_company text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS ship_region text`,
   `CREATE INDEX IF NOT EXISTS orders_method_idx
     ON orders (organization_id, ordering_method, direction)`,
   `CREATE INDEX IF NOT EXISTS orders_org_ship_date_idx

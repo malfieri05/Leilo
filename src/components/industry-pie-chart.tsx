@@ -25,7 +25,11 @@ export function IndustryPieChart({
   const described = slices.map((slice) => `${slice.label} ${percent(slice.share)}`).join(", ");
   const panel = layout === "panel";
   const active = hovered ? slices.find((slice) => slice.label === hovered) : null;
-  const chartSize = panel ? "h-36 w-36 sm:h-40 sm:w-40" : "h-32 w-32 sm:h-36 sm:w-36";
+  const chartSize = panel ? "h-36 w-36 @min-[40rem]:h-40 @min-[40rem]:w-40" : "h-32 w-32 sm:h-36 sm:w-36";
+  const sideBySide = panel
+    ? "@min-[40rem]:grid @min-[40rem]:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]:items-center @min-[40rem]:gap-x-6 @min-[40rem]:min-h-[11.5rem]"
+    : "sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6";
+  const donutAlign = panel ? "@min-[40rem]:justify-end @min-[40rem]:pl-2" : "sm:justify-end sm:pl-2";
 
   function focusSlice(slice: IndustryChartSlice, el: HTMLElement | null) {
     setHovered(slice.label);
@@ -38,11 +42,9 @@ export function IndustryPieChart({
     }
   }
 
-  return (
+  const chart = (
     <div
-      className={`flex w-full min-w-0 flex-col gap-5 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6 ${
-        panel ? "sm:min-h-[11.5rem]" : ""
-      } ${className ?? (panel ? "" : "mb-10")}`}
+      className={`flex w-full min-w-0 flex-col gap-5 ${sideBySide} ${className ?? (panel ? "" : "mb-10")}`}
       onMouseLeave={() => {
         setHovered(null);
         setAnchor(null);
@@ -73,7 +75,7 @@ export function IndustryPieChart({
                 }}
                 aria-hidden
               />
-              <span className="min-w-0 truncate font-medium text-heading">{slice.label}</span>
+              <span className={`min-w-0 font-medium text-heading ${panel ? "text-pretty" : "truncate"}`}>{slice.label}</span>
               <span className="whitespace-nowrap pl-2 text-right text-muted tabular-nums">
                 {percent(slice.share)} · {formatCurrency(slice.revenue)}
               </span>
@@ -81,7 +83,7 @@ export function IndustryPieChart({
           );
         })}
       </ul>
-      <div className="flex shrink-0 items-center justify-center sm:justify-end sm:pl-2">
+      <div className={`flex shrink-0 items-center justify-center ${donutAlign}`}>
         <div
           ref={donutRef}
           className={`relative aspect-square shrink-0 ${chartSize} ${hovered ? "drop-shadow-[0_8px_20px_rgba(15,23,42,0.12)]" : ""}`}
@@ -108,6 +110,10 @@ export function IndustryPieChart({
       />
     </div>
   );
+
+  if (!panel) return chart;
+
+  return <div className={`@container w-full min-w-0 ${className ?? ""}`}>{chart}</div>;
 }
 
 function conicGradient(slices: IndustryChartSlice[], hovered: string | null) {

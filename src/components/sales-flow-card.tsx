@@ -2,19 +2,17 @@
 
 import { resolveSalesContentBorder, useSalesContentChrome } from "@/components/sales-channel-context";
 import type { DistributorFlowRow } from "@/lib/sources/sales-to-through";
-import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export function SalesFlowCard({
   label,
   row,
   period,
-  region,
   kind,
 }: {
   label: string;
   row: DistributorFlowRow;
   period: ResolvedPeriod;
-  region: RegionKey;
   kind: "to" | "through";
 }) {
   const borderClass = resolveSalesContentBorder(useSalesContentChrome(), "border-line/85");
@@ -24,9 +22,7 @@ export function SalesFlowCard({
     kind === "to"
       ? row.salesTo.orders > 0
         ? `${row.salesTo.orders.toLocaleString()} invoice${row.salesTo.orders === 1 ? "" : "s"}`
-        : region !== "nationwide"
-          ? "Not split by retailer state"
-          : "No invoices in this period"
+        : "No invoices in this period"
       : row.salesThrough.retailers > 0
         ? `${row.salesThrough.retailers.toLocaleString()} retailer${row.salesThrough.retailers === 1 ? "" : "s"}`
         : "No retailer sales in this period";

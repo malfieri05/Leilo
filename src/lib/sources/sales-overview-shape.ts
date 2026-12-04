@@ -15,7 +15,7 @@ export function buildMethods(methodRows: SqlRow[], everRows: SqlRow[], query: Sa
   const ever = new Map(everRows.map((row) => [text(row.ordering_method), num(row.orders)]));
   const labels = ["Direct", "DSD", "KEHE", "UNFI"] as const;
   return labels.map((label) => {
-    const matched = methodRows.filter((row) => matchesMethod(row, label));
+    const matched = methodRows.filter((row) => matchesMethod(row, label, query.region));
     const revenue = matched.reduce((sum, row) => sum + num(row.revenue), 0);
     const orders = matched.reduce((sum, row) => sum + num(row.orders), 0);
     const inView = matched.reduce((sum, row) => sum + num(row.in_view), 0);
@@ -31,11 +31,12 @@ export function buildMethods(methodRows: SqlRow[], everRows: SqlRow[], query: Sa
   });
 }
 
-function matchesMethod(row: SqlRow, label: MethodCard["label"]) {
+function matchesMethod(row: SqlRow, label: MethodCard["label"], region: SalesQuery["region"]) {
   if (label === "Direct") {
     return text(row.ordering_method) === "Direct" && text(row.direction) === "direct" && !row.exclude_from_direct;
   }
-  return text(row.ordering_method) === label && text(row.direction) === "to";
+  const direction = region === "nationwide" ? "to" : "through";
+  return text(row.ordering_method) === label && text(row.direction) === direction;
 }
 
 function methodStatus(
@@ -46,7 +47,9 @@ function methodStatus(
   ever: number,
 ): MethodStatus {
   if (label !== "Direct" && region !== "nationwide") {
-    return ever > 0 ? "not-in-region" : "none-landed";
+    if (orders > 0) return "ready";
+    if (inView > 0) return "none-in-period";
+    return "none-landed";
   }
   if (orders > 0) return "ready";
   if (ever === 0) return "none-landed";

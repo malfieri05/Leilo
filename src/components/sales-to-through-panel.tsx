@@ -71,7 +71,7 @@ export function SalesToThroughPanel({
               {rows.map((row) => (
                 <div key={row.channel} className={`${TO_ONLY_GRID} border-t border-line py-4`}>
                   <ChannelBlock row={row} query={query} />
-                  <ToBlock row={row} period={period} region={region} />
+                  <ToBlock row={row} period={period} />
                 </div>
               ))}
             </div>
@@ -92,7 +92,7 @@ export function SalesToThroughPanel({
               </div>
               {rows.map((row) => (
                 <div key={row.channel} className={`${FLOW_GRID} border-t border-line py-4`}>
-                  <ToBlock row={row} period={period} region={region} />
+                  <ToBlock row={row} period={period} />
                   <FlowArrowBetween />
                   <ChannelBlock row={row} query={query} />
                   <FlowArrowBetween />
@@ -123,12 +123,12 @@ function SingleFlow({
   return (
     <>
       <div className="flex flex-col gap-4 lg:hidden">
-        <SalesFlowCard label="Sales TO" row={row} period={period} region={region} kind="to" />
-        <SalesFlowCard label="Sales THROUGH" row={row} period={period} region={region} kind="through" />
+        <SalesFlowCard label="Sales TO" row={row} period={period} kind="to" />
+        <SalesFlowCard label="Sales THROUGH" row={row} period={period} kind="through" />
       </div>
       <div className={`${FLOW_GRID} hidden min-w-0 lg:grid`}>
       <div className="min-w-0">
-        <SalesFlowCard label="Sales TO" row={row} period={period} region={region} kind="to" />
+        <SalesFlowCard label="Sales TO" row={row} period={period} kind="to" />
       </div>
       <FlowArrowBetween />
       <div className="flex items-center justify-center rounded-xl border border-line/80 bg-cream/30 px-3 py-4 text-center">
@@ -136,7 +136,7 @@ function SingleFlow({
       </div>
       <FlowArrowBetween />
       <div className="min-w-0">
-        <SalesFlowCard label="Sales THROUGH" row={row} period={period} region={region} kind="through" />
+        <SalesFlowCard label="Sales THROUGH" row={row} period={period} kind="through" />
       </div>
       <FlowArrowBetween />
       <div className="sales-channel-bordered flex flex-col justify-center rounded-xl border border-line/80 bg-paper px-3 py-4">
@@ -235,7 +235,7 @@ function RetailersBlock({
   );
 }
 
-function ToBlock({ row, period, region }: { row: DistributorFlowRow; period: ResolvedPeriod; region: RegionKey }) {
+function ToBlock({ row, period }: { row: DistributorFlowRow; period: ResolvedPeriod }) {
   return (
     <div className="min-w-0 text-center">
       <p className={FLOW_VALUE}>{money(row.salesTo.revenue)}</p>
@@ -243,9 +243,7 @@ function ToBlock({ row, period, region }: { row: DistributorFlowRow; period: Res
       <p className="mt-1 text-xs text-muted">
         {row.salesTo.orders > 0
           ? `${row.salesTo.orders.toLocaleString()} invoice${row.salesTo.orders === 1 ? "" : "s"}`
-          : region !== "nationwide"
-            ? "Not split by retailer state"
-            : "No invoices in this period"}
+          : "No invoices in this period"}
       </p>
     </div>
   );

@@ -7,12 +7,12 @@ import {
   warehouseAccountSql,
 } from "@/lib/sources/direct-model";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
+import { directRegionSql } from "@/lib/sources/landed-state";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
   addDays,
   productFamilies,
   productFamily,
-  regionStates,
   type ProductFamily,
   type RegionKey,
   type ResolvedPeriod,
@@ -101,7 +101,7 @@ export async function loadDirectOverview(
 }
 
 function scope(region: RegionKey, params: unknown[]) {
-  return `${directOrderPredicate()} ${accountRegion(region, params)} ${warehouseAccountSql(region)}`;
+  return `${directOrderPredicate()} ${directRegionSql(region, params)} ${warehouseAccountSql(region)}`;
 }
 
 function directScope(organizationId: string, region: RegionKey) {
@@ -290,16 +290,6 @@ async function syncTimes(sql: Sql, organizationId: string) {
   );
   const hubspot = rows.find((row) => text(row.source) === "hubspot");
   return { hubspot: stamp(hubspot?.finished_at) };
-}
-
-function accountRegion(region: RegionKey, params: unknown[]) {
-  const states = regionStates(region);
-  if (!states) return "";
-  const slots = states.map((state) => {
-    params.push(state);
-    return `$${params.length}`;
-  });
-  return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
 }
 
 function asRows(value: unknown) {

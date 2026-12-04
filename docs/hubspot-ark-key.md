@@ -113,7 +113,7 @@ Prefer these over HubSpot record id when upserting through rows. UNFI should get
 | `hs_fulfillment_status` | Fulfillment Status | Shopify: Fulfilled |
 | `hs_tags` | Tags | Shopify: `airgoods`, `ParcelDelivery`, `stack` |
 | `hs_object_source_detail_1` | Record source detail 1 | `Shopify` vs import batch name |
-| `hs_shipping_address_*` | Shipping City / State / Street | Shopify Direct. Empty on `#K-` / `#DSD-` samples |
+| `hs_shipping_address_state` | Shipping State | Direct `#B-` ship-to. Optional on the order read. Empty on `#K-` / `#DSD-` / `#U-`; those use the store company State. |
 | `shipping_region` | Shipping Region | Custom; empty on samples |
 | `hs_shipping_tracking_number` | Shipping Tracking Number | Shopify |
 | `hs_external_order_id` | Order ID | Shopify numeric id |
@@ -235,6 +235,8 @@ User HubSpot scopes are not the ingest token. Line items need:
 Older 403 strings (`deal-line-item-read`, `inbounddb-product-library-read`) are not picker names.
 
 For a **service key** or legacy **private app** static token (`pat-…`), save new scopes and keep the same `HUBSPOT_ACCESS_TOKEN`. OAuth access tokens must be re-authorized when scopes change. After scopes are saved, sync HubSpot.
+
+Region does not need a new scope. `hs_shipping_address_state` is a standard order property on `crm.objects.orders.read`. After this ships, sync HubSpot again so Direct ship-to state is stored. Until that sync, Direct still falls back to the company State property.
 
 ---
 

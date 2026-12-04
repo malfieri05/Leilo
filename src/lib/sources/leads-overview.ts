@@ -23,7 +23,8 @@ import {
 import { SPINS_COMPETITOR_BRANDS } from "@/lib/sources/spins-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import { loadAccountStatusLookup, lookupAccountStatus } from "@/lib/sources/account-status";
-import { regionStates, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import { directRegionSql, storeRegionSql } from "@/lib/sources/landed-state";
+import { type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export type LeadChannel = "KEHE" | "Direct" | "DSD";
 
@@ -361,12 +362,11 @@ function typeWindow(kind: "at-risk" | "past") {
 }
 
 function channelWhere(channel: LeadChannel, region: RegionKey, params: unknown[]) {
-  const regionSql = accountRegion(region, params);
   if (channel === "KEHE") {
-    return `${channelThroughPredicate("KEHE")} ${regionSql}`;
+    return `${channelThroughPredicate("KEHE")} ${storeRegionSql(region, params)}`;
   }
-  if (channel === "DSD") return `${dsdThroughPredicate()} ${regionSql}`;
-  return `${directOrderPredicate()} ${regionSql} ${warehouseAccountSql(region)}`;
+  if (channel === "DSD") return `${dsdThroughPredicate()} ${storeRegionSql(region, params)}`;
+  return `${directOrderPredicate()} ${directRegionSql(region, params)} ${warehouseAccountSql(region)}`;
 }
 
 const STARTER_COMPETITORS = ["Kaviva", "Melo", "Kava Haven", "Recess"];
@@ -446,13 +446,6 @@ export async function loadCompetitorDoors(filters: {
     industryType: text(row.industry_type) || null,
     competitor: text(row.channel) || competitor,
   }));
-}
-
-function accountRegion(region: RegionKey, params: unknown[]) {
-  const states = regionStates(region);
-  if (!states) return "";
-  const slots = states.map((state) => bind(params, state));
-  return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
 }
 
 function between(column: string, from: string | null, to: string | null, params: unknown[]) {

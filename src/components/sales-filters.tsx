@@ -105,9 +105,10 @@ export function SalesFilters({
         }`}
       >
         <div className="flex items-center gap-x-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2.5">
           {showChannelFilter ? (
-            <>
-              <div className="inline-flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-stretch gap-3 self-stretch">
+              <div className="inline-flex items-center gap-2">
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}
                   aria-hidden
@@ -123,7 +124,7 @@ export function SalesFilters({
                 <InfoTip text={channelDescriptions[query.channel]} />
               </div>
               <span className="-my-3 w-px shrink-0 self-stretch bg-heading/45" aria-hidden />
-            </>
+            </div>
           ) : null}
 
           {showChannelFilter && showMethodToggle ? (
@@ -222,7 +223,11 @@ export function SalesFilters({
             ) : null}
           </FilterStrip>
 
-          <p className="ml-auto hidden min-w-0 truncate text-right text-xs leading-snug text-muted xl:block" title={periodDetail}>
+          </div>
+          <p
+            className="max-w-[min(24rem,45%)] shrink-0 truncate text-right text-xs leading-snug text-muted"
+            title={periodDetail}
+          >
             {periodDetail}
           </p>
         </div>
@@ -241,9 +246,9 @@ function FilterStrip({
   className?: string;
 }) {
   return (
-    <div className={`inline-flex min-w-0 items-center gap-1.5 ${className}`}>
+    <div className={`flex max-w-full shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 overflow-x-auto ${className}`}>
       <span className="shrink-0 text-xs font-medium italic text-muted">{label}</span>
-      <div className="flex items-center gap-1.5">{children}</div>
+      <div className="flex max-w-full flex-wrap items-center gap-1.5">{children}</div>
     </div>
   );
 }

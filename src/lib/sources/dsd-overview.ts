@@ -6,7 +6,6 @@ import { DSD_PARTNERS, partnerLabel } from "@/lib/sources/dsd/partners";
 import {
   productFamilies,
   productFamily,
-  regionStates,
   type ProductFamily,
   type RegionKey,
   type ResolvedPeriod,
@@ -21,6 +20,7 @@ import {
   type TrendPoint,
 } from "@/lib/sources/trend-buckets";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
+import { storeRegionSql } from "@/lib/sources/landed-state";
 
 export type DsdPartnerRow = {
   slug: string;
@@ -106,7 +106,7 @@ export async function loadDsdOverview(
 }
 
 function scope(region: RegionKey, partner: string | null, params: unknown[]) {
-  return `${dsdThroughPredicate()} ${accountRegion(region, params)} ${partnerFilterSql(partner, params)}`;
+  return `${dsdThroughPredicate()} ${storeRegionSql(region, params)} ${partnerFilterSql(partner, params)}`;
 }
 
 function dsdScope(organizationId: string, region: RegionKey, partner: string | null) {
@@ -386,16 +386,6 @@ async function seenPartners(sql: Sql, organizationId: string) {
     ),
   );
   return rows.map((row) => text(row.partner));
-}
-
-function accountRegion(region: RegionKey, params: unknown[]) {
-  const states = regionStates(region);
-  if (!states) return "";
-  const slots = states.map((state) => {
-    params.push(state);
-    return `$${params.length}`;
-  });
-  return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
 }
 
 function asRows(value: unknown) {

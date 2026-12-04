@@ -93,6 +93,8 @@ export type OrderDraft = {
   /** Shopify order name, such as #B-2586, used to join ShipStation tracking. */
   reference?: string | null;
   shipCompany?: string | null;
+  /** HubSpot order shipping state, `hs_shipping_address_state`. Two letters when we can read it. */
+  shipRegion?: string | null;
   lines: LineDraft[];
 };
 

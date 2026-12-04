@@ -36,6 +36,7 @@ import {
   type HubSpotSearchFilter,
 } from "@/lib/sources/hubspot-order-map";
 import { mapHubSpotOrderLines, type HubSpotRawLineItem } from "@/lib/sources/hubspot-line-item-map";
+import { normalizeStateCode } from "@/lib/sources/landed-state";
 import { emptyPull } from "@/lib/sources/persist";
 import type { AccountDraft, HubSpotContactDraft, LineDraft, PullResult } from "@/lib/sources/types";
 
@@ -190,6 +191,7 @@ export async function pullHubSpot(): Promise<PullResult> {
         tags: tagParts.join(" | "),
         excludeFromDirect: classified.excludeFromDirect,
         partner: partnerName,
+        shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
         lines: linesForHubSpotOrder(orderName, revenue, lineItems.get(order.id)),
       });
       result.raw.push({ kind: "sale", externalId: order.id, payload: order });
@@ -796,6 +798,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       tags: tagParts.join(" | "),
       excludeFromDirect: classified.excludeFromDirect,
       partner: partnerName,
+      shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
       lines: linesForHubSpotOrder(orderName, revenue, lineItems.get(order.id)),
     });
   }

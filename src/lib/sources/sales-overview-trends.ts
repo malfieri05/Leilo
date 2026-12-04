@@ -1,9 +1,11 @@
 import type { Sql } from "@/lib/db";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
+import { warehouseAccountSql } from "@/lib/sources/direct-model";
+import { directRegionSql, overviewLandedSql, storeRegionSql } from "@/lib/sources/landed-state";
 import {
   productFamilies,
   productFamily,
-  regionStates,
   type ProductFamily,
   type ResolvedPeriod,
   type SalesQuery,
@@ -74,16 +76,15 @@ function trendRange(period: ResolvedPeriod, today: string): Range {
 
 async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
   const params: unknown[] = [organizationId, range.from, range.to];
-  const region = revenueRegion(query.region, params);
-  const method = hubspotOverviewChannelSql(query.channel);
+  const scope = trendScope(query, params);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
               CASE
                 WHEN o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false THEN 'Direct'
-                WHEN o.ordering_method = 'DSD' AND o.direction = 'to' THEN 'DSD'
-                WHEN o.ordering_method = 'KEHE' AND o.direction = 'to' THEN 'KEHE'
-                WHEN o.ordering_method = 'UNFI' AND o.direction = 'to' THEN 'UNFI'
+                WHEN o.ordering_method = 'DSD' AND o.direction IN ('to', 'through') THEN 'DSD'
+                WHEN o.ordering_method = 'KEHE' AND o.direction IN ('to', 'through') THEN 'KEHE'
+                WHEN o.ordering_method = 'UNFI' AND o.direction IN ('to', 'through') THEN 'UNFI'
               END AS channel,
               COALESCE(SUM(o.revenue), 0) AS revenue
        FROM orders o
@@ -91,8 +92,7 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
        WHERE o.organization_id = $1
          AND o.ship_date >= $2::date
          AND o.ship_date <= $3::date
-         AND ${method}
-         ${region}
+         ${scope}
        GROUP BY 1, 2
        ORDER BY 1`,
       params,
@@ -102,8 +102,7 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
 
 async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
   const params: unknown[] = [organizationId, range.from, range.to];
-  const region = revenueRegion(query.region, params);
-  const method = hubspotOverviewChannelSql(query.channel);
+  const scope = trendScope(query, params);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
@@ -114,8 +113,7 @@ async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery
          AND o.ship_date IS NOT NULL
          AND o.ship_date >= $2::date
          AND o.ship_date <= $3::date
-         AND ${method}
-         ${region}
+         ${scope}
        GROUP BY 1
        ORDER BY 1`,
       params,
@@ -125,8 +123,7 @@ async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery
 
 async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
   const params: unknown[] = [organizationId, range.from, range.to];
-  const region = revenueRegion(query.region, params);
-  const method = hubspotOverviewChannelSql(query.channel);
+  const scope = trendScope(query, params);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
@@ -140,8 +137,7 @@ async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, r
          AND o.ship_date >= $2::date
          AND o.ship_date <= $3::date
          AND l.revenue > 0
-         AND ${method}
-         ${region}
+         ${scope}
        GROUP BY 1, 2, 3`,
       params,
     ),
@@ -268,31 +264,16 @@ function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine
   return trendPointsFromMap(spine, byBucket, grain);
 }
 
-function revenueRegion(region: SalesQuery["region"], params: unknown[]) {
-  const states = stateSlots(region, params);
-  if (!states) return "";
-  return `AND o.ordering_method = 'Direct'
-    AND o.direction = 'direct'
-    AND o.exclude_from_direct = false
-    AND upper(btrim(a.region)) IN (${states})
-    AND a.name !~* '\\m(kehe|unfi)\\M'`;
-}
-
-function accountRegion(region: SalesQuery["region"], params: unknown[]) {
-  const states = stateSlots(region, params);
-  if (!states) return "";
-  return `AND upper(btrim(a.region)) IN (${states})`;
-}
-
-function stateSlots(region: SalesQuery["region"], params: unknown[]) {
-  const states = regionStates(region);
-  if (!states) return "";
-  return states
-    .map((state) => {
-      params.push(state);
-      return `$${params.length}`;
-    })
-    .join(", ");
+function trendScope(query: SalesQuery, params: unknown[]) {
+  if (query.region === "nationwide") return `AND ${hubspotOverviewChannelSql(query.channel)}`;
+  if (query.channel === "direct") {
+    return `AND ${hubspotOverviewChannelSql("direct")} ${directRegionSql(query.region, params)} ${warehouseAccountSql(query.region)}`;
+  }
+  if (query.channel === "kehe" || query.channel === "dsd" || query.channel === "unfi") {
+    const label = query.channel.toUpperCase() as "KEHE" | "DSD" | "UNFI";
+    return `AND ${channelThroughPredicate(label)} ${storeRegionSql(query.region, params)}`;
+  }
+  return overviewLandedSql(query.region, params);
 }
 
 function mondayOf(iso: string) {

@@ -1,9 +1,9 @@
 import type { Sql } from "@/lib/db";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { industryBucket } from "@/lib/sources/kehe-model";
+import { storeRegionSql } from "@/lib/sources/landed-state";
 import {
   productFamily,
-  regionStates,
   type ProductFamily,
   type RegionKey,
   type ResolvedPeriod,
@@ -38,7 +38,7 @@ export async function salesTotals(
 ): Promise<ThroughSalesTotals> {
   const params: unknown[] = [organizationId];
   const through = source === "kehe" ? channelThroughPredicate("KEHE") : channelThroughPredicate("UNFI");
-  const regionSql = accountRegion(region, params);
+  const regionSql = storeRegionSql(region, params);
   const current = dateWindow("o.ship_date", period.from, period.to, params);
   const prior = dateWindow("o.ship_date", period.compareFrom, period.compareTo, params);
   const money = first(
@@ -58,7 +58,7 @@ export async function salesTotals(
     ),
   );
   const cutParams: unknown[] = [organizationId];
-  const cutRegion = accountRegion(region, cutParams);
+  const cutRegion = storeRegionSql(region, cutParams);
   const cutCurrent = dateWindow("o.ship_date", period.from, period.to, cutParams);
   const cuts = first(
     await sql.query(
@@ -96,7 +96,7 @@ export async function skuCuts(
 ): Promise<ThroughSkuCuts> {
   const through = source === "kehe" ? channelThroughPredicate("KEHE") : channelThroughPredicate("UNFI");
   const params: unknown[] = [organizationId];
-  const regionSql = accountRegion(region, params);
+  const regionSql = storeRegionSql(region, params);
   const current = dateWindow("o.ship_date", period.from, period.to, params);
   const rows = asRows(
     await sql.query(
@@ -152,7 +152,7 @@ export async function industryTotals(
 ): Promise<ThroughIndustryRow[]> {
   const params: unknown[] = [organizationId];
   const through = source === "kehe" ? channelThroughPredicate("KEHE") : channelThroughPredicate("UNFI");
-  const regionSql = accountRegion(region, params);
+  const regionSql = storeRegionSql(region, params);
   const current = dateWindow("o.ship_date", period.from, period.to, params);
   const rows = asRows(
     await sql.query(
@@ -202,16 +202,6 @@ export async function salesSyncedAt(sql: Sql, organizationId: string, _source?: 
     ),
   );
   return stamp(row.finished_at);
-}
-
-function accountRegion(region: RegionKey, params: unknown[]) {
-  const states = regionStates(region);
-  if (!states) return "";
-  const slots = states.map((state) => {
-    params.push(state);
-    return `$${params.length}`;
-  });
-  return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
 }
 
 export function dateWindow(column: string, from: string | null, to: string | null, params: unknown[]) {

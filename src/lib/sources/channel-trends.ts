@@ -1,6 +1,7 @@
 import type { Sql } from "@/lib/db";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql, resolvedIndustrySql } from "@/lib/sources/direct-model";
-import { cityFromAccountAddress, regionStates, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import { storeRegionSql } from "@/lib/sources/landed-state";
+import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import { shiftMonths } from "@/lib/sources/cohort-retention";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
 import {
@@ -35,14 +36,9 @@ export type HealthSnapshot = {
 
 type Range = { from: string; to: string; grain: "week" | "month" };
 
+/** Store company state, with a full name or an address tail accepted. */
 export function accountRegionSql(region: RegionKey, params: unknown[]) {
-  const states = regionStates(region);
-  if (!states) return "";
-  const slots = states.map((state) => {
-    params.push(state);
-    return `$${params.length}`;
-  });
-  return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
+  return storeRegionSql(region, params);
 }
 
 export async function revenueTrendBuckets(sql: Sql, scope: ChannelScope, period: ResolvedPeriod, today: string) {

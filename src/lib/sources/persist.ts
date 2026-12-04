@@ -176,7 +176,7 @@ async function upsertOrders(
   for (const group of chunk(orders, 80)) {
     const params: unknown[] = [];
     const values = group.map((order, index) => {
-      const base = index * 14;
+      const base = index * 15;
       params.push(
         organizationId,
         source,
@@ -192,14 +192,15 @@ async function upsertOrders(
         order.partner,
         order.reference ?? null,
         order.shipCompany ?? null,
+        order.shipRegion ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)})`;
     });
     const rows = (await sql.query(
       `INSERT INTO orders (
         organization_id, source, external_id, account_id, ordering_method, direction,
-        ship_date, revenue, currency, tags, exclude_from_direct, partner, reference, ship_company
+        ship_date, revenue, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
       DO UPDATE SET
@@ -214,6 +215,7 @@ async function upsertOrders(
         partner = EXCLUDED.partner,
         reference = EXCLUDED.reference,
         ship_company = COALESCE(EXCLUDED.ship_company, orders.ship_company),
+        ship_region = COALESCE(EXCLUDED.ship_region, orders.ship_region),
         updated_at = now()
       RETURNING id, external_id`,
       params,

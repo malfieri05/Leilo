@@ -3,6 +3,7 @@ import { dsdThroughPredicate, partnerFilterSql } from "@/lib/sources/dsd-model";
 import { salesTotals as keheUnfiThroughTotals } from "@/lib/sources/distributor-through-queries";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { HUBSPOT_ORDER_SOURCE } from "@/lib/sources/hubspot-sales-segment";
+import { storeRegionSql } from "@/lib/sources/landed-state";
 import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export type DistributorChannel = "KEHE" | "UNFI" | "DSD";
@@ -95,7 +96,7 @@ export async function throughRetailersForChannel(
 ): Promise<ThroughRetailerRow[]> {
   const params: unknown[] = [organizationId];
   const throughSql = throughPredicate(channel, params);
-  const regionSql = accountRegion(region, params);
+  const regionSql = storeRegionSql(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const partnerSql = channel === "DSD" ? partnerFilterSql(partner, params) : "";
   const rows = asRows(
@@ -143,9 +144,8 @@ function sliceThrough(
 
 type ToRow = { method: DistributorChannel; revenue: number; orders: number; priorRevenue: number | null };
 
-async function salesToTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
+async function salesToTotals(sql: Sql, organizationId: string, _region: RegionKey, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId, HUBSPOT_ORDER_SOURCE];
-  const regionSql = revenueRegion(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
   const rows = asRows(
@@ -156,13 +156,11 @@ async function salesToTotals(sql: Sql, organizationId: string, region: RegionKey
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue
        FROM orders o
-       LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
          AND o.source = $2
          AND o.revenue > 0
          AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
          AND o.direction = 'to'
-         ${regionSql}
        GROUP BY o.ordering_method`,
       params,
     ),
@@ -177,7 +175,7 @@ async function salesToTotals(sql: Sql, organizationId: string, region: RegionKey
 
 async function dsdThroughTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const regionSql = accountRegion(region, params);
+  const regionSql = storeRegionSql(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
   const row = first(
@@ -199,32 +197,6 @@ async function dsdThroughTotals(sql: Sql, organizationId: string, region: Region
     revenue: num(row.revenue),
     priorRevenue: num(row.prior_revenue),
   };
-}
-
-function revenueRegion(region: RegionKey, params: unknown[]) {
-  const states = stateSlots(region, params);
-  if (!states) return "";
-  return `AND o.ordering_method = 'Direct'
-    AND o.direction = 'direct'
-    AND o.exclude_from_direct = false
-    AND upper(btrim(a.region)) IN (${states})`;
-}
-
-function accountRegion(region: RegionKey, params: unknown[]) {
-  const states = stateSlots(region, params);
-  if (!states) return "";
-  return `AND upper(btrim(a.region)) IN (${states})`;
-}
-
-function stateSlots(region: RegionKey, params: unknown[]) {
-  if (region === "nationwide") return "";
-  const states = region === "california" ? ["CA"] : ["FL", "GA", "SC", "NC", "MS", "TN", "AL"];
-  return states
-    .map((state) => {
-      params.push(state);
-      return `$${params.length}`;
-    })
-    .join(", ");
 }
 
 function between(column: string, from: string | null, to: string | null, params: unknown[]) {

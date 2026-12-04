@@ -5,6 +5,7 @@ import {
   resolvedCustomerSql,
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
+import { companyRegionSql, directRegionSql, overviewLandedSql } from "@/lib/sources/landed-state";
 import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
 import { distributorToThroughRows, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import {
@@ -196,7 +197,9 @@ export async function loadSalesOverview(
       priorTotal,
       methods,
       distributorNote:
-        query.region === "nationwide" ? null : "Distributor invoices are not split by retailer state yet.",
+        query.region === "nationwide"
+          ? null
+          : "KEHE, DSD, and UNFI cards are retailer orders in this region. Invoices to those distributors stay on Nationwide.",
       unclassifiedOrders: query.region === "nationwide" ? unclassifiedInPeriod(methodRows, period) : 0,
       unclassifiedRevenue: query.region === "nationwide" ? unclassifiedRevenueInPeriod(methodRows, period) : 0,
       skus: folded.skus,
@@ -230,7 +233,13 @@ export async function loadSalesOverview(
 
 async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId, HUBSPOT_ORDER_SOURCE];
-  const region = revenueRegion(query.region, params);
+  const region = query.region === "nationwide" ? "" : overviewLandedSql(query.region, params);
+  const nationwide = `AND o.revenue > 0
+         AND (
+           (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
+           OR (o.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND o.direction = 'to')
+           OR o.ordering_method = 'Unclassified'
+         )`;
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
   return rows(
@@ -247,13 +256,7 @@ async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery,
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
          AND o.source = $2
-         AND o.revenue > 0
-         AND (
-           (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
-           OR (o.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND o.direction = 'to')
-           OR o.ordering_method = 'Unclassified'
-         )
-         ${region}
+         ${query.region === "nationwide" ? nationwide : region}
        GROUP BY o.ordering_method, o.direction, o.exclude_from_direct`,
       params,
     ),
@@ -280,7 +283,7 @@ async function everLanded(sql: Sql, organizationId: string) {
 
 async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const region = revenueRegion(query.region, params);
+  const scope = query.region === "nationwide" ? `AND ${hubspotOverviewToSql("o")}` : overviewLandedSql(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   return rows(
     await sql.query(
@@ -292,10 +295,9 @@ async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, pe
        JOIN orders o ON o.id = l.order_id
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND ${hubspotOverviewToSql("o")}
+         ${scope}
          AND ${current}
          AND l.revenue > 0
-         ${region}
        GROUP BY 1, 2`,
       params,
     ),
@@ -304,7 +306,7 @@ async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, pe
 
 async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery) {
   const params: unknown[] = [organizationId];
-  const region = accountRegion(query.region, params);
+  const region = overviewLandedSql(query.region, params);
   const result = rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
@@ -349,7 +351,7 @@ async function tierAccounts(
   today: string,
 ) {
   const params: unknown[] = [organizationId];
-  const region = accountRegion(query.region, params);
+  const region = directRegionSql(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const yearStart = bind(params, addDays(today, -365));
   const yearEnd = bind(params, today);
@@ -417,7 +419,7 @@ async function tierAccounts(
 
 async function industryAccountCounts(sql: Sql, organizationId: string, query: SalesQuery) {
   const params: unknown[] = [organizationId];
-  const region = accountRegion(query.region, params);
+  const region = companyRegionSql(query.region, params);
   return rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()}
@@ -435,7 +437,7 @@ async function industryAccountCounts(sql: Sql, organizationId: string, query: Sa
 
 async function industryRevenueTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const region = revenueRegion(query.region, params);
+  const scope = query.region === "nationwide" ? `AND ${hubspotOverviewToSql("o")}` : overviewLandedSql(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   return rows(
     await sql.query(
@@ -445,9 +447,8 @@ async function industryRevenueTotals(sql: Sql, organizationId: string, query: Sa
        JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
-         AND ${hubspotOverviewToSql("o")}
+         ${scope}
          AND ${current}
-         ${region}
        GROUP BY 1`,
       params,
     ),
@@ -456,7 +457,7 @@ async function industryRevenueTotals(sql: Sql, organizationId: string, query: Sa
 
 async function blankIndustry(sql: Sql, organizationId: string, query: SalesQuery) {
   const params: unknown[] = [organizationId];
-  const region = accountRegion(query.region, params);
+  const region = companyRegionSql(query.region, params);
   const needsType = `NULLIF(btrim(${resolvedIndustrySql()}), '') IS NULL`;
   const [countRows, nameRows] = await Promise.all([
     sql.query(
@@ -515,7 +516,7 @@ function rolled(organizationId: string, query: SalesQuery) {
   const params: unknown[] = [];
   const org = bind(params, organizationId);
   const paid = retailerRevenueOrderSql();
-  const region = accountRegion(query.region, params);
+  const region = overviewLandedSql(query.region, params);
   const sql = `WITH rolled AS (
     SELECT a.id::text AS id, a.name
     FROM accounts a
@@ -608,7 +609,7 @@ async function loadRetentionSections(
 
 async function loadWinBackAccounts(sql: Sql, organizationId: string, query: SalesQuery) {
   const params: unknown[] = [organizationId];
-  const region = accountRegion(query.region, params);
+  const region = overviewLandedSql(query.region, params);
   return rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
@@ -656,7 +657,7 @@ async function loadWinBackAccounts(sql: Sql, organizationId: string, query: Sale
 
 async function loadReorderAccounts(sql: Sql, organizationId: string, query: SalesQuery, today: string) {
   const params: unknown[] = [organizationId];
-  const region = accountRegion(query.region, params);
+  const region = overviewLandedSql(query.region, params);
   const [fromYear] = retentionYearOptions(today);
   const from = bind(params, `${fromYear}-01-01`);
   const to = bind(params, `${Number(today.slice(0, 4))}-12-31`);
@@ -700,33 +701,6 @@ async function loadReorderAccounts(sql: Sql, organizationId: string, query: Sale
       params,
     ),
   );
-}
-
-function revenueRegion(region: SalesQuery["region"], params: unknown[]) {
-  const states = stateSlots(region, params);
-  if (!states) return "";
-  return `AND o.ordering_method = 'Direct'
-    AND o.direction = 'direct'
-    AND o.exclude_from_direct = false
-    AND upper(btrim(a.region)) IN (${states})
-    ${NOT_DISTRIBUTOR_ACCOUNT}`;
-}
-
-function accountRegion(region: SalesQuery["region"], params: unknown[]) {
-  const states = stateSlots(region, params);
-  if (!states) return "";
-  return `AND upper(btrim(a.region)) IN (${states})`;
-}
-
-function stateSlots(region: SalesQuery["region"], params: unknown[]) {
-  if (region === "nationwide") return "";
-  const states = region === "california" ? ["CA"] : ["FL", "GA", "SC", "NC", "MS", "TN", "AL"];
-  return states
-    .map((state) => {
-      params.push(state);
-      return `$${params.length}`;
-    })
-    .join(", ");
 }
 
 function between(column: string, from: string | null, to: string | null, params: unknown[]) {

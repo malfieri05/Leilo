@@ -5,7 +5,8 @@ import {
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
 import { loadAccountStatusLookup, lookupAccountStatus } from "@/lib/sources/account-status";
-import { regionStates, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import { companyRegionSql } from "@/lib/sources/landed-state";
+import { type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export const GROCERY_INDUSTRY_TYPES = [
   "Independent Grocery",
@@ -67,7 +68,7 @@ async function listGroceryRetailers(
   period: ResolvedPeriod,
 ) {
   const params: unknown[] = [organizationId, [...GROCERY_INDUSTRY_TYPES]];
-  const regionSql = accountRegion(region, params);
+  const regionSql = companyRegionSql(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const rows = asRows(
     await sql.query(
@@ -117,16 +118,6 @@ async function listGroceryRetailers(
     locationCount: 1,
     accountStatus: null,
   }));
-}
-
-function accountRegion(region: RegionKey, params: unknown[]) {
-  const states = regionStates(region);
-  if (!states) return "";
-  const slots = states.map((state) => {
-    params.push(state);
-    return `$${params.length}`;
-  });
-  return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
 }
 
 function between(column: string, from: string | null, to: string | null, params: unknown[]) {

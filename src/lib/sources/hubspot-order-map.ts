@@ -27,6 +27,7 @@ export const ORDER_OPTIONAL_PROPERTIES = [
   "hs_subtotal_price",
   "hs_tags",
   "hs_object_source_detail_1",
+  "hs_shipping_address_state",
 ] as const;
 
 export const ORDER_READ_PROPERTIES = [...ORDER_CORE_PROPERTIES, ...ORDER_OPTIONAL_PROPERTIES];

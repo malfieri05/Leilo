@@ -6,12 +6,12 @@ Sales Overview charts movement inside the selected period. The SKU and product-t
 
 | Chart | Grain | Orders included |
 | --- | --- | --- |
-| Revenue by channel | Week inside a single month, otherwise month. All time is the last 36 months. | HubSpot invoices: Direct `#B-`, plus sales *to* KEHE, UNFI, and DSD. Same rows as the method cards. Region limits Direct to that state set; warehouse invoices stay nationwide. |
+| Revenue by channel | Week inside a single month, otherwise month. All time is the last 36 months. | Nationwide: HubSpot Direct `#B-`, plus sales *to* KEHE, UNFI, and DSD. A region uses Direct ship-to state and KEHE, DSD, and UNFI sales *through* to stores in that state. Warehouse invoices stay on Nationwide. |
 | Total accounts | Same buckets | Distinct retailers with one of those HubSpot invoices in the bucket. |
 | Revenue by SKU | Same buckets | Line revenue on those invoices. The five largest SKUs in the period, plus Other. Names come from the master SKU list when the code matches. |
 | Revenue by product type | Same buckets | Same lines, folded with the product-family rules used by the table. |
 
-Channel revenue does not include HubSpot `#K-`, `#DSD-`, or `#U-` sales through. HubSpot Type is a current value, so there is no at-risk history chart.
+Nationwide channel revenue does not include HubSpot `#K-`, `#DSD-`, or `#U-` sales through. A region does. HubSpot Type is a current value, so there is no at-risk history chart.
 
 ## Retention
 

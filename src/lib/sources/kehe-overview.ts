@@ -4,9 +4,9 @@ import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { fillRate } from "@/lib/sources/kehe-model";
 import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
+import { storeRegionSql } from "@/lib/sources/landed-state";
 import {
   cityFromAccountAddress,
-  regionStates,
   type ProductFamily,
   type RegionKey,
   type ResolvedPeriod,
@@ -144,7 +144,7 @@ export async function loadKeheOverview(
 
 async function fillTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const regionSql = accountRegion(region, params);
+  const regionSql = storeRegionSql(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const totals = first(
     await sql.query(
@@ -163,7 +163,7 @@ async function fillTotals(sql: Sql, organizationId: string, region: RegionKey, p
     ),
   );
   const shortParams: unknown[] = [organizationId];
-  const shortRegion = accountRegion(region, shortParams);
+  const shortRegion = storeRegionSql(region, shortParams);
   const shortCurrent = between("o.ship_date", period.from, period.to, shortParams);
   const shorts = asRows(
     await sql.query(
@@ -335,7 +335,7 @@ function decorateStock(
 
 async function growthSlice(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const regionSql = accountRegion(region, params);
+  const regionSql = storeRegionSql(region, params);
   const healthRows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
@@ -364,7 +364,7 @@ async function growthSlice(sql: Sql, organizationId: string, region: RegionKey, 
   }));
 
   const newParams: unknown[] = [organizationId];
-  const newRegion = accountRegion(region, newParams);
+  const newRegion = storeRegionSql(region, newParams);
   let dateSql = "";
   if (period.from && period.to) {
     const from = bind(newParams, period.from);
@@ -407,7 +407,7 @@ async function topKeheRetailers(
   period: ResolvedPeriod,
 ) {
   const params: unknown[] = [organizationId];
-  const regionSql = accountRegion(region, params);
+  const regionSql = storeRegionSql(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const rows = asRows(
     await sql.query(
@@ -437,16 +437,6 @@ async function topKeheRetailers(
     revenue: num(row.revenue),
     locations: 1,
   }));
-}
-
-function accountRegion(region: RegionKey, params: unknown[]) {
-  const states = regionStates(region);
-  if (!states) return "";
-  const slots = states.map((state) => {
-    params.push(state);
-    return `$${params.length}`;
-  });
-  return `AND upper(btrim(a.region)) IN (${slots.join(", ")})`;
 }
 
 function between(column: string, from: string | null, to: string | null, params: unknown[]) {
