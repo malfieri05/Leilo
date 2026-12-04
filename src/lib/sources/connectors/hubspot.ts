@@ -549,7 +549,7 @@ async function lineItemsForOrders(token: string, orderIds: string[]) {
 
 async function readLineItemsByIds(token: string, lineIds: string[]) {
   const rows = new Map<string, HubSpotRawLineItem>();
-  let properties = [...LINE_ITEM_PROPERTIES];
+  let properties: string[] = [...LINE_ITEM_PROPERTIES];
   for (let index = 0; index < lineIds.length; index += 100) {
     const group = lineIds.slice(index, index + 100);
     let response = await hubspotFetchWithRetry(hubspotObjectsUrl("line_items", "/batch/read"), {
