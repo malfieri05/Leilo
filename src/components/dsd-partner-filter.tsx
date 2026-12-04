@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { salesHref } from "@/lib/sales-channel";
+import { salesHrefLive } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { SalesQuery } from "@/lib/sources/sales-overview-model";
 
@@ -23,7 +23,7 @@ export function DsdPartnerFilter({
           value={query.partner ?? ""}
           onChange={(event) => {
             const partner = event.target.value || null;
-            router.push(salesHref(query, { partner, channel: "dsd" }));
+            router.push(salesHrefLive(query, { partner, channel: "dsd" }));
           }}
           className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink"
         >

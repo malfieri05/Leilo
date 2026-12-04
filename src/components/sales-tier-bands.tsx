@@ -1,13 +1,69 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { resolveSalesContentBorder, useSalesContentChrome } from "@/components/sales-channel-context";
 import Link from "next/link";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { ScrollRegion } from "@/components/scroll-region";
+import { SegmentControls } from "@/components/sales-filters";
 import { salesHref } from "@/lib/sales-channel";
-import type { TierAccount, TierBand } from "@/lib/sources/sales-overview-model";
-import type { SalesQuery } from "@/lib/sources/sales-overview-model";
+import {
+  assignTiers,
+  matchesSegment,
+  segmentLabel,
+  segmentOptions,
+  type SalesQuery,
+  type SegmentKey,
+  type TierAccount,
+  type TierBand,
+} from "@/lib/sources/sales-overview-model";
+
+export function TieredDirectPanel({
+  query,
+  accounts,
+  periodLabel,
+}: {
+  query: SalesQuery;
+  accounts: TierAccount[];
+  periodLabel: string;
+}) {
+  const [segment, setSegment] = useState<SegmentKey>(query.segment);
+  const [segmentValue, setSegmentValue] = useState(query.segmentValue);
+
+  useEffect(() => {
+    setSegment(query.segment);
+    setSegmentValue(query.segmentValue);
+  }, [query.segment, query.segmentValue, query.region, query.range, query.from, query.to, query.channel]);
+
+  function update(next: { segment: SegmentKey; segmentValue: string }) {
+    setSegment(next.segment);
+    setSegmentValue(next.segmentValue);
+    const href = salesHref(query, next);
+    window.history.replaceState(window.history.state, "", href);
+  }
+
+  const viewQuery = { ...query, segment, segmentValue };
+  const bands = assignTiers(accounts.filter((account) => matchesSegment(account, viewQuery)));
+
+  return (
+    <>
+      {segmentValue ? <p className="mb-4 text-sm text-muted">Filtered to {segmentLabel(segmentValue)}.</p> : null}
+      <SegmentControls
+        segment={segment}
+        segmentValue={segmentValue}
+        options={segmentOptions(accounts, segment)}
+        onChange={update}
+      />
+      <div id="tier-accounts" className="mt-4">
+        {bands.every((band) => band.accounts.length === 0) ? (
+          <p className="text-sm text-muted">No Direct retailer revenue in this period.</p>
+        ) : (
+          <SalesTierBands query={viewQuery} bands={bands} periodLabel={periodLabel} />
+        )}
+      </div>
+    </>
+  );
+}
 
 export function SalesTierBands({
   query,

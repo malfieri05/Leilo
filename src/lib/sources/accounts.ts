@@ -1,5 +1,5 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
-import { loadAccountStatusLookup, lookupAccountStatus, type AccountStatusId } from "@/lib/sources/account-status";
+import { loadAccountStatusLookup, lookupAccountStatus } from "@/lib/sources/account-status";
 import {
   hubspotIndustryCte,
   hubspotIndustryJoin,
@@ -48,7 +48,7 @@ export type EnrichedAccountRow = {
   hubspotMatched: boolean;
   hubspotExternalId: string | null;
   needsType: boolean;
-  accountStatus: AccountStatusId | null;
+  accountStatus: string | null;
 };
 
 export type EnrichedAccountList =

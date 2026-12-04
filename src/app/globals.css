@@ -737,3 +737,40 @@ h2,
 .ark-surface-flat.sales-content-chrome-unfi:hover {
   border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
 }
+
+/* Section marks outside a sales tab use the sidebar navy. */
+.section-mark {
+  border-color: color-mix(in srgb, var(--slate-deep) 28%, var(--line));
+  background-color: color-mix(in srgb, var(--slate-deep) 8%, var(--paper));
+  color: var(--slate-deep);
+}
+
+.sales-channel-frame[data-channel="all"] .section-mark {
+  border-color: color-mix(in srgb, var(--sky) 40%, var(--line));
+  background-color: color-mix(in srgb, var(--sky) 12%, var(--paper));
+  color: var(--sky);
+}
+
+.sales-channel-frame[data-channel="direct"] .section-mark {
+  border-color: color-mix(in srgb, #2f6b4f 35%, var(--line));
+  background-color: color-mix(in srgb, #2f6b4f 12%, var(--paper));
+  color: #2f6b4f;
+}
+
+.sales-channel-frame[data-channel="kehe"] .section-mark {
+  border-color: color-mix(in srgb, #7c5cba 35%, var(--line));
+  background-color: color-mix(in srgb, #7c5cba 15%, var(--paper));
+  color: #7c5cba;
+}
+
+.sales-channel-frame[data-channel="dsd"] .section-mark {
+  border-color: color-mix(in srgb, var(--sky) 40%, var(--line));
+  background-color: color-mix(in srgb, var(--sky) 15%, var(--paper));
+  color: var(--sky);
+}
+
+.sales-channel-frame[data-channel="unfi"] .section-mark {
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--line));
+  background-color: color-mix(in srgb, var(--gold) 25%, var(--paper));
+  color: #b8860b;
+}

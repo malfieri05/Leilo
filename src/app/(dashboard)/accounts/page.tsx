@@ -54,10 +54,8 @@ async function AccountBook({
       }
     >
       <p className="mb-4 text-sm text-muted">
-        Shelf status (Active, At Risk, Past, Prospect) is computed in ARK from paid orders on any channel. Industry Type
-        comes from the HubSpot company on a weekly sync; the Shopify value is used only when HubSpot is blank. Customer
-        Type and Ordering Method still prefer Shopify, then the matched company. Re-sync HubSpot on Sources after CRM
-        updates.
+        The badge is the HubSpot company Type. A blank Type stays blank. Industry Type comes from the HubSpot
+        company; the Shopify value is used only when HubSpot is blank. Re-sync HubSpot on Sources after CRM updates.
       </p>
       <FilterLinks active={filterNeedsType ? "needs-type" : filterNoMatch ? "no-match" : null} />
       {list.state === "error" ? <p className="text-sm text-hibiscus">{list.message}</p> : null}

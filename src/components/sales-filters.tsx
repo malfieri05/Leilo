@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
-import { channelDescriptions, channelTitles, salesHref } from "@/lib/sales-channel";
+import { channelDescriptions, channelTitles, salesHref, salesHrefLive } from "@/lib/sales-channel";
 import { channelAccent, channelToggleSelectedText } from "@/lib/sales-channel-theme";
 import {
   channelKeys,
@@ -78,7 +79,7 @@ export function SalesFilters({
   }, [query, router]);
 
   function hrefFor(patch: Partial<SalesQuery>) {
-    return salesHref(query, patch);
+    return salesHrefLive(query, patch);
   }
 
   function go(patch: Partial<SalesQuery>) {
@@ -247,17 +248,50 @@ function FilterStrip({
   );
 }
 
-export function SegmentControls({ query, options }: { query: SalesQuery; options: string[] }) {
+export function SalesLink({
+  query,
+  patch,
+  hash = "",
+  className,
+  children,
+  ariaCurrent,
+}: {
+  query: SalesQuery;
+  patch?: Partial<SalesQuery>;
+  hash?: string;
+  className?: string;
+  children: ReactNode;
+  ariaCurrent?: "true";
+}) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const href = `${salesHref(query, patch)}${hash}`;
+  return (
+    <Link
+      href={href}
+      className={className}
+      aria-current={ariaCurrent}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        router.push(`${salesHrefLive(query, patch)}${hash}`);
+      }}
+    >
+      {children}
+    </Link>
+  );
+}
 
-  function go(patch: Partial<SalesQuery>) {
-    const href = salesHref(query, patch);
-    startTransition(() => {
-      router.push(href, { scroll: false });
-    });
-  }
-
+export function SegmentControls({
+  segment,
+  segmentValue,
+  options,
+  onChange,
+}: {
+  segment: SegmentKey;
+  segmentValue: string;
+  options: string[];
+  onChange: (next: { segment: SegmentKey; segmentValue: string }) => void;
+}) {
   const segments: { id: SegmentKey; label: string }[] = [
     { id: "industry", label: "Industry Type" },
     { id: "customer", label: "Customer Type" },
@@ -268,15 +302,15 @@ export function SegmentControls({ query, options }: { query: SalesQuery; options
       <SlideToggle
         size="comfortable"
         label="Tier segment"
-        value={query.segment}
+        value={segment}
         options={segments}
-        onChange={(segment) => go({ segment, segmentValue: "" })}
+        onChange={(next) => onChange({ segment: next, segmentValue: "" })}
       />
       <label className="text-xs text-muted">
         <span className="sr-only">Segment value</span>
         <select
-          value={query.segmentValue}
-          onChange={(event) => go({ segmentValue: event.target.value })}
+          value={segmentValue}
+          onChange={(event) => onChange({ segment, segmentValue: event.target.value })}
           className="rounded-lg border border-line bg-paper px-2.5 py-1 text-sm text-ink"
         >
           <option value="">All</option>

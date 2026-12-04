@@ -18,7 +18,7 @@ import {
 } from "@/lib/sources/hubspot-api";
 import { contactFullName, pickPrimaryContact } from "@/lib/sources/hubspot-contacts";
 import { classifyHubSpotOverviewOrder } from "@/lib/sources/hubspot-sales-segment";
-import { pullHubSpotTickets, pullHubSpotTicketSlice } from "@/lib/sources/hubspot-tickets";
+import { listHubSpotOwners, pullHubSpotTickets, pullHubSpotTicketSlice } from "@/lib/sources/hubspot-tickets";
 import {
   cursorObjectId,
   searchFiltersForState,
@@ -52,6 +52,7 @@ const COMPANY_PROPERTIES = [
   "territory",
   "distributor_territory",
   "dsd_distributor",
+  "hubspot_owner_id",
 ];
 
 const OPTIONAL_COMPANY_PROPERTIES = [
@@ -63,6 +64,7 @@ const OPTIONAL_COMPANY_PROPERTIES = [
   "type",
   "industry_type",
   "industry",
+  "hubspot_owner_id",
 ];
 
 type HubSpotObjectRow = {
@@ -105,23 +107,12 @@ export async function pullHubSpot(): Promise<PullResult> {
   }
 
   const companies = await listObjects(token, "companies", COMPANY_PROPERTIES);
+  const owners = await listHubSpotOwners(token);
 
   for (const company of companies.rows) {
-    const properties = company.properties ?? {};
-    const name = blankToNull(normalizeAccountName(properties.name));
-    if (!name) continue;
-    const methodText = properties.ordering_method;
-    result.accounts.push({
-      externalId: company.id,
-      name,
-      address: blankToNull([properties.address, properties.city, properties.state].filter(Boolean).join(", ")),
-      region: blankToNull(properties.state),
-      industryType: hubspotResolvedIndustryType(properties),
-      customerType: blankToNull(properties.type) ?? blankToNull(properties.customer_type),
-      orderingMethod: blankToNull(methodText),
-      distributorTerritory: blankToNull(properties.territory) ?? blankToNull(properties.distributor_territory),
-      dsdPartner: blankToNull(properties.dsd_distributor),
-    });
+    const account = accountFromCompany(company, owners);
+    if (!account) continue;
+    result.accounts.push(account);
     result.raw.push({ kind: "reference", externalId: company.id, payload: company });
   }
 
@@ -711,10 +702,11 @@ export async function fetchHubSpotStreamPage(
   }
   if (state.stream === "companies") {
     const found = await searchUntil(token, "companies", searchFiltersForState(state), [...COMPANY_PROPERTIES], OPTIONAL_COMPANY_PROPERTIES, cursorObjectId(state.lastObjectId), deadlineMs);
+    const owners = await listHubSpotOwners(token);
     return {
       ...empty,
       accounts: found.rows.flatMap((row) => {
-        const account = accountFromCompany(row);
+        const account = accountFromCompany(row, owners);
         return account ? [account] : [];
       }),
       exhausted: found.exhausted,
@@ -730,10 +722,11 @@ function linesForHubSpotOrder(orderName: string, revenue: number | null, raw: Hu
   return mapHubSpotOrderLines({ orderName, revenue, lines: raw ?? null });
 }
 
-function accountFromCompany(company: HubSpotObjectRow): AccountDraft | null {
+function accountFromCompany(company: HubSpotObjectRow, owners: Map<string, string>): AccountDraft | null {
   const properties = company.properties ?? {};
   const name = blankToNull(normalizeAccountName(properties.name));
   if (!name) return null;
+  const ownerId = blankToNull(properties.hubspot_owner_id);
   return {
     externalId: company.id,
     name,
@@ -744,6 +737,7 @@ function accountFromCompany(company: HubSpotObjectRow): AccountDraft | null {
     orderingMethod: blankToNull(properties.ordering_method),
     distributorTerritory: blankToNull(properties.territory) ?? blankToNull(properties.distributor_territory),
     dsdPartner: blankToNull(properties.dsd_distributor),
+    ownerName: ownerId ? (owners.get(ownerId) ?? null) : null,
   };
 }
 
@@ -752,7 +746,8 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
   const missing = rows.filter((order) => (companyLinks.get(order.id) ?? []).length === 0).map((order) => order.id);
   const fromContacts = await companyIdsFromOrderContacts(token, missing);
   const companyIds = [...new Set([...companyLinks.values()].flat().concat([...fromContacts.values()]))];
-  const accounts = await readCompaniesByIds(token, companyIds);
+  const owners = companyIds.length ? await listHubSpotOwners(token) : new Map<string, string>();
+  const accounts = await readCompaniesByIds(token, companyIds, owners);
   const companyById = new Map(accounts.map((account) => [account.externalId, account]));
   const lineItems = await lineItemsForOrders(
     token,
@@ -807,7 +802,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
   return { accounts, orders };
 }
 
-async function readCompaniesByIds(token: string, companyIds: string[]) {
+async function readCompaniesByIds(token: string, companyIds: string[], owners: Map<string, string>) {
   const accounts: AccountDraft[] = [];
   let properties = [...COMPANY_PROPERTIES];
   for (let index = 0; index < companyIds.length; index += 100) {
@@ -833,7 +828,7 @@ async function readCompaniesByIds(token: string, companyIds: string[]) {
     const body = (await response.json()) as { results?: HubSpotObjectRow[] };
     for (const row of body.results ?? []) {
       if (!row.id) continue;
-      const account = accountFromCompany(row);
+      const account = accountFromCompany(row, owners);
       if (account) accounts.push(account);
     }
   }

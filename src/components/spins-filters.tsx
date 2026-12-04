@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { SlideToggle } from "@/components/slide-toggle";
 import {
   reportLabel,
@@ -68,45 +67,72 @@ export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: Spins
     }
   }, [pathname, query, router, dumps, latestDumpId]);
 
+  const detail = `${reportLabel(query.report)}, ${query.weeks} weeks, ${scopeLabels[query.scope]}`;
+
   return (
-    <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-foam px-4 py-3 md:-mx-8 md:px-8">
-      <div className="flex flex-col items-start gap-2.5">
-        {dumps.length > 0 && activeDumpId ? (
-          <DumpStepper
-            dumps={dumps}
-            activeId={activeDumpId}
-            onIntent={(dump) => intent({ dump })}
-            onChange={(dump) => go({ dump })}
-          />
-        ) : null}
-        <div className="max-w-full overflow-x-auto">
-          <SlideToggle
-            label="Report"
-            value={query.report}
-            options={SPINS_REPORT_KINDS.map((report) => ({ id: report, label: reportLabel(report) }))}
-            onIntent={(report) => intent({ report, dump: null })}
-            onChange={(report) => go({ report: report satisfies SpinsReportKind, dump: null })}
-          />
-        </div>
-        <div className="max-w-full overflow-x-auto">
-          <SlideToggle
-            label="SPINS period"
-            value={String(query.weeks) as WeeksKey}
-            options={weeksOptions}
-            onIntent={(weeks) => intent({ weeks: Number(weeks) as SpinsPeriodWeeks, dump: null })}
-            onChange={(weeks) => go({ weeks: Number(weeks) as SpinsPeriodWeeks, dump: null })}
-          />
-        </div>
-        <div className="max-w-full overflow-x-auto">
-          <SlideToggle
-            label="Brand scope"
-            value={query.scope}
-            options={SPINS_SCOPES.map((scope) => ({ id: scope, label: scopeLabels[scope] }))}
-            onIntent={(scope) => intent({ scope })}
-            onChange={(scope) => go({ scope: scope satisfies SpinsScope })}
-          />
+    <div className="sticky top-16 z-40 mb-5">
+      <div className="ark-surface ark-surface-flat rounded-2xl border border-line/90 px-3.5 py-3 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+          {dumps.length > 0 && activeDumpId ? (
+            <FilterStrip label="Drop">
+              <DumpStepper
+                dumps={dumps}
+                activeId={activeDumpId}
+                onIntent={(dump) => intent({ dump })}
+                onChange={(dump) => go({ dump })}
+              />
+            </FilterStrip>
+          ) : null}
+          <FilterStrip label="Report">
+            <SlideToggle
+              size="comfortable"
+              label="Report"
+              value={query.report}
+              selectedTextClass="text-sky"
+              thumbRingClass="ring-sky"
+              options={SPINS_REPORT_KINDS.map((report) => ({ id: report, label: reportLabel(report) }))}
+              onIntent={(report) => intent({ report, dump: null })}
+              onChange={(report) => go({ report: report satisfies SpinsReportKind, dump: null })}
+            />
+          </FilterStrip>
+          <FilterStrip label="Period">
+            <SlideToggle
+              size="comfortable"
+              label="SPINS period"
+              value={String(query.weeks) as WeeksKey}
+              options={weeksOptions}
+              selectedTextClass="text-sky"
+              thumbRingClass="ring-sky"
+              onIntent={(weeks) => intent({ weeks: Number(weeks) as SpinsPeriodWeeks, dump: null })}
+              onChange={(weeks) => go({ weeks: Number(weeks) as SpinsPeriodWeeks, dump: null })}
+            />
+          </FilterStrip>
+          <FilterStrip label="Scope">
+            <SlideToggle
+              size="comfortable"
+              label="Brand scope"
+              value={query.scope}
+              selectedTextClass="text-sky"
+              thumbRingClass="ring-sky"
+              options={SPINS_SCOPES.map((scope) => ({ id: scope, label: scopeLabels[scope] }))}
+              onIntent={(scope) => intent({ scope })}
+              onChange={(scope) => go({ scope: scope satisfies SpinsScope })}
+            />
+          </FilterStrip>
+          <p className="ml-auto hidden min-w-0 truncate text-right text-xs leading-snug text-muted xl:block" title={detail}>
+            {detail}
+          </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+function FilterStrip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="inline-flex min-w-0 items-center gap-1.5">
+      <span className="shrink-0 text-xs font-medium italic text-muted">{label}</span>
+      <div className="flex min-w-0 items-center gap-1.5">{children}</div>
     </div>
   );
 }
@@ -140,7 +166,7 @@ function DumpStepper({
       >
         <Arrow direction="left" />
       </button>
-      <span className="min-w-[7.5rem] rounded-full bg-paper px-4 py-1.5 text-center text-[11px] font-semibold tracking-[0.08em] text-heading shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ring-lime">
+      <span className="min-w-[7.5rem] rounded-full bg-paper px-4 py-1.5 text-center text-[11px] font-semibold tracking-[0.08em] text-heading shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ring-sky">
         {label}
       </span>
       <button

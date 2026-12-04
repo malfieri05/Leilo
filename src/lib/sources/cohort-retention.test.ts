@@ -1,20 +1,82 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cohortWindowBounds, repurchaseShares, shiftMonths } from "@/lib/sources/cohort-retention";
+import { addDays } from "@/lib/sources/sales-overview-model";
+import {
+  daysBetween,
+  isWinBack,
+  reorderCheckpointRates,
+  shiftMonths,
+  winBackBreakout,
+} from "@/lib/sources/cohort-retention";
 
-describe("first-buy cohort windows", () => {
+describe("shiftMonths", () => {
   it("shifts calendar months and clamps the day", () => {
     assert.equal(shiftMonths("2026-03-31", -1), "2026-02-28");
     assert.equal(shiftMonths("2024-03-31", -12), "2023-03-31");
   });
+});
 
-  it("ends both windows three months before today", () => {
-    assert.deepEqual(cohortWindowBounds("2026-11-29", 12), { from: "2025-11-29", to: "2026-08-29" });
-    assert.deepEqual(cohortWindowBounds("2026-11-29", 24), { from: "2024-11-29", to: "2026-08-29" });
+describe("win-back", () => {
+  const today = "2026-12-04";
+
+  it("keeps 1–2 order retailers whose last order is inside the past year and older than 90 days", () => {
+    assert.equal(isWinBack(1, addDays(today, -91), today), true);
+    assert.equal(isWinBack(2, addDays(today, -365), today), true);
+    assert.equal(isWinBack(1, addDays(today, -90), today), false);
+    assert.equal(isWinBack(1, addDays(today, -366), today), false);
+    assert.equal(isWinBack(3, addDays(today, -120), today), false);
   });
 
-  it("returns null shares for an empty cohort and rates otherwise", () => {
-    assert.deepEqual(repurchaseShares(0, 0, 0), { secondOrMore: null, thirdOrMore: null });
-    assert.deepEqual(repurchaseShares(10, 4, 1), { secondOrMore: 0.4, thirdOrMore: 0.1 });
+  it("splits buyers by industry and by most-recent channel", () => {
+    const report = winBackBreakout(
+      [
+        { industry: "Kava Bars", channel: "Direct", lifetimeOrders: 1, lastOrder: addDays(today, -100) },
+        { industry: "Kava Bars", channel: "KEHE", lifetimeOrders: 5, lastOrder: addDays(today, -10) },
+        { industry: "Independent Grocery", channel: "DSD", lifetimeOrders: 2, lastOrder: addDays(today, -200) },
+      ],
+      today,
+    );
+    assert.equal(report.winBack, 2);
+    assert.equal(report.buyers, 3);
+    assert.deepEqual(
+      report.rows.map((row) => [row.group, row.winBack, row.buyers]),
+      [
+        ["Kava Bars", 1, 2],
+        ["Independent Grocery", 1, 1],
+        ["Direct", 1, 1],
+        ["KEHE", 0, 1],
+        ["DSD", 1, 1],
+      ],
+    );
+  });
+});
+
+describe("reorder checkpoints", () => {
+  it("counts a day-45 reorder from 60 on, and leaves a 50-day-old account out of the 60-day rate", () => {
+    const today = "2026-06-01";
+    const rates = reorderCheckpointRates(
+      [
+        { firstOrder: "2026-01-01", secondOrder: "2026-02-15" },
+        { firstOrder: "2026-04-12", secondOrder: null },
+      ],
+      today,
+    );
+    const byDay = Object.fromEntries(rates.map((rate) => [rate.days, rate]));
+    assert.equal(daysBetween("2026-01-01", "2026-02-15"), 45);
+    assert.equal(daysBetween("2026-04-12", today), 50);
+    assert.deepEqual(
+      [byDay[30].eligible, byDay[30].reordered],
+      [2, 0],
+    );
+    assert.deepEqual(
+      [byDay[60].eligible, byDay[60].reordered, byDay[60].rate],
+      [1, 1, 1],
+    );
+    assert.deepEqual(
+      [byDay[120].eligible, byDay[120].reordered],
+      [1, 1],
+    );
+    assert.equal(byDay[180].eligible, 0);
+    assert.equal(byDay[180].rate, null);
   });
 });

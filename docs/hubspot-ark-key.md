@@ -154,11 +154,11 @@ Classifier DSD-to industries stay the distributor rows. Grocery / c-store / kava
 
 ### Type (`type`) — HubSpot default, used as Customer Type
 
-New Customer; Mature Customer; Distributor Customer; Past Customer; Prospect; Vendor; Partner; Reseller; Other; Key Customer; At Risk Customer; Prospect – Distributor; Active Distributor; Past Distributor.
+Key Customer; New Customer; Mature Customer; At Risk Customer; Active Distributor; Past Distributor; Prospect – Distributor; Past Customer; Prospect; Vendor; Partner; Reseller; Other. Older rows may still say Distributor Customer.
 
-API may return `PROSPECT` while the UI shows Prospect. Through retailers are often **Distributor Customer**. Some DSD stores with orders are still Prospect in HubSpot (data quality, not ARK).
+ARK shows the stored value and does not recompute it. HubSpot's rules: Key Customer is 16+ paid orders with the last paid order under 120 days ago. New Customer is 1–2 paid orders, last paid order under 120 days. Mature Customer is 3–15 paid orders, last paid order under 120 days. At Risk Customer is last paid order 120–179 days ago. Active Distributor ordered within 365 days; Past Distributor has not ordered in 365+ days; Prospect – Distributor was sampled or contacted and never ordered. Past Customer is last paid order 180+ days ago, or Lead Status Closed Lost – Business Closed. Prospect has no paid orders but was sampled or contacted. Type is blank when neither happened. Vendor supplies goods or services to Leilo. Partner, Reseller, and Other are non-retail relationships.
 
-This is **not** the 90/150-day Active / At Risk / Past rule. That rule is computed in ARK from last ship date. Do not overwrite HubSpot Type with the computed bucket unless the client asks.
+API may return `PROSPECT` while the UI shows Prospect. Through retailers are often **Distributor Customer**. Some DSD stores with orders are still Prospect in HubSpot (data quality, not ARK). Show those strings as stored.
 
 ### Ordering Method (`ordering_method`) — checkbox
 

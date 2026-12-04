@@ -29,8 +29,8 @@ export function SalesOverviewTrends({
   return (
     <SalesSection
       title="Trends"
-      symbol="↗"
-      description={`Channel revenue, accounts, SKU, and product type for ${periodLabel.toLowerCase()}, using the same rules as the method cards. Period totals sit under each SKU and product type trend. At-risk counts use every retailer channel and are measured at each bucket end.`}
+      symbol="trends"
+      description={`Channel revenue, accounts, SKU, and product type for ${periodLabel.toLowerCase()}, using the same rules as the method cards. Period totals sit under each SKU and product type trend.`}
     >
       <div className="grid items-stretch gap-4 xl:grid-cols-2">
         <Panel title="Revenue by channel" action={periodLabel} variant="refined">
@@ -103,16 +103,6 @@ export function SalesOverviewTrends({
           </MixRevenuePanel>
         </div>
       </div>
-      <TrendTrackPanel
-        title="At-risk accounts over time"
-        periodLabel={periodLabel}
-        points={trends.atRisk}
-        metric="count"
-        valueColumn="At risk"
-        caption="Retailers whose latest order on any channel, as of each bucket end, was 90 to 150 days earlier."
-        emptyMessage="No at-risk history in this period."
-        variant="refined"
-      />
     </SalesSection>
   );
 }

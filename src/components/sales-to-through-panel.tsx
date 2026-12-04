@@ -1,10 +1,9 @@
-import Link from "next/link";
+import { SalesLink } from "@/components/sales-filters";
 import { Panel } from "@/components/panel";
 import { SalesFlowCard } from "@/components/sales-flow-card";
 import { SalesSection } from "@/components/sales-section";
 import { ThroughRetailersButton } from "@/components/through-retailers-dialog";
 import type { DistributorFlowRow } from "@/lib/sources/sales-to-through";
-import { salesHref } from "@/lib/sales-channel";
 import { type RegionKey, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 const FLOW_GRID =
@@ -45,7 +44,7 @@ export function SalesToThroughPanel({
     : "Sales TO is HubSpot #B- invoices to the distributor. Sales THROUGH is #K-, #DSD-, or #U- to stores. These rows stay separate from total revenue above.";
 
   return (
-    <SalesSection title={title} symbol={toOnly ? "→" : "⇄"} description={description}>
+    <SalesSection title={title} symbol={toOnly ? "sales-to" : "sales-through"} description={description}>
       <Panel title={toOnly ? "Invoices by channel" : "By channel"} action={period.label} variant="refined">
         {region !== "nationwide" && !toOnly ? (
           <p className="mb-4 text-sm leading-relaxed text-muted">
@@ -180,12 +179,13 @@ function ChannelBlock({ row, query }: { row: DistributorFlowRow; query?: SalesQu
   return (
     <div className="min-w-0 text-center">
       {query ? (
-        <Link
-          href={salesHref(query, { channel: row.channel.toLowerCase() as SalesQuery["channel"], partner: null })}
+        <SalesLink
+          query={query}
+          patch={{ channel: row.channel.toLowerCase() as SalesQuery["channel"], partner: null }}
           className={`${FLOW_VALUE} underline-offset-2 hover:underline`}
         >
           {row.channel}
-        </Link>
+        </SalesLink>
       ) : (
         <span className={FLOW_VALUE}>{row.channel}</span>
       )}

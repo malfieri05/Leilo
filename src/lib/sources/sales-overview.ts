@@ -5,38 +5,44 @@ import {
   resolvedCustomerSql,
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
-import { accountEnrichmentStats } from "@/lib/sources/accounts";
+import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
 import { distributorToThroughRows, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import {
   lookupAccountStatus,
   loadAccountStatusLookup,
   retailerRevenueOrderSql,
-  type AccountStatusId,
   type AccountStatusLookup,
 } from "@/lib/sources/account-status";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
-import { loadFirstBuyCohorts, type FirstBuyCohorts } from "@/lib/sources/cohort-retention";
+import {
+  defaultRetentionYear,
+  isWinBack,
+  reorderCurveRows,
+  retentionChannel,
+  retentionYearOptions,
+  winBackBreakout,
+  type ReorderAccount,
+  type ReorderRow,
+  type RetentionBreakout,
+  type RetentionChannel,
+  type WinBackAccount,
+} from "@/lib/sources/cohort-retention";
 import { HUBSPOT_ORDER_SOURCE, hubspotOverviewChannelSql, hubspotOverviewToSql } from "@/lib/sources/hubspot-sales-segment";
 import { loadSalesTrends } from "@/lib/sources/sales-overview-trends";
 import type { SalesTrends } from "@/lib/sources/trend-buckets";
 import {
   addDays,
-  assignTiers,
   cityFromAccountAddress,
-  type CohortId,
   type ProductFamily,
   type ResolvedPeriod,
   type SalesQuery,
   type TierAccount,
-  type TierBand,
 } from "@/lib/sources/sales-overview-model";
 
 import {
   buildMethods,
   foldLines,
-  matchesSegment,
   mergeIndustry,
-  segmentOptions,
   unclassifiedInPeriod,
   unclassifiedRevenueInPeriod,
   accountName,
@@ -58,7 +64,28 @@ export type MethodCard = {
   status: MethodStatus;
 };
 
-export type AccountName = { id: string; name: string; accountStatus?: AccountStatusId | null };
+export type AccountName = { id: string; name: string; accountStatus?: string | null };
+
+export type WinBackRetailer = {
+  id: string;
+  name: string;
+  hubspotUrl: string | null;
+  industryType: string;
+  channel: RetentionChannel;
+  owner: string | null;
+  orders: number;
+  lastOrder: string;
+  lifetimeRevenue: number;
+};
+
+export type RetentionSections = {
+  winBackCount: number;
+  buyerCount: number;
+  breakout: RetentionBreakout[];
+  retailers: WinBackRetailer[];
+  reorderYears: { year: number; rows: ReorderRow[] }[];
+  defaultYear: number;
+};
 
 export type SalesOverview =
   | { state: "no-database" }
@@ -76,24 +103,12 @@ export type SalesOverview =
       lineRevenue: number;
       health: {
         lifetime: number;
-        active: number;
-        atRisk: number;
-        past: number;
-        prospects: number;
+        types: { type: string; count: number }[];
       };
-      retention: {
-        ordered: number;
-        periodBuyers: number;
-        oneTwo: number;
-        threePlus: number;
-        reorderedAfter: number;
-        allTime: boolean;
-      };
-      firstBuy: FirstBuyCohorts;
+      retention: RetentionSections;
       trends: SalesTrends;
       cohort: { total: number; names: AccountName[] } | null;
-      tiers: TierBand[];
-      segmentOptions: string[];
+      tierAccounts: TierAccount[];
       industry: IndustryRow[];
       enrichment: {
         shopifyAccounts: number;
@@ -132,8 +147,7 @@ export async function loadSalesOverview(
       everRows,
       skuRows,
       healthRows,
-      prospectCount,
-      retentionRows,
+      retention,
       tierRows,
       industryAccounts,
       industryRevenue,
@@ -141,31 +155,24 @@ export async function loadSalesOverview(
       enrichment,
       distributorFlows,
       statusLookup,
-      firstBuy,
       trends,
     ] = await Promise.all([
         methodTotals(sql, organizationId, query, period),
         everLanded(sql, organizationId),
         skuTotals(sql, organizationId, query, period),
-      healthTotals(sql, organizationId, query, today),
-      prospectTotal(sql, organizationId, query),
-      retentionTotals(sql, organizationId, query, period),
+      healthTotals(sql, organizationId, query),
+      loadRetentionSections(sql, organizationId, query, today),
         tierAccounts(sql, organizationId, query, period, today),
         industryAccountCounts(sql, organizationId, query),
         industryRevenueTotals(sql, organizationId, query, period),
         blankIndustry(sql, organizationId, query),
         accountEnrichmentStats(sql, organizationId),
         distributorToThroughRows(sql, organizationId, query.region, period),
-        loadAccountStatusLookup(organizationId, today),
-        loadFirstBuyCohorts(sql, organizationId, query, today),
+        loadAccountStatusLookup(organizationId),
         loadSalesTrends(sql, organizationId, query, period, today),
       ]);
 
-    const cohort = query.cohort
-      ? await cohortNames(sql, organizationId, query, period, today, healthRows, retentionRows, {
-          prospects: prospectCount,
-        })
-      : null;
+    const cohort = query.cohort ? await cohortNames(sql, organizationId, query, healthRows) : null;
     const cohortWithStatus = cohort
       ? {
           total: cohort.total,
@@ -182,8 +189,6 @@ export async function loadSalesOverview(
     for (const method of methods) method.share = total > 0 ? method.revenue / total : null;
 
     const folded = foldLines(skuRows);
-    const segmented = tierRows.filter((account) => matchesSegment(account, query));
-    const options = segmentOptions(tierRows, query.segment);
 
     return {
       state: "ready",
@@ -197,40 +202,23 @@ export async function loadSalesOverview(
       skus: folded.skus,
       families: folded.families,
       lineRevenue: folded.lineRevenue,
-      health: {
-        lifetime: healthRows.lifetime,
-        active: healthRows.active,
-        atRisk: healthRows.atRisk,
-        past: healthRows.past,
-        prospects: prospectCount,
-      },
-      retention: {
-        ordered: retentionRows.periodBuyers,
-        periodBuyers: retentionRows.periodBuyers,
-        oneTwo: retentionRows.oneTwo,
-        threePlus: retentionRows.threePlus,
-        reorderedAfter: retentionRows.reorderedAfter,
-        allTime: retentionRows.allTime,
-      },
-      firstBuy,
+      health: healthRows,
+      retention,
       trends,
       cohort: cohortWithStatus,
-      tiers: assignTiers(
-        segmented.map((account) => ({
-          id: account.id,
-          name: account.name,
-          revenue: account.revenue,
-          revenue12m: account.revenue12m,
-          revenue90d: account.revenue90d,
-          skuCount90: account.skuCount90,
-          city: account.city,
-          state: account.state,
-          industryType: account.industryType,
-          customerType: account.customerType,
-          accountStatus: lookupAccountStatus(statusLookup, account),
-        })),
-      ),
-      segmentOptions: options,
+      tierAccounts: tierRows.map((account) => ({
+        id: account.id,
+        name: account.name,
+        revenue: account.revenue,
+        revenue12m: account.revenue12m,
+        revenue90d: account.revenue90d,
+        skuCount90: account.skuCount90,
+        city: account.city,
+        state: account.state,
+        industryType: account.industryType,
+        customerType: account.customerType,
+        accountStatus: lookupAccountStatus(statusLookup, account),
+      })),
       industry: mergeIndustry(industryAccounts, industryRevenue, blank, statusLookup),
       enrichment: enrichment.state === "ready" ? enrichment : null,
       distributorFlows,
@@ -239,14 +227,6 @@ export async function loadSalesOverview(
     return { state: "error", message: publicError(error) };
   }
 }
-
-const COUNTING = `
-  o.revenue > 0
-  AND (
-    (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
-    OR (o.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND o.direction = 'to')
-  )
-`;
 
 async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId, HUBSPOT_ORDER_SOURCE];
@@ -322,69 +302,41 @@ async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, pe
   );
 }
 
-async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery, today: string) {
-  const built = rolled(organizationId, query, today);
-  const result = rows(
-    await sql.query(
-      `${built.sql}
-       SELECT
-         COUNT(*)::int AS lifetime,
-         COUNT(*) FILTER (WHERE last_ship >= ${built.d90}::date)::int AS active,
-         COUNT(*) FILTER (WHERE last_ship < ${built.d90}::date AND last_ship >= ${built.d150}::date)::int AS at_risk,
-         COUNT(*) FILTER (WHERE last_ship < ${built.d150}::date)::int AS past
-       FROM rolled`,
-      built.params,
-    ),
-  );
-  const row = result[0] ?? {};
-  return {
-    lifetime: num(row.lifetime),
-    active: num(row.active),
-    atRisk: num(row.at_risk),
-    past: num(row.past),
-  };
-}
-
-async function retentionTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
-  const built = retentionRolled(organizationId, query, period);
-  const result = rows(
-    await sql.query(
-      `${built.sql}
-       SELECT
-         COUNT(*) FILTER (WHERE period_orders >= 1)::int AS period_buyers,
-         COUNT(*) FILTER (WHERE ${built.oneTwoWhere})::int AS one_two,
-         COUNT(*) FILTER (WHERE period_orders >= 3)::int AS three_plus,
-         COUNT(*) FILTER (WHERE period_orders >= 1 AND COALESCE(has_after, false))::int AS reordered_after
-       FROM retention`,
-      built.params,
-    ),
-  );
-  const row = result[0] ?? {};
-  return {
-    periodBuyers: num(row.period_buyers),
-    oneTwo: num(row.one_two),
-    threePlus: num(row.three_plus),
-    reorderedAfter: num(row.reordered_after),
-    allTime: built.allTime,
-  };
-}
-
-async function prospectTotal(sql: Sql, organizationId: string, query: SalesQuery) {
+async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery) {
   const params: unknown[] = [organizationId];
   const region = accountRegion(query.region, params);
   const result = rows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
-       SELECT COUNT(*)::int AS count
-       FROM accounts a
-       ${hubspotIndustryJoin()}
-       WHERE a.organization_id = $1
-         ${region}
-         AND ${prospectPredicate()}`,
+      `WITH ${hubspotIndustryCte()},
+       rolled AS (
+         SELECT a.id,
+                COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type
+         FROM accounts a
+         JOIN orders o ON o.account_id = a.id
+         ${hubspotIndustryJoin()}
+         WHERE a.organization_id = $1
+           AND o.organization_id = $1
+           AND o.ship_date IS NOT NULL
+           AND ${retailerRevenueOrderSql()}
+           ${region}
+           ${excludeDistributorAccountSql("a.name")}
+         GROUP BY a.id, 2
+       )
+       SELECT customer_type, COUNT(*)::int AS count
+       FROM rolled
+       GROUP BY 1
+       ORDER BY count DESC, customer_type`,
       params,
     ),
   );
-  return num(result[0]?.count);
+  const types = result.map((row) => ({
+    type: text(row.customer_type) || "No type",
+    count: num(row.count),
+  }));
+  return {
+    lifetime: types.reduce((sum, row) => sum + row.count, 0),
+    types,
+  };
 }
 
 type TierSource = TierAccount & { industryType: string | null; customerType: string | null };
@@ -542,157 +494,30 @@ async function cohortNames(
   sql: Sql,
   organizationId: string,
   query: SalesQuery,
-  period: ResolvedPeriod,
-  today: string,
-  health: {
-    lifetime: number;
-    active: number;
-    atRisk: number;
-    past: number;
-  },
-  retention: {
-    periodBuyers: number;
-    oneTwo: number;
-    threePlus: number;
-    reorderedAfter: number;
-  },
-  totals: { prospects: number },
+  health: { lifetime: number },
 ) {
-  const cohort = query.cohort;
-  if (!cohort) return null;
-  if (cohort === "prospects") {
-    return { total: totals.prospects, names: await prospectNames(sql, organizationId, query) };
-  }
-  if (cohort === "ordered" || cohort === "one-two" || cohort === "three-plus" || cohort === "year-recent") {
-    const built = retentionRolled(organizationId, query, period);
-    const where =
-      cohort === "ordered"
-        ? "period_orders >= 1"
-        : cohort === "one-two"
-          ? built.oneTwoWhere
-          : cohort === "three-plus"
-            ? "period_orders >= 3"
-            : "period_orders >= 1 AND COALESCE(has_after, false)";
-    const result = rows(
-      await sql.query(
-        `${built.sql}
-         SELECT id, name
-         FROM retention
-         WHERE ${where}
-         ORDER BY name
-         LIMIT ${NAME_LIMIT}`,
-        built.params,
-      ),
-    );
-    return { total: retentionCohortTotal(cohort, retention), names: result.map(accountName) };
-  }
-  const built = rolled(organizationId, query, today);
-  const where = cohortWhere(cohort, built.d90, built.d150);
+  if (query.cohort !== "lifetime") return null;
+  const built = rolled(organizationId, query);
   const result = rows(
     await sql.query(
       `${built.sql}
        SELECT id, name
        FROM rolled
-       WHERE ${where}
        ORDER BY name
        LIMIT ${NAME_LIMIT}`,
       built.params,
     ),
   );
-  return { total: healthCohortTotal(cohort, health), names: result.map(accountName) };
+  return { total: health.lifetime, names: result.map(accountName) };
 }
 
-function healthCohortTotal(
-  cohort: CohortId,
-  health: {
-    lifetime: number;
-    active: number;
-    atRisk: number;
-    past: number;
-  },
-) {
-  switch (cohort) {
-    case "lifetime":
-      return health.lifetime;
-    case "active":
-      return health.active;
-    case "at-risk":
-      return health.atRisk;
-    case "past":
-      return health.past;
-    default:
-      return 0;
-  }
-}
-
-function retentionCohortTotal(
-  cohort: CohortId,
-  retention: {
-    periodBuyers: number;
-    oneTwo: number;
-    threePlus: number;
-    reorderedAfter: number;
-  },
-) {
-  switch (cohort) {
-    case "ordered":
-      return retention.periodBuyers;
-    case "one-two":
-      return retention.oneTwo;
-    case "three-plus":
-      return retention.threePlus;
-    case "year-recent":
-      return retention.reorderedAfter;
-    default:
-      return 0;
-  }
-}
-
-async function prospectNames(sql: Sql, organizationId: string, query: SalesQuery) {
-  const params: unknown[] = [organizationId];
-  const region = accountRegion(query.region, params);
-  return rows(
-    await sql.query(
-      `WITH ${hubspotIndustryCte()}
-       SELECT a.id::text AS id, a.name
-       FROM accounts a
-       ${hubspotIndustryJoin()}
-       WHERE a.organization_id = $1
-         ${region}
-         AND ${prospectPredicate()}
-       ORDER BY a.name
-       LIMIT ${NAME_LIMIT}`,
-      params,
-    ),
-  ).map(accountName);
-}
-
-function rolled(organizationId: string, query: SalesQuery, today: string) {
+function rolled(organizationId: string, query: SalesQuery) {
   const params: unknown[] = [];
   const org = bind(params, organizationId);
   const paid = retailerRevenueOrderSql();
-  const d90 = bind(params, addDays(today, -90));
-  const d150 = bind(params, addDays(today, -150));
-  const year = bind(params, addDays(today, -365));
-  const two = bind(params, addDays(today, -730));
-  const todaySlot = bind(params, today);
   const region = accountRegion(query.region, params);
   const sql = `WITH rolled AS (
-    SELECT
-      a.id::text AS id,
-      a.name,
-      MAX(o.ship_date) AS last_ship,
-      COUNT(DISTINCT CASE
-        WHEN o.ship_date >= ${year}::date AND o.ship_date <= ${todaySlot}::date THEN
-          CASE
-            WHEN o.ordering_method IN ('KEHE', 'UNFI') THEN to_char(o.ship_date, 'IYYY-IW')
-            ELSE o.id::text
-          END
-      END)::int AS year_orders,
-      BOOL_OR(o.ship_date >= ${d90}::date AND o.ship_date <= ${todaySlot}::date) AS in_90,
-      BOOL_OR(o.ship_date >= ${d150}::date AND o.ship_date < ${d90}::date) AS in_at_risk,
-      BOOL_OR(o.ship_date >= ${year}::date AND o.ship_date <= ${todaySlot}::date) AS in_year,
-      BOOL_OR(o.ship_date >= ${two}::date AND o.ship_date <= ${todaySlot}::date) AS in_two_year
+    SELECT a.id::text AS id, a.name
     FROM accounts a
     JOIN orders o ON o.account_id = a.id
     WHERE a.organization_id = ${org}
@@ -703,65 +528,178 @@ function rolled(organizationId: string, query: SalesQuery, today: string) {
       ${excludeDistributorAccountSql("a.name")}
     GROUP BY a.id, a.name
   )`;
-  return { sql, params, d90, d150 };
+  return { sql, params };
 }
 
-function cohortWhere(cohort: CohortId, d90: string, d150: string) {
-  switch (cohort) {
-    case "lifetime":
-      return "TRUE";
-    case "active":
-      return `last_ship >= ${d90}::date`;
-    case "at-risk":
-      return `last_ship < ${d90}::date AND last_ship >= ${d150}::date`;
-    case "past":
-      return `last_ship < ${d150}::date`;
-    default:
-      return "FALSE";
-  }
-}
-
-function retentionRolled(organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
-  const params: unknown[] = [];
-  const org = bind(params, organizationId);
-  const source = bind(params, HUBSPOT_ORDER_SOURCE);
-  const counting = COUNTING;
-  const region = revenueRegion(query.region, params);
-  const inPeriod = between("o.ship_date", period.from, period.to, params);
-  const allTime = !period.from || !period.to;
-  const afterEnd = period.to ? bind(params, period.to) : null;
-  const afterOrder = afterEnd ? `o.ship_date > ${afterEnd}::date` : "FALSE";
-  const oneTwoWhere = allTime
-    ? "lifetime_orders BETWEEN 1 AND 2"
-    : "period_orders BETWEEN 1 AND 2 AND NOT COALESCE(has_after, false)";
-  const sql = `WITH retention AS (
-    SELECT
-      a.id::text AS id,
-      a.name,
-      COUNT(*)::int AS lifetime_orders,
-      COUNT(*) FILTER (WHERE ${inPeriod})::int AS period_orders,
-      BOOL_OR(${afterOrder}) AS has_after
-    FROM orders o
-    JOIN accounts a ON a.id = o.account_id
-    WHERE o.organization_id = ${org}
-      AND o.source = ${source}
-      AND ${counting}
-      AND o.ship_date IS NOT NULL
-      ${region}
-    GROUP BY a.id, a.name
+const RETAILER_PAID = `o.source = 'hubspot'
+  AND o.ship_date IS NOT NULL
+  AND COALESCE(o.revenue, 0) > 0
+  AND (
+    (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
+    OR (o.ordering_method IN ('KEHE', 'DSD') AND o.direction = 'through')
   )`;
-  return { sql, params, oneTwoWhere, allTime };
+
+const RETAILER_CHANNEL = `CASE
+  WHEN o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false THEN 'Direct'
+  WHEN o.ordering_method = 'KEHE' AND o.direction = 'through' THEN 'KEHE'
+  ELSE 'DSD'
+END`;
+
+async function loadRetentionSections(
+  sql: Sql,
+  organizationId: string,
+  query: SalesQuery,
+  today: string,
+): Promise<RetentionSections> {
+  const [winBackRows, reorderRows] = await Promise.all([
+    loadWinBackAccounts(sql, organizationId, query),
+    loadReorderAccounts(sql, organizationId, query, today),
+  ]);
+  const accounts: WinBackAccount[] = [];
+  const retailers: WinBackRetailer[] = [];
+  for (const row of winBackRows) {
+    const channel = retentionChannel(text(row.channel));
+    const lastOrder = text(row.last_order).slice(0, 10);
+    const lifetimeOrders = num(row.lifetime_orders);
+    if (!channel || !lastOrder) continue;
+    const industry = text(row.industry) || "Needs a type";
+    accounts.push({ industry, channel, lifetimeOrders, lastOrder });
+    if (!isWinBack(lifetimeOrders, lastOrder, today)) continue;
+    retailers.push({
+      id: text(row.id),
+      name: text(row.name),
+      hubspotUrl: hubspotCompanyUrl(blank(row.hubspot_id)),
+      industryType: industry,
+      channel,
+      owner: blank(row.owner_name),
+      orders: lifetimeOrders,
+      lastOrder,
+      lifetimeRevenue: num(row.lifetime_revenue),
+    });
+  }
+  retailers.sort((left, right) => right.lifetimeRevenue - left.lifetimeRevenue || left.name.localeCompare(right.name));
+  const summary = winBackBreakout(accounts, today);
+  const years = retentionYearOptions(today);
+  const grouped = new Map<number, ReorderAccount[]>(years.map((year) => [year, []]));
+  for (const row of reorderRows) {
+    const channel = retentionChannel(text(row.channel));
+    const firstOrder = text(row.first_order).slice(0, 10);
+    if (!channel || !firstOrder) continue;
+    const year = Number(firstOrder.slice(0, 4));
+    grouped.get(year)?.push({
+      industry: text(row.industry) || "Needs a type",
+      channel,
+      firstOrder,
+      secondOrder: text(row.second_order).slice(0, 10) || null,
+    });
+  }
+  return {
+    winBackCount: summary.winBack,
+    buyerCount: summary.buyers,
+    breakout: summary.rows,
+    retailers,
+    reorderYears: years.map((year) => ({
+      year,
+      rows: reorderCurveRows(grouped.get(year) ?? [], today),
+    })),
+    defaultYear: defaultRetentionYear(today),
+  };
 }
 
-function prospectPredicate() {
-  return `NOT EXISTS (
-    SELECT 1 FROM orders o
-    WHERE o.account_id = a.id
-      AND o.organization_id = $1
-      AND o.ship_date IS NOT NULL
-      AND ${retailerRevenueOrderSql()}
-  )
-  AND (${resolvedCustomerSql()}) ILIKE '%prospect%'`;
+async function loadWinBackAccounts(sql: Sql, organizationId: string, query: SalesQuery) {
+  const params: unknown[] = [organizationId];
+  const region = accountRegion(query.region, params);
+  return rows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()},
+       paid AS (
+         SELECT
+           a.id,
+           a.name,
+           CASE WHEN a.source = 'hubspot' THEN a.external_id ELSE h.hubspot_external_id END AS hubspot_id,
+           COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), 'Needs a type') AS industry,
+           NULLIF(btrim(a.owner_name), '') AS owner_name,
+           o.ship_date,
+           o.revenue,
+           ${RETAILER_CHANNEL} AS channel
+         FROM orders o
+         JOIN accounts a ON a.id = o.account_id
+         ${hubspotIndustryJoin()}
+         WHERE o.organization_id = $1
+           AND a.organization_id = $1
+           AND ${RETAILER_PAID}
+           ${region}
+           ${excludeDistributorAccountSql("a.name")}
+       ),
+       latest AS (
+         SELECT DISTINCT ON (id) id, channel
+         FROM paid
+         ORDER BY id, ship_date DESC, revenue DESC, channel
+       )
+       SELECT
+         p.id::text AS id,
+         p.name,
+         MAX(p.hubspot_id) AS hubspot_id,
+         MAX(p.industry) AS industry,
+         MAX(p.owner_name) AS owner_name,
+         COUNT(*)::int AS lifetime_orders,
+         MAX(p.ship_date)::text AS last_order,
+         SUM(p.revenue) AS lifetime_revenue,
+         l.channel
+       FROM paid p
+       JOIN latest l ON l.id = p.id
+       GROUP BY p.id, p.name, l.channel`,
+      params,
+    ),
+  );
+}
+
+async function loadReorderAccounts(sql: Sql, organizationId: string, query: SalesQuery, today: string) {
+  const params: unknown[] = [organizationId];
+  const region = accountRegion(query.region, params);
+  const [fromYear] = retentionYearOptions(today);
+  const from = bind(params, `${fromYear}-01-01`);
+  const to = bind(params, `${Number(today.slice(0, 4))}-12-31`);
+  return rows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()},
+       paid AS (
+         SELECT
+           a.id,
+           COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), 'Needs a type') AS industry,
+           o.ship_date,
+           o.revenue,
+           ${RETAILER_CHANNEL} AS channel
+         FROM orders o
+         JOIN accounts a ON a.id = o.account_id
+         ${hubspotIndustryJoin()}
+         WHERE o.organization_id = $1
+           AND a.organization_id = $1
+           AND ${RETAILER_PAID}
+           ${region}
+           ${excludeDistributorAccountSql("a.name")}
+       ),
+       ranked AS (
+         SELECT
+           id,
+           industry,
+           ship_date,
+           channel,
+           ROW_NUMBER() OVER (PARTITION BY id ORDER BY ship_date, revenue DESC, channel) AS n
+         FROM paid
+       )
+       SELECT
+         MAX(industry) AS industry,
+         (MIN(ship_date) FILTER (WHERE n = 1))::text AS first_order,
+         (MIN(ship_date) FILTER (WHERE n = 2))::text AS second_order,
+         MIN(channel) FILTER (WHERE n = 1) AS channel
+       FROM ranked
+       GROUP BY id
+       HAVING (MIN(ship_date) FILTER (WHERE n = 1)) >= ${from}::date
+          AND (MIN(ship_date) FILTER (WHERE n = 1)) <= ${to}::date`,
+      params,
+    ),
+  );
 }
 
 function revenueRegion(region: SalesQuery["region"], params: unknown[]) {

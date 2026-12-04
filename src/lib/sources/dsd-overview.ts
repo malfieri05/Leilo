@@ -11,7 +11,7 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
-import { accountRegionSql, topAccounts, type TopAccountRow } from "@/lib/sources/channel-trends";
+import { accountRegionSql, healthSnapshot, topAccounts, type HealthSnapshot, type TopAccountRow } from "@/lib/sources/channel-trends";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
 import {
   bucketValueMap,
@@ -46,6 +46,7 @@ export type DsdOverview =
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       topRetailers: TopAccountRow[];
+      health: HealthSnapshot;
       knownPartners: { slug: string; label: string }[];
       distributorFlow: DistributorFlowRow;
     };
@@ -63,7 +64,7 @@ export async function loadDsdOverview(
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     const today = new Date().toISOString().slice(0, 10);
-    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend, leaders] =
+    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend, leaders, health] =
       await Promise.all([
         salesTotals(sql, organizationId, region, period, partner),
         skuCuts(sql, organizationId, region, period, partner),
@@ -75,6 +76,7 @@ export async function loadDsdOverview(
         revenueTrendBuckets(sql, organizationId, region, period, partner),
         accountsTrendBuckets(sql, organizationId, region, period, partner),
         topAccounts(sql, dsdScope(organizationId, region, partner), period, today),
+        healthSnapshot(sql, dsdScope(organizationId, region, partner)),
       ]);
     const known = new Map<string, string>(DSD_PARTNERS.map((item) => [item.slug, item.label]));
     for (const slug of seen) {
@@ -94,6 +96,7 @@ export async function loadDsdOverview(
       families: cuts.families,
       industry,
       topRetailers: leaders,
+      health,
       knownPartners: [...known.entries()].map(([slug, label]) => ({ slug, label })),
       distributorFlow,
     };

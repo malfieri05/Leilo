@@ -121,7 +121,7 @@ async function upsertAccounts(
   for (const group of chunk(accounts, 40)) {
     const params: unknown[] = [];
     const values = group.map((account, index) => {
-      const base = index * 11;
+      const base = index * 12;
       params.push(
         organizationId,
         source,
@@ -134,14 +134,15 @@ async function upsertAccounts(
         account.orderingMethod,
         account.distributorTerritory ?? null,
         account.dsdPartner ?? null,
+        account.ownerName ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)})`;
     });
     const rows = (await sql.query(
       `INSERT INTO accounts (
         organization_id, source, external_id, name, address, region,
-        industry_type, customer_type, ordering_method, distributor_territory, dsd_partner
+        industry_type, customer_type, ordering_method, distributor_territory, dsd_partner, owner_name
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
       DO UPDATE SET
@@ -153,8 +154,10 @@ async function upsertAccounts(
         ordering_method = EXCLUDED.ordering_method,
         distributor_territory = EXCLUDED.distributor_territory,
         dsd_partner = EXCLUDED.dsd_partner,
+        owner_name = COALESCE(EXCLUDED.owner_name, accounts.owner_name),
         updated_at = now()
       RETURNING id, external_id`,
+      // shortcut: a pull that omits hubspot_owner_id keeps the stored name
       params,
     )) as { id: string; external_id: string }[];
     for (const row of rows) ids.set(row.external_id, row.id);

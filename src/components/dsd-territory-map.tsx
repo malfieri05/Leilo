@@ -3,13 +3,33 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GeoJSON, LayerGroup, Map as LeafletMap } from "leaflet";
 import { InfoTip } from "@/components/info-tip";
-import { dsdPartnerPopupHtml, type DsdTerritoryPartner } from "@/lib/dsd-territory-map";
-import { STATE_NAME_TO_CODE } from "@/lib/dsd/territory-states";
+import { coverageLine, dsdPartnerPopupHtml, type DsdTerritoryPartner } from "@/lib/dsd-territory-map";
+import { countyMatchKey, stateFromFips, STATE_NAME_TO_CODE } from "@/lib/dsd/territory-states";
 import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-view-reset";
 import "leaflet/dist/leaflet.css";
 
 const { center: USA_CENTER, zoom: USA_ZOOM } = MAP_USA_DEFAULT_VIEW;
 const GEOJSON_URL = "https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json";
+const COUNTY_GEOJSON_URL = "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json";
+// shortcut: fixed 40-mile radius, replace when a real metro boundary is needed
+const METRO_RADIUS_METERS = 40 * 1609.344;
+
+type GeoCollection = { type: "FeatureCollection"; features: GeoJSON.Feature[] };
+
+const geoCache = new Map<string, Promise<GeoCollection>>();
+
+function loadGeoJson(url: string) {
+  let pending = geoCache.get(url);
+  if (!pending) {
+    pending = fetch(url).then(async (response) => {
+      if (!response.ok) throw new Error(`map data ${response.status}`);
+      return response.json() as Promise<GeoCollection>;
+    });
+    pending.catch(() => geoCache.delete(url));
+    geoCache.set(url, pending);
+  }
+  return pending;
+}
 
 async function loadLeaflet() {
   const mod = await import("leaflet");
@@ -32,6 +52,7 @@ export function DsdTerritoryMap({
   const mapElementRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const stateLayerRef = useRef<GeoJSON | null>(null);
+  const countyLayerRef = useRef<GeoJSON | null>(null);
   const markerLayerRef = useRef<LayerGroup | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -43,13 +64,15 @@ export function DsdTerritoryMap({
     return partners.filter(
       (partner) =>
         partner.name.toLowerCase().includes(needle) ||
-        partner.states.some((code) => code.toLowerCase().includes(needle)),
+        partner.states.some((code) => code.toLowerCase().includes(needle)) ||
+        partner.counties.some((county) => `${county.name} ${county.state}`.toLowerCase().includes(needle)) ||
+        partner.metros.some((metro) => metro.place.toLowerCase().includes(needle)),
     );
   }, [partners, query]);
 
   const partnerById = useMemo(() => new Map(partners.map((row) => [row.id, row])), [partners]);
 
-  const help = `The map includes HubSpot companies whose Industry Type is Independent Distributor, Regional Distributor, or Smoke Shop Cash and Carry/Distributor. Cash-and-carry companies pin near their state and do not shade a territory. Click a pin for year-to-date sales, SKUs, and active accounts. HubSpot ${
+  const help = `The map includes HubSpot companies whose Industry Type is Mainline Distributor, Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A company with no territory still gets a pin. Click a pin for year-to-date sales, SKUs, and active accounts. HubSpot ${
     hubspotSyncedAt ? `synced ${formatWhen(hubspotSyncedAt)}` : "not synced recently"
   }. Re-sync HubSpot on Sources after updating territories.`;
 
@@ -74,6 +97,7 @@ export function DsdTerritoryMap({
     return () => {
       cancelled = true;
       stateLayerRef.current?.remove();
+      countyLayerRef.current?.remove();
       markerLayerRef.current?.remove();
       mapRef.current?.remove();
       mapRef.current = null;
@@ -90,20 +114,50 @@ export function DsdTerritoryMap({
       if (cancelled) return;
 
       stateLayerRef.current?.remove();
+      countyLayerRef.current?.remove();
       markerLayerRef.current?.remove();
 
-      const response = await fetch(GEOJSON_URL);
-      const collection = (await response.json()) as GeoJSON.GeoJsonObject;
-
+      const collection = await loadGeoJson(GEOJSON_URL);
+      if (cancelled) return;
       const partnerByState = buildPartnerByState(filtered, stateCoverage);
       const geo = L.geoJSON(collection, {
         style: (feature) => styleForState(feature, partnerByState, partnerById),
       }).addTo(map);
       stateLayerRef.current = geo;
 
+      if (filtered.some((partner) => partner.counties.length > 0)) {
+        try {
+          const counties = await loadGeoJson(COUNTY_GEOJSON_URL);
+          if (cancelled) return;
+          const owners = countyOwners(filtered);
+          const features = counties.features.filter((feature) => {
+            const state = stateFromFips(feature.properties?.STATE);
+            const name = feature.properties?.NAME;
+            return Boolean(state && name && owners.has(countyMatchKey(state, name)));
+          });
+          if (features.length) {
+            countyLayerRef.current = L.geoJSON({ type: "FeatureCollection", features } as GeoJSON.GeoJsonObject, {
+              style: (feature) => styleForCounty(feature, owners),
+            }).addTo(map);
+          }
+        } catch {
+          // A missing county file leaves those names in the popup.
+        }
+      }
+
       const markers = L.layerGroup().addTo(map);
       markerLayerRef.current = markers;
       for (const partner of filtered) {
+        for (const metro of partner.metros) {
+          if (metro.lat == null || metro.lng == null) continue;
+          L.circle([metro.lat, metro.lng], {
+            radius: METRO_RADIUS_METERS,
+            color: partner.color,
+            weight: 1,
+            fillColor: partner.color,
+            fillOpacity: 0.22,
+          }).addTo(markers);
+        }
         const marker = L.circleMarker([partner.lat, partner.lng], {
           radius: partner.id === selectedId ? 9 : 6,
           color: "#0f172a",
@@ -131,8 +185,8 @@ export function DsdTerritoryMap({
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted">
-            Pins are Independent Distributor, Regional Distributor, or Smoke Shop Cash and Carry/Distributor. Territory
-            partners shade states. Cash-and-carry pins are local and have no territory.{" "}
+            Pins are Mainline, Regional, Independent, or Smoke Shop Cash and Carry distributors whose Type is Active
+            Distributor. Distributor Territory shades a state, named counties, or a greater-city area.{" "}
             {partners.length.toLocaleString()} partner{partners.length === 1 ? "" : "s"} ·{" "}
             {Object.keys(stateCoverage).length.toLocaleString()} states.
           </p>
@@ -158,7 +212,7 @@ export function DsdTerritoryMap({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Partner or state"
+              placeholder="Partner, state, or county"
               className="w-full rounded-lg border border-line bg-foam px-3 py-2 text-sm outline-none focus:border-lagoon"
             />
           </div>
@@ -178,9 +232,7 @@ export function DsdTerritoryMap({
                     <span className="text-sm font-medium">{partner.name}</span>
                   </span>
                   <span className="mt-0.5 block text-xs text-muted">
-                    {partner.pinKind === "local"
-                      ? [partner.city, partner.region].filter(Boolean).join(", ") || "Local distributor"
-                      : partner.states.join(", ") || "No states parsed"}
+                    {coverageLine(partner)}
                     {partner.industryWarning ? " · Industry Type missing" : ""}
                   </span>
                 </button>
@@ -206,6 +258,32 @@ function buildPartnerByState(partners: DsdTerritoryPartner[], coverage: Record<s
   }
   const names = coverage;
   return { primary, names };
+}
+
+function countyOwners(partners: DsdTerritoryPartner[]) {
+  const owners = new Map<string, DsdTerritoryPartner[]>();
+  for (const partner of partners) {
+    for (const county of partner.counties) {
+      const key = countyMatchKey(county.state, county.name);
+      const list = owners.get(key) ?? [];
+      list.push(partner);
+      owners.set(key, list);
+    }
+  }
+  return owners;
+}
+
+function styleForCounty(feature: GeoJSON.Feature | undefined, owners: ReturnType<typeof countyOwners>) {
+  const state = stateFromFips(typeof feature?.properties?.STATE === "string" ? feature.properties.STATE : null);
+  const name = typeof feature?.properties?.NAME === "string" ? feature.properties.NAME : "";
+  const list = state && name ? owners.get(countyMatchKey(state, name)) : undefined;
+  const partner = list?.[0];
+  return {
+    color: partner?.color ?? "#64748b",
+    weight: 1,
+    fillColor: partner?.color ?? "#e2e8f0",
+    fillOpacity: list && list.length > 1 ? 0.28 : 0.5,
+  };
 }
 
 function styleForState(

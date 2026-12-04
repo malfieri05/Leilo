@@ -3,6 +3,7 @@ import {
   directOrderPredicate,
   hubspotIndustryCte,
   hubspotIndustryJoin,
+  resolvedCustomerSql,
   resolvedIndustrySql,
   resolvedIndustryType,
   warehouseAccountSql,
@@ -21,8 +22,8 @@ import {
 } from "@/lib/sources/leads-model";
 import { SPINS_COMPETITOR_BRANDS } from "@/lib/sources/spins-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
-import { loadAccountStatusLookup, lookupAccountStatus, type AccountStatusId } from "@/lib/sources/account-status";
-import { addDays, regionStates, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import { loadAccountStatusLookup, lookupAccountStatus } from "@/lib/sources/account-status";
+import { regionStates, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export type LeadChannel = "KEHE" | "Direct" | "DSD";
 
@@ -38,7 +39,7 @@ export type LeadAccount = {
   /** Period-scoped revenue when it differs from the sort column (Past rows). */
   revenueInPeriod: number | null;
   industry: string;
-  accountStatus: AccountStatusId | null;
+  accountStatus: string | null;
 };
 
 export type LeadCohort = { total: number; rows: LeadAccount[] };
@@ -48,7 +49,7 @@ export type ShipperAccount = {
   revenue: number;
   industry: string;
   coverage: string;
-  accountStatus: AccountStatusId | null;
+  accountStatus: string | null;
 };
 
 export type UpsellAccount = {
@@ -57,7 +58,7 @@ export type UpsellAccount = {
   industry: string;
   coverage: string;
   missing: string[];
-  accountStatus: AccountStatusId | null;
+  accountStatus: string | null;
 };
 
 export type LeadsOverview =
@@ -76,7 +77,7 @@ const CHANNELS: LeadChannel[] = ["KEHE", "Direct", "DSD"];
 const COHORT_CAP = 40;
 const UPSELL_CAP = 25;
 
-export async function loadLeads(region: RegionKey, period: ResolvedPeriod, today: string): Promise<LeadsOverview> {
+export async function loadLeads(region: RegionKey, period: ResolvedPeriod): Promise<LeadsOverview> {
   if (!hasDatabase()) return { state: "no-database" };
   const sql = getSql();
   if (!sql) return { state: "no-database" };
@@ -87,9 +88,9 @@ export async function loadLeads(region: RegionKey, period: ResolvedPeriod, today
     await seedCompetitors(sql, organizationId);
     const skuNames = await loadSkuDisplayMap(sql, organizationId);
     const [channels, competitors, statusLookup] = await Promise.all([
-      Promise.all(CHANNELS.map((channel) => loadChannel(sql, organizationId, channel, region, period, today, skuNames))),
+      Promise.all(CHANNELS.map((channel) => loadChannel(sql, organizationId, channel, region, period, skuNames))),
       listCompetitors(sql, organizationId),
-      loadAccountStatusLookup(organizationId, today),
+      loadAccountStatusLookup(organizationId),
     ]);
     const withStatus = <T extends { name: string }>(row: T) => ({
       ...row,
@@ -118,13 +119,12 @@ async function loadChannel(
   channel: LeadChannel,
   region: RegionKey,
   period: ResolvedPeriod,
-  today: string,
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
 ) {
   const [atRisk, past, assortment] = await Promise.all([
-    cohort(sql, organizationId, channel, region, period, today, "at-risk"),
-    cohort(sql, organizationId, channel, region, period, today, "past"),
-    assortmentLists(sql, organizationId, channel, region, period, today, skuNames),
+    cohort(sql, organizationId, channel, region, period, "at-risk"),
+    cohort(sql, organizationId, channel, region, period, "past"),
+    assortmentLists(sql, organizationId, channel, region, period, skuNames),
   ]);
   return { atRisk, past, shippers: assortment.shippers, upsells: assortment.upsells };
 }
@@ -135,13 +135,12 @@ async function cohort(
   channel: LeadChannel,
   region: RegionKey,
   period: ResolvedPeriod,
-  today: string,
   kind: "at-risk" | "past",
 ) {
   const listParams: unknown[] = [organizationId];
   const listWhere = channelWhere(channel, region, listParams);
   const current = between("o.ship_date", period.from, period.to, listParams);
-  const listWindow = healthWindow(kind, listParams, today);
+  const listWindow = typeWindow(kind);
   const rows = asRows(
       await sql.query(
         `WITH ${hubspotIndustryCte()},
@@ -167,14 +166,15 @@ async function cohort(
                  AND rev.ship_date IS NOT NULL
                  AND ${retailerRevenueOrderSql("rev")}
              ) AS revenue_all,
-             ${resolvedIndustrySql()} AS industry
+             ${resolvedIndustrySql()} AS industry,
+             NULLIF(btrim(${resolvedCustomerSql()}), '') AS customer_type
            FROM orders o
            JOIN accounts a ON a.id = o.account_id
            ${hubspotIndustryJoin()}
            WHERE o.organization_id = $1
              AND o.ship_date IS NOT NULL
              AND ${listWhere}
-           GROUP BY a.id, a.name, h.hubspot_external_id, ${resolvedIndustrySql()}
+           GROUP BY a.id, a.name, h.hubspot_external_id, ${resolvedIndustrySql()}, ${resolvedCustomerSql()}
          )
          SELECT
            name,
@@ -222,7 +222,6 @@ async function assortmentLists(
   channel: LeadChannel,
   region: RegionKey,
   period: ResolvedPeriod,
-  today: string,
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
 ) {
   const catalogParams: unknown[] = [organizationId];
@@ -230,7 +229,8 @@ async function assortmentLists(
   const accountParams: unknown[] = [organizationId];
   const accountWhere = channelWhere(channel, region, accountParams);
   const current = between("o.ship_date", period.from, period.to, accountParams);
-  const d90 = bind(accountParams, addDays(today, -90));
+  // shortcut: Key/New/Mature are HubSpot's current paid customers; update when the Type dropdown changes
+  const currentTypes = `lower(btrim(${resolvedCustomerSql()})) IN ('key customer', 'new customer', 'mature customer')`;
   const [catalogRows, accountRows] = await Promise.all([
     asRows(
       await sql.query(
@@ -262,8 +262,8 @@ async function assortmentLists(
            WHERE o.organization_id = $1
              AND o.ship_date IS NOT NULL
              AND ${accountWhere}
+             AND ${currentTypes}
            GROUP BY a.id, a.name, ${resolvedIndustrySql()}
-           HAVING MAX(o.ship_date) >= ${d90}::date
          ),
          carried AS (
            SELECT o.account_id, l.sku, COALESCE(l.product_type, '') AS title
@@ -355,11 +355,9 @@ function highVolumeIds(accounts: { name: string; revenue: number; industry: stri
   return flagged;
 }
 
-function healthWindow(kind: "at-risk" | "past", params: unknown[], today: string) {
-  const d150 = bind(params, addDays(today, -150));
-  if (kind === "past") return `last_ship < ${d150}::date`;
-  const d90 = bind(params, addDays(today, -90));
-  return `last_ship < ${d90}::date AND last_ship >= ${d150}::date`;
+function typeWindow(kind: "at-risk" | "past") {
+  const label = kind === "past" ? "past customer" : "at risk customer";
+  return `lower(btrim(customer_type)) = '${label}'`;
 }
 
 function channelWhere(channel: LeadChannel, region: RegionKey, params: unknown[]) {

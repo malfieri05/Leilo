@@ -56,6 +56,7 @@ export const schemaStatements = [
   )`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS distributor_territory text`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS dsd_partner text`,
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS owner_name text`,
   `CREATE INDEX IF NOT EXISTS accounts_org_source_idx
     ON accounts (organization_id, source)`,
   `CREATE TABLE IF NOT EXISTS orders (

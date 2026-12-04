@@ -33,8 +33,9 @@ describe("Direct industry", () => {
     assert.match(resolvedIndustrySql(), /h\.industry_type/);
   });
 
-  it("uses the Shopify customer type, then HubSpot type", () => {
-    assert.equal(resolvedCustomerType("Prospect", "Mature Customer"), "Prospect");
+  it("uses the HubSpot company type, then the account value", () => {
+    assert.equal(resolvedCustomerType("Prospect", "Mature Customer"), "Mature Customer");
+    assert.equal(resolvedCustomerType("Prospect", null), "Prospect");
     assert.equal(resolvedCustomerType(null, "Past Customer"), "Past Customer");
     assert.equal(resolvedCustomerType("", ""), "");
   });

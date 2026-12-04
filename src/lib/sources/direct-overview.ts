@@ -20,12 +20,10 @@ import {
 import {
   accountsTrendBuckets,
   healthSnapshot,
-  healthTrendBuckets,
   industryRevenueTrend,
   topAccounts,
   revenueTrendBuckets,
   type HealthSnapshot,
-  type HealthTrend,
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
@@ -41,7 +39,6 @@ export type DirectOverview =
       skus: { sku: string; productName: string; revenue: number; pods: number }[];
       revenueTrend: TrendPoint[];
       accountsTrend: TrendPoint[];
-      healthTrend: HealthTrend;
       industryTrend: TrendSeries[];
       topAccounts: TopAccountRow[];
       health: HealthSnapshot;
@@ -67,7 +64,7 @@ export async function loadDirectOverview(
     const organizationId = await leiloOrganizationId(sql);
     const skuNames = await loadSkuDisplayMap(sql, organizationId);
     const trendScope = directScope(organizationId, region);
-    const [sales, cuts, activity, syncs, industry, revenueTrend, accountsTrend, healthTrend, industryTrend, leaders, health] =
+    const [sales, cuts, activity, syncs, industry, revenueTrend, accountsTrend, industryTrend, leaders, health] =
       await Promise.all([
       salesTotals(sql, organizationId, region, period),
       skuCuts(sql, organizationId, region, period, skuNames),
@@ -76,10 +73,9 @@ export async function loadDirectOverview(
       industryTotals(sql, organizationId, region, period),
       revenueTrendBuckets(sql, trendScope, period, today),
       accountsTrendBuckets(sql, trendScope, period, today),
-      healthTrendBuckets(sql, trendScope, period, today),
       industryRevenueTrend(sql, trendScope, period, today),
       topAccounts(sql, trendScope, period, today),
-      healthSnapshot(sql, trendScope, today),
+      healthSnapshot(sql, trendScope),
     ]);
     return {
       state: "ready",
@@ -91,7 +87,6 @@ export async function loadDirectOverview(
       industry,
       revenueTrend,
       accountsTrend,
-      healthTrend,
       industryTrend,
       topAccounts: leaders,
       health,

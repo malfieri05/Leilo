@@ -36,23 +36,24 @@ export async function LeadsView({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">
-        At Risk and Past use each channel’s last ship date against today. Contact is the HubSpot company contact
+        At Risk and Past are the HubSpot company Type on each channel. Contact is the HubSpot company contact
         with the lowest id. Channel revenue is on that channel. All-channel revenue is lifetime across retailer
-        channels. Shipper and upsell lists are the top 30% of an Industry Type that already carry cans or kava powders.
+        channels. Shipper and upsell lists are Key, New, and Mature customers in the top 30% of an Industry Type
+        that already carry cans or kava powders.
       </p>
 
       <NewBusinessOutboundScaffold />
 
       <CohortPanel
         title="At Risk customers"
-        note="Last order 90–150 days ago"
+        note="HubSpot Type is At Risk Customer"
         cohorts={report.atRisk}
         revenueHeader={`Revenue (${period.label})`}
         showRank
       />
       <CohortPanel
         title="Past customers"
-        note="Last order more than 150 days ago — ranked by lifetime channel revenue"
+        note="HubSpot Type is Past Customer — ranked by lifetime channel revenue"
         cohorts={report.past}
         revenueHeader="Lifetime revenue"
         showRank
@@ -62,7 +63,7 @@ export async function LeadsView({
 
       <Panel title="Shipper opportunities" action="Top 30% · cans or powders">
         <p className="mb-4 text-sm text-muted">
-          Active accounts in the top 30% of their Industry Type that already carry cans or kava powders. Sorted by{" "}
+          Key, New, and Mature customers in the top 30% of their Industry Type that already carry cans or kava powders. Sorted by{" "}
           {period.label.toLowerCase()} revenue.
         </p>
         <div className="grid gap-4 xl:grid-cols-3">

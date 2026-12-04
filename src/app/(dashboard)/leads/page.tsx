@@ -53,22 +53,20 @@ async function LeadsResults({
     state: one(raw.leadState),
     industry: one(raw.leadIndustry),
   };
-  return <LeadsBody query={parsed.query} period={parsed.period} today={parsed.today} doorFilters={doorFilters} />;
+  return <LeadsBody query={parsed.query} period={parsed.period} doorFilters={doorFilters} />;
 }
 
 async function LeadsBody({
   query,
   period,
-  today,
   doorFilters,
 }: {
   query: SalesQuery;
   period: ResolvedPeriod;
-  today: string;
   doorFilters: { competitor: string; state: string; industry: string };
 }) {
   const [report, prospects, doors] = await Promise.all([
-    loadLeads(query.region, period, today),
+    loadLeads(query.region, period),
     listAccounts({ prospects: true, limit: 50 }),
     loadCompetitorDoors(doorFilters),
   ]);

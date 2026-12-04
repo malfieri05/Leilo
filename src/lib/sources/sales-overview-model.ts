@@ -68,7 +68,7 @@ export type TierAccount = {
   state: string | null;
   industryType?: string | null;
   customerType?: string | null;
-  accountStatus?: import("@/lib/sources/account-status").AccountStatusId | null;
+  accountStatus?: string | null;
 };
 
 export type TierBand = {
@@ -262,6 +262,22 @@ export function segmentLabel(value: string) {
   if (!value) return "All";
   if (value === BLANK_SEGMENT) return "Needs a type";
   return value;
+}
+
+export function matchesSegment(account: TierAccount, query: Pick<SalesQuery, "segment" | "segmentValue">) {
+  if (!query.segmentValue) return true;
+  const value = query.segment === "industry" ? account.industryType : account.customerType;
+  if (query.segmentValue === BLANK_SEGMENT) return !value;
+  return value === query.segmentValue;
+}
+
+export function segmentOptions(accounts: TierAccount[], segment: SalesQuery["segment"]) {
+  const values = new Set<string>();
+  for (const account of accounts) {
+    const value = segment === "industry" ? account.industryType : account.customerType;
+    values.add(value ?? BLANK_SEGMENT);
+  }
+  return [...values].sort((a, b) => segmentLabel(a).localeCompare(segmentLabel(b)));
 }
 
 export function cohortTitle(id: CohortId) {

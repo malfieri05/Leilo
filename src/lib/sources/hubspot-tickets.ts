@@ -105,7 +105,7 @@ export async function pullHubSpotTickets(token: string): Promise<{
     };
   }
 
-  const owners = await listOwners(token);
+  const owners = await listHubSpotOwners(token);
   const stageByPipeline = new Map<string, Map<string, HubSpotTicketStageDraft>>();
   const pipelineDrafts: HubSpotTicketPipelineDraft[] = [];
 
@@ -207,7 +207,7 @@ export async function pullHubSpotTicketSlice(
 }> {
   const pipelines = await listTicketPipelines(token);
   const tracked = pipelines.filter((pipeline) => pipelineKindFromLabel(pipeline.label));
-  const owners = await listOwners(token);
+  const owners = await listHubSpotOwners(token);
   const pipelineDrafts: HubSpotTicketPipelineDraft[] = [];
   const stageByPipeline = new Map<string, Map<string, HubSpotTicketStageDraft>>();
   for (const pipeline of tracked) {
@@ -398,7 +398,7 @@ async function searchTicketsUntil(token: string, startId: string, modifiedSinceM
   return { rows, lastId, exhausted };
 }
 
-async function listOwners(token: string) {
+export async function listHubSpotOwners(token: string) {
   const map = new Map<string, string>();
   const response = await fetch(hubspotOwnersUrl(), {
     headers: hubspotAuthHeaders(token),

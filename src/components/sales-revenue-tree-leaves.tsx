@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTransition, type KeyboardEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { ThroughRetailersLauncher } from "@/components/through-retailers-dialog";
-import { salesHref } from "@/lib/sales-channel";
+import { salesHrefLive } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DistributorChannel } from "@/lib/sources/sales-to-through";
 import {
@@ -68,7 +68,7 @@ export function SalesRevenueTreeLeaves({
   function hrefFor(channel: ChannelKey) {
     const patch: Partial<SalesQuery> = { channel };
     if (channel !== "dsd") patch.partner = null;
-    return salesHref(query, patch);
+    return salesHrefLive(query, patch);
   }
 
   function go(channel: ChannelKey) {

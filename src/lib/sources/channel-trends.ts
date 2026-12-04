@@ -1,5 +1,5 @@
 import type { Sql } from "@/lib/db";
-import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
+import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { cityFromAccountAddress, regionStates, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import { shiftMonths } from "@/lib/sources/cohort-retention";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
@@ -30,15 +30,7 @@ export type TopAccountRow = {
 
 export type HealthSnapshot = {
   lifetime: number;
-  active: number;
-  atRisk: number;
-  past: number;
-};
-
-export type HealthTrend = {
-  active: TrendPoint[];
-  atRisk: TrendPoint[];
-  past: TrendPoint[];
+  types: { type: string; count: number }[];
 };
 
 type Range = { from: string; to: string; grain: "week" | "month" };
@@ -105,99 +97,33 @@ export async function accountsTrendBuckets(sql: Sql, scope: ChannelScope, period
   return alignPoints(rows, "accounts", range);
 }
 
-export async function healthSnapshot(sql: Sql, scope: ChannelScope, today: string): Promise<HealthSnapshot> {
-  const params = [...scope.params, addDays(today, -90), addDays(today, -150)];
-  const d90 = `$${params.length - 1}`;
-  const d150 = `$${params.length}`;
-  const row = first(
-    await sql.query(
-      `WITH ${hubspotIndustryCte()},
-       rolled AS (
-         SELECT MAX(o.ship_date) AS last_ship
-         FROM orders o
-         JOIN accounts a ON a.id = o.account_id
-         ${hubspotIndustryJoin()}
-         WHERE o.organization_id = $1
-           AND o.ship_date IS NOT NULL
-           AND ${scope.whereSql}
-         GROUP BY a.id
-       )
-       SELECT
-         COUNT(*)::int AS lifetime,
-         COUNT(*) FILTER (WHERE last_ship >= ${d90}::date)::int AS active,
-         COUNT(*) FILTER (WHERE last_ship < ${d90}::date AND last_ship >= ${d150}::date)::int AS at_risk,
-         COUNT(*) FILTER (WHERE last_ship < ${d150}::date)::int AS past
-       FROM rolled`,
-      params,
-    ),
-  );
-  return {
-    lifetime: num(row.lifetime),
-    active: num(row.active),
-    atRisk: num(row.at_risk),
-    past: num(row.past),
-  };
-}
-
-export async function healthTrendBuckets(sql: Sql, scope: ChannelScope, period: ResolvedPeriod, today: string): Promise<HealthTrend> {
-  const range = trendRange(period, today);
-  const params = [...scope.params, queryFrom(range), range.to];
-  const fromSlot = `$${params.length - 1}`;
-  const toSlot = `$${params.length}`;
+export async function healthSnapshot(sql: Sql, scope: ChannelScope): Promise<HealthSnapshot> {
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
-       spine AS (
-         SELECT gs::date AS bucket_start,
-                CASE
-                  WHEN '${range.grain}' = 'week' THEN (gs::date + 6)
-                  ELSE (gs::date + interval '1 month' - interval '1 day')::date
-                END AS bucket_end
-         FROM generate_series(
-           date_trunc('${range.grain}', ${fromSlot}::timestamp),
-           date_trunc('${range.grain}', ${toSlot}::timestamp),
-           interval '1 ${range.grain}'
-         ) gs
-       ),
-       ships AS (
-         SELECT o.account_id, o.ship_date::date AS ship_date
+       rolled AS (
+         SELECT a.id,
+                COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
          ${hubspotIndustryJoin()}
          WHERE o.organization_id = $1
            AND o.ship_date IS NOT NULL
-           AND o.ship_date <= ${toSlot}::date
            AND ${scope.whereSql}
-       ),
-       last_by_bucket AS (
-         SELECT s.bucket_start, ships.account_id, MAX(ships.ship_date) AS last_ship
-         FROM spine s
-         JOIN ships ON ships.ship_date <= s.bucket_end
-         GROUP BY s.bucket_start, ships.account_id
+         GROUP BY a.id, 2
        )
-       SELECT s.bucket_start AS bucket,
-              COUNT(last.account_id) FILTER (
-                WHERE last.last_ship >= (s.bucket_end - interval '90 days')::date
-              )::int AS active,
-              COUNT(last.account_id) FILTER (
-                WHERE last.last_ship < (s.bucket_end - interval '90 days')::date
-                  AND last.last_ship >= (s.bucket_end - interval '150 days')::date
-              )::int AS at_risk,
-              COUNT(last.account_id) FILTER (
-                WHERE last.last_ship < (s.bucket_end - interval '150 days')::date
-              )::int AS past
-       FROM spine s
-       LEFT JOIN last_by_bucket last ON last.bucket_start = s.bucket_start
-       GROUP BY s.bucket_start
-       ORDER BY 1`,
-      params,
+       SELECT customer_type, COUNT(*)::int AS count
+       FROM rolled
+       GROUP BY 1
+       ORDER BY count DESC, customer_type`,
+      scope.params,
     ),
   );
-  return {
-    active: alignPoints(rows, "active", range),
-    atRisk: alignPoints(rows, "at_risk", range),
-    past: alignPoints(rows, "past", range),
-  };
+  const types = rows.map((row) => ({
+    type: text(row.customer_type) || "No type",
+    count: num(row.count),
+  }));
+  return { lifetime: types.reduce((sum, row) => sum + row.count, 0), types };
 }
 
 export async function industryRevenueTrend(
@@ -354,19 +280,8 @@ function topSeries(
   return series.filter((item) => item.points.some((point) => point.value > 0));
 }
 
-function addDays(iso: string, days: number) {
-  const [year, month, day] = iso.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
 function asRows(value: unknown) {
   return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
-}
-
-function first(value: unknown) {
-  return asRows(value)[0] ?? {};
 }
 
 function num(value: unknown) {

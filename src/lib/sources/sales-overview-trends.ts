@@ -1,5 +1,4 @@
 import type { Sql } from "@/lib/db";
-import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
 import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import {
   productFamilies,
@@ -9,7 +8,6 @@ import {
   type ResolvedPeriod,
   type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
-import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
   bucketStamp,
@@ -48,11 +46,10 @@ export async function loadSalesTrends(
 ): Promise<SalesTrends> {
   const range = trendRange(period, today);
   const fetchRange: Range = { ...range, from: priorYearFetchFrom(range.from, range.grain) };
-  const [channels, accounts, skuRows, atRisk, skuNames] = await Promise.all([
+  const [channels, accounts, skuRows, skuNames] = await Promise.all([
     channelRevenue(sql, organizationId, query, fetchRange),
     accountCounts(sql, organizationId, query, fetchRange),
     skuBuckets(sql, organizationId, query, fetchRange),
-    atRiskCounts(sql, organizationId, query, fetchRange),
     loadSkuDisplayMap(sql, organizationId),
   ]);
   const spine = enumerateBuckets(range.from, range.to, range.grain);
@@ -61,7 +58,6 @@ export async function loadSalesTrends(
     accounts: pointsFromRows(accounts, "accounts", spine, range.grain),
     skus: topSkuSeries(skuRows, skuNames, spine, range.grain),
     families: familySeries(skuRows, spine, range.grain),
-    atRisk: pointsFromRows(atRisk, "at_risk", spine, range.grain),
   };
 }
 
@@ -147,56 +143,6 @@ async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, r
          AND ${method}
          ${region}
        GROUP BY 1, 2, 3`,
-      params,
-    ),
-  );
-}
-
-async function atRiskCounts(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
-  const params: unknown[] = [organizationId, range.from, range.to];
-  const region = accountRegion(query.region, params);
-  const paid = retailerRevenueOrderSql();
-  return asRows(
-    await sql.query(
-      `WITH spine AS (
-         SELECT gs::date AS bucket_start,
-                CASE
-                  WHEN '${range.grain}' = 'week' THEN (gs::date + 6)
-                  ELSE (gs::date + interval '1 month' - interval '1 day')::date
-                END AS bucket_end
-         FROM generate_series(
-           date_trunc('${range.grain}', $2::timestamp),
-           date_trunc('${range.grain}', $3::timestamp),
-           interval '1 ${range.grain}'
-         ) gs
-       ),
-       ships AS (
-         SELECT o.account_id, o.ship_date::date AS ship_date
-         FROM orders o
-         JOIN accounts a ON a.id = o.account_id
-         WHERE o.organization_id = $1
-           AND a.organization_id = $1
-           AND o.ship_date IS NOT NULL
-           AND o.ship_date <= $3::date
-           AND ${paid}
-           ${region}
-           ${excludeDistributorAccountSql("a.name")}
-       ),
-       last_by_bucket AS (
-         SELECT s.bucket_start, s.bucket_end, ships.account_id, MAX(ships.ship_date) AS last_ship
-         FROM spine s
-         JOIN ships ON ships.ship_date <= s.bucket_end
-         GROUP BY s.bucket_start, s.bucket_end, ships.account_id
-       )
-       SELECT s.bucket_start AS bucket,
-              COUNT(last.account_id)::int AS at_risk
-       FROM spine s
-       LEFT JOIN last_by_bucket last
-         ON last.bucket_start = s.bucket_start
-        AND last.last_ship < (s.bucket_end - interval '90 days')::date
-        AND last.last_ship >= (s.bucket_end - interval '150 days')::date
-       GROUP BY s.bucket_start
-       ORDER BY 1`,
       params,
     ),
   );

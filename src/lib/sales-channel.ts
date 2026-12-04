@@ -30,6 +30,18 @@ export function salesHref(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
   return `${salesPath(next.channel)}${salesQueryString(next)}`;
 }
 
+/** Segment filters are written to the address bar without a Next.js navigation. Read them at click time. */
+export function locationSalesQuery(query: SalesQuery): SalesQuery {
+  if (typeof window === "undefined") return query;
+  const params = new URLSearchParams(window.location.search);
+  const segment = params.get("segment") === "customer" ? "customer" : "industry";
+  return { ...query, segment, segmentValue: params.get("segmentValue") ?? "" };
+}
+
+export function salesHrefLive(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
+  return salesHref(locationSalesQuery(query), patch);
+}
+
 export function salesChannelRedirect(
   channel: Exclude<ChannelKey, "all">,
   input: Record<string, string | string[] | undefined>,

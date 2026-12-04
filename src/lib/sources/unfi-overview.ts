@@ -8,7 +8,7 @@ import {
   type ThroughSkuRow,
 } from "@/lib/sources/distributor-through-queries";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
-import { accountRegionSql, revenueTrendBuckets } from "@/lib/sources/channel-trends";
+import { accountRegionSql, healthSnapshot, revenueTrendBuckets, type HealthSnapshot } from "@/lib/sources/channel-trends";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import type { ProductFamily, RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
@@ -30,6 +30,7 @@ export type UnfiOverview =
       latestShip: string | null;
       distributorFlow: DistributorFlowRow;
       revenueTrend: TrendPoint[];
+      health: HealthSnapshot;
     };
 
 export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiOverview> {
@@ -41,13 +42,14 @@ export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     const trendScope = unfiScope(organizationId, region);
-    const [sales, cuts, industry, synced, distributorFlow, revenueTrend] = await Promise.all([
+    const [sales, cuts, industry, synced, distributorFlow, revenueTrend, health] = await Promise.all([
       salesTotals(sql, organizationId, "unfi", region, period),
       skuCuts(sql, organizationId, "unfi", region, period),
       industryTotals(sql, organizationId, "unfi", region, period),
       salesSyncedAt(sql, organizationId, "unfi"),
       distributorFlowForChannel(sql, organizationId, "UNFI", region, period),
       revenueTrendBuckets(sql, trendScope, period, today),
+      healthSnapshot(sql, trendScope),
     ]);
     return {
       state: "ready",
@@ -63,6 +65,7 @@ export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod
       latestShip: sales.latestShip,
       distributorFlow,
       revenueTrend,
+      health,
     };
   } catch (error) {
     return { state: "error", message: publicError(error) };

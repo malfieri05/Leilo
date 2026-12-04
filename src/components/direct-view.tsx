@@ -4,6 +4,7 @@ import { CHANNEL_COLORS } from "@/components/analytics";
 import { DirectRevenueTrack } from "@/components/direct-revenue-track";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { Panel } from "@/components/panel";
+import { HubSpotTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
@@ -57,7 +58,7 @@ export function DirectView({
         }
       />
 
-      <SalesSection title="Direct revenue" symbol={accent.symbol} description="HubSpot #B- invoice revenue to retailers.">
+      <SalesSection title="Direct revenue" channel="direct" description="HubSpot #B- invoice revenue to retailers.">
         <SalesChannelKpiSection
           channel="direct"
           primary={{
@@ -73,16 +74,14 @@ export function DirectView({
             { label: "Accounts 30d", value: count(report.active30), delta: "As of today", tone: "flat" },
             { label: "Accounts 60d", value: count(report.active60), delta: "As of today", tone: "flat" },
             { label: "Accounts 90d", value: count(report.active90), delta: "As of today", tone: "flat" },
-            { label: "Active", value: count(report.health.active), delta: "Last Direct order within 90 days", tone: "flat", glyph: "●" },
-            { label: "At risk", value: count(report.health.atRisk), delta: "90 to 150 days", tone: "flat", glyph: "◐" },
-            { label: "Past", value: count(report.health.past), delta: "Over 150 days", tone: "flat", glyph: "○" },
           ]}
         />
+        <HubSpotTypeSection lifetime={report.health.lifetime} types={report.health.types} />
       </SalesSection>
 
-      <SalesSection title="Trends" symbol="↗">
+      <SalesSection title="Trends" symbol="trends">
         <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
-        <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        <div className="mt-4">
           <TrendTrackPanel
             title="Direct accounts over time"
             periodLabel={period.label}
@@ -94,20 +93,6 @@ export function DirectView({
             variant="refined"
             accentColor={CHANNEL_COLORS.direct}
           />
-          <Panel title="Account health over time" action={period.label} variant="refined">
-            <MultiSeriesTrendChart
-              series={[
-                { id: "active", label: "Active", points: report.healthTrend.active },
-                { id: "at-risk", label: "At risk", points: report.healthTrend.atRisk },
-                { id: "past", label: "Past", points: report.healthTrend.past },
-              ]}
-              metric="count"
-              emptyMessage="No Direct account history in this period."
-            />
-            <p className="mt-3 text-xs leading-relaxed text-muted">
-              Counts at each bucket end. Active is last Direct order within 90 days. At risk is 90 to 150 days. Past is older.
-            </p>
-          </Panel>
         </div>
         <Panel title="Revenue by industry type" action={period.label} variant="refined" >
           <MultiSeriesTrendChart
@@ -118,7 +103,7 @@ export function DirectView({
         </Panel>
       </SalesSection>
 
-      <SalesSection title="Top accounts" symbol="▴">
+      <SalesSection title="Top accounts" symbol="top-accounts">
         <Panel title="Leaders" action={period.label} variant="refined">
           {report.topAccounts.length === 0 ? (
             <Empty />
@@ -151,7 +136,7 @@ export function DirectView({
         </Panel>
       </SalesSection>
 
-      <SalesSection title="Mix" symbol="◫" description="Product and family revenue for the period.">
+      <SalesSection title="Mix" symbol="mix" description="Product and family revenue for the period.">
         <div className="grid gap-4 lg:grid-cols-2">
           <MixRevenuePanel
             title="By product"
@@ -188,7 +173,7 @@ export function DirectView({
         </div>
       </SalesSection>
 
-      <SalesSection title="Industry type" symbol="◔">
+      <SalesSection title="Industry type" symbol="industry">
         <Panel title="Breakdown" action={period.label} variant="refined">
           <IndustryTypeSection
             rows={report.industry}

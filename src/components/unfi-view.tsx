@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { ChartEmpty } from "@/components/analytics";
+import { HubSpotTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
@@ -44,7 +45,7 @@ export function UnfiView({
         }
       />
 
-      <SalesSection title="UNFI revenue" symbol={accent.symbol} description="Sales through to retailers.">
+      <SalesSection title="UNFI revenue" channel="unfi" description="Sales through to retailers.">
         <SalesChannelKpiSection
           channel="unfi"
           primary={{
@@ -61,11 +62,12 @@ export function UnfiView({
             { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
           ]}
         />
+        <HubSpotTypeSection lifetime={report.health.lifetime} types={report.health.types} />
       </SalesSection>
 
       <SalesToThroughPanel rows={[report.distributorFlow]} period={period} region={region} channelLabel="UNFI" />
 
-      <SalesSection title="Mix" symbol="◫">
+      <SalesSection title="Mix" symbol="mix">
         <div className="grid gap-4 lg:grid-cols-2">
           <MixRevenuePanel
             title="By SKU"
@@ -111,7 +113,7 @@ export function UnfiView({
         </Panel>
       </SalesSection>
 
-      <SalesSection title="Industry type" symbol="◔">
+      <SalesSection title="Industry type" symbol="industry">
         <Panel title="Breakdown" action={period.label} variant="refined">
           <IndustryTypeSection
             rows={report.industry}

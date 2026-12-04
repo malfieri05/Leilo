@@ -417,32 +417,48 @@ Weston can add new competitors to the store locator scrape list at any time so t
 * **DSD:** Every partner on the DSD distribution partner list.  
 * **Region:** Based on the retailer location's address.  
 * **Anchor Account:** A retailer large enough to activate distribution in a territory; it forces the distributor's hand to carry our product.  
-* **High-volume account:** An account in the top 30% of its Industry Type, or in the top 15% of all Active customers, by total revenue for the selected period. Used for display shipper opportunities.  
+* **High-volume account:** An account in the top 30% of its Industry Type, or in the top 15% of Key, New, and Mature customers, by total revenue for the selected period. Used for display shipper opportunities.  
 * **Tier accounts:** Accounts grouped by share of revenue within a selected segment into bands: top 0-5%, 5-10%, 10-25% and 25-50%. 
 
 ## **Customer Type**
 
-Customer Type is the HubSpot company property **Type** (internal name: type). It is the account's ordering / active-customer status. Every definition below is a draft and is highlighted for Weston to review.
+Customer Type is the HubSpot company property **Type** (internal name: type). ARK reads the stored value and does not calculate these buckets.
 
-### **Mature Customer**
+### **Key Customer**
 
-An established account that has ordered more than once and has ordered within the last 150 days.
+16 or more paid orders, and the last paid order was under 120 days ago.
 
 ### **New Customer**
 
-An account whose first paid order was within the last 90 days and that has not yet reordered. Moves to Mature Customer after its second order.
+1–2 paid orders, and the last paid order was under 120 days ago.
 
-### **Distributor Customer**
+### **Mature Customer**
 
-A distributor that buys from Leilo to resell to retailers: KEHE, UNFI or a DSD partner (see Distributors).
+3–15 paid orders, and the last paid order was under 120 days ago.
+
+### **At Risk Customer**
+
+Last paid order was 120–179 days ago.
+
+### **Active Distributor**
+
+A distributor account that ordered within 365 days.
+
+### **Past Distributor**
+
+A distributor account that has not ordered in 365 or more days.
+
+### **Prospect – Distributor**
+
+A distributor account that never ordered. It was sampled or contacted only.
 
 ### **Past Customer**
 
-An account that has ordered before but has not ordered in more than 150 days.
+Last paid order was 180 or more days ago, or Lead Status is Closed Lost – Business Closed.
 
 ### **Prospect**
 
-An account that has never placed a paid order. It may have been contacted or sent samples.
+No paid orders, but the account was sampled or contacted. Type is blank when neither happened.
 
 ### **Vendor**
 
@@ -460,9 +476,7 @@ A company that buys Leilo to resell but is not a DSD partner or national distrib
 
 Anything that does not fit the types above. Records set to Other should be reviewed and reclassified.
 
-### **Recency rules from the ARK spec**
-
-The ARK spec measures account status from today, at the account level, using the most recent order from any ordering method (an account active through KEHE but past in Direct counts as active): Active \= ordered within 90 days; At Risk \= last order 90 to 150 days ago; Past Customer \= no order in more than 150 days; Prospect \= sampled but never ordered. There is no At Risk value in Type today; HubSpot Lead Status (120 / 180 Days No Reorder) covers part of this.
+Older HubSpot rows may still say Distributor Customer. ARK shows that string as stored.
 
 ## **Industry Type**
 
@@ -596,7 +610,7 @@ REVISIT \- DSD sales reporting rules (added Nov 22, 2026): (1) Closed accounts: 
 | Field (label) | Internal name | Type / options | Definition |
 | ----- | ----- | ----- | ----- |
 | Account Notes | account\_notes | Text | Free-form running notes about the account: buyer preferences, ordering quirks, history and anything a rep should know before calling. Not for activity logs (use HubSpot notes for those). |
-| Type | type | Dropdown: New Customer, Mature Customer, Distributor Customer, Past Customer, Prospect, Vendor, Partner, Reseller, Other | Customer Type: the account's ordering / active-customer status. Draft definitions for each value are in Core Definitions \> Customer Type. • **New Customer**: placed its first order recently and has not yet reordered. • **Mature Customer**: established account with repeat orders. • **Distributor Customer**: a distributor (KEHE, UNFI or DSD partner) that buys from Leilo. • **Past Customer**: ordered before but no longer active. • **Prospect**: not yet a customer. • **Vendor**: supplies goods or services to Leilo. • **Partner / Reseller / Other**: non-retail relationships.  |
+| Type | type | Dropdown: Key Customer, New Customer, Mature Customer, At Risk Customer, Active Distributor, Past Distributor, Prospect – Distributor, Past Customer, Prospect, Vendor, Partner, Reseller, Other | Customer Type. Definitions are in Core Definitions \> Customer Type. ARK reads the stored value. |
 | Lead Status | hs\_lead\_status | Dropdown | Where the account stands in sales outreach or reorder health. • **New**: new record, not yet worked. • **Prospect \- In Progress / Not Yet Open / Kava Hesitancy / Not Interested**: prospect outreach stages and reasons. • **Active**: currently ordering. • **120 Days No Reorder / 180 Days No Reorder**: existing customer that has gone 120 or 180 days without reordering. • **Closed Lost \- \[reason\]**: lost account, with the reason (Business Closed, Slow Sell-Through, Unqualified, Carrying Competitor, New Ownership / Business Change, Unsatisfied With Service, Kava Hesitancy, Not Interested, Unsure, Generic). • **N/A**: not applicable (e.g. vendors). |
 | Industry Type | industry\_type | Dropdown | The type of retailer or business (retailer type / channel). The property used for every channel filter on the dashboard; never use the standard Industry field. Options: Kava Bars; Smoke/Head Shop; C-Stores; Non-Alcoholic Bottle Shop; Cafe/Coffee Shop; Health, Wellness, and Fitness; Hospitality; Mainline Distributor; Regional Distributor; Independent Distributor; Smoke Shop Cash and Carry/Distributor; Independent Grocery; Conventional Grocery; Natural Chain Grocery; Supermarket; Alternative Health; On-Premise; Manufacturer; Universities/Colleges; Liquor Store; Supplement; Drug Store/Pharmacy; Specialty Retail; Partner; Misc; Sub-Distributor. If blank, the dashboard should suggest the most likely type or flag it for manual update. |
 | Street Address, City, State/Region, Postal Code, Phone Number | address, city, state, zip, phone | Text | Location and main phone of the retail location. |
@@ -730,7 +744,7 @@ A DSD partner's own purchases from Leilo (sales to DSD). Filled from Leilo's ord
 
 | \# | Tab | Purpose | Key metrics / contents |
 | ----- | ----- | ----- | ----- |
-| 1 | Sales Overview | Quick read on business health: where revenue comes from, how much, and who generates it. Combines all four ordering methods; KEHE, UNFI and DSD show Leilo's sales to them. | Total revenue by ordering method, SKU and product type; account retention metrics; Active / At Risk / Past / Prospect counts; tier accounts; accounts and revenue by Industry Type |
+| 1 | Sales Overview | Quick read on business health: where revenue comes from, how much, and who generates it. Combines all four ordering methods; KEHE, UNFI and DSD show Leilo's sales to them. | Total revenue by ordering method, SKU and product type; account retention metrics; HubSpot Type counts; tier accounts; accounts and revenue by Industry Type |
 | 2 | KEHE | Stay current on KEHE: fill rates, new accounts, account health, upsell opportunities and DC stock status. Shows KEHE's sales to retailers. | KEHE Total Locations, Total Revenue (shipped), SKUs Carried, Total PODs, PODs by SKU, Revenue by Product Type / SKU / Industry Type; fill rate for any date range; color-coded DC stock status chart |
 | 3 | Direct | Direct retailer sales from HubSpot Orders, with DSD, KEHE and UNFI orders filtered out. | Direct standard data points plus number of accounts ordering over 30-, 60- and 90-day periods |
 | 4 | DSD | Sales through DSD partners, at all-DSD level or per partner. Data also pushed back into HubSpot (retailer, address, Industry Type, order data). | DSD standard data points plus DSD Revenue by Distributor |
@@ -783,7 +797,7 @@ All document, folder and portal links are collected in the **Key Links** tab.
 
 ## **Definitions still to be decided**
 
-* Customer Type and Retention metrics: review the highlighted draft definitions. (Industry Type definitions are confirmed.)  
+* Customer Type definitions are the HubSpot Type rules in Core Definitions. Retention metrics are still separate from Type. (Industry Type definitions are confirmed.)  
 * Account: how multi-location retailers and chains are counted.  
 * Account health: definition and scoring.  
 * "Good opportunity" criteria for background leads.  
@@ -798,7 +812,7 @@ All document, folder and portal links are collected in the **Key Links** tab.
 
 ## **HubSpot clean-up**
 
-* Type has no At Risk value; decide whether to add one or rely on Lead Status.  
+* Type includes At Risk Customer. ARK displays the stored value.  
 * Direct card fields are calculated from all HubSpot orders, which include DSD, KEHE and UNFI orders entered in Shopify. Confirm whether they should be Direct-only.  
 * DSD Partner option list uses older names for some partners (SMNR \= INFD, CCHG \= Craft Collective Homegrown, Bellwether \= Bellwether) and is missing My Beverage Company.  
 * UNFI DC codes (MV, RD): confirm full DC names.

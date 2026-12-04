@@ -4,7 +4,7 @@ import {
   hubspotIndustryJoin,
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
-import { loadAccountStatusLookup, lookupAccountStatus, type AccountStatusId } from "@/lib/sources/account-status";
+import { loadAccountStatusLookup, lookupAccountStatus } from "@/lib/sources/account-status";
 import { regionStates, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export const GROCERY_INDUSTRY_TYPES = [
@@ -24,7 +24,7 @@ export type GroceryRetailerRow = {
   revenueLifetime: number;
   lastShip: string | null;
   locationCount: number;
-  accountStatus: AccountStatusId | null;
+  accountStatus: string | null;
 };
 
 export type GroceryFinanceContext =
@@ -43,10 +43,9 @@ export async function loadGroceryFinanceContext(
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const today = new Date().toISOString().slice(0, 10);
     const [retailers, statusLookup] = await Promise.all([
       listGroceryRetailers(sql, organizationId, region, period),
-      loadAccountStatusLookup(organizationId, today),
+      loadAccountStatusLookup(organizationId),
     ]);
     return {
       state: "ready",

@@ -1,25 +1,25 @@
 import Link from "next/link";
+import { SalesLink } from "@/components/sales-filters";
 import { formatMoney as money } from "@/lib/format/money";
+import { CustomerTypeCounts } from "@/components/customer-type-counts";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
-import { FirstBuyCard } from "@/components/first-buy-card";
+import { RetentionReorderTable } from "@/components/retention-reorder-table";
+import { RetentionWinBack } from "@/components/retention-winback";
 import { SalesContentAside } from "@/components/sales-content-aside";
 import { SalesInset, SalesSection } from "@/components/sales-section";
-import { salesHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
-import { SegmentControls } from "@/components/sales-filters";
+import { TieredDirectPanel } from "@/components/sales-tier-bands";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { SalesOverviewTrends } from "@/components/sales-overview-trends";
-import { SalesTierBands } from "@/components/sales-tier-bands";
 import type { AccountName, IndustryRow, MethodCard, SalesOverview } from "@/lib/sources/sales-overview";
 import {
   cohortTitle,
   formatSpan,
-  segmentLabel,
   type CohortId,
   type ResolvedPeriod,
   type SalesQuery,
@@ -106,86 +106,37 @@ export function SalesOverviewView({
       <SalesSection
         id="accounts"
         title="Accounts"
-        symbol="◎"
-        description="Health counts are as of today for Direct retailers. KEHE, UNFI, and DSD partners stay out. Any later order on any channel keeps an account active."
+        symbol="accounts"
+        description="Counts are HubSpot company Type for retailers with a paid order. KEHE, UNFI, and DSD partner names stay out."
       >
         <SalesInset contentChrome={contentChrome}>
           <p className="mb-4 text-xs font-medium uppercase tracking-[0.12em] text-muted">Health snapshot</p>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <CohortCard query={query} id="lifetime" value={count(report.health.lifetime)} delta="Ever ordered" glyph="∞" />
-            <CohortCard
-              query={query}
-              id="active"
-              value={count(report.health.active)}
-              delta="Last order within 90 days"
-              glyph="●"
-            />
-            <CohortCard query={query} id="at-risk" value={count(report.health.atRisk)} delta="90 to 150 days" glyph="◐" />
-            <CohortCard query={query} id="past" value={count(report.health.past)} delta="Over 150 days" glyph="○" />
-            <CohortCard
-              query={query}
-              id="prospects"
-              value={count(report.health.prospects)}
-              delta="Sample sent, no paid order"
-              glyph="→"
-            />
-          </div>
-        </SalesInset>
-
-        <SalesInset className="mt-4" contentChrome={contentChrome}>
-          <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted">Retention</p>
-          <p className="mb-4 text-sm text-muted">
-            Uses {period.label}.{" "}
-            {report.retention.allTime
-              ? "All time counts retailers with one or two lifetime orders and no third purchase."
-              : "In range counts buyers with one or two orders in the window and no ship date after the period end."}
-          </p>
-          <div className={`grid gap-3 sm:grid-cols-2 ${report.retention.allTime ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>
-            <CohortCard query={query} id="ordered" value={count(report.retention.periodBuyers)} delta={period.label} glyph="#"/>
-            <CohortCard
-              query={query}
-              id="one-two"
-              value={rate(report.retention.oneTwo, report.retention.periodBuyers)}
-              delta={rateDelta(
-                report.retention.oneTwo,
-                report.retention.periodBuyers,
-                report.retention.allTime ? "never placed a third order" : "no reorder after period",
-              )}
-              glyph="2"
-            />
-            <CohortCard
-              query={query}
-              id="three-plus"
-              value={rate(report.retention.threePlus, report.retention.periodBuyers)}
-              delta={rateDelta(report.retention.threePlus, report.retention.periodBuyers, "of period buyers")}
-              glyph="3+"
-            />
-            {!report.retention.allTime ? (
+          <CustomerTypeCounts
+            leading={
               <CohortCard
                 query={query}
-                id="year-recent"
-                value={rate(report.retention.reorderedAfter, report.retention.periodBuyers)}
-                delta={rateDelta(
-                  report.retention.reorderedAfter,
-                  report.retention.periodBuyers,
-                  "shipped again after period end",
-                )}
-                glyph="↻"
+                id="lifetime"
+                value={count(report.health.lifetime)}
+                delta="Ever ordered"
+                glyph="∞"
+                compact
               />
-            ) : null}
-          </div>
+            }
+            types={report.health.types}
+          />
         </SalesInset>
 
         <SalesInset className="mt-4" contentChrome={contentChrome}>
-          <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted">First purchase cohorts</p>
-          <p className="mb-4 text-sm text-muted">
-            First retailer purchase in the window. Repurchase rates use paid Direct, KEHE, DSD, and UNFI orders. The window
-            ends three months ago so a follow up order can land. These numbers ignore the Period filter.
-          </p>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <FirstBuyCard window={report.firstBuy.twelve} title="First purchase, 12 to 3 months ago" />
-            <FirstBuyCard window={report.firstBuy.twentyFour} title="First purchase, 24 to 3 months ago" />
-          </div>
+          <RetentionWinBack
+            winBackCount={report.retention.winBackCount}
+            buyerCount={report.retention.buyerCount}
+            breakout={report.retention.breakout}
+            retailers={report.retention.retailers}
+          />
+        </SalesInset>
+
+        <SalesInset className="mt-4" contentChrome={contentChrome}>
+          <RetentionReorderTable years={report.retention.reorderYears} defaultYear={report.retention.defaultYear} />
         </SalesInset>
 
         {query.cohort && report.cohort ? (
@@ -203,25 +154,15 @@ export function SalesOverviewView({
 
       <SalesSection
         title="Tiered Direct accounts"
-        symbol="▴"
+        symbol="tiers"
         description="Top Direct retailers in the selected region or industry type. Open a band for city, 90 day SKU count, 90 day revenue, and industry type."
       >
         <Panel title="Bands" action={period.label} variant="refined">
-          {query.segmentValue ? (
-            <p className="mb-4 text-sm text-muted">Filtered to {segmentLabel(query.segmentValue)}.</p>
-          ) : null}
-          <SegmentControls query={query} options={report.segmentOptions} />
-          <div id="tier-accounts" className="mt-4">
-            {report.tiers.every((band) => band.accounts.length === 0) ? (
-              <p className="text-sm text-muted">No Direct retailer revenue in this period.</p>
-            ) : (
-              <SalesTierBands query={query} bands={report.tiers} periodLabel={period.label} />
-            )}
-          </div>
+          <TieredDirectPanel query={query} accounts={report.tierAccounts} periodLabel={period.label} />
         </Panel>
       </SalesSection>
 
-      <SalesSection title="Industry type" symbol="◔" description="Revenue and account count by HubSpot industry type.">
+      <SalesSection title="Industry type" symbol="industry" description="Retailer revenue and account count by HubSpot industry type.">
         <Panel title="Breakdown" action={period.label} variant="refined">
           <IndustryTypeSection
             rows={report.industry}
@@ -241,23 +182,35 @@ function CohortCard({
   value,
   delta,
   glyph,
+  compact = false,
 }: {
   query: SalesQuery;
   id: CohortId;
   value: string;
   delta: string;
   glyph?: string;
+  compact?: boolean;
 }) {
   const open = query.cohort === id;
-  const href = `${salesHref(query, { cohort: open ? null : id })}${open ? "" : "#accounts"}`;
   return (
-    <Link
-      href={href}
-      aria-current={open ? "true" : undefined}
-      className={`block rounded-xl transition-shadow duration-200 ${open ? "ring-2 ring-sky ring-offset-2 ring-offset-cream" : ""}`}
+    <SalesLink
+      query={query}
+      patch={{ cohort: open ? null : id }}
+      hash={open ? "" : "#accounts"}
+      ariaCurrent={open ? "true" : undefined}
+      className={`block h-full rounded-xl transition-shadow duration-200 ${open ? "ring-2 ring-sky ring-offset-2 ring-offset-cream" : ""}`}
     >
-      <KpiCard label={cohortTitle(id)} value={value} delta={delta} tone="flat" flat glyph={glyph} accent="all" />
-    </Link>
+      <KpiCard
+        label={cohortTitle(id)}
+        value={value}
+        delta={delta}
+        tone="flat"
+        flat
+        glyph={glyph}
+        accent="all"
+        variant={compact ? "compact" : "default"}
+      />
+    </SalesLink>
   );
 }
 
@@ -321,21 +274,6 @@ function priorSuffix(current: number, prior: number | null) {
 function tone(current: number, prior: number | null): "up" | "down" | "flat" {
   if (prior == null || prior === 0 || current === prior) return "flat";
   return current > prior ? "up" : "down";
-}
-
-function rate(part: number, whole: number) {
-  if (whole === 0) return "—";
-  return percent(part / whole);
-}
-
-function rateDelta(part: number, whole: number, note: string) {
-  if (whole === 0) return "No buyers in that window";
-  return `${part.toLocaleString()} of ${whole.toLocaleString()} · ${note}`;
-}
-
-function share(part: number, whole: number) {
-  if (whole <= 0) return "—";
-  return percent(part / whole);
 }
 
 function percent(value: number) {

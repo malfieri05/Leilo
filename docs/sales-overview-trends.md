@@ -1,4 +1,4 @@
-# Sales Overview trends and first-buy retention
+# Sales Overview trends and retention
 
 Sales Overview charts movement inside the selected period. The SKU and product-type tables stay period totals. The trend section sits above those tables.
 
@@ -10,25 +10,26 @@ Sales Overview charts movement inside the selected period. The SKU and product-t
 | Total accounts | Same buckets | Distinct retailers with one of those HubSpot invoices in the bucket. |
 | Revenue by SKU | Same buckets | Line revenue on those invoices. The five largest SKUs in the period, plus Other. Names come from the master SKU list when the code matches. |
 | Revenue by product type | Same buckets | Same lines, folded with the product-family rules used by the table. |
-| At-risk accounts | Bucket end date | Every retailer channel (Direct, KEHE through, DSD through, UNFI through). An account is at risk at that date when its latest ship date is at least 90 days earlier and fewer than 150 days earlier. Distributor names are excluded. |
 
-Channel revenue does not include HubSpot `#K-`, `#DSD-`, or `#U-` sales through. At-risk history does.
+Channel revenue does not include HubSpot `#K-`, `#DSD-`, or `#U-` sales through. HubSpot Type is a current value, so there is no at-risk history chart.
 
-## First-buy cohorts
+## Retention
 
-These two cards ignore the Period filter. They use today.
+Both blocks ignore the Period filter and follow the region filter. A paid order is a HubSpot Direct order or a KEHE or DSD sale through, with a ship date and revenue above zero. UNFI orders, returns, and sales to the distributor do not count. Distributor account names stay out.
 
-An account is in the cohort when its **first** paid retailer order (any channel above) falls in the window:
+### Win-back
 
-- 12 to 3 months ago
-- 24 to 3 months ago
+A retailer is on the list when it has one or two paid orders in its history, at least one of those in the past 365 days, and its latest paid order is more than 90 days ago. The headline is that count as a share of every retailer with a paid order in the past 365 days.
 
-Both ends are inclusive. The window stops three months ago so a second order has time to happen.
+The summary table lists Industry Type (blank is Needs a type), then Direct, KEHE, and DSD. Each share is win-back retailers in that group divided by retailers in that group who ordered in the past 365 days. Channel is the channel of the most recent paid order.
 
-- **2nd order or more:** lifetime retailer orders ≥ 2, divided by the cohort size.
-- **3rd order or more:** lifetime retailer orders ≥ 3, divided by the cohort size.
+The list is every win-back retailer, sorted by lifetime revenue of those paid orders. Owner is the HubSpot company owner. It stays blank until a company sync that reads `hubspot_owner_id`.
 
-The older retention cards still follow the Period filter (buyers in that range, 1–2 orders, 3+ orders, reorder after the period end).
+### Second order
+
+The table is new accounts whose first paid order falls in the selected calendar year. The year control offers this year and the two before it, and starts on last year.
+
+Columns are 30, 60, 120, 180, 240, and 360 days after that first order. A second order on day 45 counts at 60 days and every later checkpoint. An account is left out of a checkpoint until that many days have passed. The percent is reordered accounts divided by accounts old enough for that checkpoint. Rows are Industry Type, then Direct, KEHE, and DSD. Channel is the channel of the first paid order.
 
 ## Tier account rows
 

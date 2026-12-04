@@ -9,7 +9,6 @@ export type SalesTrends = {
   accounts: TrendPoint[];
   skus: TrendSeries[];
   families: TrendSeries[];
-  atRisk: TrendPoint[];
 };
 
 export function trendGrain(period: ResolvedPeriod): "week" | "month" {

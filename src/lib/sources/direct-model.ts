@@ -24,11 +24,11 @@ export function resolvedIndustryType(shopifyIndustry: string | null | undefined,
   return shopify || "Needs a type";
 }
 
-/** Shopify customer type wins when set; otherwise HubSpot company Type. */
+/** HubSpot company Type wins when set. A blank HubSpot type can still use the account's own value. */
 export function resolvedCustomerType(shopifyType: string | null | undefined, hubspotType: string | null | undefined) {
-  const shopify = shopifyType?.trim() ?? "";
-  if (shopify) return shopify;
-  return hubspotType?.trim() ?? "";
+  const hubspot = hubspotType?.trim() ?? "";
+  if (hubspot) return hubspot;
+  return shopifyType?.trim() ?? "";
 }
 
 /** One HubSpot company per name. Queries bind the organization as `$1`. */
@@ -66,7 +66,7 @@ export function resolvedIndustrySql() {
 }
 
 export function resolvedCustomerSql() {
-  return `COALESCE(NULLIF(btrim(a.customer_type), ''), NULLIF(btrim(h.customer_type), ''), '')`;
+  return `COALESCE(NULLIF(btrim(h.customer_type), ''), NULLIF(btrim(a.customer_type), ''), '')`;
 }
 
 /** CRM ordering method; revenue method stays on each Shopify order row. */

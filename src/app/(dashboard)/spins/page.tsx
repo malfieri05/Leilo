@@ -59,14 +59,14 @@ async function SpinsBody({
   const report = await loadSpins(query);
   if (report.state === "no-database") {
     return (
-      <Panel title="Database">
+      <Panel title="Database" variant="refined">
         <p className="text-sm text-muted">Add DATABASE_URL to load SPINS extracts.</p>
       </Panel>
     );
   }
   if (report.state === "error") {
     return (
-      <Panel title="Could not load SPINS">
+      <Panel title="Could not load SPINS" variant="refined">
         <p className="text-sm text-muted">{report.message}</p>
       </Panel>
     );
@@ -76,11 +76,16 @@ async function SpinsBody({
 
 function SpinsFallback() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden>
-      <KpiCard label="In-view dollars" value="—" delta="Loading" tone="flat" />
-      <KpiCard label="Leilo dollars" value="—" delta="Loading" tone="flat" />
-      <KpiCard label="Competitor-set dollars" value="—" delta="Loading" tone="flat" />
-      <KpiCard label="Rows held out" value="—" delta="Loading" tone="flat" />
+    <div className="ark-surface ark-surface-flat sales-content-chrome-all rounded-2xl p-4 sm:p-5" aria-hidden>
+      <div className="mb-4 border-b border-line/70 pb-3">
+        <h3 className="font-display text-lg text-heading">Summary</h3>
+      </div>
+      <KpiCard variant="hero" flat accent="all" label="In-view dollars" value="—" delta="Loading" tone="flat" />
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <KpiCard flat label="Leilo dollars" value="—" delta="Loading" tone="flat" />
+        <KpiCard flat label="Competitor-set dollars" value="—" delta="Loading" tone="flat" />
+        <KpiCard flat label="Rows held out" value="—" delta="Loading" tone="flat" />
+      </div>
     </div>
   );
 }

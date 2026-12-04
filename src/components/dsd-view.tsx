@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { DsdTerritoryPanel, DsdTerritoryPlaceholder } from "@/components/dsd-territory-panel";
 import { DsdTrendPanels } from "@/components/dsd-trend-panels";
+import { HubSpotTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
@@ -51,7 +52,7 @@ export function DsdView({
         }
       />
 
-      <SalesSection title="DSD revenue" symbol={accent.symbol} description="Sales through to retailers.">
+      <SalesSection title="DSD revenue" channel="dsd" description="Sales through to retailers.">
         <SalesChannelKpiSection
           channel="dsd"
           primary={{
@@ -73,6 +74,7 @@ export function DsdView({
             { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
           ]}
         />
+        <HubSpotTypeSection lifetime={report.health.lifetime} types={report.health.types} />
       </SalesSection>
 
       <SalesToThroughPanel
@@ -91,11 +93,11 @@ export function DsdView({
         <DsdTerritoryPlaceholder state="no-database" />
       )}
 
-      <SalesSection title="Trends" symbol="↗">
+      <SalesSection title="Trends" symbol="trends">
         <DsdTrendPanels revenueTrend={report.revenueTrend} accountsTrend={report.accountsTrend} periodLabel={period.label} />
       </SalesSection>
 
-      <SalesSection title="Top accounts" symbol="▴">
+      <SalesSection title="Top accounts" symbol="top-accounts">
         <Panel title="Leaders" action={period.label} variant="refined">
           {report.topRetailers.length === 0 ? (
             <Empty />
@@ -128,7 +130,7 @@ export function DsdView({
         </Panel>
       </SalesSection>
 
-      <SalesSection title="By distributor" symbol="⇄">
+      <SalesSection title="By distributor" symbol="distributors">
         <Panel title="Partners" action={partner ? "One partner" : period.label} variant="refined">
           {report.distributors.length === 0 ? (
             <p className="text-sm text-muted">No through revenue in this period.</p>
@@ -150,7 +152,7 @@ export function DsdView({
         </Panel>
       </SalesSection>
 
-      <SalesSection title="Mix" symbol="◫">
+      <SalesSection title="Mix" symbol="mix">
         <div className="grid gap-4 lg:grid-cols-2">
           <MixRevenuePanel
             title="By SKU"
@@ -196,13 +198,13 @@ export function DsdView({
         </Panel>
       </SalesSection>
 
-      <SalesSection title="Industry type" symbol="◔">
+      <SalesSection title="Industry type" symbol="industry">
         <Panel title="Breakdown" action={period.label} variant="refined">
           <IndustryTypeSection rows={report.industry} countLabel="Accounts" emptyMessage="No DSD revenue in this period." />
         </Panel>
       </SalesSection>
 
-      <SalesSection title="Intake" symbol="↓" description="How each partner file arrives.">
+      <SalesSection title="Intake" symbol="intake" description="How each partner file arrives.">
         <Panel title="Partner intake" action="Data Sources" variant="refined">
           <ScrollRegion tall>
             <table className="sales-table w-full min-w-[640px] text-left text-sm">

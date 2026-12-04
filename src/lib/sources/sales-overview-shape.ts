@@ -1,18 +1,15 @@
 import { lookupAccountStatus, type AccountStatusLookup } from "@/lib/sources/account-status";
+import { isDirectDistributorIndustry } from "@/lib/sources/direct-model";
 import {
-  BLANK_SEGMENT,
   productFamilies,
   productFamily,
-  segmentLabel,
   type ProductFamily,
   type ResolvedPeriod,
   type SalesQuery,
-  type TierAccount,
 } from "@/lib/sources/sales-overview-model";
 import type { AccountName, IndustryRow, MethodCard, MethodStatus } from "@/lib/sources/sales-overview";
 
 type SqlRow = Record<string, unknown>;
-type TierSource = TierAccount & { industryType: string | null; customerType: string | null };
 
 export function buildMethods(methodRows: SqlRow[], everRows: SqlRow[], query: SalesQuery, period: ResolvedPeriod): MethodCard[] {
   const ever = new Map(everRows.map((row) => [text(row.ordering_method), num(row.orders)]));
@@ -103,22 +100,6 @@ function familyOf(item: { skuCode: string | null; titles: string[] }) {
   return productFamily(item.skuCode, item.titles.join(" "));
 }
 
-export function matchesSegment(account: TierSource, query: SalesQuery) {
-  if (!query.segmentValue) return true;
-  const value = query.segment === "industry" ? account.industryType : account.customerType;
-  if (query.segmentValue === BLANK_SEGMENT) return !value;
-  return value === query.segmentValue;
-}
-
-export function segmentOptions(accounts: TierSource[], segment: SalesQuery["segment"]) {
-  const values = new Set<string>();
-  for (const account of accounts) {
-    const value = segment === "industry" ? account.industryType : account.customerType;
-    values.add(value ?? BLANK_SEGMENT);
-  }
-  return [...values].sort((a, b) => segmentLabel(a).localeCompare(segmentLabel(b)));
-}
-
 export function mergeIndustry(
   accountRows: SqlRow[],
   revenueRows: SqlRow[],
@@ -156,9 +137,10 @@ export function mergeIndustry(
       blankTotal: type ? 0 : blankBlock.total,
     });
   }
-  const total = merged.reduce((sum, row) => sum + row.revenue, 0);
-  for (const row of merged) row.share = total > 0 ? row.revenue / total : 0;
-  return merged.sort((a, b) => {
+  const retail = merged.filter((row) => !isDirectDistributorIndustry(row.type));
+  const total = retail.reduce((sum, row) => sum + row.revenue, 0);
+  for (const row of retail) row.share = total > 0 ? row.revenue / total : 0;
+  return retail.sort((a, b) => {
     if (a.type === "Needs a type") return -1;
     if (b.type === "Needs a type") return 1;
     return b.revenue - a.revenue || a.type.localeCompare(b.type);

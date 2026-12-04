@@ -7,6 +7,7 @@ import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
+import { CustomerTypeCounts, lifetimeTypeCard } from "@/components/customer-type-counts";
 import { Panel } from "@/components/panel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { IndustryTypeSection } from "@/components/industry-type-section";
@@ -59,7 +60,7 @@ export function KeheView({
         }
       />
 
-      <SalesSection title="KEHE revenue" symbol={accent.symbol} description="Sales through to retailers.">
+      <SalesSection title="KEHE revenue" channel="kehe" description="Sales through to retailers.">
         <SalesChannelKpiSection
           channel="kehe"
           primary={{
@@ -94,7 +95,7 @@ export function KeheView({
         channelLabel="KEHE"
       />
 
-      <SalesSection title="Trends" symbol="↗">
+      <SalesSection title="Trends" symbol="trends">
         <KeheTrendPanels
           revenueTrend={report.revenueTrend}
           accountsTrend={report.accountsTrend}
@@ -250,23 +251,16 @@ export function KeheView({
         )}
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel variant="refined" title="New KEHE retailers" action={period.label}>
-          {report.newAccounts.length === 0 ? (
-            <p className="text-sm text-muted">No first-time KEHE retailers in this period.</p>
-          ) : (
-            <NameList names={report.newAccounts.map((account) => account.name)} />
-          )}
-        </Panel>
-        <Panel variant="refined" title="KEHE account health" action="As of today">
-          <ul className="space-y-2 text-sm">
-            <li>Active · {count(report.health.active)} · last order within 90 days</li>
-            <li>At Risk · {count(report.health.atRisk)} · 90 to 150 days</li>
-            <li>Past · {count(report.health.past)} · more than 150 days</li>
-            <li>Lifetime · {count(report.health.lifetime)}</li>
-          </ul>
-        </Panel>
-      </div>
+      <Panel variant="refined" title="New KEHE retailers" action={period.label}>
+        {report.newAccounts.length === 0 ? (
+          <p className="text-sm text-muted">No first-time KEHE retailers in this period.</p>
+        ) : (
+          <NameList names={report.newAccounts.map((account) => account.name)} />
+        )}
+      </Panel>
+      <Panel variant="refined" title="HubSpot type" action="As of today">
+        <CustomerTypeCounts leading={lifetimeTypeCard(report.health.lifetime)} types={report.health.types} />
+      </Panel>
     </div>
   );
 }

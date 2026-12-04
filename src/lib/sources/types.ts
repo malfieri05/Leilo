@@ -52,6 +52,7 @@ export type AccountDraft = {
   orderingMethod: string | null;
   distributorTerritory?: string | null;
   dsdPartner?: string | null;
+  ownerName?: string | null;
 };
 
 export type LineDraft = {

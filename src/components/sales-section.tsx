@@ -1,29 +1,46 @@
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/info-tip";
+import { SectionMark, type SectionMarkId } from "@/components/section-mark";
+import { channelAccent } from "@/lib/sales-channel-theme";
+import type { ChannelKey } from "@/lib/sources/sales-overview-model";
+
+type MethodChannel = Exclude<ChannelKey, "all">;
+
+const methodMarkBox: Record<MethodChannel, string> = {
+  direct: "border-[#2f6b4f]/35 bg-[#2f6b4f]/12 text-[#2f6b4f]",
+  kehe: "border-[#7c5cba]/35 bg-[#7c5cba]/15 text-[#7c5cba]",
+  dsd: "border-sky/40 bg-sky/15 text-sky",
+  unfi: "border-[#f5c061]/50 bg-[#f5c061]/25 text-[#b8860b]",
+};
 
 export function SalesSection({
   title,
   description,
   symbol,
+  channel,
   children,
   id,
 }: {
   title: string;
   description?: string;
-  symbol?: string;
+  symbol?: SectionMarkId;
+  /** Direct, DSD, KEHE, or UNFI. Keeps that method's mark and color. */
+  channel?: MethodChannel;
   children: ReactNode;
   id?: string;
 }) {
   return (
     <section id={id} className="flex flex-col gap-4" aria-labelledby={id ? `${id}-heading` : undefined}>
-      <header className="flex gap-3">
-        {symbol ? (
+      <header className="flex items-center gap-2.5">
+        {channel ? (
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line/80 bg-paper text-lg text-muted"
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border text-[15px] leading-none ${methodMarkBox[channel]}`}
             aria-hidden
           >
-            {symbol}
+            {channelAccent(channel).symbol}
           </span>
+        ) : symbol ? (
+          <SectionMark id={symbol} />
         ) : null}
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">

@@ -1,11 +1,14 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
-import { statesFromTerritory, stateNameFromCode } from "@/lib/dsd/territory-states";
+import { parseDistributorTerritory, stateNameFromCode } from "@/lib/dsd/territory-states";
 import { US_STATE_CENTROID } from "@/lib/dsd/us-state-centroids";
 import { resolveHubSpotPin } from "@/lib/dsd/hubspot-pin";
-import { seedTerritoryForName } from "@/lib/dsd/territory-seeds";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import { loadDsdPartnerStats, partnerCommerce, type PartnerCommerce } from "@/lib/sources/dsd-partner-stats";
 import { stableId } from "@/lib/sources/fields";
+
+export type DsdTerritoryCounty = { state: string; name: string };
+
+export type DsdTerritoryMetro = { place: string; hint: string; lat: number | null; lng: number | null };
 
 export type DsdTerritoryPartner = {
   id: string;
@@ -17,6 +20,8 @@ export type DsdTerritoryPartner = {
   orderingMethod: string | null;
   territory: string | null;
   states: string[];
+  counties: DsdTerritoryCounty[];
+  metros: DsdTerritoryMetro[];
   lat: number;
   lng: number;
   color: string;
@@ -40,8 +45,9 @@ export type DsdTerritoryMapBundle =
 
 /** HubSpot Industry Types that belong on the DSD distributor map. */
 export const DSD_MAP_INDUSTRY_TYPES = [
-  "Independent Distributor",
+  "Mainline Distributor",
   "Regional Distributor",
+  "Independent Distributor",
   "Smoke Shop Cash and Carry/Distributor",
 ] as const;
 
@@ -75,7 +81,11 @@ export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {
       listHubspotAccounts(sql, organizationId),
       hubspotSyncTime(sql, organizationId),
     ]);
-    const partners = attachStats(buildDsdMapPartners(hubspotRows), await loadDsdPartnerStats(sql, organizationId, new Date().toISOString().slice(0, 10)));
+    const partners = attachStats(
+      buildDsdMapPartners(hubspotRows),
+      await loadDsdPartnerStats(sql, organizationId, new Date().toISOString().slice(0, 10)),
+    );
+    await fillMetroCenters(partners);
     const stateCoverage: Record<string, string[]> = {};
     for (const partner of partners) {
       for (const code of partner.states) {
@@ -104,86 +114,53 @@ async function listHubspotAccounts(sql: Sql, organizationId: string) {
 }
 
 export function buildDsdMapPartners(rows: Record<string, unknown>[]) {
-  const used = new Set<string>();
   const partners: DsdTerritoryPartner[] = [];
-
-  DSD_PARTNERS.forEach((canon, index) => {
-    const match =
-      rows.find((row) => nameMatchesPartner(text(row.name), canon.label, canon.slug)) ??
-      rows.find((row) => slugForPartner(text(row.name)) === canon.slug);
-    const industry = match ? text(match.industry_type) : "";
-    if (industry && !isDsdMapIndustry(industry)) return;
-    const name = match ? text(match.name) : canon.label;
-    used.add(name.toLowerCase());
-    partners.push(toPartner(match ?? { name: canon.label }, partners.length || index, name, canon.slug, "territory", !industry));
-  });
-
   for (const row of rows) {
     const name = text(row.name);
-    if (!name || used.has(name.toLowerCase())) continue;
-    if (!isDsdMapIndustry(text(row.industry_type))) continue;
-    used.add(name.toLowerCase());
-    partners.push(toPartner(row, partners.length, name, slugForPartner(name), "local", false));
+    if (!name || !isDsdMapIndustry(text(row.industry_type)) || !isActiveDistributor(row.customer_type)) continue;
+    partners.push(toPartner(row, partners.length, name, slugForPartner(name)));
   }
-
   return partners;
+}
+
+function isActiveDistributor(value: unknown) {
+  return text(value).trim().toLowerCase().replace(/\s+/g, " ") === "active distributor";
 }
 
 function attachStats(partners: DsdTerritoryPartner[], rows: Awaited<ReturnType<typeof loadDsdPartnerStats>>) {
   return partners.map((partner) => ({ ...partner, stats: partnerCommerce(partner, rows) }));
 }
 
-function toPartner(
-  row: Record<string, unknown> | { name: string },
-  index: number,
-  displayName: string,
-  slug: string | null,
-  pinKind: "territory" | "local",
-  industryWarning: boolean,
-): DsdTerritoryPartner {
-  const address = "address" in row ? text(row.address) || null : null;
-  const region = "region" in row ? text(row.region) || null : null;
-  const territory =
-    pinKind === "local"
-      ? ""
-      : text("distributor_territory" in row ? row.distributor_territory : "") ||
-        seedTerritoryForName(displayName) ||
-        (slug ? seedTerritoryForName(slug.replace(/-/g, " ")) : null) ||
-        (slug ? seedTerritoryForName(slug) : null);
-  const states = pinKind === "local" ? [] : statesFromTerritory(territory, region);
-  const primary = states[0] ?? region ?? "TX";
-  const code = primary.length === 2 ? primary.toUpperCase() : primary;
-  const centroid = US_STATE_CENTROID[code] ?? US_STATE_CENTROID.TX;
-  const localPin = pinKind === "local" ? resolveHubSpotPin({ name: displayName, address, region }) : null;
+function toPartner(row: Record<string, unknown>, index: number, displayName: string, slug: string | null): DsdTerritoryPartner {
+  const address = text(row.address) || null;
+  const region = text(row.region) || null;
+  const territory = text(row.distributor_territory).trim();
+  const parsed = territory ? parseDistributorTerritory(territory) : { states: [], counties: [], metros: [] };
+  const pinState = (parsed.states.length > 10 ? null : parsed.states[0]) ?? parsed.counties[0]?.state ?? null;
+  const centroid = pinState ? US_STATE_CENTROID[pinState] : null;
+  const located = resolveHubSpotPin({ name: displayName, address, region });
   return {
     id: stableId(["dsd-map", slug ?? displayName]),
     name: displayName,
     address,
     region,
-    industryType: "industry_type" in row ? text(row.industry_type) || null : null,
-    customerType: "customer_type" in row ? text(row.customer_type) || null : null,
-    orderingMethod: "ordering_method" in row ? text(row.ordering_method) || null : null,
+    industryType: text(row.industry_type) || null,
+    customerType: text(row.customer_type) || null,
+    orderingMethod: text(row.ordering_method) || null,
     territory: territory || null,
-    states,
-    lat: localPin?.lat ?? centroid[0],
-    lng: localPin?.lng ?? centroid[1],
+    states: parsed.states,
+    counties: parsed.counties,
+    metros: parsed.metros.map((metro) => ({ place: metro.place, hint: metro.hint, lat: null, lng: null })),
+    lat: centroid?.[0] ?? located.lat,
+    lng: centroid?.[1] ?? located.lng,
     color: PARTNER_COLORS[index % PARTNER_COLORS.length],
     slug,
-    pinKind,
-    approximate: Boolean(localPin?.approximate),
-    city: localPin?.city ?? null,
-    industryWarning,
+    pinKind: territory ? "territory" : "local",
+    approximate: centroid ? false : located.approximate,
+    city: located.city,
+    industryWarning: false,
     stats: { ytdRevenue: 0, skuCount: 0, activeAccounts: 0 },
   };
-}
-
-function nameMatchesPartner(accountName: string, label: string, slug: string) {
-  const hay = accountName.toLowerCase();
-  const needle = label.toLowerCase();
-  if (hay.includes(needle)) return true;
-  const slugWords = slug.replace(/-/g, " ");
-  if (hay.includes(slugWords)) return true;
-  return false;
 }
 
 function slugForPartner(name: string) {
@@ -214,12 +191,8 @@ async function hubspotSyncTime(sql: Sql, organizationId: string) {
 }
 
 export function dsdPartnerPopupHtml(partner: DsdTerritoryPartner) {
-  const states = partner.states.map((code) => stateNameFromCode(code)).join(", ") || "—";
-  const territory =
-    partner.pinKind === "local"
-      ? "Serves the area around this location. No HubSpot territory."
-      : partner.territory?.trim() || "Territory not filled in HubSpot yet.";
-  const place = [partner.city, partner.region].filter(Boolean).join(", ");
+  const raw = partner.territory?.trim() ?? "";
+  const territory = raw || "Serves the area around this location. No HubSpot territory.";
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(
     partner.stats.ytdRevenue,
   );
@@ -229,15 +202,74 @@ export function dsdPartnerPopupHtml(partner: DsdTerritoryPartner) {
       <div class="door-popup-col door-popup-col--details">
         <p class="door-commerce-heading">Year to date</p>
         <p class="door-commerce-meta">${escapeHtml(money)} · ${partner.stats.skuCount.toLocaleString()} SKUs · ${partner.stats.activeAccounts.toLocaleString()} active accounts</p>
-        <p class="door-commerce-heading door-commerce-heading--skus">${partner.pinKind === "local" ? "Location" : "States"}</p>
-        <p class="door-line-text">${escapeHtml(partner.pinKind === "local" ? place || "Approximate pin" : states)}</p>
+        <p class="door-commerce-heading door-commerce-heading--skus">Coverage</p>
+        <p class="door-line-text">${escapeHtml(coverageLine(partner))}</p>
       </div>
       <div class="door-popup-col door-popup-col--commerce">
-        <p class="door-commerce-heading">${partner.pinKind === "local" ? "Local distributor" : "Distributor territory"}</p>
+        <p class="door-commerce-heading">${raw ? "Distributor territory" : "Local distributor"}</p>
         <p class="dsd-territory-body">${escapeHtml(territory)}${partner.approximate ? " Pin is approximate." : ""}</p>
       </div>
     </div>
   </div>`;
+}
+
+export function coverageLine(partner: DsdTerritoryPartner) {
+  if (partner.states.length) return partner.states.map((code) => stateNameFromCode(code)).join(", ");
+  if (partner.counties.length) return partner.counties.map((county) => `${county.name} County, ${county.state}`).join(", ");
+  if (partner.metros.length) return partner.metros.map((metro) => `Greater ${metro.place} Area`).join(", ");
+  return [partner.city, partner.region].filter(Boolean).join(", ") || "Approximate pin";
+}
+
+function cityMatchesPlace(city: string | null, place: string) {
+  if (!city) return false;
+  const norm = (value: string) => value.toLowerCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
+  return norm(city) === norm(place);
+}
+
+const placeCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
+
+/** Fill metro circle centers. A failed lookup leaves the pin and the territory text. */
+async function fillMetroCenters(partners: DsdTerritoryPartner[]) {
+  await Promise.all(
+    partners.flatMap((partner) =>
+      partner.metros.map(async (metro) => {
+        const query = cityMatchesPlace(partner.city, metro.place)
+          ? [partner.city, partner.region, "USA"].filter(Boolean).join(", ")
+          : `${metro.hint}, USA`;
+        const hit = await lookupPlace(query);
+        if (!hit) return;
+        metro.lat = hit.lat;
+        metro.lng = hit.lng;
+        partner.lat = hit.lat;
+        partner.lng = hit.lng;
+        partner.approximate = false;
+      }),
+    ),
+  );
+}
+
+function lookupPlace(query: string) {
+  let pending = placeCache.get(query);
+  if (!pending) {
+    pending = fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`,
+      {
+        headers: { Accept: "application/json", "User-Agent": "LeiloARK/1.0 (distributor territory map)" },
+        signal: AbortSignal.timeout(4000),
+      },
+    )
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const rows = (await response.json()) as { lat?: string; lon?: string }[];
+        const lat = Number(rows[0]?.lat);
+        const lng = Number(rows[0]?.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        return { lat, lng };
+      })
+      .catch(() => null);
+    placeCache.set(query, pending);
+  }
+  return pending;
 }
 
 function escapeHtml(value: string) {

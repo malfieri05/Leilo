@@ -6,13 +6,13 @@ import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import {
   cityFromAccountAddress,
-  addDays,
   regionStates,
   type ProductFamily,
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
 import { accountsTrendBuckets, accountRegionSql, revenueTrendBuckets } from "@/lib/sources/channel-trends";
+import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql } from "@/lib/sources/direct-model";
 import { groupStockHistory, type StockHistorySeries } from "@/lib/sources/kehe-stock-history";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
@@ -63,7 +63,7 @@ export type KeheOverview =
       nearMisses: KeheStockCell[];
       warnings: { code: string; message: string }[];
       newAccounts: KeheName[];
-      health: { active: number; atRisk: number; past: number; lifetime: number };
+      health: { lifetime: number; types: { type: string; count: number }[] };
       distributorFlow: DistributorFlowRow;
     };
 
@@ -89,7 +89,7 @@ export async function loadKeheOverview(
       salesSyncedAt(sql, organizationId, "kehe"),
       stockSyncedAt(sql, organizationId),
       latestStockPair(sql, organizationId),
-      growthSlice(sql, organizationId, region, period, today),
+      growthSlice(sql, organizationId, region, period),
       distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
       loadSkuDisplayMap(sql, organizationId),
       topKeheRetailers(sql, organizationId, region, period),
@@ -333,38 +333,35 @@ function decorateStock(
   return { cells, nearMisses, warnings };
 }
 
-async function growthSlice(
-  sql: Sql,
-  organizationId: string,
-  region: RegionKey,
-  period: ResolvedPeriod,
-  today: string,
-) {
-  const d90 = addDays(today, -90);
-  const d150 = addDays(today, -150);
-  const params: unknown[] = [organizationId, d90, d150];
+async function growthSlice(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
+  const params: unknown[] = [organizationId];
   const regionSql = accountRegion(region, params);
-  const healthRows = first(
+  const healthRows = asRows(
     await sql.query(
-      `WITH rolled AS (
-         SELECT a.id, a.name, MAX(o.ship_date) AS last_ship
+      `WITH ${hubspotIndustryCte()},
+       rolled AS (
+         SELECT a.id,
+                COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
+         ${hubspotIndustryJoin()}
          WHERE o.organization_id = $1
            AND ${channelThroughPredicate("KEHE")}
            AND o.ship_date IS NOT NULL
            ${regionSql}
-         GROUP BY a.id, a.name
+         GROUP BY a.id, 2
        )
-       SELECT
-         COUNT(*)::int AS lifetime,
-         COUNT(*) FILTER (WHERE last_ship >= $2::date)::int AS active,
-         COUNT(*) FILTER (WHERE last_ship < $2::date AND last_ship >= $3::date)::int AS at_risk,
-         COUNT(*) FILTER (WHERE last_ship < $3::date)::int AS past
-       FROM rolled`,
+       SELECT customer_type, COUNT(*)::int AS count
+       FROM rolled
+       GROUP BY 1
+       ORDER BY count DESC, customer_type`,
       params,
     ),
   );
+  const types = healthRows.map((row) => ({
+    type: text(row.customer_type) || "No type",
+    count: num(row.count),
+  }));
 
   const newParams: unknown[] = [organizationId];
   const newRegion = accountRegion(region, newParams);
@@ -397,10 +394,8 @@ async function growthSlice(
   return {
     newAccounts: newcomers.map((row) => ({ id: text(row.id), name: text(row.name) })),
     health: {
-      lifetime: num(healthRows.lifetime),
-      active: num(healthRows.active),
-      atRisk: num(healthRows.at_risk),
-      past: num(healthRows.past),
+      lifetime: types.reduce((sum, row) => sum + row.count, 0),
+      types,
     },
   };
 }

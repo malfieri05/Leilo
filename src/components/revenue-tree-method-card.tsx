@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { KpiCard } from "@/components/kpi-card";
-import { salesHref } from "@/lib/sales-channel";
+import { salesHref, salesHrefLive } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { ChannelKey, SalesQuery } from "@/lib/sources/sales-overview-model";
 
@@ -36,8 +36,12 @@ export function RevenueTreeMethodCard({
   });
 
   function navigate() {
+    const next = salesHrefLive(query, {
+      channel: methodKey,
+      ...(methodKey !== "dsd" ? { partner: null } : {}),
+    });
     startTransition(() => {
-      router.push(href, { scroll: false });
+      router.push(next, { scroll: false });
     });
   }
 
