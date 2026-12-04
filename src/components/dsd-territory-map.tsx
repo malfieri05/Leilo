@@ -72,7 +72,7 @@ export function DsdTerritoryMap({
 
   const partnerById = useMemo(() => new Map(partners.map((row) => [row.id, row])), [partners]);
 
-  const help = `The map includes HubSpot companies whose Industry Type is Mainline Distributor, Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A company with no territory still gets a pin. Click a pin for year-to-date sales, SKUs, and active accounts. HubSpot ${
+  const help = `The map includes HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A company with no territory still gets a pin. Click a pin for year-to-date sales, SKUs, and active accounts. HubSpot ${
     hubspotSyncedAt ? `synced ${formatWhen(hubspotSyncedAt)}` : "not synced recently"
   }. Re-sync HubSpot on Sources after updating territories.`;
 
@@ -185,8 +185,8 @@ export function DsdTerritoryMap({
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted">
-            Pins are Mainline, Regional, Independent, or Smoke Shop Cash and Carry distributors whose Type is Active
-            Distributor. Distributor Territory shades a state, named counties, or a greater-city area.{" "}
+            Pins are Regional, Independent, or Smoke Shop Cash and Carry distributors whose Type is Active Distributor.
+            Distributor Territory shades a state, named counties, or a greater-city area.{" "}
             {partners.length.toLocaleString()} partner{partners.length === 1 ? "" : "s"} ·{" "}
             {Object.keys(stateCoverage).length.toLocaleString()} states.
           </p>
@@ -231,10 +231,12 @@ export function DsdTerritoryMap({
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: partner.color }} />
                     <span className="text-sm font-medium">{partner.name}</span>
                   </span>
-                  <span className="mt-0.5 block text-xs text-muted">
-                    {coverageLine(partner)}
-                    {partner.industryWarning ? " · Industry Type missing" : ""}
-                  </span>
+                  {partner.id === selectedId ? (
+                    <span className="mt-0.5 block text-xs text-muted">
+                      {coverageLine(partner)}
+                      {partner.industryWarning ? " · Industry Type missing" : ""}
+                    </span>
+                  ) : null}
                 </button>
               </li>
             ))}

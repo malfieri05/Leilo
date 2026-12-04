@@ -5,7 +5,7 @@ import { buildDsdMapPartners, dsdPartnerPopupHtml } from "@/lib/dsd-territory-ma
 function row(overrides: Record<string, unknown> = {}) {
   return {
     name: "Acme",
-    industry_type: "Mainline Distributor",
+    industry_type: "Regional Distributor",
     customer_type: "Active Distributor",
     distributor_territory: "TX: statewide",
     region: "CA",
@@ -15,7 +15,12 @@ function row(overrides: Record<string, unknown> = {}) {
 }
 
 describe("DSD map partners", () => {
-  it("includes Mainline Distributor when Type is Active Distributor", () => {
+  it("leaves Mainline Distributor off the map", () => {
+    const partners = buildDsdMapPartners([row({ industry_type: "Mainline Distributor" })]);
+    assert.equal(partners.length, 0);
+  });
+
+  it("includes Regional Distributor when Type is Active Distributor", () => {
     const partners = buildDsdMapPartners([row()]);
     assert.equal(partners.length, 1);
     assert.equal(partners[0]?.name, "Acme");

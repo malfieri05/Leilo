@@ -45,7 +45,6 @@ export type DsdTerritoryMapBundle =
 
 /** HubSpot Industry Types that belong on the DSD distributor map. */
 export const DSD_MAP_INDUSTRY_TYPES = [
-  "Mainline Distributor",
   "Regional Distributor",
   "Independent Distributor",
   "Smoke Shop Cash and Carry/Distributor",
