@@ -35,8 +35,9 @@ import {
   type HubSpotLinkedCompany,
   type HubSpotSearchFilter,
 } from "@/lib/sources/hubspot-order-map";
+import { mapHubSpotOrderLines, type HubSpotRawLineItem } from "@/lib/sources/hubspot-line-item-map";
 import { emptyPull } from "@/lib/sources/persist";
-import type { AccountDraft, HubSpotContactDraft, PullResult } from "@/lib/sources/types";
+import type { AccountDraft, HubSpotContactDraft, LineDraft, PullResult } from "@/lib/sources/types";
 
 const COMPANY_PROPERTIES = [
   "name",
@@ -79,6 +80,8 @@ const COMPANY_LIST_PAGE_CAP = 200;
 const ORDER_SEARCH_PAGE_LIMIT = 200;
 const ORDER_SEARCH_PAGE_CAP = 400;
 const ORDER_SEARCH_DELAY_MS = Number(process.env.HUBSPOT_ORDER_SEARCH_DELAY_MS ?? 180);
+const LINE_ITEM_PROPERTIES = ["name", "quantity", "price", "amount", "hs_sku", "description"] as const;
+const LINE_ITEM_OPTIONAL_PROPERTIES = ["hs_sku", "description", "amount"] as const;
 
 export async function pullHubSpot(): Promise<PullResult> {
   const token = hubspotAccessToken();
@@ -139,6 +142,10 @@ export async function pullHubSpot(): Promise<PullResult> {
       .filter((order) => (companyLinks.get(order.id) ?? []).length === 0)
       .map((order) => order.id);
     const companiesFromContacts = await companyIdsFromOrderContacts(token, missingCompanyOrderIds);
+    const lineItems = await lineItemsForOrders(
+      token,
+      orders.rows.map((order) => order.id),
+    );
 
     let kept = 0;
     let unclassified = 0;
@@ -192,7 +199,7 @@ export async function pullHubSpot(): Promise<PullResult> {
         tags: tagParts.join(" | "),
         excludeFromDirect: classified.excludeFromDirect,
         partner: partnerName,
-        lines: revenue != null && revenue !== 0 ? [{ sku: orderName || null, productType: null, quantity: 1, revenue }] : [],
+        lines: linesForHubSpotOrder(orderName, revenue, lineItems.get(order.id)),
       });
       result.raw.push({ kind: "sale", externalId: order.id, payload: order });
       kept += 1;
@@ -506,6 +513,81 @@ function associationTargetIds(row: NonNullable<AssociationBatch["results"]>[numb
     .filter(Boolean);
 }
 
+async function lineItemsForOrders(token: string, orderIds: string[]) {
+  const byOrder = new Map<string, HubSpotRawLineItem[]>();
+  if (orderIds.length === 0) return byOrder;
+  const idsByOrder = new Map<string, string[]>();
+  const lineIds: string[] = [];
+  for (let index = 0; index < orderIds.length; index += 100) {
+    const group = orderIds.slice(index, index + 100);
+    const response = await hubspotFetchWithRetry(hubspotAssociationsUrl("orders", "line_items"), {
+      method: "POST",
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ inputs: group.map((id) => ({ id })) }),
+    });
+    if (response.status === 401 || response.status === 403) return byOrder;
+    if (!response.ok && response.status !== 207) continue;
+    const body = (await response.json()) as AssociationBatch;
+    for (const row of body.results ?? []) {
+      const orderId = row.from?.id;
+      if (!orderId) continue;
+      const ids = associationTargetIds(row);
+      if (!ids.length) continue;
+      idsByOrder.set(String(orderId), ids);
+      lineIds.push(...ids);
+    }
+  }
+  const uniqueIds = [...new Set(lineIds)];
+  if (uniqueIds.length === 0) return byOrder;
+  const rowsById = await readLineItemsByIds(token, uniqueIds);
+  for (const [orderId, ids] of idsByOrder) {
+    const lines = ids.map((id) => rowsById.get(id)).filter((row): row is HubSpotRawLineItem => Boolean(row));
+    if (lines.length) byOrder.set(orderId, lines);
+  }
+  return byOrder;
+}
+
+async function readLineItemsByIds(token: string, lineIds: string[]) {
+  const rows = new Map<string, HubSpotRawLineItem>();
+  let properties = [...LINE_ITEM_PROPERTIES];
+  for (let index = 0; index < lineIds.length; index += 100) {
+    const group = lineIds.slice(index, index + 100);
+    let response = await hubspotFetchWithRetry(hubspotObjectsUrl("line_items", "/batch/read"), {
+      method: "POST",
+      headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ properties, inputs: group.map((id) => ({ id })) }),
+    });
+    if (response.status === 400) {
+      const errorBody = await readHubSpotError(response);
+      const next = propertiesAfterSearch400(properties, errorBody, LINE_ITEM_OPTIONAL_PROPERTIES);
+      if (next) {
+        properties = next;
+        index -= 100;
+        continue;
+      }
+    }
+    if (response.status === 401 || response.status === 403) return rows;
+    if (!response.ok) continue;
+    const body = (await response.json()) as { results?: HubSpotObjectRow[] };
+    for (const row of body.results ?? []) {
+      if (!row.id) continue;
+      const parsed = rawLineItem(row);
+      if (parsed) rows.set(row.id, parsed);
+    }
+  }
+  return rows;
+}
+
+function rawLineItem(row: HubSpotObjectRow): HubSpotRawLineItem | null {
+  const properties = row.properties ?? {};
+  const name = (properties.name ?? properties.description ?? properties.hs_sku ?? "").trim();
+  if (!name) return null;
+  const quantity = numberOrNull(properties.quantity);
+  const price = numberOrNull(properties.price);
+  const amount = numberOrNull(properties.amount) ?? (quantity != null && price != null ? quantity * price : null);
+  return { name, quantity, amount };
+}
+
 async function companiesForOrders(token: string, orderIds: string[]) {
   const map = new Map<string, string[]>();
   for (let index = 0; index < orderIds.length; index += 100) {
@@ -644,6 +726,10 @@ export async function fetchHubSpotStreamPage(
   return { ...empty, ...drafts, exhausted: found.exhausted, lastObjectId: found.lastId };
 }
 
+function linesForHubSpotOrder(orderName: string, revenue: number | null, raw: HubSpotRawLineItem[] | undefined): LineDraft[] {
+  return mapHubSpotOrderLines({ orderName, revenue, lines: raw ?? null });
+}
+
 function accountFromCompany(company: HubSpotObjectRow): AccountDraft | null {
   const properties = company.properties ?? {};
   const name = blankToNull(normalizeAccountName(properties.name));
@@ -668,6 +754,10 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
   const companyIds = [...new Set([...companyLinks.values()].flat().concat([...fromContacts.values()]))];
   const accounts = await readCompaniesByIds(token, companyIds);
   const companyById = new Map(accounts.map((account) => [account.externalId, account]));
+  const lineItems = await lineItemsForOrders(
+    token,
+    rows.map((order) => order.id),
+  );
   const orders: PullResult["orders"] = [];
   for (const order of rows) {
     const properties = order.properties ?? {};
@@ -711,7 +801,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       tags: tagParts.join(" | "),
       excludeFromDirect: classified.excludeFromDirect,
       partner: partnerName,
-      lines: revenue != null && revenue !== 0 ? [{ sku: orderName || null, productType: null, quantity: 1, revenue }] : [],
+      lines: linesForHubSpotOrder(orderName, revenue, lineItems.get(order.id)),
     });
   }
   return { accounts, orders };

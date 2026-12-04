@@ -80,6 +80,10 @@ export function HubSpotSyncInfoTip() {
                 and contacts.
               </li>
               <li>
+                Line items map to Master SKUs on each order pull. SKU mix on already-synced orders needs a full
+                backfill (reset the HubSpot cursor) so those rows are rewritten.
+              </li>
+              <li>
                 After backfill, later runs only pull HubSpot rows changed since the last watermark (with a small
                 overlap). A daily Vercel cron does the same incremental pass.
               </li>

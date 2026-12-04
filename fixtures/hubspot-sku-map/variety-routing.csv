@@ -1,0 +1,10 @@
+Recipe,Cans / sticks per pack,Raspberry Hibiscus,Blackberry Orange,Tangerine Mango,Pina Colada,Lime Margarita,Moscow Mule,Luna Sleep,Unassigned cans,Berry,Lemon Lime,Orange,Unassigned sticks,Check (should be TRUE),Notes
+Classic Variety,36,12,12,12,0,0,0,0,0,0,0,0,0,TRUE,Current 36-pack. Older 72-pack orders route by the same shares (24 of each).
+Mocktail Variety,36,0,0,0,12,12,12,0,0,0,0,0,0,TRUE,Current 36-pack. Older 72-pack orders route by the same shares (24 of each).
+General Variety,72,12,12,12,12,12,12,0,0,0,0,0,0,TRUE,"Retired 72-pack: one 12-can case of each of the six flavors. Also used for Leilo Variety, Sunset Variety (incl. ""sunset variety single"" cans) and Pina Colada Variety."
+Older 72-pack mix (5 flavors),72,12,12,12,24,0,12,0,0,0,0,0,0,TRUE,"From the line item name: 12 RH, 12 BO, 12 Tango, 12 Lemon Ginger, 24 Pina Colada."
+Variety Sampler (6 cans),6,1,1,1,1,1,1,0,0,0,0,0,0,TRUE,One of each flavor (confirmed Dec 2026).
+Variety Sampler (12 cans),12,2,2,2,2,2,2,0,0,0,0,0,0,TRUE,Two of each flavor (confirmed Dec 2026).
+Pina/Luna Sampler (6),6,0,0,0,3,0,0,3,0,0,0,0,0,TRUE,Assumed 3 + 3.
+Sampler – contents unknown,1,0,0,0,0,0,0,0,1,0,0,0,0,TRUE,"8-, 10-, 16-can kits and cans & powder kits: contents not known, so they count as unassigned cans."
+Drink Mix Variety (60),60,0,0,0,0,0,0,0,0,20,20,20,0,TRUE,"Kava Powder Variety (60-pack): 20 Berry, 20 Lemon Lime, 20 Orange (HubSpot product FG-60-VAR-STICK)."

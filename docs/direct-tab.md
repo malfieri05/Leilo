@@ -14,11 +14,10 @@ Nationwide includes warehouse accounts whose names contain KEHE or UNFI. Califor
 
 ## Period and activity
 
-Revenue, PODs, product breakdowns, and the optional revenue-over-time chart follow the same period and region filters as Sales Overview. Ship date is HubSpot `hs_createdate`. Product names come from the master SKU list when codes match. Until HubSpot line items sync, each order stores one line for the order total.
+Revenue, PODs, product breakdowns, and the optional revenue-over-time chart follow the same period and region filters as Sales Overview. Ship date is HubSpot `hs_createdate`. Product names come from mapped HubSpot line items (Master SKU) after a HubSpot sync.
 
 The 30-, 60-, and 90-day account counts are rolling windows as of today. Active, at-risk, and past use the same 90- and 150-day rules as Sales Overview, limited to Direct orders.
 
 ## Still open
 
-- HubSpot line items for SKU mix.
 - Pushing carried SKUs and account quality onto HubSpot company records.

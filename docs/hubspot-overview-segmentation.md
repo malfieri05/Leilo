@@ -16,6 +16,6 @@ Sales Overview reads HubSpot orders. The classifier is `classifyHubSpotOverviewO
 
 Headline revenue, SKU mix, and channel trends sum Direct and sales TO only. Sales through is HubSpot `#K-` / `#DSD-` / `#U-` on the channel tabs and the through side of the distributor panel. Shopify, the KEHE sales sheet, and DSD Drive reports are not used for those KPIs.
 
-Order revenue is HubSpot `hs_total_price`. Ship date is `fulfilled_date`, then `hs_processed_date`, then `hs_external_created_date`. Through KEHE/DSD returns (`#DSD-R-`) store negative totals and net out of through revenue. Each kept order also stores one line for that amount so the SKU mix can total the order until HubSpot line items are synced.
+Order revenue is HubSpot `hs_total_price`. Ship date is `fulfilled_date`, then `hs_processed_date`, then `hs_external_created_date`. Through KEHE/DSD returns (`#DSD-R-`) store negative totals and net out of through revenue. Line items map to Master SKUs ([hubspot-line-item-sku-map.md](hubspot-line-item-sku-map.md)); an order with no lines still stores one line for the order total.
 
 After deploy, sync HubSpot on Data Sources. The sync note reports how many orders matched these prefixes and how many were unclassified.

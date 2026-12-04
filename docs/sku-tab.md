@@ -14,6 +14,8 @@ Each product keeps the KEHE enterprise number, unit UPC, case UPC, GTIN, pack co
 
 [leilo.md](leilo.md) lists the website flavor codes, such as FG-12-RH. This tab lists the distributor identifiers: UPC, GTIN, and KEHE enterprise number. They are the same drinks, named for wholesale.
 
+HubSpot order lines use different names (and pack sizes that are not always 12). That map is [hubspot-line-item-sku-map.md](hubspot-line-item-sku-map.md). Join on unit UPC / GTIN; do not treat HubSpot `SUNSET` as website `FG-12-SUNSET`.
+
 ## Supplement facts
 
 Weston still needs supplement facts panels added per SKU. The tab reserves that section. No files are stored yet.

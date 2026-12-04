@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  outputFileTracingIncludes: {
+    "*": ["./fixtures/hubspot-sku-map/**/*"],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "8mb",

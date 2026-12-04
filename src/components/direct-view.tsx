@@ -50,7 +50,7 @@ export function DirectView({
             </Link>{" "}
             when codes match.
             {unmapped > 0
-              ? ` Unmapped product type is ${money(unmapped)} in this period. HubSpot lines are the order total until line items sync.`
+              ? ` Unmapped product type is ${money(unmapped)} in this period. Sync HubSpot after line-item scopes so names map to Master SKUs.`
               : " Unmapped lines often need a master SKU match."}{" "}
             Sync HubSpot on Data Sources if the split looks wrong.
           </>

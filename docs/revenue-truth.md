@@ -27,5 +27,5 @@ Re-sync **HubSpot** from Data Sources after deploy. Overview and channel tabs st
 
 ## Still open
 
-- HubSpot line items (SKU mix currently stores one line per order total).
+- HubSpot line items: mapped after a HubSpot resync ([hubspot-line-item-sku-map.md](hubspot-line-item-sku-map.md)). Order revenue is still `hs_total_price` (includes merch). SKU mix is product lines only.
 - Order-level cases ordered/shipped are not on the order object. Company `prior_3_months_fill_rate` is KEHE account fill (0–1).

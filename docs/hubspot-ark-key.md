@@ -4,7 +4,7 @@ Field map for Leilo B2B sales. Portal `21506788`. ARK reads orders through the p
 
 Counts below are from 3 Dec 2026. They move as HubSpot syncs.
 
-Related: [revenue-truth.md](revenue-truth.md), [hubspot-overview-segmentation.md](hubspot-overview-segmentation.md).
+Related: [revenue-truth.md](revenue-truth.md), [hubspot-overview-segmentation.md](hubspot-overview-segmentation.md), [hubspot-line-item-sku-map.md](hubspot-line-item-sku-map.md).
 
 ## What the client wants, in HubSpot terms
 
@@ -122,18 +122,13 @@ Prefer these over HubSpot record id when upserting through rows. UNFI should get
 
 ## Line items (SKU)
 
-The UI shows them. Associations exist (`orders` → `line_items`, 1–5 ids on samples). The **private app cannot read them**.
+Associations: `orders` → `line_items`. Scopes on the service key: `crm.objects.line_items.read`, `crm.schemas.line_items.read`, `crm.objects.products.read`.
 
-- Association batch: **200**
-- Line-item schema: **403** — needs `deal-line-item-read`
-- Line-item records: **403** — missing scopes (`crm.objects.line_items.read` is not enough on this token)
-- Product schema: **403** — needs `inbounddb-product-library-read`
+Shopify UI example (`#B-16420`): `Variety Packs (36-Pack) | Classic Variety` × 1 at $107.64 → three flavor SKUs (12 RH / 12 BO / 12 TM), dollars split by can share.
 
-Shopify UI example (`#B-16420`): `Variety Packs (36-Pack) | Classic Variety` × 1 at $107.64.
+Ingest reads those associations, then maps name + qty with [hubspot-line-item-sku-map.md](hubspot-line-item-sku-map.md) (`fixtures/hubspot-sku-map/`). If HubSpot returns no lines for an order, ARK still stores one line with `sku = order name`.
 
-Until the token can read line items, ARK fakes one line with `sku = order name`. That is why SKU mix is “Unmapped”.
-
-Cases ordered / shipped are **not** order properties. Fill at SKU grain needs line-item qty (and later UNFI/KEHE cases). Account-level KEHE fill already exists on the **company** (below).
+Cases ordered / shipped are **not** order properties. Fill at SKU grain needs mapped line-item qty (KEHE qty is cases, DSD qty is already cans). Account-level KEHE fill already exists on the **company** (below). Do not add KEHE/DSD cans to Order Pipeline cans.
 
 ---
 
@@ -217,7 +212,7 @@ Primary contact is already pulled (lowest HubSpot contact id per company). Shopi
 | Segment | Prefix, then Source Store; `#B-` split by company name / `industry_type` |
 | Ship date | `fulfilled_date` → `hs_processed_date` → `hs_external_created_date` → `hs_createdate` |
 | Revenue | `hs_total_price` (Shopify total includes shipping) |
-| SKU lines | One line = order name until line-item scopes land |
+| SKU lines | Order → line items, then pipeline + name → [hubspot-line-item-sku-map.md](hubspot-line-item-sku-map.md). Missing lines still store the order name. |
 | DSD partner | Order `hs_source_store` / `dsd_order_key`, then company `dsd_distributor` |
 | Territory | Company `territory`, then `distributor_territory` |
 | Customer Type | `type` |
@@ -227,17 +222,19 @@ Primary contact is already pulled (lowest HubSpot contact id per company). Shopi
 
 ---
 
-## Private app scopes still missing
+## Private app / service key scopes
 
-User HubSpot scopes are not the ingest token. The service key still cannot:
+User HubSpot scopes are not the ingest token. Line items need:
 
-| Need | Scope HubSpot asked for |
+| Need | Scope in the picker |
 | --- | --- |
-| Line-item schema | `deal-line-item-read` |
-| Line-item records | `crm.objects.line_items.read` (and regenerate the token) |
-| Product / SKU library | `inbounddb-product-library-read` |
+| Line-item records | `crm.objects.line_items.read` |
+| Line-item properties | `crm.schemas.line_items.read` |
+| Product records | `crm.objects.products.read` |
 
-After those are on the **private app** and the token is replaced in `.env.local`, restart `next dev` and sync HubSpot.
+Older 403 strings (`deal-line-item-read`, `inbounddb-product-library-read`) are not picker names.
+
+For a **service key** or legacy **private app** static token (`pat-…`), save new scopes and keep the same `HUBSPOT_ACCESS_TOKEN`. OAuth access tokens must be re-authorized when scopes change. After scopes are saved, sync HubSpot.
 
 ---
 
@@ -264,4 +261,4 @@ Classifier already has THROUGH UNFI / TO UNFI. No special UNFI hunt until the fi
 
 HubSpot sync is a checkpointed worker, not one full dump. Each Sources click or the daily cron (`/api/cron/hubspot`, Hobby schedule `0 11 * * *` UTC) runs about four minutes, then saves a cursor in `hubspot_sync_state`. The first cycle walks companies, `#B-`, `#K-`, `#DSD-`, `#U-`, UNFI Source Store, tickets, and contacts. The Sources button continues automatically. After that cycle, later runs only read rows with `hs_lastmodifieddate` at or after the watermark (ten-minute overlap) and still page with `hs_object_id` so a busy day never hits HubSpot's 10k search cap. Orders and accounts upsert. Tickets and contacts upsert too, so a short slice cannot wipe the board. Set `CRON_SECRET` on Vercel; cron sends `Authorization: Bearer`.
 
-Still open: line items (private-app scopes), company `prior_3_months_fill_rate` as a stored ARK column.
+Still open: company `prior_3_months_fill_rate` as a stored ARK column. Line-item mix needs a HubSpot resync after scopes.
