@@ -47,6 +47,17 @@ export function trendPointsFromMap(
   }));
 }
 
+/** One series from several that share a bucket spine. */
+export function sumTrendSeries(series: TrendSeries[]): TrendPoint[] {
+  const first = series[0];
+  if (!first) return [];
+  return first.points.map((point, index) => ({
+    label: point.label,
+    value: series.reduce((sum, item) => sum + (item.points[index]?.value ?? 0), 0),
+    priorYearValue: series.reduce((sum, item) => sum + (item.points[index]?.priorYearValue ?? 0), 0),
+  }));
+}
+
 export function formatTrendBucket(iso: string | null, grain: "week" | "month") {
   if (!iso) return "—";
   const date = new Date(`${iso}T12:00:00`);

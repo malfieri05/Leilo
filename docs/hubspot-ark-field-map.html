@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>HubSpot vs ARK — Field map</title>
+  <style>
+    @page { margin: 0.65in; size: letter; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: 9pt;
+      line-height: 1.35;
+      color: #1a1a1a;
+      max-width: 7.5in;
+      margin: 0 auto;
+      padding: 0.4in 0;
+    }
+    h1 { font-size: 16pt; margin: 0 0 0.15in; letter-spacing: -0.02em; }
+    h2 { font-size: 11pt; margin: 0.2in 0 0.08in; page-break-after: avoid; border-bottom: 1px solid #ccc; padding-bottom: 0.05in; }
+    h3 { font-size: 9.5pt; margin: 0.14in 0 0.06in; page-break-after: avoid; color: #333; }
+    p, .intro { margin: 0 0 0.1in; color: #444; }
+    pre.hierarchy {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 8pt;
+      background: #f4f4f4;
+      padding: 0.12in 0.15in;
+      border-radius: 4px;
+      margin: 0.08in 0 0.14in;
+      white-space: pre;
+      line-height: 1.4;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 0.12in;
+      font-size: 8pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #bbb;
+      padding: 4px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #eee; font-weight: 600; }
+    td.col-ark { width: 28%; }
+    .legend { margin: 0.1in 0 0.15in; }
+    .legend strong { color: #000; }
+    .meta { font-size: 8pt; color: #666; margin-top: 0.2in; }
+    .page-break { page-break-before: always; }
+  </style>
+</head>
+<body>
+
+<h1>HubSpot vs ARK — Field map</h1>
+<p class="intro">Leilo portal <strong>21506788</strong>. HubSpot is the live CRM; ARK keeps a <strong>synced copy</strong> of selected fields. Values can be filled in HubSpot but missing in ARK until <strong>Sources → Sync HubSpot</strong> runs. This doc lists ARK Brain / HubSpot key definitions vs what ARK ingests today.</p>
+
+<p class="legend"><strong>Legend — ARK column</strong><br />
+<strong>Use</strong> = pulled on sync and used in dashboard metrics.<br />
+<strong>Pull</strong> = requested from API but not used as a headline metric.<br />
+<strong>No</strong> = exists in HubSpot (may be empty); ARK does not ingest.</p>
+
+<h2>Object hierarchy</h2>
+<pre class="hierarchy">Account (parent company)     e.g. Sprouts Farmers Market
+  └── Location (child company)   e.g. Sprouts #58 Tucson
+        ├── Address / ZIP / Industry Type / Type / Owner …
+        ├── Orders  (#B- Direct, #K- KEHE, #DSD- DSD, #U- UNFI)
+        │     └── Line items (SKUs)
+        └── Contacts (people)
+Tickets (support) → associated to companies separately</pre>
+
+<h2>Company — About this company</h2>
+<table>
+  <thead><tr><th>HubSpot label</th><th>Internal name</th><th class="col-ark">ARK</th></tr></thead>
+  <tbody>
+    <tr><td>Company name</td><td><code>name</code></td><td><strong>Use</strong></td></tr>
+    <tr><td>Account Notes</td><td><code>account_notes</code></td><td>No</td></tr>
+    <tr><td>Type (Customer Type)</td><td><code>type</code></td><td><strong>Use</strong></td></tr>
+    <tr><td>Lead Status</td><td><code>hs_lead_status</code></td><td>No</td></tr>
+    <tr><td>Industry Type</td><td><code>industry_type</code></td><td><strong>Use</strong> (never HubSpot “Industry”)</td></tr>
+    <tr><td>Industry (HubSpot default)</td><td><code>industry</code></td><td><strong>Pull</strong> — ignored for reporting</td></tr>
+    <tr><td>Street / City / State</td><td><code>address</code>, <code>city</code>, <code>state</code></td><td><strong>Use</strong> (region + one address string)</td></tr>
+    <tr><td>Postal Code</td><td><code>zip</code></td><td><strong>Use</strong> (after company sync)</td></tr>
+    <tr><td>Phone</td><td><code>phone</code></td><td>No</td></tr>
+    <tr><td>Company owner</td><td><code>hubspot_owner_id</code></td><td><strong>Use</strong> (owner name)</td></tr>
+    <tr><td>Ordering Method</td><td><code>ordering_method</code></td><td><strong>Use</strong> stored; orders classified by prefix + Source Store</td></tr>
+  </tbody>
+</table>
+
+<h2>Company — Account details</h2>
+<table>
+  <thead><tr><th>HubSpot label</th><th>Internal name</th><th class="col-ark">ARK</th></tr></thead>
+  <tbody>
+    <tr><td>Description</td><td><code>description</code></td><td>No</td></tr>
+    <tr><td>Total Locations</td><td><code>total_locations</code></td><td>No (chain size, not Leilo doors)</td></tr>
+    <tr><td>Parent Company</td><td><code>hs_parent_company_id</code></td><td><strong>Use</strong> (“By account” rollup)</td></tr>
+    <tr><td>Target Account</td><td><code>hs_is_target_account</code></td><td>No</td></tr>
+    <tr><td>Outbound Focus</td><td><code>outbound_focus</code></td><td>No</td></tr>
+    <tr><td>Follow Up</td><td><code>follow_up</code></td><td>No</td></tr>
+    <tr><td>Distributor / Buying from</td><td><code>distributor__buying_from</code></td><td>No</td></tr>
+    <tr><td>Distributor Territory</td><td><code>territory</code></td><td><strong>Use</strong> (DSD territory map; fallback <code>distributor_territory</code> in API)</td></tr>
+  </tbody>
+</table>
+
+<h2>Company — KEHE Sales (HubSpot rollups; ARK uses orders)</h2>
+<table>
+  <thead><tr><th>HubSpot label</th><th>Internal name</th><th class="col-ark">ARK</th></tr></thead>
+  <tbody>
+    <tr><td>INFRA? / Store Size</td><td><code>infra</code>, <code>store_size</code></td><td>No</td></tr>
+    <tr><td>KEHE First / Recent Order</td><td><code>kehe_first_order</code>, <code>kehe_recent_order_date</code></td><td>No</td></tr>
+    <tr><td>KEHE SKUs (all / 3 mo)</td><td><code>kehe_skus</code>, <code>kehe_skus_3_months</code></td><td>No</td></tr>
+    <tr><td>KEHE Prior 3 Months Fill Rate</td><td><code>prior_3_months_fill_rate</code></td><td>No (KEHE tab fill from stock sheet)</td></tr>
+    <tr><td>KEHE 90d / Total revenue</td><td><code>kehe_prior_90_days_revenue</code>, <code>kehe_total_revenue</code></td><td>No</td></tr>
+    <tr><td>KEHE Internal Company Name</td><td><code>kehe_internal_company_name</code></td><td><strong>Use</strong> (chain-name fallback for rollup)</td></tr>
+  </tbody>
+</table>
+
+<h2>Company — KEHE Info</h2>
+<table>
+  <thead><tr><th>HubSpot label</th><th>Internal name</th><th class="col-ark">ARK</th></tr></thead>
+  <tbody>
+    <tr><td>KeHE DC</td><td><code>kehe_dc</code></td><td>No</td></tr>
+    <tr><td>Retailer Name / Area</td><td><code>retailer_name</code>, <code>retailer_area</code></td><td>No</td></tr>
+    <tr><td>Main Store / Sub Store</td><td><code>main_store</code>, <code>sub_store</code></td><td>No</td></tr>
+  </tbody>
+</table>
+
+<h2>Company — UNFI (mostly empty until go-live)</h2>
+<table>
+  <thead><tr><th>HubSpot label</th><th>Internal name</th><th class="col-ark">ARK</th></tr></thead>
+  <tbody>
+    <tr><td>NCG?, DC, dates, revenue, SKUs, fill</td><td><code>ncg</code>, <code>unfi_*</code></td><td>No</td></tr>
+    <tr><td>UNFI Internal Company Name</td><td><code>unfi_internal_company_name</code></td><td><strong>Use</strong> if KEHE chain name empty</td></tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+
+<h2>Company — Direct card (HubSpot-calculated)</h2>
+<p>All fields such as Direct Total Revenue, AOV, days-to-reorder, 180d nets, flavors, etc. (<code>direct_source</code>, <code>direct_total_revenue</code>, <code>avg_days_to_reorder</code>, …) → <strong>No</strong>. ARK recomputes Direct from <strong>order</strong> rows.</p>
+
+<h2>Company — DSD to retailer</h2>
+<table>
+  <thead><tr><th>HubSpot label</th><th>Internal name</th><th class="col-ark">ARK</th></tr></thead>
+  <tbody>
+    <tr><td>DSD Partner</td><td><code>dsd_distributor</code></td><td><strong>Use</strong></td></tr>
+    <tr><td>DSD dates, revenue, SKUs, fill, internal name</td><td><code>dsd_first_order</code>, <code>dsd_revenue</code>, <code>dsd_internal_company_name</code>, …</td><td>No (through $ from #DSD- orders)</td></tr>
+  </tbody>
+</table>
+
+<h2>Company — DSD partner buys from Leilo (<code>dsd_direct_*</code>)</h2>
+<p><strong>No</strong> — those are Leilo invoices to distributors (#B- sales TO on Sales Overview).</p>
+
+<h2>Orders (Commerce orders <code>0-123</code>)</h2>
+<table>
+  <thead><tr><th>HubSpot label</th><th>Internal name</th><th class="col-ark">ARK</th></tr></thead>
+  <tbody>
+    <tr><td>Name (#B- / #K- / #DSD- / #U-)</td><td><code>hs_order_name</code></td><td><strong>Use</strong> (channel classifier)</td></tr>
+    <tr><td>Total Amount</td><td><code>hs_total_price</code></td><td><strong>Use</strong> (revenue)</td></tr>
+    <tr><td>Currency</td><td><code>hs_currency_code</code></td><td><strong>Use</strong></td></tr>
+    <tr><td>Order ID (Shopify)</td><td><code>hs_external_order_id</code></td><td><strong>Use</strong></td></tr>
+    <tr><td>Create date</td><td><code>hs_createdate</code></td><td><strong>Pull</strong> — last fallback ship date</td></tr>
+    <tr><td>Processed / Fulfilled / External created</td><td><code>hs_processed_date</code>, <code>fulfilled_date</code>, <code>hs_external_created_date</code></td><td><strong>Use</strong> (ship date priority)</td></tr>
+    <tr><td>Source Store</td><td><code>hs_source_store</code></td><td><strong>Use</strong> (Shopify vs KEHE vs DSD – Partner)</td></tr>
+    <tr><td>Pipeline stage</td><td><code>hs_pipeline_stage</code></td><td><strong>Use</strong> (returns)</td></tr>
+    <tr><td>Tags</td><td><code>hs_tags</code></td><td><strong>Use</strong> (Rep Rally)</td></tr>
+    <tr><td>Record source detail</td><td><code>hs_object_source_detail_1</code></td><td><strong>Pull</strong></td></tr>
+    <tr><td>KEHE / DSD order key</td><td><code>kehe_order_key</code>, <code>dsd_order_key</code></td><td><strong>Use</strong> (pick store company)</td></tr>
+    <tr><td>Shipping State</td><td><code>hs_shipping_address_state</code></td><td><strong>Use</strong> (Direct region)</td></tr>
+    <tr><td>Subtotal</td><td><code>hs_subtotal_price</code></td><td><strong>Pull</strong> — not headline revenue</td></tr>
+    <tr><td>Shipping, tax, discount, tracking</td><td><code>hs_shipping_cost</code>, <code>hs_tax</code>, …</td><td>No</td></tr>
+    <tr><td>Associations → companies</td><td>—</td><td><strong>Use</strong> (store on order; parent not stored from associations alone)</td></tr>
+    <tr><td>Associations → line items</td><td>—</td><td><strong>Use</strong> (SKUs, mix, PODs)</td></tr>
+  </tbody>
+</table>
+<p>HubSpot has ~112 order properties. ARK reads the set above, not the full catalog.</p>
+
+<h2>Line items, contacts, tickets</h2>
+<table>
+  <thead><tr><th>HubSpot object</th><th>Fields</th><th class="col-ark">ARK</th></tr></thead>
+  <tbody>
+    <tr><td>Line items</td><td>Name, qty, price (via associations)</td><td><strong>Use</strong> — SKU mapping</td></tr>
+    <tr><td>Contacts</td><td><code>firstname</code>, <code>lastname</code>, <code>email</code></td><td><strong>Use</strong> primary contact; email needs sensitive scope</td></tr>
+    <tr><td>Tickets</td><td>Subject, priority, pipeline, stage, owner, dates, content</td><td><strong>Use</strong> — Customer Service tab</td></tr>
+  </tbody>
+</table>
+
+<h2>ARK sales metrics (computed in ARK, not copied from HubSpot company totals)</h2>
+<table>
+  <thead><tr><th>ARK label / metric</th><th>Source in ARK</th></tr></thead>
+  <tbody>
+    <tr><td>Revenue, SKUs, PODs, product mix</td><td>Synced <strong>orders + line items</strong></td></tr>
+    <tr><td>Locations (door count)</td><td>Distinct <strong>store</strong> companies on orders</td></tr>
+    <tr><td>Accounts (chain count)</td><td>Roll up to <strong>Parent Company</strong> / chain name</td></tr>
+    <tr><td>Region filter</td><td>Direct: order ship state; through: company state</td></tr>
+    <tr><td>Industry breakdown</td><td>Company <strong>Industry Type</strong></td></tr>
+    <tr><td>Customer Type / health</td><td>Company <strong>Type</strong></td></tr>
+    <tr><td>KEHE fill rate (tab)</td><td><strong>KEHE stock sheet</strong>, not company fill %</td></tr>
+    <tr><td>DC stock chart</td><td><strong>KEHE stock sheet</strong></td></tr>
+    <tr><td>Leads (At Risk, upsell, etc.)</td><td>Type + orders + industry rules</td></tr>
+    <tr><td>Store locator / map doors</td><td><strong>Google Sheet</strong> + order activity match</td></tr>
+    <tr><td>SPINS tab</td><td><strong>Google Drive</strong> SPINS files (not HubSpot)</td></tr>
+  </tbody>
+</table>
+
+<p class="meta">Generated from ARK Brain + hubspot-ark-key + ingest code. Snapshot: December 2026. Repo: leilo-dashboard/docs/hubspot-ark-field-map.html</p>
+
+</body>
+</html>

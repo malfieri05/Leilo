@@ -1,4 +1,4 @@
-import { CHANNEL_COLORS, HeroAreaChart } from "@/components/analytics";
+import { CHANNEL_COLORS, HeroAreaChart, SINGLE_SERIES_COLOR } from "@/components/analytics";
 import { InfoTip } from "@/components/info-tip";
 import { KpiCard } from "@/components/kpi-card";
 import { SalesRevenueTreeLeaves, type RevenueTreeThroughLeaf } from "@/components/sales-revenue-tree-leaves";
@@ -75,6 +75,8 @@ export function SalesChannelKpiSection({
           query={query}
           period={period}
           throughFlows={throughFlows}
+          trend={trend}
+          trendEmptyMessage={trendEmptyMessage}
         />
       ) : (
         <>
@@ -130,6 +132,8 @@ function RevenueTree({
   query,
   period,
   throughFlows,
+  trend,
+  trendEmptyMessage,
 }: {
   primary: Metric;
   metrics: Metric[];
@@ -137,6 +141,8 @@ function RevenueTree({
   query?: SalesQuery;
   period?: ResolvedPeriod;
   throughFlows?: DistributorFlowRow[];
+  trend?: TrendPoint[];
+  trendEmptyMessage?: string;
 }) {
   const accent = channelAccent(channel);
   const ordered = REVENUE_TREE_ORDER.map((label) => metrics.find((metric) => metric.label === label)).filter(
@@ -146,6 +152,17 @@ function RevenueTree({
 
   return (
     <div className="sales-revenue-tree mx-auto flex w-full flex-col items-center">
+      {trend ? (
+        <div className="mb-6 mx-auto w-[80%]">
+          <HeroAreaChart
+            points={trend}
+            color={SINGLE_SERIES_COLOR}
+            emptyMessage={trendEmptyMessage}
+            className="w-full"
+            compact
+          />
+        </div>
+      ) : null}
       <div className="w-full max-w-md text-center sm:max-w-lg">
         <KpiCard
           variant="hero"

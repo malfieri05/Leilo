@@ -24,6 +24,7 @@ import {
   type ResolvedPeriod,
   type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
+import { sumTrendSeries } from "@/lib/sources/trend-buckets";
 
 export function SalesOverviewView({
   query,
@@ -46,6 +47,8 @@ export function SalesOverviewView({
           query={query}
           period={period}
           sectionTitle="Revenue"
+          trend={sumTrendSeries(report.trends.channels)}
+          trendEmptyMessage="No method revenue in this period."
           primary={{
             label: "Total revenue",
             value: money(report.total),

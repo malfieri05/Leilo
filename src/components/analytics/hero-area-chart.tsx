@@ -16,18 +16,20 @@ export function HeroAreaChart({
   metric = "currency",
   emptyMessage = "No data in this period to chart.",
   className = "",
+  compact = false,
 }: {
   points: TrendPoint[];
   color: string;
   metric?: ChartMetric;
   emptyMessage?: string;
   className?: string;
+  compact?: boolean;
 }) {
   const chartId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const focus = useChartFocus(points.length);
   const format = (value: number) => formatMetricValue(value, metric);
-  const layout = useMemo(() => buildHeroLayout(points, metric), [metric, points]);
+  const layout = useMemo(() => buildHeroLayout(points, metric, compact), [compact, metric, points]);
   const hasPriorYear = points.some((point) => (point.priorYearValue ?? 0) > 0);
 
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -69,7 +71,7 @@ export function HeroAreaChart({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="h-auto w-full min-h-[17rem] lg:min-h-[23.8rem]"
+          className={compact ? "h-auto w-full" : "h-auto w-full min-h-[17rem] lg:min-h-[23.8rem]"}
           role="img"
           aria-labelledby={chartId}
         >
@@ -203,10 +205,12 @@ function HeroChartKey({ color }: { color: string }) {
   );
 }
 
-function buildHeroLayout(points: TrendPoint[], metric: ChartMetric) {
+function buildHeroLayout(points: TrendPoint[], metric: ChartMetric, compact = false) {
   const width = 720;
-  const height = 289;
-  const plot = { left: 52, right: 16, top: 16, bottom: 36 };
+  const height = compact ? 145 : 289;
+  const plot = compact
+    ? { left: 48, right: 12, top: 8, bottom: 24 }
+    : { left: 52, right: 16, top: 16, bottom: 36 };
   const innerW = width - plot.left - plot.right;
   const innerH = height - plot.top - plot.bottom;
   const maxValue = Math.max(...points.flatMap((point) => [point.value, point.priorYearValue ?? 0]), 1);
