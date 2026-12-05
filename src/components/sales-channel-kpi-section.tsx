@@ -43,7 +43,7 @@ export function SalesChannelKpiSection({
   sectionTitle?: string;
   primary: Metric;
   metrics: Metric[];
-  /** All-channels revenue: total centered above four methods with connector lines. */
+  /** All-channels revenue: total and four methods on the left, trend chart on the right. */
   layout?: "stacked" | "revenue-tree";
   /** Required for clickable method cards in the revenue tree. */
   query?: SalesQuery;
@@ -151,19 +151,8 @@ function RevenueTree({
   const throughLeaves = throughFlows?.map(toThroughLeaf);
 
   return (
-    <div className="sales-revenue-tree mx-auto flex w-full flex-col items-center">
-      {trend ? (
-        <div className="mb-6 mx-auto w-[80%]">
-          <HeroAreaChart
-            points={trend}
-            color={SINGLE_SERIES_COLOR}
-            emptyMessage={trendEmptyMessage}
-            className="w-full"
-            compact
-          />
-        </div>
-      ) : null}
-      <div className="w-full max-w-md text-center sm:max-w-lg">
+    <div className="sales-revenue-tree grid gap-5 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] lg:items-start">
+      <div className="flex min-w-0 flex-col gap-2">
         <KpiCard
           variant="hero"
           flat
@@ -173,85 +162,55 @@ function RevenueTree({
           value={primary.value}
           delta={primary.delta}
           tone={primary.tone}
-          className="mx-auto"
         />
+        {query ? (
+          <SalesRevenueTreeLeaves
+            query={query}
+            metrics={ordered}
+            methodChannelKey={methodChannelKey as Record<string, ChannelKey>}
+            throughLeaves={throughLeaves}
+            region={query.region}
+            from={period?.from ?? query.from}
+            to={period?.to ?? query.to}
+            periodLabel={period?.label ?? ""}
+            stack
+          />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {ordered.map((metric) => {
+              const methodKey = methodChannelKey[metric.label as (typeof REVENUE_TREE_ORDER)[number]] ?? "all";
+              const methodAccent = channelAccent(methodKey);
+              return (
+                <li key={metric.label} className="sales-revenue-tree__leaf min-w-0">
+                  <KpiCard
+                    variant="compact"
+                    flat
+                    accent={methodKey}
+                    shareBarClass={methodAccent.bar}
+                    label={metric.label}
+                    labelClassName={`text-[11px] font-medium uppercase tracking-[0.12em] ${methodAccent.toggleSelected}`}
+                    value={metric.value}
+                    delta={metric.delta}
+                    tone={metric.tone}
+                    share={metric.share}
+                    glyph={metric.glyph}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
-
-      <RevenueTreeConnectors className="mt-1 hidden w-full lg:block" />
-
-      <div className="block h-3 w-full lg:hidden" aria-hidden />
-
-      {query ? (
-        <SalesRevenueTreeLeaves
-          query={query}
-          metrics={ordered}
-          methodChannelKey={methodChannelKey as Record<string, ChannelKey>}
-          throughLeaves={throughLeaves}
-          region={query.region}
-          from={period?.from ?? query.from}
-          to={period?.to ?? query.to}
-          periodLabel={period?.label ?? ""}
-        />
-      ) : (
-        <ul className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          {ordered.map((metric) => {
-            const methodKey = methodChannelKey[metric.label as (typeof REVENUE_TREE_ORDER)[number]] ?? "all";
-            const methodAccent = channelAccent(methodKey);
-            return (
-              <li key={metric.label} className="sales-revenue-tree__leaf min-w-0">
-                <KpiCard
-                  flat
-                  accent={methodKey}
-                  shareBarClass={methodAccent.bar}
-                  label={metric.label}
-                  labelClassName={`text-xs uppercase tracking-[0.14em] ${methodAccent.toggleSelected}`}
-                  value={metric.value}
-                  delta={metric.delta}
-                  tone={metric.tone}
-                  share={metric.share}
-                  glyph={metric.glyph}
-                  className="h-full"
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function RevenueTreeConnectors({ className }: { className?: string }) {
-  return (
-    <div className={`sales-revenue-tree__connectors relative h-14 ${className ?? ""}`} aria-hidden>
-      <svg
-        className="sales-revenue-tree__lines absolute inset-0 h-full w-full text-sky/40"
-        viewBox="0 0 100 56"
-        preserveAspectRatio="none"
-        role="presentation"
-      >
-        <path
-          d="M 50 0 V 22"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          vectorEffect="non-scaling-stroke"
-        />
-        <path
-          d="M 12.5 22 H 87.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          vectorEffect="non-scaling-stroke"
-        />
-        <path
-          d="M 12.5 22 V 56 M 37.5 22 V 56 M 62.5 22 V 56 M 87.5 22 V 56"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
+      {trend ? (
+        <div className="flex min-h-[18.7rem] min-w-0 items-center justify-center self-stretch">
+          <HeroAreaChart
+            points={trend}
+            color={SINGLE_SERIES_COLOR}
+            emptyMessage={trendEmptyMessage}
+            className="w-full"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

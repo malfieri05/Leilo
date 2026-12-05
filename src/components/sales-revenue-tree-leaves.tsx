@@ -50,6 +50,7 @@ export function SalesRevenueTreeLeaves({
   from,
   to,
   periodLabel,
+  stack = false,
 }: {
   query: SalesQuery;
   metrics: Metric[];
@@ -59,6 +60,7 @@ export function SalesRevenueTreeLeaves({
   from: string | null;
   to: string | null;
   periodLabel: string;
+  stack?: boolean;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -89,9 +91,13 @@ export function SalesRevenueTreeLeaves({
 
   return (
     <ul
-      className={`grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 ${
-        hasThrough ? "grid-rows-[auto_2.5rem_auto] gap-x-3 lg:gap-x-4" : ""
-      }`}
+      className={
+        stack
+          ? "flex flex-col gap-2"
+          : `grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 ${
+              hasThrough ? "grid-rows-[auto_2.5rem_auto] gap-x-3 lg:gap-x-4" : ""
+            }`
+      }
     >
       {metrics.map((metric) => {
         const methodKey = methodChannelKey[metric.label] ?? "all";
@@ -100,7 +106,9 @@ export function SalesRevenueTreeLeaves({
         return (
           <li
             key={metric.label}
-            className={`sales-revenue-tree__leaf col-span-1 min-w-0 ${hasThrough ? "row-span-3 grid grid-rows-subgrid" : ""}`}
+            className={`sales-revenue-tree__leaf min-w-0 ${stack ? "" : "col-span-1"} ${
+              !stack && hasThrough ? "row-span-3 grid grid-rows-subgrid" : ""
+            }`}
           >
             <div
               role="button"
@@ -113,6 +121,7 @@ export function SalesRevenueTreeLeaves({
               onFocus={() => prefetch(methodKey)}
             >
               <KpiCard
+                variant={stack ? "compact" : "default"}
                 flat
                 accent={methodKey}
                 shareBarClass={methodAccent.bar}
@@ -129,7 +138,7 @@ export function SalesRevenueTreeLeaves({
             {hasThrough ? (
               through ? (
                 <>
-                  <RevenueTreeStem />
+                  {stack ? null : <RevenueTreeStem />}
                   <ThroughRetailersLeaf
                     leaf={through}
                     region={region}
@@ -139,7 +148,7 @@ export function SalesRevenueTreeLeaves({
                     partner={query.partner}
                   />
                 </>
-              ) : (
+              ) : stack ? null : (
                 <>
                   <div aria-hidden />
                   <div aria-hidden />
