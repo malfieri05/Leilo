@@ -21,6 +21,8 @@ describe("HubSpot sync cursor", () => {
     assert.equal(filters.some((item) => item.propertyName === "hs_lastmodifieddate"), true);
     const reprally = searchFiltersForState({ ...incremental, stream: "orders_reprally" });
     assert.equal(reprally.some((item) => item.propertyName === "hs_tags" && item.value === "RepRally"), true);
+    const faire = searchFiltersForState({ ...incremental, stream: "orders_faire" });
+    assert.equal(faire.some((item) => item.propertyName === "hs_tags" && item.value === "Faire"), true);
   });
 
   it("keeps the cursor when a slice stops early and continues", () => {

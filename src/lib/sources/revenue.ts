@@ -141,7 +141,7 @@ export async function revenueByOrderingMethod(): Promise<RevenueReport> {
       },
       reviewOrders: Number(meta[0]?.review_orders ?? 0),
       nonRevenueOrders: Number(meta[0]?.non_revenue_orders ?? 0),
-      sourceNote: "HubSpot orders with Sales Overview prefixes (#B-, #K-, #DSD-, #U-) or the RepRally tag.",
+      sourceNote: "HubSpot orders with Sales Overview prefixes (#B-, #K-, #DSD-, #U-) or the RepRally or Faire tag.",
     };
   } catch (error) {
     return { state: "error", message: publicError(error) };

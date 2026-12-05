@@ -1,6 +1,7 @@
 import { isoDate } from "@/lib/sources/fields";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
 import {
+  isHubSpotFaireCompany,
   isHubSpotKeheCompany,
   isHubSpotMainlineIndustry,
   isHubSpotRepRallyCompany,
@@ -26,9 +27,16 @@ export const ORDER_OPTIONAL_PROPERTIES = [
   "kehe_order_key",
   "dsd_order_key",
   "hs_subtotal_price",
+  "hs_shipping_cost",
+  "hs_tax",
+  "hs_is_canceled",
+  "hs_payment_status",
   "hs_tags",
   "hs_object_source_detail_1",
   "hs_shipping_address_state",
+  // Not on the order object yet. A 400 drops them until the KEHE import adds the labels.
+  "product_ordered",
+  "product_shipped",
 ] as const;
 
 export const ORDER_READ_PROPERTIES = [...ORDER_CORE_PROPERTIES, ...ORDER_OPTIONAL_PROPERTIES];
@@ -47,6 +55,7 @@ export const HUBSPOT_ORDER_SEARCHES: { label: string; filters: HubSpotSearchFilt
   { label: "#U-", filters: [{ propertyName: "hs_order_name", operator: "CONTAINS_TOKEN", value: "#U-" }] },
   { label: "UNFI store", filters: [{ propertyName: "hs_source_store", operator: "EQ", value: "UNFI" }] },
   { label: "RepRally", filters: [{ propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "RepRally" }] },
+  { label: "Faire", filters: [{ propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "Faire" }] },
 ];
 
 export type HubSpotLinkedCompany = {
@@ -70,10 +79,47 @@ export function hubspotPropertyDate(value: string | null | undefined) {
   return parsed.toISOString().slice(0, 10);
 }
 
-/**
- * Calendar ship / report date. Fulfilled when HubSpot has it (Shopify);
- * through KEHE/DSD use processed date because fulfilled is empty.
- */
+const VOID_PAYMENT = /^(refunded|voided|cancelled|canceled)$/i;
+
+/** Cancelled, voided, or fully refunded. Payment Pending and Partially Refunded still count. */
+export function hubspotOrderIsExcluded(properties: Record<string, string | null | undefined>) {
+  const canceled = (properties.hs_is_canceled ?? "").trim().toLowerCase();
+  if (canceled === "true" || canceled === "1" || canceled === "yes") return true;
+  if (VOID_PAYMENT.test((properties.hs_payment_status ?? "").trim())) return true;
+  return (properties.hs_pipeline_stage ?? "").toLowerCase().includes("cancel");
+}
+
+/** Product dollars for SKU lines. Subtotal when HubSpot has it, else total minus shipping and tax. */
+export function hubspotProductRevenue(properties: Record<string, string | null | undefined>) {
+  const subtotal = hubspotMoney(properties.hs_subtotal_price);
+  if (subtotal != null) return subtotal;
+  const total = hubspotMoney(properties.hs_total_price);
+  if (total == null) return null;
+  const shipping = hubspotMoney(properties.hs_shipping_cost) ?? 0;
+  const tax = hubspotMoney(properties.hs_tax) ?? 0;
+  return Math.round((total - shipping - tax) * 100) / 100;
+}
+
+export function hubspotOrderMoney(properties: Record<string, string | null | undefined>) {
+  const excluded = hubspotOrderIsExcluded(properties);
+  return {
+    excluded,
+    revenue: excluded ? 0 : hubspotMoney(properties.hs_total_price),
+    shippingCost: hubspotMoney(properties.hs_shipping_cost),
+    productRevenue: excluded ? 0 : hubspotProductRevenue(properties),
+    casesOrdered: hubspotMoney(properties.product_ordered),
+    casesShipped: hubspotMoney(properties.product_shipped),
+  };
+}
+
+function hubspotMoney(value: string | null | undefined) {
+  const text = (value ?? "").trim();
+  if (!text) return null;
+  const amount = Number(text);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+/** Fulfilled when HubSpot has it. KEHE/DSD use processed date because fulfilled is empty. */
 export function hubspotOrderShipDate(properties: Record<string, string | null | undefined>) {
   return (
     hubspotPropertyDate(properties.fulfilled_date) ??
@@ -116,7 +162,9 @@ export function pickHubSpotRetailerCompany(
   companies: HubSpotLinkedCompany[],
   orderKey: string | null | undefined,
 ): string | null {
-  const stores = companies.filter((company) => !isHubSpotRepRallyCompany(company.name));
+  const stores = companies.filter(
+    (company) => !isHubSpotRepRallyCompany(company.name) && !isHubSpotFaireCompany(company.name),
+  );
   if (stores.length === 0) return null;
   if (stores.length === 1) return stores[0]?.id ?? null;
 

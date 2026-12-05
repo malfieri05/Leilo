@@ -87,7 +87,7 @@ export function KeheView({
               delta:
                 report.casesOrdered > 0
                   ? `${formatQty(report.casesShipped)} shipped / ${formatQty(report.casesOrdered)} ordered`
-                  : "Cases ordered missing from file",
+                  : "No product ordered on these orders",
               tone: "flat",
             },
           ]}
@@ -183,7 +183,7 @@ export function KeheView({
           <p className="text-sm text-muted">
             {report.casesOrdered > 0
               ? "No retailer shipped fewer cases than were ordered in this period."
-              : "Fill rate still needs cases ordered and shipped. KEHE revenue is HubSpot #K- orders."}
+              : "Fill rate needs product ordered and product shipped on the HubSpot #K- orders."}
           </p>
         ) : (
           <ScrollRegion>

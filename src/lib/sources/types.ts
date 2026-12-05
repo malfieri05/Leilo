@@ -92,6 +92,8 @@ export type OrderDraft = {
   direction: SalesDirection;
   shipDate: string | null;
   revenue: number | null;
+  /** HubSpot `hs_shipping_cost`. Topline revenue still includes it. */
+  shippingCost?: number | null;
   currency: string | null;
   tags: string;
   excludeFromDirect: boolean;

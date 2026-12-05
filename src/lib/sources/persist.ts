@@ -226,7 +226,7 @@ async function upsertOrders(
   for (const group of chunk(orders, 80)) {
     const params: unknown[] = [];
     const values = group.map((order, index) => {
-      const base = index * 15;
+      const base = index * 16;
       params.push(
         organizationId,
         source,
@@ -236,6 +236,7 @@ async function upsertOrders(
         order.direction,
         order.shipDate,
         order.revenue,
+        order.shippingCost ?? null,
         order.currency,
         order.tags,
         order.excludeFromDirect,
@@ -245,12 +246,12 @@ async function upsertOrders(
         order.shipRegion ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)})`;
     });
     const rows = (await sql.query(
       `INSERT INTO orders (
         organization_id, source, external_id, account_id, ordering_method, direction,
-        ship_date, revenue, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region
+        ship_date, revenue, shipping_cost, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
       DO UPDATE SET
@@ -259,6 +260,7 @@ async function upsertOrders(
         direction = EXCLUDED.direction,
         ship_date = EXCLUDED.ship_date,
         revenue = EXCLUDED.revenue,
+        shipping_cost = COALESCE(EXCLUDED.shipping_cost, orders.shipping_cost),
         currency = EXCLUDED.currency,
         tags = EXCLUDED.tags,
         exclude_from_direct = EXCLUDED.exclude_from_direct,
@@ -286,7 +288,15 @@ async function replaceLines(sql: Sql, orders: OrderDraft[], orderIds: Map<string
     const orderId = orderIds.get(order.externalId);
     if (!orderId) return [];
     return order.lines
-      .filter((line) => line.sku || line.productType || line.quantity !== null || line.revenue !== null)
+      .filter(
+        (line) =>
+          line.sku ||
+          line.productType ||
+          line.quantity !== null ||
+          line.revenue !== null ||
+          line.casesOrdered != null ||
+          line.casesShipped != null,
+      )
       .map((line) => ({ orderId, ...line }));
   });
 

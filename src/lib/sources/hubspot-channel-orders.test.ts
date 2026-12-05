@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { channelThroughPredicate, classifyHubSpotChannelOrder } from "@/lib/sources/hubspot-channel-orders";
+import { keheFillOrderSql } from "@/lib/sources/kehe-overview";
 
 test("HubSpot order prefixes split KEHE, DSD, and UNFI sales through", () => {
   assert.equal(classifyHubSpotChannelOrder("#K-1044")?.orderingMethod, "KEHE");
@@ -21,4 +22,9 @@ test("through revenue is HubSpot channel orders only", () => {
   assert.match(dsd, /ordering_method = 'DSD'/);
   assert.match(dsd, /revenue, 0\) <> 0/);
   assert.doesNotMatch(dsd, /encompass/);
+  const fill = keheFillOrderSql();
+  assert.match(fill, /source = 'hubspot'/);
+  assert.match(fill, /ordering_method = 'KEHE'/);
+  assert.match(fill, /direction = 'through'/);
+  assert.doesNotMatch(fill, /source = 'kehe'/);
 });

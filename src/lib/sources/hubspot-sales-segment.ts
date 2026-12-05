@@ -80,15 +80,30 @@ export function isHubSpotRepRallyCompany(name: string | null | undefined) {
   return key === "rep rally" || key === "reprally";
 }
 
-const REPRALLY_TAG = /^reprally$/i;
+/** Platform company on Faire Shopify orders. Never the landed store. */
+export function isHubSpotFaireCompany(name: string | null | undefined) {
+  return normalizeHubSpotCompanyName(name) === "faire";
+}
 
-/** HubSpot order tag `RepRally`. Token split matches Shopify tag lists. */
-export function hasHubSpotRepRallyTag(tags: string | null | undefined) {
+const REPRALLY_TAG = /^reprally$/i;
+const FAIRE_TAG = /^faire$/i;
+
+function hasHubSpotOrderTag(tags: string | null | undefined, pattern: RegExp) {
   if (!tags) return false;
   return tags
     .split(/[;,|]/)
     .map((part) => part.trim())
-    .some((part) => REPRALLY_TAG.test(part));
+    .some((part) => pattern.test(part));
+}
+
+/** HubSpot order tag `RepRally`. Token split matches Shopify tag lists. */
+export function hasHubSpotRepRallyTag(tags: string | null | undefined) {
+  return hasHubSpotOrderTag(tags, REPRALLY_TAG);
+}
+
+/** HubSpot order tag `Faire`. Counted as Direct, same as Rep Rally. */
+export function hasHubSpotFaireTag(tags: string | null | undefined) {
+  return hasHubSpotOrderTag(tags, FAIRE_TAG);
 }
 
 export function isHubSpotDsdIndustry(industry: string | null | undefined) {
@@ -99,7 +114,7 @@ export function isHubSpotMainlineIndustry(industry: string | null | undefined) {
   return (industry ?? "").trim().toLowerCase() === HUBSPOT_MAINLINE_INDUSTRY.toLowerCase();
 }
 
-/** HubSpot Sales Overview orders. Other prefixes are ignored unless Source Store or the RepRally tag maps the channel. */
+/** HubSpot Sales Overview orders. Other prefixes are ignored unless Source Store, RepRally, or Faire maps the channel. */
 export function classifyHubSpotOverviewOrder(input: {
   orderName: string | null | undefined;
   companyName: string | null | undefined;
@@ -111,12 +126,15 @@ export function classifyHubSpotOverviewOrder(input: {
   if (prefix === "K") return through("KEHE", "through-kehe");
   if (prefix === "DSD") return through("DSD", "through-dsd");
   if (prefix === "U") return through("UNFI", "through-unfi");
-  if (prefix !== "B" && !hasHubSpotRepRallyTag(input.tags)) return ignored();
+  if (prefix !== "B" && !hasHubSpotRepRallyTag(input.tags) && !hasHubSpotFaireTag(input.tags)) return ignored();
 
   const companyName = input.companyName?.trim() ?? "";
   const industry = input.companyIndustryType?.trim() ?? "";
   if (isHubSpotRepRallyCompany(companyName)) {
     return review("Unclassified", "to", "reprally_platform_company");
+  }
+  if (isHubSpotFaireCompany(companyName)) {
+    return review("Unclassified", "to", "faire_platform_company");
   }
   if (!companyName && !industry) {
     return review("Unclassified", "to", "missing_company_association");

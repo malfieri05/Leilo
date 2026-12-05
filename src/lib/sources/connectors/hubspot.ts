@@ -17,7 +17,7 @@ import {
   readHubSpotError,
 } from "@/lib/sources/hubspot-api";
 import { contactFullName, pickPrimaryContact } from "@/lib/sources/hubspot-contacts";
-import { classifyHubSpotOverviewOrder, isHubSpotRepRallyCompany } from "@/lib/sources/hubspot-sales-segment";
+import { classifyHubSpotOverviewOrder, isHubSpotFaireCompany, isHubSpotRepRallyCompany } from "@/lib/sources/hubspot-sales-segment";
 import { listHubSpotOwners, pullHubSpotTickets, pullHubSpotTicketSlice } from "@/lib/sources/hubspot-tickets";
 import {
   cursorObjectId,
@@ -29,13 +29,14 @@ import {
   ORDER_OPTIONAL_PROPERTIES,
   ORDER_READ_PROPERTIES,
   dsdPartnerFromHubSpotOrder,
+  hubspotOrderMoney,
   hubspotOrderShipDate,
   isHubSpotDsdReturn,
   pickHubSpotRetailerCompany,
   type HubSpotLinkedCompany,
   type HubSpotSearchFilter,
 } from "@/lib/sources/hubspot-order-map";
-import { mapHubSpotOrderLines, type HubSpotRawLineItem } from "@/lib/sources/hubspot-line-item-map";
+import { mapHubSpotOrderLines, stampKeheCases, type HubSpotRawLineItem } from "@/lib/sources/hubspot-line-item-map";
 import { HUBSPOT_COMPANY_HIERARCHY_PROPERTIES, hubspotCompanyHierarchy } from "@/lib/sources/hubspot-company-hierarchy";
 import { normalizeStateCode } from "@/lib/sources/landed-state";
 import { emptyPull } from "@/lib/sources/persist";
@@ -173,8 +174,8 @@ export async function pullHubSpot(): Promise<PullResult> {
               companyPartner: profile?.dsdPartner ?? null,
             })
           : "";
-      const revenue = numberOrNull(properties.hs_total_price);
       const orderName = properties.hs_order_name ?? "";
+      const amounts = hubspotDraftAmounts(properties, orderName, lineItems.get(order.id), classified.orderingMethod, classified.direction);
       const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
       if (returned) returns += 1;
       const tagParts = [
@@ -190,13 +191,14 @@ export async function pullHubSpot(): Promise<PullResult> {
         orderingMethod: classified.orderingMethod,
         direction: classified.direction,
         shipDate: hubspotOrderShipDate(properties),
-        revenue,
+        revenue: amounts.revenue,
+        shippingCost: amounts.shippingCost,
         currency: blankToNull(properties.hs_currency_code),
         tags: tagParts.join(" | "),
         excludeFromDirect: classified.excludeFromDirect,
         partner: partnerName,
         shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
-        lines: linesForHubSpotOrder(orderName, revenue, lineItems.get(order.id)),
+        lines: amounts.lines,
       });
       result.raw.push({ kind: "sale", externalId: order.id, payload: order });
       kept += 1;
@@ -388,7 +390,7 @@ function salesOrderNote(
     });
   const searched = parts.length ? ` Searched ${parts.join("; ")}.` : "";
   const returnNote = returns > 0 ? ` ${returns} are DSD returns.` : "";
-  return `HubSpot returned ${orders.rows.length} distinct sales orders.${searched} ${kept} match Sales Overview prefixes, Source Store, or RepRally tags (#B-, #K-, #DSD-, #U-). ${unclassified} are unclassified.${returnNote}`;
+  return `HubSpot returned ${orders.rows.length} distinct sales orders.${searched} ${kept} match Sales Overview prefixes, Source Store, or RepRally and Faire tags (#B-, #K-, #DSD-, #U-). ${unclassified} are unclassified.${returnNote}`;
 }
 
 async function searchOrdersExhaustive(token: string, filters: HubSpotSearchFilter[], startProperties: string[]) {
@@ -732,12 +734,33 @@ function retailerCompanyId(
 ) {
   const id = pickHubSpotRetailerCompany(linked, orderKey) ?? fromContacts ?? null;
   if (!id) return null;
-  if (isHubSpotRepRallyCompany(nameForId(id))) return null;
+  const name = nameForId(id);
+  if (isHubSpotRepRallyCompany(name) || isHubSpotFaireCompany(name)) return null;
   return id;
 }
 
-function linesForHubSpotOrder(orderName: string, revenue: number | null, raw: HubSpotRawLineItem[] | undefined): LineDraft[] {
-  return mapHubSpotOrderLines({ orderName, revenue, lines: raw ?? null });
+function linesForHubSpotOrder(
+  orderName: string,
+  revenue: number | null,
+  productRevenue: number | null,
+  raw: HubSpotRawLineItem[] | undefined,
+): LineDraft[] {
+  return mapHubSpotOrderLines({ orderName, revenue, productRevenue, lines: raw ?? null });
+}
+
+function hubspotDraftAmounts(
+  properties: Record<string, string | null>,
+  orderName: string,
+  raw: HubSpotRawLineItem[] | undefined,
+  orderingMethod: string,
+  direction: string,
+) {
+  const money = hubspotOrderMoney(properties);
+  let lines = linesForHubSpotOrder(orderName, money.revenue, money.productRevenue, raw);
+  if (orderingMethod === "KEHE" && direction === "through") {
+    lines = stampKeheCases(lines, money.casesOrdered, money.casesShipped);
+  }
+  return { revenue: money.revenue, shippingCost: money.shippingCost, lines };
 }
 
 function accountFromCompany(
@@ -805,8 +828,8 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
             companyPartner: profile?.dsdPartner ?? null,
           })
         : "";
-    const revenue = numberOrNull(properties.hs_total_price);
     const orderName = properties.hs_order_name ?? "";
+    const amounts = hubspotDraftAmounts(properties, orderName, lineItems.get(order.id), classified.orderingMethod, classified.direction);
     const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
     const tagParts = [orderName, classified.reviewReason, returned ? "return" : "", blankToNull(properties.hs_source_store), blankToNull(properties.hs_tags)].filter(Boolean);
     orders.push({
@@ -815,13 +838,14 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       orderingMethod: classified.orderingMethod,
       direction: classified.direction,
       shipDate: hubspotOrderShipDate(properties),
-      revenue,
+      revenue: amounts.revenue,
+      shippingCost: amounts.shippingCost,
       currency: blankToNull(properties.hs_currency_code),
       tags: tagParts.join(" | "),
       excludeFromDirect: classified.excludeFromDirect,
       partner: partnerName,
       shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
-      lines: linesForHubSpotOrder(orderName, revenue, lineItems.get(order.id)),
+      lines: amounts.lines,
     });
   }
   return { accounts, orders };

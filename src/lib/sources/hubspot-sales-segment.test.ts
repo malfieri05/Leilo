@@ -108,6 +108,34 @@ describe("classifyHubSpotOverviewOrder", () => {
     );
   });
 
+  it("treats the Faire tag as Direct and keeps the store, not the platform", () => {
+    const direct = classifyHubSpotOverviewOrder({
+      orderName: "#7NS9W47TRC",
+      companyName: "Cork & Brew Market",
+      companyIndustryType: "Liquor",
+      tags: "$2.77,  Faire,  ParcelDelivery",
+    });
+    assert.equal(direct.segment, "direct");
+    assert.equal(direct.direction, "direct");
+
+    const invoice = classifyHubSpotOverviewOrder({
+      orderName: "#7NS9W47TRC",
+      companyName: "KEHE Distributors, LLC",
+      companyIndustryType: "Grocery",
+      tags: "faire",
+    });
+    assert.equal(invoice.segment, "to-kehe");
+
+    const platform = classifyHubSpotOverviewOrder({
+      orderName: "#7NS9W47TRC",
+      companyName: "Faire",
+      companyIndustryType: null,
+      tags: "Faire",
+    });
+    assert.equal(platform.segment, "unclassified");
+    assert.equal(platform.reviewReason, "faire_platform_company");
+  });
+
   it("uses Source Store for through channels when the name has no prefix", () => {
     assert.equal(
       classifyHubSpotOverviewOrder({

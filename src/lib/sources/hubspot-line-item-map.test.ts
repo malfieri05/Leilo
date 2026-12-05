@@ -5,6 +5,7 @@ import {
   mapHubSpotOrderLines,
   mappingPipeline,
   parseHubSpotSkuMap,
+  stampKeheCases,
 } from "@/lib/sources/hubspot-line-item-map";
 
 const map = parseHubSpotSkuMap({
@@ -25,6 +26,38 @@ describe("mapHubSpotOrderLines", () => {
   it("falls back to the order name when HubSpot sent no lines", () => {
     const lines = mapHubSpotOrderLines({ orderName: "#B-1", revenue: 50, lines: null }, map);
     assert.deepEqual(lines, [{ sku: "#B-1", productType: null, quantity: 1, revenue: 50 }]);
+  });
+
+  it("keeps shipping out of the fallback sku line and drops a shipping line", () => {
+    const fallback = mapHubSpotOrderLines({ orderName: "#B-1", revenue: 238.28, productRevenue: 215.28, lines: null }, map);
+    assert.equal(fallback[0]?.revenue, 215.28);
+    const lines = mapHubSpotOrderLines(
+      {
+        orderName: "#B-16420",
+        revenue: 130.64,
+        lines: [
+          { name: "Variety Packs (36-Pack) | Classic Variety", quantity: 1, amount: 107.64 },
+          { name: "Shipping", quantity: 1, amount: 23 },
+        ],
+      },
+      map,
+    );
+    assert.equal(lines.length, 3);
+    assert.equal(lines.some((line) => /shipping/i.test(line.sku ?? "")), false);
+  });
+
+  it("stamps KEHE cases on the first line only", () => {
+    const lines = stampKeheCases(
+      [
+        { sku: "A", productType: "A", quantity: 1, revenue: 10 },
+        { sku: "B", productType: "B", quantity: 1, revenue: 20 },
+      ],
+      12,
+      8,
+    );
+    assert.equal(lines[0]?.casesOrdered, 12);
+    assert.equal(lines[0]?.casesShipped, 8);
+    assert.equal(lines[1]?.casesOrdered, undefined);
   });
 
   it("splits a Classic Variety 36-pack into three flavors", () => {

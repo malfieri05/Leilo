@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   dsdPartnerFromHubSpotOrder,
+  hubspotOrderIsExcluded,
+  hubspotOrderMoney,
   hubspotOrderShipDate,
+  hubspotProductRevenue,
   isHubSpotDsdReturn,
   pickHubSpotRetailerCompany,
   retailerLabelFromOrderKey,
@@ -26,6 +29,30 @@ describe("hubspotOrderShipDate", () => {
       }),
       "2026-01-10",
     );
+  });
+});
+
+describe("hubspot order money", () => {
+  it("keeps payment pending and zeros cancelled, voided, and refunded", () => {
+    assert.equal(hubspotOrderIsExcluded({ hs_payment_status: "Payment Pending", hs_is_canceled: "false" }), false);
+    assert.equal(hubspotOrderIsExcluded({ hs_payment_status: "Partially Refunded", hs_is_canceled: "false" }), false);
+    assert.equal(hubspotOrderIsExcluded({ hs_payment_status: "Paid", hs_is_canceled: "true" }), true);
+    assert.equal(hubspotOrderIsExcluded({ hs_payment_status: "Refunded" }), true);
+    assert.equal(hubspotOrderIsExcluded({ hs_payment_status: "Voided" }), true);
+    assert.equal(hubspotOrderMoney({ hs_total_price: "445.56", hs_is_canceled: "true" }).revenue, 0);
+    assert.equal(hubspotOrderMoney({ hs_total_price: "238.28", hs_payment_status: "Payment Pending" }).revenue, 238.28);
+  });
+
+  it("uses subtotal for sku dollars and otherwise subtracts shipping and tax", () => {
+    assert.equal(
+      hubspotProductRevenue({ hs_total_price: "238.28", hs_subtotal_price: "215.28", hs_shipping_cost: "23" }),
+      215.28,
+    );
+    assert.equal(
+      hubspotProductRevenue({ hs_total_price: "238.28", hs_shipping_cost: "20", hs_tax: "3" }),
+      215.28,
+    );
+    assert.equal(hubspotOrderMoney({ hs_total_price: "238.28", hs_shipping_cost: "23" }).shippingCost, 23);
   });
 });
 
@@ -78,6 +105,16 @@ describe("pickHubSpotRetailerCompany", () => {
       "2",
     );
     assert.equal(pickHubSpotRetailerCompany([{ id: "1", name: "Rep Rally", industryType: null }], null), null);
+    assert.equal(
+      pickHubSpotRetailerCompany(
+        [
+          { id: "1", name: "Faire", industryType: null },
+          { id: "2", name: "Cork & Brew Market", industryType: "Liquor" },
+        ],
+        null,
+      ),
+      "2",
+    );
   });
 });
 

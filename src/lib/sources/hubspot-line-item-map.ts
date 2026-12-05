@@ -96,20 +96,31 @@ export function mapHubSpotOrderLines(
   input: {
     orderName: string;
     revenue: number | null;
+    /** SKU dollars. Defaults to `revenue` when omitted. */
+    productRevenue?: number | null;
     lines: HubSpotRawLineItem[] | null;
   },
   map = loadHubSpotSkuMap(),
 ): LineDraft[] {
-  if (!input.lines) return fallbackLines(input.orderName, input.revenue);
-  if (input.lines.length === 0) return fallbackLines(input.orderName, input.revenue);
+  const product = input.productRevenue !== undefined ? input.productRevenue : input.revenue;
+  if (!input.lines) return fallbackLines(input.orderName, product);
+  if (input.lines.length === 0) return fallbackLines(input.orderName, product);
   const pipeline = mappingPipeline(input.orderName);
-  const mapped = input.lines.flatMap((line) => mapOneLine(pipeline, line, map));
-  return mapped;
+  return input.lines.flatMap((line) => mapOneLine(pipeline, line, map));
+}
+
+/** KEHE product ordered / shipped once, on the first line, so a sum does not multiply it. */
+export function stampKeheCases(lines: LineDraft[], ordered: number | null, shipped: number | null): LineDraft[] {
+  if (ordered == null && shipped == null) return lines;
+  if (lines.length === 0) {
+    return [{ sku: null, productType: null, quantity: null, revenue: null, casesOrdered: ordered, casesShipped: shipped }];
+  }
+  return lines.map((line, index) => (index === 0 ? { ...line, casesOrdered: ordered, casesShipped: shipped } : line));
 }
 
 function mapOneLine(pipeline: string, line: HubSpotRawLineItem, map: HubSpotSkuMap): LineDraft[] {
   const name = line.name.trim();
-  if (!name) return [];
+  if (!name || isShippingLine(name)) return [];
   const rule = map.lines.get(mapKey(pipeline, name));
   if (!rule) {
     return [
@@ -175,6 +186,10 @@ function isProductSku(masterSku: string, productType: string) {
   if (!masterSku || masterSku.startsWith("—") || masterSku === "-") return false;
   if (!productType || productType === "—" || productType === "-") return false;
   return true;
+}
+
+function isShippingLine(name: string) {
+  return /^shipping(\b|[- ])/i.test(name.trim());
 }
 
 function isSample(lineType: string, amount: number | null) {

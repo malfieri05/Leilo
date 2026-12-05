@@ -147,10 +147,16 @@ export async function loadKeheOverview(
   }
 }
 
+/** Fill rate is HubSpot `#K-` through orders (product shipped / product ordered), not the KEHE sheet. */
+export function keheFillOrderSql(alias = "o") {
+  return channelThroughPredicate("KEHE", alias);
+}
+
 async function fillTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
   const regionSql = storeRegionSql(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
+  const fillOrders = keheFillOrderSql();
   const totals = first(
     await sql.query(
       `SELECT
@@ -160,8 +166,7 @@ async function fillTotals(sql: Sql, organizationId: string, region: RegionKey, p
        JOIN order_lines l ON l.order_id = o.id
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = 'kehe'
-         AND o.direction = 'through'
+         AND ${fillOrders}
          AND ${current}
          ${regionSql}`,
       params,
@@ -180,8 +185,7 @@ async function fillTotals(sql: Sql, organizationId: string, region: RegionKey, p
        JOIN order_lines l ON l.order_id = o.id
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = 'kehe'
-         AND o.direction = 'through'
+         AND ${keheFillOrderSql()}
          AND ${shortCurrent}
          ${shortRegion}
        GROUP BY 1

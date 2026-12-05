@@ -23,7 +23,7 @@ export const sourceCatalog: SourceSpec[] = [
   {
     source: "hubspot",
     name: "HubSpot",
-    method: "Service key. Companies and orders (#B-, #K-, #DSD-, #U-, RepRally) for all sales tabs; contacts and tickets",
+    method: "Service key. Companies and orders (#B-, #K-, #DSD-, #U-, RepRally, Faire) for all sales tabs; contacts and tickets",
     kind: "api",
     env: ["HUBSPOT_ACCESS_TOKEN"],
   },

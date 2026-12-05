@@ -7,6 +7,7 @@ export const HUBSPOT_STREAMS = [
   "orders_dsd",
   "orders_u",
   "orders_reprally",
+  "orders_faire",
   "tickets",
   "contacts",
 ] as const;
@@ -95,6 +96,8 @@ export function hubspotStreamLabel(state: HubSpotSyncState) {
       return "#U-";
     case "orders_reprally":
       return "RepRally";
+    case "orders_faire":
+      return "Faire";
     case "tickets":
       return "tickets";
     case "contacts":
@@ -122,6 +125,9 @@ function streamFilters(state: HubSpotSyncState): HubSpotSearchFilter[] {
   if (state.stream === "orders_u") return [nameToken("#U-")];
   if (state.stream === "orders_reprally") {
     return [{ propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "RepRally" }];
+  }
+  if (state.stream === "orders_faire") {
+    return [{ propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "Faire" }];
   }
   return [];
 }
