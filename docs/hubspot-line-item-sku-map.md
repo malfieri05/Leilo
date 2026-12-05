@@ -10,7 +10,7 @@ Match **pipeline + line item name**, case-insensitive.
 
 | HubSpot pipeline | Order prefix | Tab name in the workbook |
 | --- | --- | --- |
-| Order Pipeline | `#B-` (Shopify Direct / sales-to) | Order Pipeline |
+| Order Pipeline | `#B-` (Shopify Direct / sales-to) and Rep Rally (`RepRally` tag) | Order Pipeline |
 | KEHE Orders | `#K-` | KEHE Orders |
 | DSD to Retailer Orders | `#DSD-` | DSD to Retailer Orders |
 

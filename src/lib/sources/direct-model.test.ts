@@ -44,6 +44,7 @@ describe("Direct industry", () => {
     assert.equal(warehouseAccountSql("nationwide"), "");
     assert.match(warehouseAccountSql("california"), /kehe/);
     assert.match(warehouseAccountSql("southeast"), /unfi/);
+    assert.match(warehouseAccountSql("california"), /rep\[\[:space:\]\]\*rally/);
   });
 });
 

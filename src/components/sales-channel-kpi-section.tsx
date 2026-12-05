@@ -1,7 +1,9 @@
 import { CHANNEL_COLORS, HeroAreaChart } from "@/components/analytics";
+import { InfoTip } from "@/components/info-tip";
 import { KpiCard } from "@/components/kpi-card";
 import { SalesRevenueTreeLeaves, type RevenueTreeThroughLeaf } from "@/components/sales-revenue-tree-leaves";
 import { formatMoney } from "@/lib/format/money";
+import { channelDescriptions } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { ChannelKey, ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
 import type { DistributorFlowRow } from "@/lib/sources/sales-to-through";
@@ -56,7 +58,12 @@ export function SalesChannelKpiSection({
   return (
     <div className={`ark-surface ark-surface-flat rounded-2xl p-4 sm:p-5 ${useTree ? "sm:p-6" : ""} ${accent.contentChrome}`}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 pb-3">
-        <h3 className="font-display text-lg text-heading">{sectionTitle}</h3>
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 className="font-display text-lg text-heading">{sectionTitle}</h3>
+          {channel === "all" ? (
+            <InfoTip text={channelDescriptions.all} title="How this is counted" ariaLabel={`About ${sectionTitle}`} />
+          ) : null}
+        </div>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${accent.chip}`}>{channelLabel(channel)}</span>
       </div>
 

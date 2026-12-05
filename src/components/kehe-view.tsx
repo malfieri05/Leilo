@@ -60,7 +60,11 @@ export function KeheView({
         }
       />
 
-      <SalesSection title="KEHE revenue" channel="kehe" description="Sales through to retailers.">
+      <SalesSection
+        title="KEHE revenue"
+        channel="kehe"
+        description="HubSpot #K- sales through to retailers. Not counted in Sales Overview topline."
+      >
         <SalesChannelKpiSection
           channel="kehe"
           primary={{

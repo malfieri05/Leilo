@@ -76,8 +76,8 @@ export function HubSpotSyncInfoTip() {
                 the slice finishes or you leave the page.
               </li>
               <li>
-                The first full cycle walks companies, orders (#B-, #K-, #DSD-, #U-), UNFI Source Store rows, tickets,
-                and contacts.
+                The first full cycle walks companies, orders (#B-, #K-, #DSD-, #U-, RepRally tags), UNFI Source Store
+                rows, tickets, and contacts.
               </li>
               <li>
                 Line items map to Master SKUs on each order pull. SKU mix on already-synced orders needs a full

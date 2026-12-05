@@ -4,6 +4,7 @@ import { fetchHubSpotStreamPage } from "@/lib/sources/connectors/hubspot";
 import {
   applySliceResult,
   cursorObjectId,
+  HUBSPOT_STREAMS,
   hubspotSyncMessage,
   initialHubSpotSyncState,
   type HubSpotSyncState,
@@ -122,5 +123,5 @@ async function contactCompanyPage(sql: Sql, organizationId: string, state: HubSp
 }
 
 function isStream(value: unknown): value is HubSpotSyncState["stream"] {
-  return value === "companies" || value === "orders_b" || value === "orders_k" || value === "orders_dsd" || value === "orders_u" || value === "tickets" || value === "contacts";
+  return typeof value === "string" && (HUBSPOT_STREAMS as readonly string[]).includes(value);
 }

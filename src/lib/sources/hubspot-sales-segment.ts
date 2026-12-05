@@ -74,6 +74,23 @@ export function isHubSpotUnfiCompany(name: string | null | undefined) {
   return key === "unfi";
 }
 
+/** Platform company or contact on Rep Rally Shopify orders. Never the landed store. */
+export function isHubSpotRepRallyCompany(name: string | null | undefined) {
+  const key = normalizeHubSpotCompanyName(name).replace(/-/g, " ");
+  return key === "rep rally" || key === "reprally";
+}
+
+const REPRALLY_TAG = /^reprally$/i;
+
+/** HubSpot order tag `RepRally`. Token split matches Shopify tag lists. */
+export function hasHubSpotRepRallyTag(tags: string | null | undefined) {
+  if (!tags) return false;
+  return tags
+    .split(/[;,|]/)
+    .map((part) => part.trim())
+    .some((part) => REPRALLY_TAG.test(part));
+}
+
 export function isHubSpotDsdIndustry(industry: string | null | undefined) {
   return DSD_INDUSTRY_KEYS.has((industry ?? "").trim().toLowerCase());
 }
@@ -82,21 +99,25 @@ export function isHubSpotMainlineIndustry(industry: string | null | undefined) {
   return (industry ?? "").trim().toLowerCase() === HUBSPOT_MAINLINE_INDUSTRY.toLowerCase();
 }
 
-/** HubSpot Sales Overview orders. Other prefixes are ignored unless Source Store maps the channel. */
+/** HubSpot Sales Overview orders. Other prefixes are ignored unless Source Store or the RepRally tag maps the channel. */
 export function classifyHubSpotOverviewOrder(input: {
   orderName: string | null | undefined;
   companyName: string | null | undefined;
   companyIndustryType: string | null | undefined;
   sourceStore?: string | null | undefined;
+  tags?: string | null | undefined;
 }): HubSpotSalesClassification {
   const prefix = hubspotOrderPrefix(input.orderName) ?? hubspotSourceStoreChannel(input.sourceStore);
   if (prefix === "K") return through("KEHE", "through-kehe");
   if (prefix === "DSD") return through("DSD", "through-dsd");
   if (prefix === "U") return through("UNFI", "through-unfi");
-  if (prefix !== "B") return ignored();
+  if (prefix !== "B" && !hasHubSpotRepRallyTag(input.tags)) return ignored();
 
   const companyName = input.companyName?.trim() ?? "";
   const industry = input.companyIndustryType?.trim() ?? "";
+  if (isHubSpotRepRallyCompany(companyName)) {
+    return review("Unclassified", "to", "reprally_platform_company");
+  }
   if (!companyName && !industry) {
     return review("Unclassified", "to", "missing_company_association");
   }

@@ -87,5 +87,5 @@ export function directOrderPredicate() {
 /** Warehouse invoices stay in Nationwide. California and the Southeast drop them. */
 export function warehouseAccountSql(region: RegionKey) {
   if (region === "nationwide") return "";
-  return `AND a.name !~* '\\m(kehe|unfi)\\M'`;
+  return `AND a.name !~* '\\m(kehe|unfi|rep[[:space:]]*rally)\\M'`;
 }

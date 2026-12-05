@@ -10,12 +10,12 @@ export const channelTitles: Record<ChannelKey, string> = {
 };
 
 export const channelDescriptions: Record<ChannelKey, string> = {
-  all: "Shopify invoice view (sales to retailers and distributors). KEHE and DSD segments show sales through to stores. Revenue uses ship date; account health is retailer-only, as of today.",
+  all: "HubSpot #B- orders. Includes Direct plus invoices to KEHE, UNFI, and DSD. That is topline revenue. Does not include sales through KEHE, DSD, or UNFI. Those are #K-, #DSD-, and #U- orders on their own tabs, so they are not counted twice. A region filter shows store through on the KEHE, DSD, and UNFI cards instead of the warehouse invoice.",
   direct:
-    "Retailers ordering from Leilo on leilosupply. KEHE, UNFI, and DSD invoices stay out, along with sample, POS, and merch tags. Independent and Regional Distributors stay out when HubSpot Industry Type says so.",
-  kehe: "KEHE’s sales through to retailers, using shipped revenue. This is not Leilo’s invoice to KEHE. Fill rate is cases shipped divided by cases ordered.",
-  dsd: "Retailer sales through DSD partners, from uploaded reports. This is not Leilo’s invoice to a distributor. Those Shopify orders stay on the All view.",
-  unfi: "UNFI’s sales through to retailers, using the same data points as KEHE. This is not Leilo’s invoice to UNFI. The channel stays empty until a sales-through file is imported.",
+    "HubSpot #B- retailer orders, plus Rep Rally. Excludes invoices to KEHE and UNFI, DSD distributors, and sample, POS, and merch. Industry type is the HubSpot company industry_type.",
+  kehe: "HubSpot #K- orders. Sales through KEHE to retailers. Not Leilo's invoice to KEHE. Those #B- invoices stay on Sales Overview and are not added here. Fill rate still uses the KEHE stock sheet.",
+  dsd: "HubSpot #DSD- orders. Sales through DSD partners to retailers. Not Leilo's invoice to a distributor. Those #B- invoices stay on Sales Overview and are not added here.",
+  unfi: "HubSpot #U- orders. Sales through UNFI to retailers. Not Leilo's invoice to UNFI. Those #B- invoices stay on Sales Overview and are not added here.",
 };
 
 const childChannels = ["direct", "dsd", "kehe", "unfi"] as const;

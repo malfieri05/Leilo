@@ -51,7 +51,7 @@ import {
 
 
 /** Kehe and UNFI ship to a warehouse. That account is not a retailer door. */
-const NOT_DISTRIBUTOR_ACCOUNT = `AND a.name !~* '\\m(kehe|unfi)\\M'`;
+const NOT_DISTRIBUTOR_ACCOUNT = `AND a.name !~* '\\m(kehe|unfi|rep[[:space:]]*rally)\\M'`;
 const NAME_LIMIT = 200;
 
 export type MethodStatus = "ready" | "none-landed" | "none-in-period" | "none-in-view" | "not-in-region";

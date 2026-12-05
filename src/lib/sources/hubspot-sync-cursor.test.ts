@@ -19,6 +19,8 @@ describe("HubSpot sync cursor", () => {
     const filters = searchFiltersForState({ ...incremental, stream: "orders_k" });
     assert.equal(filters.some((item) => item.propertyName === "hs_order_name" && item.value === "#K-"), true);
     assert.equal(filters.some((item) => item.propertyName === "hs_lastmodifieddate"), true);
+    const reprally = searchFiltersForState({ ...incremental, stream: "orders_reprally" });
+    assert.equal(reprally.some((item) => item.propertyName === "hs_tags" && item.value === "RepRally"), true);
   });
 
   it("keeps the cursor when a slice stops early and continues", () => {
@@ -36,6 +38,11 @@ describe("HubSpot sync cursor", () => {
     );
     assert.equal(prefix.continueSync, true);
     assert.equal(prefix.state.lastObjectId, "unfi:0");
+    const afterUnfi = applySliceResult(
+      { mode: "backfill", stream: "orders_u", lastObjectId: "unfi:9", watermark: null },
+      { exhausted: true, lastObjectId: "unfi:9" },
+    );
+    assert.equal(afterUnfi.state.stream, "orders_reprally");
     const done = applySliceResult(
       { ...prefix.state, stream: "contacts" },
       { exhausted: true, lastObjectId: "9" },

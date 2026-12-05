@@ -1,12 +1,12 @@
 # Direct tab
 
-Retailers ordering from Leilo. This tab reads HubSpot `#B-` orders classified as Direct (`source = 'hubspot'`, `ordering_method = Direct`, `direction = direct`). Industry Type is the HubSpot company `industry_type`. Customer Type is HubSpot company `type`.
+Retailers ordering from Leilo. This tab reads HubSpot Direct orders (`source = 'hubspot'`, `ordering_method = Direct`, `direction = direct`): `#B-` plus Rep Rally (`hs_tags` contains `RepRally`). Industry Type is the HubSpot company `industry_type`. Customer Type is HubSpot company `type`.
 
 The connection uses `HUBSPOT_ACCESS_TOKEN` (service key).
 
 ## What counts
 
-An order is Direct when HubSpot classified it as Direct from a `#B-` / `B-` name, the company is not KEHE Distributors, LLC or UNFI, and Industry Type is not a DSD distributor type. Sales TO KEHE, UNFI, or DSD stay off this tab.
+An order is Direct when HubSpot classified it as Direct from a `#B-` / `B-` name or the `RepRally` tag, the company is not KEHE Distributors, LLC, UNFI, or Rep Rally, and Industry Type is not a DSD distributor type. Sales TO KEHE, UNFI, or DSD stay off this tab.
 
 A blank `industry_type` is **Needs a type**. Accounts whose type is Independent Distributor, Mainline Distributor, Regional Distributor, or Smoke Shop Cash and Carry/Distributor are left out.
 

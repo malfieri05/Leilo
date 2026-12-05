@@ -17,7 +17,7 @@ import {
   readHubSpotError,
 } from "@/lib/sources/hubspot-api";
 import { contactFullName, pickPrimaryContact } from "@/lib/sources/hubspot-contacts";
-import { classifyHubSpotOverviewOrder } from "@/lib/sources/hubspot-sales-segment";
+import { classifyHubSpotOverviewOrder, isHubSpotRepRallyCompany } from "@/lib/sources/hubspot-sales-segment";
 import { listHubSpotOwners, pullHubSpotTickets, pullHubSpotTicketSlice } from "@/lib/sources/hubspot-tickets";
 import {
   cursorObjectId,
@@ -152,14 +152,14 @@ export async function pullHubSpot(): Promise<PullResult> {
         })
         .filter((row): row is HubSpotLinkedCompany => Boolean(row));
       const orderKey = properties.kehe_order_key || properties.dsd_order_key || null;
-      const companyId =
-        pickHubSpotRetailerCompany(linked, orderKey) ?? companiesFromContacts.get(order.id) ?? null;
+      const companyId = retailerCompanyId(linked, orderKey, companiesFromContacts.get(order.id), (id) => companyById.get(id)?.name);
       const profile = companyId ? companyById.get(companyId) : undefined;
       const classified = classifyHubSpotOverviewOrder({
         orderName: properties.hs_order_name,
         companyName: profile?.name ?? null,
         companyIndustryType: profile?.industryType ?? null,
         sourceStore: properties.hs_source_store,
+        tags: properties.hs_tags,
       });
       if (classified.segment === "ignore") continue;
       const partnerName =
@@ -179,6 +179,7 @@ export async function pullHubSpot(): Promise<PullResult> {
         classified.reviewReason,
         returned ? "return" : "",
         blankToNull(properties.hs_source_store),
+        blankToNull(properties.hs_tags),
       ].filter(Boolean);
       result.orders.push({
         externalId: properties.hs_external_order_id || order.id,
@@ -384,7 +385,7 @@ function salesOrderNote(
     });
   const searched = parts.length ? ` Searched ${parts.join("; ")}.` : "";
   const returnNote = returns > 0 ? ` ${returns} are DSD returns.` : "";
-  return `HubSpot returned ${orders.rows.length} distinct sales orders.${searched} ${kept} match Sales Overview prefixes or Source Store (#B-, #K-, #DSD-, #U-). ${unclassified} are unclassified.${returnNote}`;
+  return `HubSpot returned ${orders.rows.length} distinct sales orders.${searched} ${kept} match Sales Overview prefixes, Source Store, or RepRally tags (#B-, #K-, #DSD-, #U-). ${unclassified} are unclassified.${returnNote}`;
 }
 
 async function searchOrdersExhaustive(token: string, filters: HubSpotSearchFilter[], startProperties: string[]) {
@@ -720,6 +721,18 @@ export async function fetchHubSpotStreamPage(
   return { ...empty, ...drafts, exhausted: found.exhausted, lastObjectId: found.lastId };
 }
 
+function retailerCompanyId(
+  linked: HubSpotLinkedCompany[],
+  orderKey: string | null,
+  fromContacts: string | null | undefined,
+  nameForId: (id: string) => string | null | undefined,
+) {
+  const id = pickHubSpotRetailerCompany(linked, orderKey) ?? fromContacts ?? null;
+  if (!id) return null;
+  if (isHubSpotRepRallyCompany(nameForId(id))) return null;
+  return id;
+}
+
 function linesForHubSpotOrder(orderName: string, revenue: number | null, raw: HubSpotRawLineItem[] | undefined): LineDraft[] {
   return mapHubSpotOrderLines({ orderName, revenue, lines: raw ?? null });
 }
@@ -766,13 +779,14 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       })
       .filter((row): row is HubSpotLinkedCompany => Boolean(row));
     const orderKey = properties.kehe_order_key || properties.dsd_order_key || null;
-    const companyId = pickHubSpotRetailerCompany(linked, orderKey) ?? fromContacts.get(order.id) ?? null;
+    const companyId = retailerCompanyId(linked, orderKey, fromContacts.get(order.id), (id) => companyById.get(id)?.name);
     const profile = companyId ? companyById.get(companyId) : undefined;
     const classified = classifyHubSpotOverviewOrder({
       orderName: properties.hs_order_name,
       companyName: profile?.name ?? null,
       companyIndustryType: profile?.industryType ?? null,
       sourceStore: properties.hs_source_store,
+      tags: properties.hs_tags,
     });
     if (classified.segment === "ignore") continue;
     const partnerName =
@@ -786,7 +800,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
     const revenue = numberOrNull(properties.hs_total_price);
     const orderName = properties.hs_order_name ?? "";
     const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
-    const tagParts = [orderName, classified.reviewReason, returned ? "return" : "", blankToNull(properties.hs_source_store)].filter(Boolean);
+    const tagParts = [orderName, classified.reviewReason, returned ? "return" : "", blankToNull(properties.hs_source_store), blankToNull(properties.hs_tags)].filter(Boolean);
     orders.push({
       externalId: properties.hs_external_order_id || order.id,
       accountExternalId: companyId,

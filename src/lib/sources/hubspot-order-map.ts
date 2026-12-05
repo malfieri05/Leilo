@@ -3,6 +3,7 @@ import { normalizePartnerName } from "@/lib/sources/dsd/partners";
 import {
   isHubSpotKeheCompany,
   isHubSpotMainlineIndustry,
+  isHubSpotRepRallyCompany,
   isHubSpotUnfiCompany,
   normalizeHubSpotCompanyName,
   normalizeHubSpotOrderName,
@@ -45,6 +46,7 @@ export const HUBSPOT_ORDER_SEARCHES: { label: string; filters: HubSpotSearchFilt
   { label: "#DSD-", filters: [{ propertyName: "hs_order_name", operator: "CONTAINS_TOKEN", value: "#DSD-" }] },
   { label: "#U-", filters: [{ propertyName: "hs_order_name", operator: "CONTAINS_TOKEN", value: "#U-" }] },
   { label: "UNFI store", filters: [{ propertyName: "hs_source_store", operator: "EQ", value: "UNFI" }] },
+  { label: "RepRally", filters: [{ propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "RepRally" }] },
 ];
 
 export type HubSpotLinkedCompany = {
@@ -114,12 +116,13 @@ export function pickHubSpotRetailerCompany(
   companies: HubSpotLinkedCompany[],
   orderKey: string | null | undefined,
 ): string | null {
-  if (companies.length === 0) return null;
-  if (companies.length === 1) return companies[0]?.id ?? null;
+  const stores = companies.filter((company) => !isHubSpotRepRallyCompany(company.name));
+  if (stores.length === 0) return null;
+  if (stores.length === 1) return stores[0]?.id ?? null;
 
   const keyLabel = retailerLabelFromOrderKey(orderKey);
-  const labeled = keyLabel ? companies.filter((company) => namesOverlap(company.name, keyLabel)) : [];
-  const pool = labeled.length > 0 ? labeled : companies;
+  const labeled = keyLabel ? stores.filter((company) => namesOverlap(company.name, keyLabel)) : [];
+  const pool = labeled.length > 0 ? labeled : stores;
   const notParent = pool.filter(
     (company) =>
       !isHubSpotKeheCompany(company.name) &&

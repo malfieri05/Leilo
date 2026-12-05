@@ -14,7 +14,7 @@ Keep **sales to** (Leilo’s invoice) apart from **sales through** (distributor�
 
 | Intent | Lives on | Name prefix | `direction` |
 | --- | --- | --- | --- |
-| Retailer buys from Leilo | Shopify → HubSpot order | `#B-` | `direct` |
+| Retailer buys from Leilo | Shopify → HubSpot order | `#B-` or tag `RepRally` | `direct` |
 | Leilo invoices KEHE / UNFI / a DSD partner | `#B-` whose company is that distributor | `#B-` | `to` |
 | KEHE sells to a store | Imported HubSpot order | `#K-` | `through` |
 | DSD partner sells to a store | Imported HubSpot order | `#DSD-` | `through` |
@@ -33,6 +33,7 @@ API listed **112** order properties. The Properties UI shows **76** (hidden/calc
 | Prefix | Count | Pipeline | Stages | How it got into HubSpot |
 | --- | --- | --- | --- | --- |
 | `#B-` | ~12.7k search / ~15.4k `Source Store` Shopify | **Order Pipeline** | Open → Processed → Shipped → Delivered / Cancelled | Shopify integration |
+| Rep Rally | Shopify names like `#4AL6NE6FJXCQOZ` | **Order Pipeline** | Same as `#B-` | Shopify via Rep Rally. Tag `RepRally`. Store company, not Rep Rally. |
 | `#K-` | 23,004 | **KEHE Orders** | Shipped only | Import (`KEHE Orders - full load…`) |
 | `#DSD-` | 8,621 shipped | **DSD to Retailer Orders** | Shipped | Import (`DSD Orders - full load…`) |
 | `#DSD-R-` | 79 | **DSD to Retailer Orders** | Returned | Import (`DSD Orders - returns`) |
@@ -261,6 +262,6 @@ Classifier already has THROUGH UNFI / TO UNFI. No special UNFI hunt until the fi
 
 ## Ingest coverage
 
-HubSpot sync is a checkpointed worker, not one full dump. Each Sources click or the daily cron (`/api/cron/hubspot`, Hobby schedule `0 11 * * *` UTC) runs about four minutes, then saves a cursor in `hubspot_sync_state`. The first cycle walks companies, `#B-`, `#K-`, `#DSD-`, `#U-`, UNFI Source Store, tickets, and contacts. The Sources button continues automatically. After that cycle, later runs only read rows with `hs_lastmodifieddate` at or after the watermark (ten-minute overlap) and still page with `hs_object_id` so a busy day never hits HubSpot's 10k search cap. Orders and accounts upsert. Tickets and contacts upsert too, so a short slice cannot wipe the board. Set `CRON_SECRET` on Vercel; cron sends `Authorization: Bearer`.
+HubSpot sync is a checkpointed worker, not one full dump. Each Sources click or the daily cron (`/api/cron/hubspot`, Hobby schedule `0 11 * * *` UTC) runs about four minutes, then saves a cursor in `hubspot_sync_state`. The first cycle walks companies, `#B-`, `#K-`, `#DSD-`, `#U-`, UNFI Source Store, `RepRally` tags, tickets, and contacts. The Sources button continues automatically. After that cycle, later runs only read rows with `hs_lastmodifieddate` at or after the watermark (ten-minute overlap) and still page with `hs_object_id` so a busy day never hits HubSpot's 10k search cap. Orders and accounts upsert. Tickets and contacts upsert too, so a short slice cannot wipe the board. Set `CRON_SECRET` on Vercel; cron sends `Authorization: Bearer`.
 
 Still open: company `prior_3_months_fill_rate` as a stored ARK column. Line-item mix needs a HubSpot resync after scopes.

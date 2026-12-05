@@ -40,8 +40,8 @@ export function SalesToThroughPanel({
       ? "Sales TO distributors"
       : "Sales TO & Sales THROUGH";
   const description = toOnly
-    ? "HubSpot #B- invoices to KEHE, DSD, and UNFI for this period. Retailer sales through each distributor are on that channel tab."
-    : "Sales TO is HubSpot #B- invoices to the distributor. Sales THROUGH is #K-, #DSD-, or #U- to stores. These rows stay separate from total revenue above.";
+    ? "HubSpot #B- invoices to KEHE, DSD, and UNFI. That is sales to, part of Sales Overview topline. Sales through (#K-, #DSD-, #U-) is not included here."
+    : "Sales TO is HubSpot #B- invoices to the distributor, counted on Sales Overview. Sales THROUGH is #K-, #DSD-, or #U- to stores. Through is not added to topline.";
 
   return (
     <SalesSection title={title} symbol={toOnly ? "sales-to" : "sales-through"} description={description}>

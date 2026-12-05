@@ -4,8 +4,8 @@ All B2B sales KPIs (Sales Overview, Direct, KEHE, DSD, UNFI) read HubSpot orders
 
 ## Source of truth
 
-- **Orders:** HubSpot Commerce, `source = 'hubspot'`. Prefixes `#B-`, `#K-`, `#DSD-`, `#U-`.
-- **Direct and sales TO:** `#B-` classified by company name and `industry_type`.
+- **Orders:** HubSpot Commerce, `source = 'hubspot'`. Prefixes `#B-`, `#K-`, `#DSD-`, `#U-`, plus tag `RepRally`.
+- **Direct and sales TO:** `#B-` (and Rep Rally Direct) classified by company name and `industry_type`.
 - **Sales through:** `#K-` KEHE, `#DSD-` DSD, `#U-` UNFI.
 - **Industry Type:** HubSpot company `industry_type` only.
 - **Ship date:** `fulfilled_date`, then `hs_processed_date`, then `hs_external_created_date`. See [hubspot-ark-key.md](hubspot-ark-key.md).
@@ -19,7 +19,7 @@ Re-sync **HubSpot** from Data Sources after deploy. Overview and channel tabs st
 
 | Intent | Prefix | `ordering_method` | `direction` | In headline / Direct KPI |
 | --- | --- | --- | --- | --- |
-| Leilo → retailer | `#B-` | Direct | direct | Yes |
+| Leilo → retailer | `#B-` or tag `RepRally` | Direct | direct | Yes |
 | Leilo → KEHE / UNFI / DSD | `#B-` | channel | to | Overview method cards; not Direct |
 | Distributor → store | `#K-` / `#DSD-` / `#U-` | channel | through | Channel tabs only |
 

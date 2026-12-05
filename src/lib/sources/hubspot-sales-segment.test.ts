@@ -77,6 +77,37 @@ describe("classifyHubSpotOverviewOrder", () => {
     );
   });
 
+  it("treats the RepRally tag as Direct and keeps the store, not the platform", () => {
+    const direct = classifyHubSpotOverviewOrder({
+      orderName: "#4AL6NE6FJXCQOZ",
+      companyName: "Cork & Brew Market",
+      companyIndustryType: "Liquor",
+      sourceStore: "florida-leilo.myshopify.com",
+      tags: "ParcelDelivery, RepRally, Wholesale",
+    });
+    assert.equal(direct.segment, "direct");
+    assert.equal(direct.excludeFromDirect, false);
+
+    const platform = classifyHubSpotOverviewOrder({
+      orderName: "#4AL6NE6FJXCQOZ",
+      companyName: "Rep Rally",
+      companyIndustryType: null,
+      tags: "RepRally",
+    });
+    assert.equal(platform.segment, "unclassified");
+    assert.equal(platform.reviewReason, "reprally_platform_company");
+
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "#4AL6NE6FJXCQOZ",
+        companyName: "Cork & Brew Market",
+        companyIndustryType: "Liquor",
+        sourceStore: "florida-leilo.myshopify.com",
+      }).segment,
+      "ignore",
+    );
+  });
+
   it("uses Source Store for through channels when the name has no prefix", () => {
     assert.equal(
       classifyHubSpotOverviewOrder({

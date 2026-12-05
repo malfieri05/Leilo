@@ -121,7 +121,7 @@ export function SalesFilters({
                 >
                   {channelTitles[query.channel]}
                 </h2>
-                <InfoTip text={channelDescriptions[query.channel]} />
+                <InfoTip text={channelDescriptions[query.channel]} title="How this is counted" />
               </div>
               <span className="-my-3 w-px shrink-0 self-stretch bg-heading/45" aria-hidden />
             </div>

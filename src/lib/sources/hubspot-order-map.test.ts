@@ -65,6 +65,20 @@ describe("pickHubSpotRetailerCompany", () => {
     );
     assert.equal(id, "1");
   });
+
+  it("picks the store over Rep Rally when both are linked", () => {
+    assert.equal(
+      pickHubSpotRetailerCompany(
+        [
+          { id: "1", name: "Rep Rally", industryType: null },
+          { id: "2", name: "Cork & Brew Market", industryType: "Liquor" },
+        ],
+        null,
+      ),
+      "2",
+    );
+    assert.equal(pickHubSpotRetailerCompany([{ id: "1", name: "Rep Rally", industryType: null }], null), null);
+  });
 });
 
 describe("returns and keys", () => {

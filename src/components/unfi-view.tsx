@@ -45,7 +45,11 @@ export function UnfiView({
         }
       />
 
-      <SalesSection title="UNFI revenue" channel="unfi" description="Sales through to retailers.">
+      <SalesSection
+        title="UNFI revenue"
+        channel="unfi"
+        description="HubSpot #U- sales through to retailers. Not counted in Sales Overview topline."
+      >
         <SalesChannelKpiSection
           channel="unfi"
           primary={{

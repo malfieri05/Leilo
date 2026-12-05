@@ -40,7 +40,7 @@ export function DirectView({
             <Link href="/sources" className="font-medium text-[#2f6b4f] underline">
               Data Sources
             </Link>
-            . Direct is HubSpot #B- retailer orders. Industry type is the company industry_type.
+            . Direct is HubSpot #B- and Rep Rally retailer orders. Industry type is the company industry_type.
           </>
         }
         tip={
@@ -58,7 +58,11 @@ export function DirectView({
         }
       />
 
-      <SalesSection title="Direct revenue" channel="direct" description="HubSpot #B- invoice revenue to retailers.">
+      <SalesSection
+        title="Direct revenue"
+        channel="direct"
+        description="HubSpot #B- and Rep Rally invoices to retailers. Excludes sales to KEHE, UNFI, and DSD distributors. Those #B- invoices stay on Sales Overview."
+      >
         <SalesChannelKpiSection
           channel="direct"
           primary={{

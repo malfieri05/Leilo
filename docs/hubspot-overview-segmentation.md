@@ -4,7 +4,7 @@ Sales Overview reads HubSpot orders. The classifier is `classifyHubSpotOverviewO
 
 | Segment | Order name | Company | Stored method | Direction |
 | --- | --- | --- | --- | --- |
-| Direct | `#B-` or `B-` | Not a distributor industry, and not KEHE Distributors, LLC or UNFI | Direct | direct |
+| Direct | `#B-` or `B-`, or tag `RepRally` | Not a distributor industry, and not KEHE Distributors, LLC, UNFI, or Rep Rally | Direct | direct |
 | TO DSD | `#B-` | Regional Distributor, Independent Distributor, Smoke Shop, Cash and Carry/Distributor, or Smoke Shop Cash and Carry/Distributor | DSD | to |
 | TO KEHE | `#B-` | Name is KEHE Distributors, LLC | KEHE | to |
 | TO UNFI | `#B-` | Name is UNFI | UNFI | to |
@@ -12,7 +12,7 @@ Sales Overview reads HubSpot orders. The classifier is `classifyHubSpotOverviewO
 | THROUGH DSD | `#DSD-` | Retailer on the order | DSD | through |
 | THROUGH UNFI | `#U-` | Retailer on the order | UNFI | through |
 
-`#B-` plus Mainline Distributor is Unclassified. A `#B-` order with no associated company is Unclassified (`missing_company_association`) unless ingest can follow order → contact → company. Other order names are ignored unless `hs_source_store` maps them (Shopify, KEHE, DSD, UNFI).
+`#B-` plus Mainline Distributor is Unclassified. A `#B-` order with no associated company is Unclassified (`missing_company_association`) unless ingest can follow order → contact → company. Other order names are ignored unless `hs_source_store` maps them (KEHE, DSD, UNFI) or the order tag is `RepRally`. Rep Rally Shopify orders keep alphanumeric names (`#4AL6NE6FJXCQOZ`); attach the store company, never the Rep Rally platform company.
 
 Headline revenue, SKU mix, and channel trends sum Direct and sales TO only. Sales through is HubSpot `#K-` / `#DSD-` / `#U-` on the channel tabs and the through side of the distributor panel. Shopify, the KEHE sales sheet, and DSD Drive reports are not used for those KPIs.
 

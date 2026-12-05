@@ -52,7 +52,11 @@ export function DsdView({
         }
       />
 
-      <SalesSection title="DSD revenue" channel="dsd" description="Sales through to retailers.">
+      <SalesSection
+        title="DSD revenue"
+        channel="dsd"
+        description="HubSpot #DSD- sales through to retailers. Not counted in Sales Overview topline."
+      >
         <SalesChannelKpiSection
           channel="dsd"
           primary={{
