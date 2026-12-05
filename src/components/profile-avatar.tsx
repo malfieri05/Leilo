@@ -25,7 +25,7 @@ export function ProfileAvatar({
 
   return (
     <span
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-white/10 font-display font-semibold uppercase tracking-wide text-paper ${sizeClass[size]} ${className}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-white/10 font-display font-semibold uppercase tracking-wide text-on-chrome ${sizeClass[size]} ${className}`}
       aria-hidden
     >
       {showImage ? (
@@ -37,7 +37,7 @@ export function ProfileAvatar({
           onError={() => setImageFailed(true)}
         />
       ) : (
-        <span className="text-paper/90">{initials}</span>
+        <span className="text-on-chrome/90">{initials}</span>
       )}
     </span>
   );

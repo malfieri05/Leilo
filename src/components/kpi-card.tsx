@@ -30,7 +30,7 @@ export function KpiCard({
   labelClassName?: string;
   className?: string;
 }) {
-  const toneClass = tone === "up" ? "text-[#2f6b4f]" : tone === "down" ? "text-hibiscus" : "text-muted";
+  const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-muted";
   const surface = flat ? "ark-surface ark-surface-flat" : "ark-surface";
   const hero = variant === "hero";
   const compact = variant === "compact";

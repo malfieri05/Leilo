@@ -151,7 +151,7 @@ function AssumptionGrid({
         <button
           type="button"
           onClick={() => onChange({ ...GROCERY_ROI_TEMPLATE_DEFAULTS })}
-          className="text-xs font-semibold uppercase tracking-[0.08em] text-lagoon underline-offset-2 hover:underline"
+          className="text-xs font-semibold uppercase tracking-[0.08em] text-link underline-offset-2 hover:underline"
         >
           Reset to template
         </button>
@@ -189,7 +189,7 @@ function SummaryStat({
   value: string;
   tone?: "up" | "down" | "flat";
 }) {
-  const toneClass = tone === "up" ? "text-[#2f6b4f]" : tone === "down" ? "text-hibiscus" : "text-heading";
+  const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-heading";
   return (
     <div className="rounded-[10px] border border-line bg-cream/60 px-3 py-2.5">
       <dt className="text-xs font-semibold uppercase tracking-[0.1em] text-muted">{label}</dt>

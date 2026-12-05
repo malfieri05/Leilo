@@ -83,7 +83,7 @@ function CustomerServiceFallback() {
       {["New", "Waiting on contact", "Waiting on us", "Closed"].map((stage) => (
         <div
           key={stage}
-          className="h-64 w-72 shrink-0 rounded-xl border border-line bg-[#f0f1f5] px-3 py-4 text-sm text-muted"
+          className="h-64 w-72 shrink-0 rounded-xl border border-line bg-sand px-3 py-4 text-sm text-muted"
         >
           {stage}
         </div>

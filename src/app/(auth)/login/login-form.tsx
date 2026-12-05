@@ -50,14 +50,14 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
             aria-hidden
           />
         </div>
-        <p className="font-display text-lg font-bold text-paper">Sign in</p>
-        <p className="mt-2 text-sm leading-relaxed text-paper/60">
+        <p className="font-display text-lg font-bold text-on-chrome">Sign in</p>
+        <p className="mt-2 text-sm leading-relaxed text-on-chrome/60">
           Invite only. Use the Google account your admin added.
         </p>
 
         {error ? (
           <p
-            className="mt-5 rounded-xl border border-sale/35 bg-sale/10 px-3.5 py-2.5 text-left text-sm leading-snug text-paper"
+            className="mt-5 rounded-xl border border-sale/35 bg-sale/10 px-3.5 py-2.5 text-left text-sm leading-snug text-on-chrome"
             role="alert"
           >
             {error}
@@ -68,7 +68,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
           type="button"
           onClick={continueAsGuest}
           disabled={pending}
-          className="mt-7 inline-flex w-full items-center justify-center rounded-full border border-white/20 bg-white/[0.06] px-4 py-3.5 text-sm font-semibold text-paper transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-70"
+          className="mt-7 inline-flex w-full items-center justify-center rounded-full border border-white/20 bg-white/[0.06] px-4 py-3.5 text-sm font-semibold text-on-chrome transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-70"
         >
           Continue as guest
         </button>
@@ -83,7 +83,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
           {pending ? "Opening Google…" : "Continue with Google"}
         </button>
 
-        <p className="mt-6 text-xs leading-relaxed text-paper/45">
+        <p className="mt-6 text-xs leading-relaxed text-on-chrome/45">
           No access? Ask an admin to invite your work email, then sign in again.
         </p>
       </div>

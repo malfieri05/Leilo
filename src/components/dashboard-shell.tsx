@@ -43,7 +43,7 @@ function SidebarToggle({
   const toneClass =
     tone === "light"
       ? "text-muted hover:bg-sand hover:text-heading focus-visible:outline-sky"
-      : "text-paper/80 hover:bg-white/10 hover:text-paper focus-visible:outline-lime";
+      : "text-on-chrome/80 hover:bg-white/10 hover:text-on-chrome focus-visible:outline-lime";
 
   return (
     <button
@@ -124,7 +124,7 @@ function NavLink({
 }) {
   const shared = active
     ? "bg-white/10 text-lime"
-    : "text-paper/85 hover:bg-white/5 hover:text-paper";
+    : "text-on-chrome/85 hover:bg-white/5 hover:text-on-chrome";
   const glyph = <NavGlyph icon={icon} mark={mark} markClassName={markClassName} collapsed={collapsed} />;
 
   if (collapsed) {
@@ -214,7 +214,7 @@ function SalesNavGroup({
           onClick={onNavigate}
           aria-current={parentActive ? "page" : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${
-            parentActive ? "text-lime" : "text-paper/85 hover:bg-white/5 hover:text-paper"
+            parentActive ? "text-lime" : "text-on-chrome/85 hover:bg-white/5 hover:text-on-chrome"
           }`}
         >
           <NavIcon id={salesNavGroup.icon} className="h-4 w-4 shrink-0 opacity-90" />
@@ -223,7 +223,7 @@ function SalesNavGroup({
         <button
           type="button"
           className={`mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] transition-colors ${
-            parentActive ? "text-lime hover:bg-white/10" : "text-paper/70 hover:bg-white/5 hover:text-paper"
+            parentActive ? "text-lime hover:bg-white/10" : "text-on-chrome/70 hover:bg-white/5 hover:text-on-chrome"
           }`}
           aria-expanded={open}
           aria-controls="sales-nav"
@@ -342,7 +342,7 @@ export function DashboardShell({
       ) : null}
 
       <aside
-        className={`ark-chrome-nav bg-slate-deep fixed inset-y-0 left-0 z-40 flex w-[var(--sidebar-width)] flex-col overflow-hidden text-paper transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:translate-x-0 ${
+        className={`ark-chrome-nav bg-slate-deep fixed inset-y-0 left-0 z-40 flex w-[var(--sidebar-width)] flex-col overflow-hidden text-on-chrome transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         aria-label="Main navigation"
@@ -439,7 +439,7 @@ export function DashboardShell({
                 <button
                   type="button"
                   className={`flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
-                    workspaceActive ? "text-lime" : "text-paper/70 hover:bg-white/5 hover:text-paper"
+                    workspaceActive ? "text-lime" : "text-on-chrome/70 hover:bg-white/5 hover:text-on-chrome"
                   }`}
                   aria-expanded={workspaceOpen}
                   aria-controls="workspace-nav"
@@ -493,11 +493,11 @@ export function DashboardShell({
       </aside>
 
       <div className="h-full min-h-0 overflow-y-auto overscroll-none bg-foam transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:pl-[var(--sidebar-width)]">
-        <header className="ark-platform-header sticky top-0 z-50 flex h-16 items-center justify-between border-b border-white/10 bg-slate-deep px-4 text-paper md:px-8">
+        <header className="ark-platform-header sticky top-0 z-50 flex h-16 items-center justify-between border-b border-white/10 bg-slate-deep px-4 text-on-chrome md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              className="rounded-[10px] border border-white/20 px-2.5 py-1.5 text-sm text-paper/90 transition-colors hover:bg-white/10 hover:text-paper md:hidden"
+              className="rounded-[10px] border border-white/20 px-2.5 py-1.5 text-sm text-on-chrome/90 transition-colors hover:bg-white/10 hover:text-on-chrome md:hidden"
               onClick={() => setMobileOpen(true)}
               aria-expanded={mobileOpen}
               aria-controls="primary-nav"
@@ -510,7 +510,7 @@ export function DashboardShell({
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {user ? (
-              <p className="whitespace-nowrap text-sm text-paper/85">
+              <p className="whitespace-nowrap text-sm text-on-chrome/85">
                 Hi, {firstNameFromSession(user.name, user.email)}!
               </p>
             ) : null}

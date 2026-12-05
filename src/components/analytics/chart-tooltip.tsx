@@ -106,7 +106,7 @@ export function ChartTooltip({
           top: coords.top,
           zIndex: TOOLTIP_Z,
           visibility: coords.ready ? "visible" : "hidden",
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--paper)",
           opacity: 1,
         }}
       >
@@ -150,7 +150,7 @@ export function ChartTooltip({
 }
 
 function comparisonClass(label: string) {
-  if (label.startsWith("+")) return "text-[#2f6b4f]";
+  if (label.startsWith("+")) return "text-up";
   if (label.startsWith("-")) return "text-hibiscus";
   return "text-muted";
 }

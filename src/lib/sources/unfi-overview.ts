@@ -19,6 +19,7 @@ export type UnfiOverview =
   | {
       state: "ready";
       locations: number;
+      accounts: number;
       revenue: number;
       priorRevenue: number | null;
       skusCarried: number;
@@ -54,6 +55,7 @@ export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod
     return {
       state: "ready",
       locations: sales.locations,
+      accounts: sales.accounts,
       revenue: sales.revenue,
       priorRevenue: period.compareFrom ? sales.priorRevenue : null,
       skusCarried: sales.skus,

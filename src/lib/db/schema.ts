@@ -60,6 +60,13 @@ export const schemaStatements = [
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS distributor_territory text`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS dsd_partner text`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS owner_name text`,
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS parent_external_id text`,
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS parent_account_id uuid`,
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS postal_code text`,
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chain_name text`,
+  `ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_parent_account_fk`,
+  `ALTER TABLE accounts ADD CONSTRAINT accounts_parent_account_fk FOREIGN KEY (parent_account_id) REFERENCES accounts (id) ON DELETE SET NULL`,
+  `CREATE INDEX IF NOT EXISTS accounts_parent_idx ON accounts (organization_id, parent_account_id)`,
   `CREATE INDEX IF NOT EXISTS accounts_org_source_idx
     ON accounts (organization_id, source)`,
   `CREATE TABLE IF NOT EXISTS orders (

@@ -56,7 +56,7 @@ function PriorCompare({
   if (prior == null || !period.from) return null;
   const label = priorDelta(current, prior);
   const tone = deltaTone(current, prior);
-  const toneClass = tone === "up" ? "text-[#2f6b4f]" : tone === "down" ? "text-hibiscus" : "text-muted";
+  const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-muted";
   return <p className={`${className ?? ""} ${toneClass}`.trim()}>{label}</p>;
 }
 

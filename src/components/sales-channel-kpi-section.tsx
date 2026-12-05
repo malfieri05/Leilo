@@ -288,7 +288,7 @@ function HeroRevenueCard({
   metrics: Metric[];
 }) {
   const accent = channelAccent(channel);
-  const toneClass = primary.tone === "up" ? "text-[#2f6b4f]" : primary.tone === "down" ? "text-hibiscus" : "text-muted";
+  const toneClass = primary.tone === "up" ? "text-up" : primary.tone === "down" ? "text-hibiscus" : "text-muted";
   const color =
     channel === "direct"
       ? CHANNEL_COLORS.direct

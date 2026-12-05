@@ -73,7 +73,7 @@ export function SourceInfoLink({ href, label }: { href: string; label: string })
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-lagoon underline-offset-2 hover:underline"
+              className="font-medium text-link underline-offset-2 hover:underline"
             >
               {label}
             </a>

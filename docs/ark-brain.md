@@ -409,8 +409,8 @@ Weston can add new competitors to the store locator scrape list at any time so t
 
 ## **Accounts**
 
-* **Account:** A retailer company record in HubSpot. How multi-location retailers and chains are counted is still open (see Open Items).  
-* **Door / Location:** One brick-and-mortar location with an address that carries our product.  
+* **Account:** The HubSpot parent retailer. One chain is one account (Sprouts corporate). Child stores roll up to that parent. A retailer with no parent is its own account.  
+* **Door / Location:** One brick-and-mortar location with an address that carries our product. In HubSpot this is the child company. Orders stay on the location.  
 * **Industry Type:** The type of retailer (also called retailer type). Always the custom HubSpot property "Industry Type" (industry\_type), never the standard "Industry" field.  
 * **Channel:** A type of retailer. "Sales in the independent grocery channel" means filter by Industry Type.  
 * **Ordering Method:** How an account orders: DSD, Direct, UNFI or KEHE.  
@@ -798,7 +798,6 @@ All document, folder and portal links are collected in the **Key Links** tab.
 ## **Definitions still to be decided**
 
 * Customer Type definitions are the HubSpot Type rules in Core Definitions. Retention metrics are still separate from Type. (Industry Type definitions are confirmed.)  
-* Account: how multi-location retailers and chains are counted.  
 * Account health: definition and scoring.  
 * "Good opportunity" criteria for background leads.  
 * Prospect source: confirm Shopify "sample" tags import into HubSpot.  

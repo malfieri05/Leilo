@@ -16,7 +16,9 @@ Nationwide includes warehouse accounts whose names contain KEHE or UNFI. Califor
 
 Revenue, PODs, product breakdowns, and the optional revenue-over-time chart follow the same period and region filters as Sales Overview. Ship date is HubSpot `hs_createdate`. Product names come from mapped HubSpot line items (Master SKU) after a HubSpot sync.
 
-The 30-, 60-, and 90-day account counts are rolling windows as of today. The type list is the HubSpot company Type on Direct retailers with a paid order, not a 90- or 150-day calculation.
+The 30-, 60-, and 90-day **location** counts are distinct store companies with a paid order, rolling as of today. **Accounts** for the same windows roll those stores to the HubSpot parent company. A store with no parent counts as its own account. The type list is the HubSpot company Type on Direct retailers with a paid order, not a 90- or 150-day calculation.
+
+**Top accounts** defaults to **By location** (each store). **By account** sums the same orders to the parent. POD stays location × SKU.
 
 ## Still open
 

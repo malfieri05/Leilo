@@ -1,0 +1,96 @@
+"use client";
+
+import { useState } from "react";
+import { Panel } from "@/components/panel";
+import { ScrollRegion } from "@/components/scroll-region";
+import { SlideToggle } from "@/components/slide-toggle";
+import { formatMoney } from "@/lib/format/money";
+import type { TopAccountRow } from "@/lib/sources/channel-trends";
+
+type Grain = "location" | "account";
+
+export function AccountLocationLeaders({
+  locations,
+  accounts,
+  periodLabel,
+  emptyMessage,
+  locationName = "Account",
+  showDetail = true,
+  tall = false,
+}: {
+  locations: TopAccountRow[];
+  accounts: TopAccountRow[];
+  periodLabel: string;
+  emptyMessage: string;
+  locationName?: string;
+  /** City, SKUs, and industry. KEHE keeps revenue and place only. */
+  showDetail?: boolean;
+  tall?: boolean;
+}) {
+  const [grain, setGrain] = useState<Grain>("location");
+  const rows = grain === "location" ? locations : accounts;
+  const nameHeader = grain === "location" ? locationName : "Account";
+
+  return (
+    <Panel
+      title="Leaders"
+      variant="refined"
+      action={
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <SlideToggle
+            label="Rank by"
+            size="compact"
+            value={grain}
+            options={[
+              { id: "account", label: "By account" },
+              { id: "location", label: "By location" },
+            ]}
+            onChange={setGrain}
+          />
+          <span className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{periodLabel}</span>
+        </div>
+      }
+    >
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">{emptyMessage}</p>
+      ) : (
+        <ScrollRegion tall={tall}>
+          <table className={`sales-table w-full text-left text-sm ${showDetail ? "min-w-[760px]" : "min-w-[640px]"}`}>
+            <thead>
+              <tr>
+                <th className="pb-2">{nameHeader}</th>
+                {grain === "location" ? <th className="pb-2">City, state</th> : <th className="pb-2">Locations</th>}
+                <th className="pb-2">Revenue</th>
+                {showDetail ? (
+                  <>
+                    <th className="pb-2">SKUs</th>
+                    <th className="pb-2">Industry type</th>
+                  </>
+                ) : null}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr key={`${grain}-${row.name}-${row.city ?? ""}-${row.state ?? ""}-${index}`}>
+                  <td className="py-3 font-medium text-heading">{row.name}</td>
+                  {grain === "location" ? (
+                    <td className="py-3 text-muted">{[row.city, row.state].filter(Boolean).join(", ") || "—"}</td>
+                  ) : (
+                    <td className="py-3 tabular text-ink">{row.locationCount.toLocaleString()}</td>
+                  )}
+                  <td className="py-3 tabular text-ink">{formatMoney(row.revenue)}</td>
+                  {showDetail ? (
+                    <>
+                      <td className="py-3 tabular">{row.skuCount.toLocaleString()}</td>
+                      <td className="py-3 text-muted">{row.industryType || "Needs a type"}</td>
+                    </>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+    </Panel>
+  );
+}

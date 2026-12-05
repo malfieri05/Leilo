@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
+import { ThemeLock } from "@/components/theme-toggle";
+import { themeBootScript } from "@/lib/theme";
 import "./globals.css";
 
 const inter = Inter({
@@ -24,9 +26,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${manrope.variable} h-full overflow-hidden antialiased`}
     >
-      <body className="h-full overflow-hidden bg-foam font-sans">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
+      </head>
+      <body className="h-full overflow-hidden bg-foam font-sans">
+        <ThemeLock />
+        {children}
+      </body>
     </html>
   );
 }

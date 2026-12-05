@@ -10,6 +10,7 @@ import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
 import { Panel } from "@/components/panel";
+import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
@@ -69,9 +70,15 @@ export function DsdView({
           trendEmptyMessage="No DSD through revenue in this period."
           metrics={[
             {
-              label: "Total accounts",
-              value: count(report.totalAccounts),
-              delta: `Retailers through DSD · ${period.label}`,
+              label: "Locations",
+              value: count(report.locations),
+              delta: `Stores through DSD · ${period.label}`,
+              tone: "flat",
+            },
+            {
+              label: "Accounts",
+              value: count(report.accounts),
+              delta: `Parent companies · ${period.label}`,
               tone: "flat",
             },
             { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat" },
@@ -101,37 +108,17 @@ export function DsdView({
         <DsdTrendPanels revenueTrend={report.revenueTrend} accountsTrend={report.accountsTrend} periodLabel={period.label} />
       </SalesSection>
 
-      <SalesSection title="Top accounts" symbol="top-accounts">
-        <Panel title="Leaders" action={period.label} variant="refined">
-          {report.topRetailers.length === 0 ? (
-            <Empty />
-          ) : (
-            <ScrollRegion>
-              <table className="sales-table w-full min-w-[720px] text-left text-sm">
-                <thead>
-                  <tr>
-                    <th className="pb-2">Account</th>
-                    <th className="pb-2">City, state</th>
-                    <th className="pb-2">Revenue</th>
-                    <th className="pb-2">SKUs</th>
-                    <th className="pb-2">Industry type</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.topRetailers.map((account, index) => (
-                    <tr key={`${account.name}-${account.city ?? ""}-${account.state ?? ""}-${index}`}>
-                      <td className="font-medium text-heading">{account.name}</td>
-                      <td className="text-muted">{[account.city, account.state].filter(Boolean).join(", ") || "—"}</td>
-                      <td className="tabular text-ink">{money(account.revenue)}</td>
-                      <td className="tabular">{count(account.skuCount)}</td>
-                      <td className="text-muted">{account.industryType || "Needs a type"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollRegion>
-          )}
-        </Panel>
+      <SalesSection
+        title="Top accounts"
+        symbol="top-accounts"
+        description="By location is each store. By account rolls stores to the HubSpot parent."
+      >
+        <AccountLocationLeaders
+          locations={report.topRetailers}
+          accounts={report.accountLeaders}
+          periodLabel={period.label}
+          emptyMessage="No DSD through revenue in this period."
+        />
       </SalesSection>
 
       <SalesSection title="By distributor" symbol="distributors">

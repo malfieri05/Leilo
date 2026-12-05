@@ -27,13 +27,13 @@ export function DsdTrendPanels({
         accentColor={CHANNEL_COLORS.dsd}
       />
       <TrendTrackPanel
-        title="DSD accounts over time"
+        title="DSD locations over time"
         periodLabel={periodLabel}
         points={accountsTrend}
         metric="count"
-        valueColumn="Accounts"
-        caption={`Distinct retailers with DSD through orders in each bucket (${periodLabel.toLowerCase()}).`}
-        emptyMessage="No DSD retailer accounts in this period."
+        valueColumn="Locations"
+        caption={`Distinct store locations with DSD through orders in each bucket (${periodLabel.toLowerCase()}).`}
+        emptyMessage="No DSD locations in this period."
         variant="refined"
         accentColor={CHANNEL_COLORS.dsd}
       />

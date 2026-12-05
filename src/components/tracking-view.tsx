@@ -18,7 +18,7 @@ export function TrackingView({ report }: { report: Extract<TrackingOverview, { s
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-2xl border border-lagoon/35 bg-foam px-4 py-3 text-sm text-heading sm:px-5">
-        <Link href="/sources" className="font-semibold text-lagoon underline underline-offset-2">
+        <Link href="/sources" className="font-semibold text-link underline underline-offset-2">
           Link ShipStation
         </Link>
         <span className="text-muted">

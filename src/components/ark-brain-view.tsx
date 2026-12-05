@@ -18,7 +18,7 @@ export function ArkBrainView({ overview }: { overview: ArkBrainOverview }) {
     <Panel title="Live document">
       <p className="text-sm text-muted">
         Weston keeps the canonical ARK Brain in Google Docs. Sync on{" "}
-        <Link href="/sources" className="font-medium text-lagoon underline-offset-2 hover:underline">
+        <Link href="/sources" className="font-medium text-link underline-offset-2 hover:underline">
           Sources
         </Link>{" "}
         (ARK Brain row) pulls the latest plain-text export into this workspace.
@@ -28,7 +28,7 @@ export function ArkBrainView({ overview }: { overview: ArkBrainOverview }) {
           <dt className="font-semibold text-heading">Google Doc</dt>
           <dd className="mt-1">
             {liveUrl ? (
-              <a href={liveUrl} target="_blank" rel="noreferrer" className="text-lagoon underline-offset-2 hover:underline">
+              <a href={liveUrl} target="_blank" rel="noreferrer" className="text-link underline-offset-2 hover:underline">
                 Open in Google Docs
               </a>
             ) : (

@@ -4,6 +4,7 @@ import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { fillRate } from "@/lib/sources/kehe-model";
 import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
+import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import {
   cityFromAccountAddress,
@@ -11,7 +12,7 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
-import { accountsTrendBuckets, accountRegionSql, revenueTrendBuckets } from "@/lib/sources/channel-trends";
+import { accountsTrendBuckets, accountRegionSql, revenueTrendBuckets, type TopAccountRow } from "@/lib/sources/channel-trends";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql } from "@/lib/sources/direct-model";
 import { groupStockHistory, type StockHistorySeries } from "@/lib/sources/kehe-stock-history";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
@@ -41,6 +42,7 @@ export type KeheOverview =
   | {
       state: "ready";
       locations: number;
+      accounts: number;
       revenue: number;
       priorRevenue: number | null;
       skusCarried: number;
@@ -50,7 +52,8 @@ export type KeheOverview =
       casesShipped: number;
       shortShips: { name: string; ordered: number; shipped: number; fill: number }[];
       skus: { sku: string; productName: string; revenue: number; pods: number }[];
-      topRetailers: { name: string; city: string | null; state: string | null; revenue: number; locations: number }[];
+      topRetailers: TopAccountRow[];
+      accountLeaders: TopAccountRow[];
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       salesSyncedAt: string | null;
@@ -102,6 +105,7 @@ export async function loadKeheOverview(
     return {
       state: "ready",
       locations: sales.locations,
+      accounts: sales.accounts,
       revenue: sales.revenue,
       priorRevenue: period.compareFrom ? sales.priorRevenue : null,
       skusCarried: sales.skus,
@@ -116,7 +120,8 @@ export async function loadKeheOverview(
         revenue: row.revenue,
         pods: row.pods,
       })),
-      topRetailers,
+      topRetailers: topRetailers.locations,
+      accountLeaders: topRetailers.accounts,
       families: cuts.families,
       industry,
       salesSyncedAt: salesSync,
@@ -406,36 +411,70 @@ async function topKeheRetailers(
   region: RegionKey,
   period: ResolvedPeriod,
 ) {
+  const [locations, accounts] = await Promise.all([
+    keheLeaders(sql, organizationId, region, period, "location"),
+    keheLeaders(sql, organizationId, region, period, "account"),
+  ]);
+  return { locations, accounts };
+}
+
+async function keheLeaders(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  period: ResolvedPeriod,
+  grain: "location" | "account",
+): Promise<TopAccountRow[]> {
   const params: unknown[] = [organizationId];
   const regionSql = storeRegionSql(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
+  const rollup = accountRollupKeySql("a");
   const rows = asRows(
     await sql.query(
-      `SELECT
-         a.name,
-         NULLIF(btrim(a.address), '') AS address,
-         NULLIF(btrim(a.region), '') AS state,
-         COALESCE(SUM(o.revenue), 0) AS revenue,
-         COUNT(DISTINCT o.id)::int AS orders
-       FROM orders o
-       JOIN accounts a ON a.id = o.account_id
-       WHERE o.organization_id = $1
-         AND ${channelThroughPredicate("KEHE")}
-         AND ${current}
-         ${regionSql}
-       GROUP BY a.id, a.name, a.address, a.region
-       HAVING COALESCE(SUM(o.revenue), 0) > 0
-       ORDER BY revenue DESC, a.name
-       LIMIT 40`,
+      grain === "location"
+        ? `SELECT
+             a.name,
+             NULLIF(btrim(a.address), '') AS address,
+             NULLIF(btrim(a.region), '') AS state,
+             NULLIF(btrim(a.postal_code), '') AS postal_code,
+             COALESCE(SUM(o.revenue), 0) AS revenue
+           FROM orders o
+           JOIN accounts a ON a.id = o.account_id
+           WHERE o.organization_id = $1
+             AND ${channelThroughPredicate("KEHE")}
+             AND ${current}
+             ${regionSql}
+           GROUP BY a.id, a.name, a.address, a.region, a.postal_code
+           HAVING COALESCE(SUM(o.revenue), 0) > 0
+           ORDER BY revenue DESC, a.name
+           LIMIT 40`
+        : `SELECT
+             COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), MAX(a.name)) AS name,
+             COUNT(DISTINCT a.id)::int AS location_count,
+             COALESCE(SUM(o.revenue), 0) AS revenue
+           FROM orders o
+           JOIN accounts a ON a.id = o.account_id
+           LEFT JOIN accounts parent ON parent.id = a.parent_account_id
+           WHERE o.organization_id = $1
+             AND ${channelThroughPredicate("KEHE")}
+             AND ${current}
+             ${regionSql}
+           GROUP BY ${rollup}
+           HAVING COALESCE(SUM(o.revenue), 0) > 0
+           ORDER BY revenue DESC, 1
+           LIMIT 40`,
       params,
     ),
   );
   return rows.map((row) => ({
-    name: text(row.name),
-    city: cityFromAccountAddress(text(row.address) || null),
-    state: text(row.state) || null,
+    name: text(row.name) || "Unnamed account",
+    city: grain === "location" ? cityFromAccountAddress(text(row.address) || null) : null,
+    state: grain === "location" ? text(row.state) || null : null,
     revenue: num(row.revenue),
-    locations: 1,
+    skuCount: 0,
+    industryType: null,
+    locationCount: grain === "location" ? 1 : num(row.location_count),
+    postalCode: grain === "location" ? text(row.postal_code) || null : null,
   }));
 }
 

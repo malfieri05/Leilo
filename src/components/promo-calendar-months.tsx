@@ -47,11 +47,11 @@ export function PromoCalendarMonths({
               <th className="sticky left-36 z-20 w-28 min-w-28 border border-line bg-heading px-2 py-2 font-medium">Distributor</th>
               <th className="sticky left-64 z-20 w-28 min-w-28 border border-line bg-heading px-2 py-2 font-medium" />
               {MONTHS.map((month) => (
-                <th key={month} className="min-w-36 border border-white/15 px-2 py-2 text-center font-medium">
+                <th key={month} className="min-w-36 border border-paper/25 px-2 py-2 text-center font-medium">
                   {monthName(month)}
                 </th>
               ))}
-              <th className="min-w-56 border border-white/15 px-2 py-2 font-medium">Notes</th>
+              <th className="min-w-56 border border-paper/25 px-2 py-2 font-medium">Notes</th>
             </tr>
           </thead>
           <tbody>
@@ -62,7 +62,7 @@ export function PromoCalendarMonths({
                   {lineIndex === 0 ? (
                     <th
                       rowSpan={PROMO_SHEET_LINES.length}
-                      className={`sticky left-0 z-10 w-36 min-w-36 border border-line px-2 py-2 align-top font-semibold text-heading ${stripe ? "bg-[#f3f4f6]" : "bg-paper"}`}
+                      className={`sticky left-0 z-10 w-36 min-w-36 border border-line px-2 py-2 align-top font-semibold text-heading ${stripe ? "bg-sand" : "bg-paper"}`}
                     >
                       {account.account}
                     </th>
@@ -70,13 +70,13 @@ export function PromoCalendarMonths({
                   {lineIndex === 0 ? (
                     <td
                       rowSpan={PROMO_SHEET_LINES.length}
-                      className={`sticky left-36 z-10 w-28 min-w-28 border border-line px-2 py-2 align-top text-muted ${stripe ? "bg-[#f3f4f6]" : "bg-paper"}`}
+                      className={`sticky left-36 z-10 w-28 min-w-28 border border-line px-2 py-2 align-top text-muted ${stripe ? "bg-sand" : "bg-paper"}`}
                     >
                       {account.distributor || "—"}
                     </td>
                   ) : null}
                   <th
-                    className={`sticky left-64 z-10 w-28 min-w-28 border border-line px-2 py-1.5 text-left font-medium text-muted ${stripe ? "bg-[#f3f4f6]" : "bg-paper"}`}
+                    className={`sticky left-64 z-10 w-28 min-w-28 border border-line px-2 py-1.5 text-left font-medium text-muted ${stripe ? "bg-sand" : "bg-paper"}`}
                   >
                     {line.label}
                   </th>
@@ -86,7 +86,7 @@ export function PromoCalendarMonths({
                   {lineIndex === 0 ? (
                     <td
                       rowSpan={PROMO_SHEET_LINES.length}
-                      className={`max-w-64 border border-line px-2 py-2 align-top whitespace-pre-wrap break-words text-muted ${stripe ? "bg-[#f8f8f8]" : "bg-paper"}`}
+                      className={`max-w-64 border border-line px-2 py-2 align-top whitespace-pre-wrap break-words text-muted ${stripe ? "bg-sand" : "bg-paper"}`}
                     >
                       {account.notes || ""}
                     </td>
@@ -103,19 +103,19 @@ export function PromoCalendarMonths({
 
 function SheetCellView({ cell }: { cell: PromoSheetCell }) {
   return (
-    <td className={`max-w-48 border border-line px-2 py-1.5 align-top whitespace-pre-wrap break-words text-heading ${cellTone(cell)}`} title={cell.text}>
+    <td className={`max-w-48 border border-line px-2 py-1.5 align-top whitespace-pre-wrap break-words ${cellTone(cell)}`} title={cell.text}>
       {cell.text}
     </td>
   );
 }
 
 function cellTone(cell: PromoSheetCell) {
-  if (!cell.text || !cell.status) return "bg-paper";
-  if (cell.status === "cancelled") return "bg-[#f4cccc] text-heading line-through";
-  if (cell.status === "submitted") return "bg-[#fff2cc]";
-  if (cell.status === "hold") return "bg-sand";
-  if (cell.status === "planned" || cell.status === "active") return "bg-[#d9ead3]";
-  return "bg-paper";
+  if (!cell.text || !cell.status) return "bg-paper text-heading";
+  if (cell.status === "cancelled") return "bg-[#f4cccc] text-slate line-through";
+  if (cell.status === "submitted") return "bg-[#fff2cc] text-slate";
+  if (cell.status === "hold") return "bg-sand text-heading";
+  if (cell.status === "planned" || cell.status === "active") return "bg-[#d9ead3] text-slate";
+  return "bg-paper text-heading";
 }
 
 function LegendSwatch({ label, className }: { label: string; className: string }) {

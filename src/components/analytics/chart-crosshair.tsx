@@ -26,7 +26,7 @@ export function ChartCrosshair({
         vectorEffect="non-scaling-stroke"
       />
       {markerY != null ? (
-        <circle cx={x} cy={markerY} r={4} fill={color} stroke="#ffffff" strokeWidth={1.5} />
+        <circle cx={x} cy={markerY} r={4} fill={color} stroke="var(--paper)" strokeWidth={1.5} />
       ) : null}
     </g>
   );

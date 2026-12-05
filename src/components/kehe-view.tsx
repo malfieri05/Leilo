@@ -10,6 +10,7 @@ import { SalesSection } from "@/components/sales-section";
 import { CustomerTypeCounts, lifetimeTypeCard } from "@/components/customer-type-counts";
 import { Panel } from "@/components/panel";
 import { channelAccent } from "@/lib/sales-channel-theme";
+import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
@@ -38,7 +39,7 @@ export function KeheView({
         meta={
           <>
             HubSpot sales {when(report.salesSyncedAt)}. Last stock file {when(report.stockSyncedAt)}.{" "}
-            <Link href="/sources" className="font-medium text-[#9a6b1a] underline">
+            <Link href="/sources" className="font-medium text-warm underline">
               Data Sources
             </Link>
             . KEHE through is HubSpot #K- orders. Stock still comes from the KEHE stock sheet.
@@ -48,11 +49,11 @@ export function KeheView({
         tip={
           <>
             SKU columns use names from the{" "}
-            <Link href="/skus" className="font-medium text-[#9a6b1a] underline">
+            <Link href="/skus" className="font-medium text-warm underline">
               master SKU list
             </Link>{" "}
             when UPC or KEHE codes match. Upload the pricelist on Data Sources if you still see raw codes. Upsell gaps live on{" "}
-            <Link href="/leads" className="font-medium text-[#9a6b1a] underline">
+            <Link href="/leads" className="font-medium text-warm underline">
               New Business
             </Link>
             .
@@ -77,6 +78,7 @@ export function KeheView({
           trendEmptyMessage="No KEHE through revenue in this period."
           metrics={[
             { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat" },
+            { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat" },
             { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat" },
             { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
             {
@@ -107,34 +109,21 @@ export function KeheView({
         />
       </SalesSection>
 
-      <Panel variant="refined" title="Top KEHE retailers" action={period.label}>
-        {report.topRetailers.length === 0 ? (
-          <EmptySales />
-        ) : (
-          <ScrollRegion tall>
-            <table className="sales-table w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr>
-                  <th className="pb-2">Retailer</th>
-                  <th className="pb-2">City, state</th>
-                  <th className="pb-2">Revenue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.topRetailers.map((row) => (
-                  <tr key={row.name}>
-                    <td className="py-3 font-medium">{row.name}</td>
-                    <td className="py-3 text-muted">
-                      {[row.city, row.state].filter(Boolean).join(", ") || "—"}
-                    </td>
-                    <td className="py-3 tabular-nums">{money(row.revenue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        )}
-      </Panel>
+      <SalesSection
+        title="Top KEHE retailers"
+        symbol="top-accounts"
+        description="By location is each store. By account rolls stores to the HubSpot parent."
+      >
+        <AccountLocationLeaders
+          locations={report.topRetailers}
+          accounts={report.accountLeaders}
+          periodLabel={period.label}
+          emptyMessage="No KEHE through revenue in this period."
+          locationName="Retailer"
+          showDetail={false}
+          tall
+        />
+      </SalesSection>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <MixRevenuePanel
@@ -349,8 +338,8 @@ function formatWeeks(value: number) {
 
 function flagClass(flag: StockFlag) {
   if (flag === "red") return "bg-[#b42318] text-white";
-  if (flag === "orange") return "bg-[#f5c061] text-heading";
-  if (flag === "yellow") return "bg-[#f4eeda] text-heading";
+  if (flag === "orange") return "bg-[#f5c061] text-slate";
+  if (flag === "yellow") return "bg-[#f4eeda] text-slate";
   if (flag === "green") return "bg-[#2f6b4f] text-white";
   return "bg-line text-muted";
 }

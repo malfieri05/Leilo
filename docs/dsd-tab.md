@@ -37,10 +37,10 @@ Industry Type comes from a HubSpot company with the same retailer name. A blank 
 
 ## DSD tab UI
 
-- **Total accounts** counts distinct retailers with through-partner revenue in the selected period and region (partner filter when set).
+- **Locations** counts distinct stores with through-partner revenue in the selected period and region (partner filter when set). **Accounts** rolls those stores to the HubSpot parent.
 - **Territory coverage** map includes HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. **Distributor Territory** shades a whole state, the named counties, or a circle around a greater-city area. A company with no territory still gets a pin and shades nothing. Click a pin for year-to-date sales, SKUs carried, and active accounts.
-- **Top DSD accounts** ranks retailers by through revenue in the selected period.
-- **Revenue over time** and **accounts over time** use ship-date month (or week for MTD) buckets with Chart / Table toggles.
+- **Top accounts** ranks stores by through revenue. **By account** rolls those stores to the HubSpot parent. It opens on **By location**.
+- **Revenue over time** and **locations over time** use ship-date month (or week for MTD) buckets with Chart / Table toggles. Locations are distinct store companies, not parent chains.
 
 ## Still open
 

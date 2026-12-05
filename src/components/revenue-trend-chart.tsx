@@ -211,7 +211,7 @@ function Stat({
   detail: string;
   tone?: "up" | "down" | "flat";
 }) {
-  const toneClass = tone === "up" ? "text-[#2f6b4f]" : tone === "down" ? "text-hibiscus" : "text-heading";
+  const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-heading";
   return (
     <div className="rounded-xl border border-line/80 bg-cream/35 px-3 py-2.5">
       <dt className="text-xs font-medium text-muted">{label}</dt>

@@ -25,7 +25,7 @@ function TitleRow({
       {icon ? (
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-            onDark ? "bg-white/10 text-lime" : "bg-heading/[0.06] text-lagoon-deep"
+            onDark ? "bg-white/10 text-lime" : "bg-heading/[0.06] text-heading"
           }`}
           aria-hidden
         >
@@ -34,7 +34,7 @@ function TitleRow({
       ) : null}
       <h1
         className={`truncate font-display text-xl tracking-tight md:text-2xl ${
-          onDark ? "text-paper" : "text-heading"
+          onDark ? "text-on-chrome" : "text-heading"
         }`}
       >
         {meta.title}

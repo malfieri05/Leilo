@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { industryBucket } from "@/lib/sources/kehe-model";
 import { storeRegionSql } from "@/lib/sources/landed-state";
@@ -13,6 +14,7 @@ export type ThroughSource = "kehe" | "unfi";
 
 export type ThroughSalesTotals = {
   locations: number;
+  accounts: number;
   revenue: number;
   priorRevenue: number;
   skus: number;
@@ -45,6 +47,7 @@ export async function salesTotals(
     await sql.query(
       `SELECT
          COUNT(DISTINCT o.account_id) FILTER (WHERE ${current})::int AS locations,
+         COUNT(DISTINCT ${accountRollupKeySql("a")}) FILTER (WHERE ${current} AND o.account_id IS NOT NULL)::int AS accounts,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue,
          (SELECT MAX(ship_date) FROM orders latest
@@ -79,6 +82,7 @@ export async function salesTotals(
   );
   return {
     locations: num(money.locations),
+    accounts: num(money.accounts),
     revenue: num(money.revenue),
     priorRevenue: num(money.prior_revenue),
     skus: num(cuts.skus),

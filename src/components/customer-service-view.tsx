@@ -135,7 +135,7 @@ export function CustomerServiceView({ board }: { board: CustomerServiceBoard }) 
           return (
             <section
               key={stage.id}
-              className="flex w-[min(100%,17.5rem)] shrink-0 flex-col rounded-xl border border-line bg-[#f0f1f5]"
+              className="flex w-[min(100%,17.5rem)] shrink-0 flex-col rounded-xl border border-line bg-sand"
             >
               <header className="border-b border-line/80 px-3 py-2.5">
                 <p className="text-sm font-semibold text-heading">
@@ -212,7 +212,7 @@ export function CustomerServiceView({ board }: { board: CustomerServiceBoard }) 
               </p>
             </div>
             <a
-              className="inline-flex text-sm font-medium text-[#0091ae] hover:underline"
+              className="inline-flex text-sm font-medium text-ticket hover:underline"
               href={`https://app.hubspot.com/contacts/ticket/${selected.id}`}
               target="_blank"
               rel="noreferrer"
@@ -306,7 +306,7 @@ function TicketCard({
         active ? "border-sky ring-1 ring-sky/30" : "border-line"
       }`}
     >
-      <p className="text-sm font-semibold leading-snug text-[#0091ae]">{ticket.subject}</p>
+      <p className="text-sm font-semibold leading-snug text-ticket">{ticket.subject}</p>
       <p className="mt-1 text-xs text-muted">
         {ticket.isClosed ? "Closed" : openDurationLabel(ticket.createdAt, ticket.closedAt)}
       </p>

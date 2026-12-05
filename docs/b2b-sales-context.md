@@ -129,7 +129,7 @@ He sketched twelve areas. Treat them as a menu.
 
 ## He already marked these as undefined
 
-- How a multi-location retailer or a chain counts as one account.
+- How a multi-location retailer counts: the HubSpot parent is the account, each child store is a location. Orders stay on the store.
 - What “account health” means.
 - What makes a background lead a good opportunity.
 - Whether Shopify `sample` tags import into HubSpot.

@@ -196,7 +196,7 @@ There is also `kehe_order_key` on the **order**, and no UNFI twin yet.
 | `#K-` | Retailer. Sometimes **chain + store + extra** (Foodtown + Foodtown #587 + ARS) |
 | `#DSD-` | Retailer (`Kava Roots The Vault`, `5K Liquor`) |
 
-ARK currently takes `to[0]`. For KEHE that can be the parent chain instead of the door. Prefer the company whose name looks like a store (`#39 – Scottsdale`) when several are linked; keep the chain as parent later.
+ARK picks the storefront company for the order (`pickHubSpotRetailerCompany`), not the chain. Parent Company (`hs_parent_company_id`) is stored on the child and used only when ranking **By account**. By location stays the company on the order. A blank parent with `kehe_internal_company_name` or `unfi_internal_company_name` can match one HubSpot company of that exact name. ZIP is the company `zip` property.
 
 ---
 

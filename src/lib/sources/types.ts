@@ -53,6 +53,12 @@ export type AccountDraft = {
   distributorTerritory?: string | null;
   dsdPartner?: string | null;
   ownerName?: string | null;
+  /** HubSpot parent company id. Undefined means this pull did not read the property. */
+  parentExternalId?: string | null;
+  /** HubSpot company zip. Undefined means this pull did not read the property. */
+  postalCode?: string | null;
+  /** KEHE or UNFI internal chain name. Undefined means this pull did not read it. */
+  chainName?: string | null;
 };
 
 export type LineDraft = {

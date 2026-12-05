@@ -15,7 +15,7 @@ export function InfoTip({
 }) {
   const tipId = useId();
   const triggerClass = onDark
-    ? "border-white/25 text-paper/70 hover:border-lime hover:text-lime focus-visible:border-lime focus-visible:text-lime focus-visible:outline-lime"
+    ? "border-white/25 text-on-chrome/70 hover:border-lime hover:text-lime focus-visible:border-lime focus-visible:text-lime focus-visible:outline-lime"
     : "border-line text-muted hover:border-heading hover:text-heading focus-visible:border-heading focus-visible:text-heading focus-visible:outline-sky";
   return (
     <span className="group relative inline-flex shrink-0">

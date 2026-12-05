@@ -9,8 +9,8 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
   const phone = store.phone?.trim() ?? "";
   const category = store.channel?.trim() ?? "";
   const today = todayHoursSummary(store.hours, now);
-  const statusColor =
-    today.open === true ? "#188038" : today.open === false ? "#d93025" : "#5f6368";
+  const statusClass =
+    today.open === true ? "door-status--open" : today.open === false ? "door-status--closed" : "door-status--unknown";
   const statusWord = today.open === true ? "Open" : today.open === false ? "Closed" : "N/a";
   const statusTail =
     today.open !== null && (today.headline.startsWith("Closes") || today.headline.startsWith("Opens"))
@@ -26,7 +26,7 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
   const hoursBlock = `<details class="door-hours">
       <summary>
         ${clockIcon()}
-        <span class="door-hours-summary-text"><span class="door-status" style="color:${statusColor}">${statusWord}</span>${escapeHtml(statusTail)}</span>
+        <span class="door-hours-summary-text"><span class="door-status ${statusClass}">${statusWord}</span>${escapeHtml(statusTail)}</span>
         ${chevronIcon()}
       </summary>
       <div class="door-hours-expand">

@@ -7,6 +7,7 @@ import {
   warehouseAccountSql,
 } from "@/lib/sources/direct-model";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
+import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
 import { directRegionSql } from "@/lib/sources/landed-state";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
@@ -21,6 +22,7 @@ import {
   accountsTrendBuckets,
   healthSnapshot,
   industryRevenueTrend,
+  topAccountLeaders,
   topAccounts,
   revenueTrendBuckets,
   type HealthSnapshot,
@@ -41,12 +43,16 @@ export type DirectOverview =
       accountsTrend: TrendPoint[];
       industryTrend: TrendSeries[];
       topAccounts: TopAccountRow[];
+      accountLeaders: TopAccountRow[];
       health: HealthSnapshot;
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       active30: number;
       active60: number;
       active90: number;
+      account30: number;
+      account60: number;
+      account90: number;
       hubspotSyncedAt: string | null;
     };
 
@@ -64,7 +70,7 @@ export async function loadDirectOverview(
     const organizationId = await leiloOrganizationId(sql);
     const skuNames = await loadSkuDisplayMap(sql, organizationId);
     const trendScope = directScope(organizationId, region);
-    const [sales, cuts, activity, syncs, industry, revenueTrend, accountsTrend, industryTrend, leaders, health] =
+    const [sales, cuts, activity, syncs, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders, health] =
       await Promise.all([
       salesTotals(sql, organizationId, region, period),
       skuCuts(sql, organizationId, region, period, skuNames),
@@ -75,6 +81,7 @@ export async function loadDirectOverview(
       accountsTrendBuckets(sql, trendScope, period, today),
       industryRevenueTrend(sql, trendScope, period, today),
       topAccounts(sql, trendScope, period, today),
+      topAccountLeaders(sql, trendScope, period, today),
       healthSnapshot(sql, trendScope),
     ]);
     return {
@@ -89,10 +96,14 @@ export async function loadDirectOverview(
       accountsTrend,
       industryTrend,
       topAccounts: leaders,
+      accountLeaders,
       health,
       active30: activity.d30,
       active60: activity.d60,
       active90: activity.d90,
+      account30: activity.a30,
+      account60: activity.a60,
+      account90: activity.a90,
       hubspotSyncedAt: syncs.hubspot,
     };
   } catch (error) {
@@ -262,7 +273,10 @@ async function activityWindows(sql: Sql, organizationId: string, region: RegionK
        SELECT
          COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $2::date)::int AS d30,
          COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $3::date)::int AS d60,
-         COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $4::date)::int AS d90
+         COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $4::date)::int AS d90,
+         COUNT(DISTINCT ${accountRollupKeySql("a")}) FILTER (WHERE o.ship_date >= $2::date AND o.account_id IS NOT NULL)::int AS a30,
+         COUNT(DISTINCT ${accountRollupKeySql("a")}) FILTER (WHERE o.ship_date >= $3::date AND o.account_id IS NOT NULL)::int AS a60,
+         COUNT(DISTINCT ${accountRollupKeySql("a")}) FILTER (WHERE o.ship_date >= $4::date AND o.account_id IS NOT NULL)::int AS a90
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
@@ -272,7 +286,14 @@ async function activityWindows(sql: Sql, organizationId: string, region: RegionK
       params,
     ),
   );
-  return { d30: num(row.d30), d60: num(row.d60), d90: num(row.d90) };
+  return {
+    d30: num(row.d30),
+    d60: num(row.d60),
+    d90: num(row.d90),
+    a30: num(row.a30),
+    a60: num(row.a60),
+    a90: num(row.a90),
+  };
 }
 
 async function syncTimes(sql: Sql, organizationId: string) {

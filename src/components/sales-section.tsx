@@ -7,10 +7,10 @@ import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 type MethodChannel = Exclude<ChannelKey, "all">;
 
 const methodMarkBox: Record<MethodChannel, string> = {
-  direct: "border-[#2f6b4f]/35 bg-[#2f6b4f]/12 text-[#2f6b4f]",
-  kehe: "border-[#7c5cba]/35 bg-[#7c5cba]/15 text-[#7c5cba]",
+  direct: "border-[#2f6b4f]/35 bg-[#2f6b4f]/12 text-up",
+  kehe: "border-[#7c5cba]/35 bg-[#7c5cba]/15 text-kehe-ink",
   dsd: "border-sky/40 bg-sky/15 text-sky",
-  unfi: "border-[#f5c061]/50 bg-[#f5c061]/25 text-[#b8860b]",
+  unfi: "border-[#f5c061]/50 bg-[#f5c061]/25 text-unfi-ink",
 };
 
 export function SalesSection({

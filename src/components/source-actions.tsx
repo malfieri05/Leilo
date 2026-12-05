@@ -6,7 +6,7 @@ import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import type { SyncState } from "@/lib/sources/types";
 
 const buttonClass =
-  "rounded-[10px] bg-lagoon px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-paper disabled:opacity-40";
+  "rounded-[10px] bg-lagoon px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-on-chrome disabled:opacity-40";
 
 export function SyncButton({ source, disabled }: { source: string; disabled: boolean }) {
   const [state, action, pending] = useActionState(syncSourceAction, null as SyncState);

@@ -10,7 +10,15 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
-import { accountRegionSql, healthSnapshot, topAccounts, type HealthSnapshot, type TopAccountRow } from "@/lib/sources/channel-trends";
+import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
+import {
+  accountRegionSql,
+  healthSnapshot,
+  topAccountLeaders,
+  topAccounts,
+  type HealthSnapshot,
+  type TopAccountRow,
+} from "@/lib/sources/channel-trends";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
 import {
   bucketValueMap,
@@ -36,7 +44,8 @@ export type DsdOverview =
       state: "ready";
       revenue: number;
       priorRevenue: number | null;
-      totalAccounts: number;
+      locations: number;
+      accounts: number;
       skusCarried: number;
       pods: number;
       revenueTrend: TrendPoint[];
@@ -46,6 +55,7 @@ export type DsdOverview =
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       topRetailers: TopAccountRow[];
+      accountLeaders: TopAccountRow[];
       health: HealthSnapshot;
       knownPartners: { slug: string; label: string }[];
       distributorFlow: DistributorFlowRow;
@@ -64,7 +74,8 @@ export async function loadDsdOverview(
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     const today = new Date().toISOString().slice(0, 10);
-    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend, leaders, health] =
+    const scope = dsdScope(organizationId, region, partner);
+    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend, leaders, accountLeaders, health] =
       await Promise.all([
         salesTotals(sql, organizationId, region, period, partner),
         skuCuts(sql, organizationId, region, period, partner),
@@ -75,8 +86,9 @@ export async function loadDsdOverview(
         distributorFlowForChannel(sql, organizationId, "DSD", region, period),
         revenueTrendBuckets(sql, organizationId, region, period, partner),
         accountsTrendBuckets(sql, organizationId, region, period, partner),
-        topAccounts(sql, dsdScope(organizationId, region, partner), period, today),
-        healthSnapshot(sql, dsdScope(organizationId, region, partner)),
+        topAccounts(sql, scope, period, today),
+        topAccountLeaders(sql, scope, period, today),
+        healthSnapshot(sql, scope),
       ]);
     const known = new Map<string, string>(DSD_PARTNERS.map((item) => [item.slug, item.label]));
     for (const slug of seen) {
@@ -86,7 +98,9 @@ export async function loadDsdOverview(
       state: "ready",
       revenue: sales.revenue,
       priorRevenue: period.compareFrom ? sales.priorRevenue : null,
-      totalAccounts: sales.accounts,
+      locations: sales.locations,
+      accounts: sales.accounts,
+      accountLeaders,
       skusCarried: sales.skus,
       pods: sales.pods,
       revenueTrend,
@@ -132,6 +146,9 @@ async function salesTotals(
          COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue,
          COUNT(DISTINCT o.account_id) FILTER (
            WHERE ${current} AND o.account_id IS NOT NULL
+         )::int AS locations,
+         COUNT(DISTINCT ${accountRollupKeySql("a")}) FILTER (
+           WHERE ${current} AND o.account_id IS NOT NULL
          )::int AS accounts
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
@@ -162,6 +179,7 @@ async function salesTotals(
   return {
     revenue: num(money.revenue),
     priorRevenue: num(money.prior_revenue),
+    locations: num(money.locations),
     accounts: num(money.accounts),
     skus: num(cuts.skus),
     pods: num(cuts.pods),

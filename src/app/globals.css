@@ -16,6 +16,13 @@
   --sale: #e35c5c;
   --background: var(--cream);
   --foreground: var(--ink);
+  --on-chrome: #f8fafc;
+  --up: #2f6b4f;
+  --warm: #9a6b1a;
+  --kehe-ink: #7c5cba;
+  --unfi-ink: #b8860b;
+  --link: #0f172a;
+  --ticket: #0091ae;
 
   /* Older utility names, pointed at the storefront palette. */
   --lagoon: var(--slate);
@@ -24,6 +31,24 @@
   --lime: var(--sky);
   --mango: var(--gold);
   --hibiscus: var(--sale);
+}
+
+html.dark {
+  color-scheme: dark;
+  --cream: #10192b;
+  --sand: #243044;
+  --paper: #1a2436;
+  --ink: #e6eaf0;
+  --heading: #f4f6f8;
+  --muted: #b4c0d0;
+  --line: #6b7c94;
+  --sale: #ef6a6a;
+  --up: #8fbfa4;
+  --warm: #e4c07a;
+  --kehe-ink: #c4b0ea;
+  --unfi-ink: #f5c061;
+  --link: #d5deea;
+  --ticket: #5ec8dc;
 }
 
 @theme inline {
@@ -47,6 +72,13 @@
   --color-lime: var(--lime);
   --color-mango: var(--mango);
   --color-hibiscus: var(--hibiscus);
+  --color-on-chrome: var(--on-chrome);
+  --color-up: var(--up);
+  --color-warm: var(--warm);
+  --color-kehe-ink: var(--kehe-ink);
+  --color-unfi-ink: var(--unfi-ink);
+  --color-link: var(--link);
+  --color-ticket: var(--ticket);
   --font-sans: var(--font-inter);
   --font-display: var(--font-manrope);
 }
@@ -313,6 +345,18 @@ h2,
   font-weight: 600;
 }
 
+.store-map .leaflet-popup-content .door-status--open {
+  color: #188038;
+}
+
+.store-map .leaflet-popup-content .door-status--closed {
+  color: #d93025;
+}
+
+.store-map .leaflet-popup-content .door-status--unknown {
+  color: #5f6368;
+}
+
 .store-map .leaflet-popup-content .door-hours-week {
   min-height: 0;
   overflow: hidden;
@@ -476,7 +520,7 @@ h2,
   padding: 0.7rem 0.85rem 0.75rem;
   border: 1px solid color-mix(in srgb, var(--sky) 32%, var(--line));
   border-radius: 10px;
-  background-color: #ffffff;
+  background-color: var(--paper);
   background-image: none;
   opacity: 1;
   box-shadow:
@@ -639,6 +683,83 @@ h2,
   background: color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
+html.dark .ark-surface,
+html.dark .ark-surface-flat:hover {
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.28),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+html.dark .ark-surface:hover {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.32),
+    0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+html.dark .leaflet-bar a,
+html.dark .store-map .map-view-reset {
+  background-color: var(--paper);
+  color: var(--heading);
+  border-bottom-color: var(--line);
+}
+
+html.dark .leaflet-bar a:hover,
+html.dark .store-map .map-view-reset:hover {
+  background-color: var(--sand);
+  color: var(--heading);
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+html.dark .store-map .leaflet-popup-content .door-popup-name,
+html.dark .store-map .leaflet-popup-content .door-commerce-total,
+html.dark .store-map .leaflet-popup-content .door-sku-rev {
+  color: var(--heading);
+}
+
+html.dark .store-map .leaflet-popup-content .door-commerce-heading,
+html.dark .store-map .leaflet-popup-content .door-commerce-meta,
+html.dark .store-map .leaflet-popup-content .door-commerce-empty {
+  color: var(--muted);
+}
+
+html.dark .store-map .leaflet-popup-content .door-sku-label,
+html.dark .store-map .leaflet-popup-content .door-line,
+html.dark .store-map .leaflet-popup-content .door-hours summary,
+html.dark .store-map .leaflet-popup-content .dsd-territory-body,
+html.dark .store-map .leaflet-popup-content .door-hours-row {
+  color: var(--ink);
+}
+
+html.dark .store-map .leaflet-popup-content .door-popup-col--commerce,
+html.dark .store-map .leaflet-popup-content .door-hours {
+  border-color: var(--line);
+}
+
+html.dark .store-map .leaflet-popup-content .door-line a {
+  color: var(--sky);
+}
+
+html.dark .store-map .leaflet-popup-content .door-chevron {
+  filter: invert(1) brightness(1.4);
+}
+
+html.dark .store-map .leaflet-popup-content .door-status--open {
+  color: var(--up);
+}
+
+html.dark .store-map .leaflet-popup-content .door-status--closed {
+  color: var(--sale);
+}
+
+html.dark .store-map .leaflet-popup-content .door-status--unknown {
+  color: var(--muted);
+}
+
 /* Sales Overview data panels — channel-colored rims (must stay last in file). */
 .sales-channel-frame[data-channel="all"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
 .ark-surface.sales-content-chrome-all,
@@ -742,7 +863,7 @@ h2,
 .section-mark {
   border-color: color-mix(in srgb, var(--slate-deep) 28%, var(--line));
   background-color: color-mix(in srgb, var(--slate-deep) 8%, var(--paper));
-  color: var(--slate-deep);
+  color: var(--heading);
 }
 
 .sales-channel-frame[data-channel="all"] .section-mark {
@@ -754,13 +875,13 @@ h2,
 .sales-channel-frame[data-channel="direct"] .section-mark {
   border-color: color-mix(in srgb, #2f6b4f 35%, var(--line));
   background-color: color-mix(in srgb, #2f6b4f 12%, var(--paper));
-  color: #2f6b4f;
+  color: var(--up);
 }
 
 .sales-channel-frame[data-channel="kehe"] .section-mark {
   border-color: color-mix(in srgb, #7c5cba 35%, var(--line));
   background-color: color-mix(in srgb, #7c5cba 15%, var(--paper));
-  color: #7c5cba;
+  color: var(--kehe-ink);
 }
 
 .sales-channel-frame[data-channel="dsd"] .section-mark {
@@ -772,5 +893,5 @@ h2,
 .sales-channel-frame[data-channel="unfi"] .section-mark {
   border-color: color-mix(in srgb, var(--gold) 50%, var(--line));
   background-color: color-mix(in srgb, var(--gold) 25%, var(--paper));
-  color: #b8860b;
+  color: var(--unfi-ink);
 }

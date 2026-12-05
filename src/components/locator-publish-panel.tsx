@@ -34,7 +34,7 @@ export function LocatorPublishPanel({
       </p>
       {sheetUrl ? (
         <p className="mt-2 text-sm">
-          <a href={sheetUrl} target="_blank" rel="noreferrer" className="font-medium text-lagoon underline-offset-2 hover:underline">
+          <a href={sheetUrl} target="_blank" rel="noreferrer" className="font-medium text-link underline-offset-2 hover:underline">
             Open locator workbook
           </a>
         </p>

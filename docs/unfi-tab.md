@@ -4,7 +4,7 @@ UNFI is not turned on as a live distributor yet. When a file arrives, this tab s
 
 Sales rows use `source = 'unfi'` and `direction = 'through'`. The metrics match the KEHE tab:
 
-- UNFI Total Locations
+- UNFI Total Locations (store companies) and Accounts (HubSpot parent rollup)
 - UNFI Total Revenue
 - UNFI SKUs Carried
 - UNFI Total PODs

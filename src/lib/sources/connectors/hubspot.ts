@@ -36,6 +36,7 @@ import {
   type HubSpotSearchFilter,
 } from "@/lib/sources/hubspot-order-map";
 import { mapHubSpotOrderLines, type HubSpotRawLineItem } from "@/lib/sources/hubspot-line-item-map";
+import { HUBSPOT_COMPANY_HIERARCHY_PROPERTIES, hubspotCompanyHierarchy } from "@/lib/sources/hubspot-company-hierarchy";
 import { normalizeStateCode } from "@/lib/sources/landed-state";
 import { emptyPull } from "@/lib/sources/persist";
 import type { AccountDraft, HubSpotContactDraft, LineDraft, PullResult } from "@/lib/sources/types";
@@ -54,9 +55,11 @@ const COMPANY_PROPERTIES = [
   "distributor_territory",
   "dsd_distributor",
   "hubspot_owner_id",
+  ...HUBSPOT_COMPANY_HIERARCHY_PROPERTIES,
 ];
 
 const OPTIONAL_COMPANY_PROPERTIES = [
+  ...HUBSPOT_COMPANY_HIERARCHY_PROPERTIES,
   "dsd_distributor",
   "territory",
   "distributor_territory",
@@ -111,7 +114,7 @@ export async function pullHubSpot(): Promise<PullResult> {
   const owners = await listHubSpotOwners(token);
 
   for (const company of companies.rows) {
-    const account = accountFromCompany(company, owners);
+    const account = accountFromCompany(company, owners, new Set(companies.properties));
     if (!account) continue;
     result.accounts.push(account);
     result.raw.push({ kind: "reference", externalId: company.id, payload: company });
@@ -487,7 +490,7 @@ async function listObjects(token: string, object: string, properties: string[]) 
     if (!after) break;
   }
 
-  return { rows, droppedIndustry };
+  return { rows, droppedIndustry, properties: activeProperties };
 }
 
 type AssociationBatch = {
@@ -709,7 +712,7 @@ export async function fetchHubSpotStreamPage(
     return {
       ...empty,
       accounts: found.rows.flatMap((row) => {
-        const account = accountFromCompany(row, owners);
+        const account = accountFromCompany(row, owners, new Set(found.properties));
         return account ? [account] : [];
       }),
       exhausted: found.exhausted,
@@ -737,7 +740,11 @@ function linesForHubSpotOrder(orderName: string, revenue: number | null, raw: Hu
   return mapHubSpotOrderLines({ orderName, revenue, lines: raw ?? null });
 }
 
-function accountFromCompany(company: HubSpotObjectRow, owners: Map<string, string>): AccountDraft | null {
+function accountFromCompany(
+  company: HubSpotObjectRow,
+  owners: Map<string, string>,
+  requested: ReadonlySet<string>,
+): AccountDraft | null {
   const properties = company.properties ?? {};
   const name = blankToNull(normalizeAccountName(properties.name));
   if (!name) return null;
@@ -753,6 +760,7 @@ function accountFromCompany(company: HubSpotObjectRow, owners: Map<string, strin
     distributorTerritory: blankToNull(properties.territory) ?? blankToNull(properties.distributor_territory),
     dsdPartner: blankToNull(properties.dsd_distributor),
     ownerName: ownerId ? (owners.get(ownerId) ?? null) : null,
+    ...hubspotCompanyHierarchy(company.id, properties, requested),
   };
 }
 
@@ -845,7 +853,7 @@ async function readCompaniesByIds(token: string, companyIds: string[], owners: M
     const body = (await response.json()) as { results?: HubSpotObjectRow[] };
     for (const row of body.results ?? []) {
       if (!row.id) continue;
-      const account = accountFromCompany(row, owners);
+      const account = accountFromCompany(row, owners, new Set(properties));
       if (account) accounts.push(account);
     }
   }
@@ -866,7 +874,7 @@ async function searchUntil(
   let properties = startProperties;
   let drops = 0;
   for (let page = 0; page < ORDER_SEARCH_PAGE_CAP; page += 1) {
-    if (Date.now() >= deadlineMs) return { rows, lastId, exhausted: false };
+    if (Date.now() >= deadlineMs) return { rows, lastId, exhausted: false, properties };
     if (page > 0) await sleep(ORDER_SEARCH_DELAY_MS);
     const response = await hubspotFetchWithRetry(hubspotObjectsUrl(object, "/search"), {
       method: "POST",
@@ -899,13 +907,13 @@ async function searchUntil(
     }
     const body = (await response.json()) as HubSpotPage;
     const pageRows = body.results ?? [];
-    if (pageRows.length === 0) return { rows, lastId, exhausted: true };
+    if (pageRows.length === 0) return { rows, lastId, exhausted: true, properties };
     rows.push(...pageRows);
     const nextId = pageRows[pageRows.length - 1]?.id;
-    if (!nextId || nextId === lastId) return { rows, lastId, exhausted: true };
+    if (!nextId || nextId === lastId) return { rows, lastId, exhausted: true, properties };
     lastId = nextId;
-    if (rows.length >= 2000) return { rows, lastId, exhausted: false };
-    if (pageRows.length < ORDER_SEARCH_PAGE_LIMIT) return { rows, lastId, exhausted: true };
+    if (rows.length >= 2000) return { rows, lastId, exhausted: false, properties };
+    if (pageRows.length < ORDER_SEARCH_PAGE_LIMIT) return { rows, lastId, exhausted: true, properties };
   }
-  return { rows, lastId, exhausted: false };
+  return { rows, lastId, exhausted: false, properties };
 }

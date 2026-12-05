@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -27,6 +28,8 @@ export type TopAccountRow = {
   revenue: number;
   skuCount: number;
   industryType: string | null;
+  locationCount: number;
+  postalCode: string | null;
 };
 
 export type HealthSnapshot = {
@@ -153,17 +156,14 @@ export async function industryRevenueTrend(
   return topSeries(rows, "industry", "revenue", range, 5);
 }
 
+/** Each store company on the order. Same window as {@link topAccountLeaders}. */
 export async function topAccounts(
   sql: Sql,
   scope: ChannelScope,
   period: ResolvedPeriod,
   today: string,
 ): Promise<TopAccountRow[]> {
-  const range = trendRange(period, today);
-  const params = [...scope.params, range.from, range.to];
-  const fromSlot = `$${params.length - 1}`;
-  const toSlot = `$${params.length}`;
-  const window = `o.ship_date >= ${fromSlot}::date AND o.ship_date <= ${toSlot}::date`;
+  const window = leaderWindow(scope, period, today);
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
@@ -174,7 +174,7 @@ export async function topAccounts(
          JOIN accounts a ON a.id = o.account_id
          ${hubspotIndustryJoin()}
          WHERE o.organization_id = $1
-           AND ${window}
+           AND ${window.sql}
            AND l.revenue > 0
            AND ${scope.whereSql}
          GROUP BY o.account_id
@@ -183,6 +183,7 @@ export async function topAccounts(
          a.name,
          NULLIF(btrim(a.address), '') AS address,
          NULLIF(btrim(a.region), '') AS state,
+         NULLIF(btrim(a.postal_code), '') AS postal_code,
          NULLIF(btrim(${resolvedIndustrySql()}), '') AS industry_type,
          COALESCE(SUM(o.revenue), 0) AS revenue,
          COALESCE(MAX(sk.sku_count), 0)::int AS sku_count
@@ -191,13 +192,13 @@ export async function topAccounts(
        ${hubspotIndustryJoin()}
        LEFT JOIN sku_counts sk ON sk.account_id = a.id
        WHERE o.organization_id = $1
-         AND ${window}
+         AND ${window.sql}
          AND ${scope.whereSql}
-       GROUP BY a.id, a.name, a.address, a.region, 4
+       GROUP BY a.id, a.name, a.address, a.region, a.postal_code, 5
        HAVING COALESCE(SUM(o.revenue), 0) > 0
        ORDER BY revenue DESC, a.name
        LIMIT 40`,
-      params,
+      window.params,
     ),
   );
   return rows.map((row) => ({
@@ -207,7 +208,78 @@ export async function topAccounts(
     revenue: num(row.revenue),
     skuCount: num(row.sku_count),
     industryType: text(row.industry_type) || null,
+    locationCount: 1,
+    postalCode: text(row.postal_code) || null,
   }));
+}
+
+/** Store revenue rolled to the HubSpot parent. Independents stay one row. */
+export async function topAccountLeaders(
+  sql: Sql,
+  scope: ChannelScope,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<TopAccountRow[]> {
+  const window = leaderWindow(scope, period, today);
+  const rollup = accountRollupKeySql("a");
+  const rows = asRows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()},
+       sku_counts AS (
+         SELECT ${rollup} AS rollup_key,
+                COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
+         FROM orders o
+         JOIN order_lines l ON l.order_id = o.id
+         JOIN accounts a ON a.id = o.account_id
+         ${hubspotIndustryJoin()}
+         WHERE o.organization_id = $1
+           AND ${window.sql}
+           AND l.revenue > 0
+           AND ${scope.whereSql}
+         GROUP BY 1
+       )
+       SELECT
+         COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), MAX(a.name)) AS name,
+         COALESCE(NULLIF(btrim(MAX(parent.industry_type)), ''), NULLIF(btrim(MAX(${resolvedIndustrySql()})), ''), '') AS industry_type,
+         COUNT(DISTINCT a.id)::int AS location_count,
+         COALESCE(SUM(o.revenue), 0) AS revenue,
+         COALESCE(MAX(sk.sku_count), 0)::int AS sku_count
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       LEFT JOIN accounts parent ON parent.id = a.parent_account_id
+       ${hubspotIndustryJoin()}
+       LEFT JOIN sku_counts sk ON sk.rollup_key = ${rollup}
+       WHERE o.organization_id = $1
+         AND ${window.sql}
+         AND ${scope.whereSql}
+       GROUP BY ${rollup}
+       HAVING COALESCE(SUM(o.revenue), 0) > 0
+       ORDER BY revenue DESC, 1
+       LIMIT 40`,
+      window.params,
+    ),
+  );
+  return rows.map((row) => ({
+    name: text(row.name) || "Unnamed account",
+    city: null,
+    state: null,
+    revenue: num(row.revenue),
+    skuCount: num(row.sku_count),
+    industryType: text(row.industry_type) || null,
+    locationCount: num(row.location_count),
+    postalCode: null,
+  }));
+}
+
+function leaderWindow(scope: ChannelScope, period: ResolvedPeriod, today: string) {
+  const range = trendRange(period, today);
+  const params = [...scope.params, range.from, range.to];
+  const fromSlot = `$${params.length - 1}`;
+  const toSlot = `$${params.length}`;
+  return {
+    params,
+    sql: `o.ship_date >= ${fromSlot}::date AND o.ship_date <= ${toSlot}::date`,
+  };
 }
 
 export function trendRange(period: ResolvedPeriod, today: string): Range {

@@ -136,7 +136,7 @@ export function SpinsView({
                               active
                                 ? "bg-sky/15 text-sky"
                                 : covered
-                                  ? "text-[#2f6b4f] hover:bg-[#2f6b4f]/10"
+                                  ? "text-up hover:bg-[#2f6b4f]/10"
                                   : "text-muted hover:bg-heading/[0.04]"
                             }`}
                           >
@@ -260,7 +260,7 @@ function tone(value: number | null): "up" | "down" | "flat" {
 
 function signedClass(value: number | null) {
   if (value == null || value === 0) return "text-muted";
-  return value > 0 ? "text-[#2f6b4f]" : "text-hibiscus";
+  return value > 0 ? "text-up" : "text-hibiscus";
 }
 
 function measureMoney(value: number | null) {

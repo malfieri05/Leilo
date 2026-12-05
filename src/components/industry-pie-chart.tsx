@@ -132,7 +132,7 @@ function conicGradient(slices: IndustryChartSlice[], hovered: string | null) {
 function gradientSliceColor(slice: IndustryChartSlice, hovered: string | null) {
   if (!hovered) return slice.color;
   if (slice.label === hovered) return slice.color;
-  return `color-mix(in srgb, ${slice.color} 28%, #faf9f7)`;
+  return `color-mix(in srgb, ${slice.color} 28%, var(--cream))`;
 }
 
 function percent(share: number) {

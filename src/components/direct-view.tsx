@@ -12,6 +12,7 @@ import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
 import { TrendTrackPanel } from "@/components/trend-track-panel";
+import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { channelAccent } from "@/lib/sales-channel-theme";
@@ -37,7 +38,7 @@ export function DirectView({
         meta={
           <>
             HubSpot synced {when(report.hubspotSyncedAt)}.{" "}
-            <Link href="/sources" className="font-medium text-[#2f6b4f] underline">
+            <Link href="/sources" className="font-medium text-up underline">
               Data Sources
             </Link>
             . Direct is HubSpot #B- and Rep Rally retailer orders. Industry type is the company industry_type.
@@ -46,7 +47,7 @@ export function DirectView({
         tip={
           <>
             SKU columns use product names from the{" "}
-            <Link href="/skus" className="font-medium text-[#2f6b4f] underline">
+            <Link href="/skus" className="font-medium text-up underline">
               master SKU list
             </Link>{" "}
             when codes match.
@@ -74,10 +75,13 @@ export function DirectView({
           trend={report.revenueTrend}
           trendEmptyMessage="No Direct revenue in this period."
           metrics={[
-            { label: "Total PODs", value: count(report.pods), delta: "Account × SKU", tone: "flat", glyph: "×" },
-            { label: "Accounts 30d", value: count(report.active30), delta: "As of today", tone: "flat" },
-            { label: "Accounts 60d", value: count(report.active60), delta: "As of today", tone: "flat" },
-            { label: "Accounts 90d", value: count(report.active90), delta: "As of today", tone: "flat" },
+            { label: "Total PODs", value: count(report.pods), delta: "Location × SKU", tone: "flat", glyph: "×" },
+            { label: "Locations 30d", value: count(report.active30), delta: "As of today", tone: "flat" },
+            { label: "Accounts 30d", value: count(report.account30), delta: "Parent company", tone: "flat" },
+            { label: "Locations 60d", value: count(report.active60), delta: "As of today", tone: "flat" },
+            { label: "Accounts 60d", value: count(report.account60), delta: "Parent company", tone: "flat" },
+            { label: "Locations 90d", value: count(report.active90), delta: "As of today", tone: "flat" },
+            { label: "Accounts 90d", value: count(report.account90), delta: "Parent company", tone: "flat" },
           ]}
         />
         <HubSpotTypeSection lifetime={report.health.lifetime} types={report.health.types} />
@@ -87,13 +91,13 @@ export function DirectView({
         <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
         <div className="mt-4">
           <TrendTrackPanel
-            title="Direct accounts over time"
+            title="Direct locations over time"
             periodLabel={period.label}
             points={report.accountsTrend}
             metric="count"
-            valueColumn="Accounts"
-            caption="Distinct retailers with a Direct order in each bucket."
-            emptyMessage="No Direct accounts in this period."
+            valueColumn="Locations"
+            caption="Distinct store locations with a Direct order in each bucket."
+            emptyMessage="No Direct locations in this period."
             variant="refined"
             accentColor={CHANNEL_COLORS.direct}
           />
@@ -107,37 +111,17 @@ export function DirectView({
         </Panel>
       </SalesSection>
 
-      <SalesSection title="Top accounts" symbol="top-accounts">
-        <Panel title="Leaders" action={period.label} variant="refined">
-          {report.topAccounts.length === 0 ? (
-            <Empty />
-          ) : (
-            <ScrollRegion>
-              <table className="sales-table w-full min-w-[760px] text-left text-sm">
-                <thead>
-                  <tr>
-                    <th className="pb-2">Account</th>
-                    <th className="pb-2">City, state</th>
-                    <th className="pb-2">Revenue</th>
-                    <th className="pb-2">SKUs</th>
-                    <th className="pb-2">Industry type</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.topAccounts.map((account, index) => (
-                    <tr key={`${account.name}-${account.city ?? ""}-${account.state ?? ""}-${index}`}>
-                      <td className="font-medium text-heading">{account.name}</td>
-                      <td className="text-muted">{[account.city, account.state].filter(Boolean).join(", ") || "—"}</td>
-                      <td className="tabular text-ink">{money(account.revenue)}</td>
-                      <td className="tabular">{count(account.skuCount)}</td>
-                      <td className="text-muted">{account.industryType || "Needs a type"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollRegion>
-          )}
-        </Panel>
+      <SalesSection
+        title="Top accounts"
+        symbol="top-accounts"
+        description="By location is each store. By account rolls stores to the HubSpot parent."
+      >
+        <AccountLocationLeaders
+          locations={report.topAccounts}
+          accounts={report.accountLeaders}
+          periodLabel={period.label}
+          emptyMessage="No Direct wholesale orders in this period."
+        />
       </SalesSection>
 
       <SalesSection title="Mix" symbol="mix" description="Product and family revenue for the period.">

@@ -27,13 +27,13 @@ export function KeheTrendPanels({
         accentColor={CHANNEL_COLORS.kehe}
       />
       <TrendTrackPanel
-        title="KEHE accounts over time"
+        title="KEHE locations over time"
         periodLabel={periodLabel}
         points={accountsTrend}
         metric="count"
-        valueColumn="Accounts"
-        caption={`Distinct retailers with KEHE through orders in each bucket (${periodLabel.toLowerCase()}).`}
-        emptyMessage="No KEHE retailer accounts in this period."
+        valueColumn="Locations"
+        caption={`Distinct store locations with KEHE through orders in each bucket (${periodLabel.toLowerCase()}).`}
+        emptyMessage="No KEHE locations in this period."
         variant="refined"
         accentColor={CHANNEL_COLORS.kehe}
       />

@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { resolveHubSpotAccountParents } from "@/lib/sources/account-hierarchy";
 import { rebuildReadModels } from "@/lib/sources/rebuild-read-models";
 import { chunk } from "@/lib/sources/fields";
 import type {
@@ -51,6 +52,12 @@ export async function persistBundle(
   const orders = dedupe(input.bundle.orders, (order) => order.externalId);
   const shipments = dedupe(input.bundle.shipments, (shipment) => shipment.externalId);
   const accountIds = await upsertAccounts(sql, input.organizationId, input.source, accounts);
+  if (
+    input.source === "hubspot" &&
+    accounts.some((account) => account.parentExternalId !== undefined || account.chainName !== undefined)
+  ) {
+    await resolveHubSpotAccountParents(sql, input.organizationId);
+  }
   const orderIds = await upsertOrders(
     sql,
     input.organizationId,
@@ -162,7 +169,50 @@ async function upsertAccounts(
     )) as { id: string; external_id: string }[];
     for (const row of rows) ids.set(row.external_id, row.id);
   }
+  await writeAccountHierarchy(sql, organizationId, source, accounts);
   return ids;
+}
+
+/** Writes parent, ZIP, and chain name only when this pull actually read those HubSpot properties. */
+async function writeAccountHierarchy(
+  sql: Sql,
+  organizationId: string,
+  source: string,
+  accounts: AccountDraft[],
+) {
+  const rows = accounts.filter(
+    (account) =>
+      account.parentExternalId !== undefined || account.postalCode !== undefined || account.chainName !== undefined,
+  );
+  for (const group of chunk(rows, 40)) {
+    const params: unknown[] = [organizationId, source];
+    const values = group.map((account) => {
+      const base = params.length;
+      params.push(
+        account.externalId,
+        account.parentExternalId === undefined ? null : account.parentExternalId,
+        account.parentExternalId !== undefined,
+        account.postalCode === undefined ? null : account.postalCode,
+        account.postalCode !== undefined,
+        account.chainName === undefined ? null : account.chainName,
+        account.chainName !== undefined,
+      );
+      const slot = (offset: number) => `$${base + offset}`;
+      return `(${slot(1)}::text, ${slot(2)}::text, ${slot(3)}::boolean, ${slot(4)}::text, ${slot(5)}::boolean, ${slot(6)}::text, ${slot(7)}::boolean)`;
+    });
+    await sql.query(
+      `UPDATE accounts AS a
+       SET
+         parent_external_id = CASE WHEN v.parent_set THEN v.parent_external_id ELSE a.parent_external_id END,
+         postal_code = CASE WHEN v.postal_set THEN v.postal_code ELSE a.postal_code END,
+         chain_name = CASE WHEN v.chain_set THEN v.chain_name ELSE a.chain_name END
+       FROM (VALUES ${values.join(", ")}) AS v(external_id, parent_external_id, parent_set, postal_code, postal_set, chain_name, chain_set)
+       WHERE a.organization_id = $1
+         AND a.source = $2
+         AND a.external_id = v.external_id`,
+      params,
+    );
+  }
 }
 
 async function upsertOrders(
