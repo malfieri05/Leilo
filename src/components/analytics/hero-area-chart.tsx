@@ -174,7 +174,7 @@ export function HeroAreaChart({
         <ChartTooltip
           model={{
             open: activeIndex != null && Boolean(point),
-            title: point?.label ?? "",
+            title: point?.tooltipLabel ?? point?.label ?? "",
             total: point ? format(point.value) : undefined,
             totalComparison: point ? priorYearChangeLabel(point.value, point.priorYearValue ?? 0) : null,
           }}

@@ -12,7 +12,6 @@ import { SalesInset, SalesSection } from "@/components/sales-section";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
-import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import { TieredDirectPanel } from "@/components/sales-tier-bands";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { SalesOverviewTrends } from "@/components/sales-overview-trends";
@@ -86,14 +85,6 @@ export function SalesOverviewView({
           </SalesContentAside>
         ) : null}
       </section>
-
-      <SalesToThroughPanel
-        rows={report.distributorFlows}
-        period={period}
-        region={query.region}
-        query={query}
-        mode="to-only"
-      />
 
       <SalesOverviewTrends
         trends={report.trends}

@@ -21,6 +21,7 @@ import {
 } from "@/lib/sources/channel-trends";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
 import {
+  appendPriorOpenClip,
   bucketValueMap,
   priorYearFetchFrom,
   trendGrain,
@@ -84,8 +85,8 @@ export async function loadDsdOverview(
         syncTimes(sql, organizationId),
         seenPartners(sql, organizationId),
         distributorFlowForChannel(sql, organizationId, "DSD", region, period),
-        revenueTrendBuckets(sql, organizationId, region, period, partner),
-        accountsTrendBuckets(sql, organizationId, region, period, partner),
+        revenueTrendBuckets(sql, organizationId, region, period, partner, today),
+        accountsTrendBuckets(sql, organizationId, region, period, partner, today),
         topAccounts(sql, scope, period, today),
         topAccountLeaders(sql, scope, period, today),
         healthSnapshot(sql, scope),
@@ -192,16 +193,19 @@ async function revenueTrendBuckets(
   region: RegionKey,
   period: ResolvedPeriod,
   partner: string | null,
+  today: string,
 ) {
   const params: unknown[] = [organizationId];
   const where = scope(region, partner, params);
   const grain = trendGrain(period);
   const fetchFrom = period.from ? priorYearFetchFrom(period.from, grain) : period.from;
   const current = between("o.ship_date", fetchFrom, period.to, params);
+  const clip = appendPriorOpenClip(params, "o.ship_date", grain, period.to ?? today);
   const rows = asRows(
     await sql.query(
       `SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
-              COALESCE(SUM(o.revenue), 0) AS revenue
+              COALESCE(SUM(o.revenue), 0) AS revenue,
+              COALESCE(SUM(o.revenue) FILTER (WHERE ${clip}), 0) AS revenue_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
@@ -213,7 +217,7 @@ async function revenueTrendBuckets(
       params,
     ),
   );
-  return dsdTrendPoints(rows, "revenue", grain, period);
+  return dsdTrendPoints(rows, "revenue", grain, period, period.to ?? today);
 }
 
 async function accountsTrendBuckets(
@@ -222,16 +226,19 @@ async function accountsTrendBuckets(
   region: RegionKey,
   period: ResolvedPeriod,
   partner: string | null,
+  today: string,
 ) {
   const params: unknown[] = [organizationId];
   const where = scope(region, partner, params);
   const grain = trendGrain(period);
   const fetchFrom = period.from ? priorYearFetchFrom(period.from, grain) : period.from;
   const current = between("o.ship_date", fetchFrom, period.to, params);
+  const clip = appendPriorOpenClip(params, "o.ship_date", grain, period.to ?? today);
   const rows = asRows(
     await sql.query(
       `SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
-              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL)::int AS accounts
+              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL)::int AS accounts,
+              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL AND ${clip})::int AS accounts_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
@@ -243,7 +250,7 @@ async function accountsTrendBuckets(
       params,
     ),
   );
-  return dsdTrendPoints(rows, "accounts", grain, period);
+  return dsdTrendPoints(rows, "accounts", grain, period, period.to ?? today);
 }
 
 function dsdTrendPoints(
@@ -251,12 +258,14 @@ function dsdTrendPoints(
   valueKey: string,
   grain: "week" | "month",
   period: ResolvedPeriod,
+  through: string,
 ) {
   const byBucket = bucketValueMap(rows, valueKey);
+  const priorByBucket = bucketValueMap(rows, `${valueKey}_yoy`);
   if (period.from && period.to) {
-    return trendPointsFromMap(enumerateBuckets(period.from, period.to, grain), byBucket, grain);
+    return trendPointsFromMap(enumerateBuckets(period.from, period.to, grain), byBucket, grain, priorByBucket, through);
   }
-  return trendPointsFromMap([...byBucket.keys()].sort(), byBucket, grain);
+  return trendPointsFromMap([...byBucket.keys()].sort(), byBucket, grain, priorByBucket, through);
 }
 
 async function distributorTotals(

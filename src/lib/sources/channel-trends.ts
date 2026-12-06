@@ -6,6 +6,7 @@ import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/l
 import { shiftMonths } from "@/lib/sources/cohort-retention";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
 import {
+  appendPriorOpenClip,
   bucketStamp,
   priorYearFetchFrom,
   trendGrain,
@@ -49,11 +50,13 @@ export async function revenueTrendBuckets(sql: Sql, scope: ChannelScope, period:
   const params = [...scope.params, queryFrom(range), range.to];
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
+  const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
-              COALESCE(SUM(o.revenue), 0) AS revenue
+              COALESCE(SUM(o.revenue), 0) AS revenue,
+              COALESCE(SUM(o.revenue) FILTER (WHERE ${clip}), 0) AS revenue_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
@@ -75,11 +78,13 @@ export async function accountsTrendBuckets(sql: Sql, scope: ChannelScope, period
   const params = [...scope.params, queryFrom(range), range.to];
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
+  const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
-              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL)::int AS accounts
+              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL)::int AS accounts,
+              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL AND ${clip})::int AS accounts_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
@@ -135,12 +140,14 @@ export async function industryRevenueTrend(
   const params = [...scope.params, queryFrom(range), range.to];
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
+  const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
               COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), 'Needs a type') AS industry,
-              COALESCE(SUM(o.revenue), 0) AS revenue
+              COALESCE(SUM(o.revenue), 0) AS revenue,
+              COALESCE(SUM(o.revenue) FILTER (WHERE ${clip}), 0) AS revenue_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
@@ -293,12 +300,20 @@ function queryFrom(range: Range) {
 
 function alignPoints(rows: Record<string, unknown>[], valueKey: string, range: Range): TrendPoint[] {
   const byBucket = new Map<string, number>();
+  const priorByBucket = new Map<string, number>();
   for (const row of rows) {
     const bucket = bucketStamp(row.bucket);
     if (!bucket) continue;
     byBucket.set(bucket, num(row[valueKey]));
+    priorByBucket.set(bucket, num(row[`${valueKey}_yoy`]));
   }
-  return trendPointsFromMap(enumerateBuckets(range.from, range.to, range.grain), byBucket, range.grain);
+  return trendPointsFromMap(
+    enumerateBuckets(range.from, range.to, range.grain),
+    byBucket,
+    range.grain,
+    priorByBucket,
+    range.to,
+  );
 }
 
 function topSeries(
@@ -312,6 +327,7 @@ function topSeries(
   const display = new Set(spine);
   const totals = new Map<string, number>();
   const byId = new Map<string, Map<string, number>>();
+  const priorById = new Map<string, Map<string, number>>();
   for (const row of rows) {
     const id = text(row[idKey]) || "Other";
     const bucket = bucketStamp(row.bucket);
@@ -321,6 +337,9 @@ function topSeries(
     const series = byId.get(id) ?? new Map<string, number>();
     series.set(bucket, (series.get(bucket) ?? 0) + value);
     byId.set(id, series);
+    const prior = priorById.get(id) ?? new Map<string, number>();
+    prior.set(bucket, (prior.get(bucket) ?? 0) + num(row[`${valueKey}_yoy`]));
+    priorById.set(id, prior);
   }
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const top = ranked.slice(0, limit).map(([id]) => id);
@@ -328,21 +347,25 @@ function topSeries(
   const series = top.map((id) => ({
     id,
     label: id,
-    points: trendPointsFromMap(spine, byId.get(id) ?? new Map(), range.grain),
+    points: trendPointsFromMap(spine, byId.get(id) ?? new Map(), range.grain, priorById.get(id) ?? new Map(), range.to),
   }));
   if (rest.size > 0) {
     const otherMap = new Map<string, number>();
+    const otherPrior = new Map<string, number>();
     for (const id of rest) {
       const source = byId.get(id);
-      if (!source) continue;
-      for (const [bucket, value] of source) {
-        otherMap.set(bucket, (otherMap.get(bucket) ?? 0) + value);
+      const priorSource = priorById.get(id);
+      if (source) {
+        for (const [bucket, value] of source) otherMap.set(bucket, (otherMap.get(bucket) ?? 0) + value);
+      }
+      if (priorSource) {
+        for (const [bucket, value] of priorSource) otherPrior.set(bucket, (otherPrior.get(bucket) ?? 0) + value);
       }
     }
     series.push({
       id: "other",
       label: "Other",
-      points: trendPointsFromMap(spine, otherMap, range.grain),
+      points: trendPointsFromMap(spine, otherMap, range.grain, otherPrior, range.to),
     });
   }
   return series.filter((item) => item.points.some((point) => point.value > 0));

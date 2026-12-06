@@ -12,6 +12,7 @@ import {
 } from "@/lib/sources/sales-overview-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
+  appendPriorOpenClip,
   bucketStamp,
   priorYearFetchFrom,
   trendGrain,
@@ -56,10 +57,10 @@ export async function loadSalesTrends(
   ]);
   const spine = enumerateBuckets(range.from, range.to, range.grain);
   return {
-    channels: seriesFromRows(CHANNELS.map((id) => ({ id, label: id })), channels, "channel", "revenue", spine, range.grain),
-    accounts: pointsFromRows(accounts, "accounts", spine, range.grain),
-    skus: topSkuSeries(skuRows, skuNames, spine, range.grain),
-    families: familySeries(skuRows, spine, range.grain),
+    channels: seriesFromRows(CHANNELS.map((id) => ({ id, label: id })), channels, "channel", "revenue", spine, range.grain, range.to),
+    accounts: pointsFromRows(accounts, "accounts", spine, range.grain, range.to),
+    skus: topSkuSeries(skuRows, skuNames, spine, range.grain, range.to),
+    families: familySeries(skuRows, spine, range.grain, range.to),
   };
 }
 
@@ -77,6 +78,7 @@ function trendRange(period: ResolvedPeriod, today: string): Range {
 async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
   const params: unknown[] = [organizationId, range.from, range.to];
   const scope = trendScope(query, params);
+  const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
@@ -86,7 +88,8 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
                 WHEN o.ordering_method = 'KEHE' AND o.direction IN ('to', 'through') THEN 'KEHE'
                 WHEN o.ordering_method = 'UNFI' AND o.direction IN ('to', 'through') THEN 'UNFI'
               END AS channel,
-              COALESCE(SUM(o.revenue), 0) AS revenue
+              COALESCE(SUM(o.revenue), 0) AS revenue,
+              COALESCE(SUM(o.revenue) FILTER (WHERE ${clip}), 0) AS revenue_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
@@ -103,10 +106,12 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
 async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
   const params: unknown[] = [organizationId, range.from, range.to];
   const scope = trendScope(query, params);
+  const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
-              COUNT(DISTINCT o.account_id)::int AS accounts
+              COUNT(DISTINCT o.account_id)::int AS accounts,
+              COUNT(DISTINCT o.account_id) FILTER (WHERE ${clip})::int AS accounts_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
@@ -124,12 +129,14 @@ async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery
 async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
   const params: unknown[] = [organizationId, range.from, range.to];
   const scope = trendScope(query, params);
+  const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
               COALESCE(NULLIF(btrim(l.sku), ''), '') AS sku,
               COALESCE(l.product_type, '') AS title,
-              SUM(l.revenue) AS revenue
+              SUM(l.revenue) AS revenue,
+              COALESCE(SUM(l.revenue) FILTER (WHERE ${clip}), 0) AS revenue_yoy
        FROM order_lines l
        JOIN orders o ON o.id = l.order_id
        LEFT JOIN accounts a ON a.id = o.account_id
@@ -149,9 +156,11 @@ function topSkuSeries(
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
   spine: string[],
   grain: "week" | "month",
+  rangeTo: string,
 ): TrendSeries[] {
   const totals = new Map<string, { label: string; revenue: number }>();
   const bySku = new Map<string, Map<string, number>>();
+  const priorBySku = new Map<string, Map<string, number>>();
   for (const row of rows) {
     const raw = text(row.sku);
     const title = text(row.title);
@@ -166,6 +175,9 @@ function topSkuSeries(
     const series = bySku.get(key) ?? new Map<string, number>();
     series.set(bucket, (series.get(bucket) ?? 0) + revenue);
     bySku.set(key, series);
+    const prior = priorBySku.get(key) ?? new Map<string, number>();
+    prior.set(bucket, (prior.get(bucket) ?? 0) + num(row.revenue_yoy));
+    priorBySku.set(key, prior);
   }
   const display = new Set(spine);
   const ranked = [...totals.entries()]
@@ -185,28 +197,33 @@ function topSkuSeries(
   const series = top.map((item) => ({
     id: item.label,
     label: item.label,
-    points: trendPointsFromMap(spine, bySku.get(item.label) ?? new Map(), grain),
+    points: trendPointsFromMap(spine, bySku.get(item.label) ?? new Map(), grain, priorBySku.get(item.label) ?? new Map(), rangeTo),
   }));
   if (rest.size > 0) {
     const otherMap = new Map<string, number>();
+    const otherPrior = new Map<string, number>();
     for (const label of rest) {
       const source = bySku.get(label);
-      if (!source) continue;
-      for (const [bucket, value] of source) {
-        otherMap.set(bucket, (otherMap.get(bucket) ?? 0) + value);
+      const priorSource = priorBySku.get(label);
+      if (source) {
+        for (const [bucket, value] of source) otherMap.set(bucket, (otherMap.get(bucket) ?? 0) + value);
+      }
+      if (priorSource) {
+        for (const [bucket, value] of priorSource) otherPrior.set(bucket, (otherPrior.get(bucket) ?? 0) + value);
       }
     }
     series.push({
       id: "other",
       label: "Other",
-      points: trendPointsFromMap(spine, otherMap, grain),
+      points: trendPointsFromMap(spine, otherMap, grain, otherPrior, rangeTo),
     });
   }
   return series.filter((item) => item.points.some((point) => point.value > 0));
 }
 
-function familySeries(rows: Record<string, unknown>[], spine: string[], grain: "week" | "month"): TrendSeries[] {
+function familySeries(rows: Record<string, unknown>[], spine: string[], grain: "week" | "month", rangeTo: string): TrendSeries[] {
   const byFamily = new Map<ProductFamily, Map<string, number>>(productFamilies.map((family) => [family, new Map()]));
+  const priorByFamily = new Map<ProductFamily, Map<string, number>>(productFamilies.map((family) => [family, new Map()]));
   for (const row of rows) {
     const bucket = bucketStamp(row.bucket);
     if (!bucket) continue;
@@ -214,12 +231,15 @@ function familySeries(rows: Record<string, unknown>[], spine: string[], grain: "
     const series = byFamily.get(family) ?? new Map<string, number>();
     series.set(bucket, (series.get(bucket) ?? 0) + num(row.revenue));
     byFamily.set(family, series);
+    const prior = priorByFamily.get(family) ?? new Map<string, number>();
+    prior.set(bucket, (prior.get(bucket) ?? 0) + num(row.revenue_yoy));
+    priorByFamily.set(family, prior);
   }
   return productFamilies
     .map((family) => ({
       id: family,
       label: family,
-      points: trendPointsFromMap(spine, byFamily.get(family) ?? new Map(), grain),
+      points: trendPointsFromMap(spine, byFamily.get(family) ?? new Map(), grain, priorByFamily.get(family) ?? new Map(), rangeTo),
     }))
     .filter((item) => item.points.some((point) => point.value > 0));
 }
@@ -231,8 +251,10 @@ function seriesFromRows(
   valueKey: string,
   spine: string[],
   grain: "week" | "month",
+  rangeTo: string,
 ): TrendSeries[] {
   const byId = new Map<string, Map<string, number>>();
+  const priorById = new Map<string, Map<string, number>>();
   for (const row of rows) {
     const id = text(row[idKey]);
     const bucket = bucketStamp(row.bucket);
@@ -240,6 +262,9 @@ function seriesFromRows(
     const series = byId.get(id) ?? new Map<string, number>();
     series.set(bucket, (series.get(bucket) ?? 0) + num(row[valueKey]));
     byId.set(id, series);
+    const prior = priorById.get(id) ?? new Map<string, number>();
+    prior.set(bucket, (prior.get(bucket) ?? 0) + num(row[`${valueKey}_yoy`]));
+    priorById.set(id, prior);
   }
   return catalog
     .filter((item) => {
@@ -250,18 +275,20 @@ function seriesFromRows(
     .map((item) => ({
       id: item.id,
       label: item.label,
-      points: trendPointsFromMap(spine, byId.get(item.id) ?? new Map(), grain),
+      points: trendPointsFromMap(spine, byId.get(item.id) ?? new Map(), grain, priorById.get(item.id) ?? new Map(), rangeTo),
     }));
 }
 
-function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine: string[], grain: "week" | "month") {
+function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine: string[], grain: "week" | "month", rangeTo: string) {
   const byBucket = new Map<string, number>();
+  const priorByBucket = new Map<string, number>();
   for (const row of rows) {
     const bucket = bucketStamp(row.bucket);
     if (!bucket) continue;
     byBucket.set(bucket, num(row[valueKey]));
+    priorByBucket.set(bucket, num(row[`${valueKey}_yoy`]));
   }
-  return trendPointsFromMap(spine, byBucket, grain);
+  return trendPointsFromMap(spine, byBucket, grain, priorByBucket, rangeTo);
 }
 
 function trendScope(query: SalesQuery, params: unknown[]) {

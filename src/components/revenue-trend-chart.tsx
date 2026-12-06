@@ -188,7 +188,7 @@ export function RevenueTrendChart({
         <ChartTooltip
           model={{
             open: activeIndex != null && Boolean(point),
-            title: point?.label ?? "",
+            title: point?.tooltipLabel ?? point?.label ?? "",
             total: point ? format(point.value) : undefined,
             totalComparison: mom?.label ?? null,
           }}
@@ -523,7 +523,7 @@ export function MultiSeriesTrendChart({
         <ChartTooltip
           model={{
             open: activeIndex != null,
-            title: activeIndex != null ? (layout.buckets[activeIndex] ?? "") : "",
+            title: activeIndex != null ? (layout.titles[activeIndex] ?? "") : "",
             total: activeIndex != null ? format(total) : undefined,
             totalComparison: activeIndex != null ? bucketChangeLabel(total, priorTotal) : null,
             series: tooltipSeries,
@@ -565,6 +565,7 @@ function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
   const height = 240;
   const plot = { left: 52, right: 12, top: 16, bottom: 36 };
   const labels = series[0]?.points.map((point) => point.label) ?? [];
+  const titles = series[0]?.points.map((point) => point.tooltipLabel ?? point.label) ?? [];
   const totals = labels.map((_, index) => series.reduce((sum, item) => sum + (item.points[index]?.value ?? 0), 0));
   const maxValue = Math.max(...totals, 1);
   const yMax = niceCeil(maxValue, metric);
@@ -600,5 +601,5 @@ function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
       segments: segments.map((segment) => ({ ...segment, isTop: segment === topSegment })),
     };
   });
-  return { width, height, plot, ticks, columns, buckets: labels, totals };
+  return { width, height, plot, ticks, columns, buckets: labels, titles, totals };
 }
