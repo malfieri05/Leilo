@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError } from "@/lib/db";
 import {
   industryTotals,
@@ -35,13 +36,26 @@ export type UnfiOverview =
     };
 
 export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiOverview> {
-  if (!hasDatabase()) return { state: "no-database" };
-  const sql = getSql();
-  if (!sql) return { state: "no-database" };
-
+  if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    await ensureSchema();
-    const organizationId = await leiloOrganizationId(sql);
+    return await cachedUnfiOverview(region, period, today);
+  } catch (error) {
+    return { state: "error", message: publicError(error) };
+  }
+}
+
+async function cachedUnfiOverview(
+  region: RegionKey,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<Extract<UnfiOverview, { state: "ready" }>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  await ensureSchema();
+  const organizationId = await leiloOrganizationId(sql);
     const trendScope = unfiScope(organizationId, region);
     const [sales, cuts, industry, synced, distributorFlow, revenueTrend, health] = await Promise.all([
       salesTotals(sql, organizationId, "unfi", region, period),
@@ -69,9 +83,6 @@ export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod
       revenueTrend,
       health,
     };
-  } catch (error) {
-    return { state: "error", message: publicError(error) };
-  }
 }
 
 function unfiScope(organizationId: string, region: RegionKey) {

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales-overview-chrome";
 import { SalesChannelBody } from "@/components/sales-channel-body";
 import { SalesChannelFrame } from "@/components/sales-channel-frame";
@@ -53,9 +53,8 @@ async function SalesResults({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   defaultChannel: ChannelKey;
 }) {
-  await connection();
   const params = await searchParams;
-  const parsed = parseSalesQuery({ ...params, channel: defaultChannel });
+  const parsed = parseSalesQuery({ ...params, channel: defaultChannel }, await salesNow());
   const storeId = storeParam(params.store);
   const partner =
     parsed.query.channel === "dsd" && parsed.query.partner
@@ -67,6 +66,12 @@ async function SalesResults({
       <SalesChannelBody query={query} period={parsed.period} today={parsed.today} partner={partner} storeId={storeId} />
     </SalesChannelFrame>
   );
+}
+
+async function salesNow() {
+  "use cache";
+  cacheLife("minutes");
+  return new Date();
 }
 
 function storeParam(value: string | string[] | undefined) {

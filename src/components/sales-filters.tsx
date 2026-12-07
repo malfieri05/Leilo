@@ -73,16 +73,6 @@ export function SalesFilters({
     setCustomOpen(query.range === "custom");
   }, [query.from, query.range, query.to]);
 
-  useEffect(() => {
-    for (const region of regionKeys) {
-      router.prefetch(hrefFor({ region }));
-    }
-    for (const range of rangeKeys) {
-      if (range === "custom") continue;
-      router.prefetch(hrefFor({ range, from: null, to: null }));
-    }
-  }, [query, router]);
-
   function hrefFor(patch: Partial<SalesQuery>) {
     return salesHrefLive(query, patch);
   }

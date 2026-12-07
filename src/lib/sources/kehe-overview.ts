@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { industryTotals, salesSyncedAt, salesTotals, skuCuts } from "@/lib/sources/distributor-through-queries";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
@@ -83,13 +84,27 @@ export async function loadKeheOverview(
   today: string,
   storeId: string | null = null,
 ): Promise<KeheOverview> {
-  if (!hasDatabase()) return { state: "no-database" };
-  const sql = getSql();
-  if (!sql) return { state: "no-database" };
-
+  if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    await ensureSchema();
-    const organizationId = await leiloOrganizationId(sql);
+    return await cachedKeheOverview(region, period, today, storeId);
+  } catch (error) {
+    return { state: "error", message: publicError(error) };
+  }
+}
+
+async function cachedKeheOverview(
+  region: RegionKey,
+  period: ResolvedPeriod,
+  today: string,
+  storeId: string | null,
+): Promise<Extract<KeheOverview, { state: "ready" }>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  await ensureSchema();
+  const organizationId = await leiloOrganizationId(sql);
     const trendScope = keheScope(organizationId, region);
     const [sales, cuts, fill, industry, salesSync, stockSync, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, historyRows, health] =
       await Promise.all([
@@ -151,9 +166,6 @@ export async function loadKeheOverview(
       health,
       distributorFlow,
     };
-  } catch (error) {
-    return { state: "error", message: publicError(error) };
-  }
 }
 
 export { keheFillOrderSql } from "@/lib/sources/kehe-fill";

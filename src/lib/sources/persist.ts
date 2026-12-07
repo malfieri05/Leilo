@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { accountStateCodeExpression, orderShipStateCodeExpression } from "@/lib/sources/landed-state";
 import { resolveHubSpotAccountParents } from "@/lib/sources/account-hierarchy";
 import { rebuildReadModels } from "@/lib/sources/rebuild-read-models";
 import { chunk } from "@/lib/sources/fields";
@@ -144,12 +145,13 @@ async function upsertAccounts(
         account.ownerName ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)})`;
+      const stateCode = accountStateCodeExpression(slot(6), slot(5));
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${stateCode})`;
     });
     const rows = (await sql.query(
       `INSERT INTO accounts (
         organization_id, source, external_id, name, address, region,
-        industry_type, customer_type, ordering_method, distributor_territory, dsd_partner, owner_name
+        industry_type, customer_type, ordering_method, distributor_territory, dsd_partner, owner_name, state_code
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
       DO UPDATE SET
@@ -162,6 +164,7 @@ async function upsertAccounts(
         distributor_territory = EXCLUDED.distributor_territory,
         dsd_partner = EXCLUDED.dsd_partner,
         owner_name = COALESCE(EXCLUDED.owner_name, accounts.owner_name),
+        state_code = ${accountStateCodeExpression("EXCLUDED.region", "EXCLUDED.address")},
         updated_at = now()
       RETURNING id, external_id`,
       // shortcut: a pull that omits hubspot_owner_id keeps the stored name
@@ -251,12 +254,13 @@ async function upsertOrders(
         order.pipelineStage ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)}, ${slot(17)}, ${slot(18)}, ${slot(19)}, ${slot(20)}, ${slot(21)})`;
+      const shipState = orderShipStateCodeExpression(slot(16));
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)}, ${shipState}, ${slot(17)}, ${slot(18)}, ${slot(19)}, ${slot(20)}, ${slot(21)})`;
     });
     const rows = (await sql.query(
       `INSERT INTO orders (
         organization_id, source, external_id, account_id, ordering_method, direction,
-        ship_date, revenue, shipping_cost, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region,
+        ship_date, revenue, shipping_cost, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region, ship_state_code,
         product_ordered, product_shipped, report_week, pipeline_id, pipeline_stage
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
@@ -274,6 +278,7 @@ async function upsertOrders(
         reference = EXCLUDED.reference,
         ship_company = COALESCE(EXCLUDED.ship_company, orders.ship_company),
         ship_region = COALESCE(EXCLUDED.ship_region, orders.ship_region),
+        ship_state_code = ${orderShipStateCodeExpression("COALESCE(EXCLUDED.ship_region, orders.ship_region)")},
         product_ordered = COALESCE(EXCLUDED.product_ordered, orders.product_ordered),
         product_shipped = COALESCE(EXCLUDED.product_shipped, orders.product_shipped),
         report_week = COALESCE(EXCLUDED.report_week, orders.report_week),

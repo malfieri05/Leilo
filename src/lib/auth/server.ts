@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { createNeonAuth } from "@neon/auth/next/server";
 import { getGuestSessionUser } from "@/lib/auth/guest";
 import {
@@ -58,8 +59,9 @@ export async function refreshSessionCache() {
 }
 
 async function cachedSessionUser() {
+  await connection();
   const store = await cookies();
-  return sessionUserFromSignedCookie(store.get(NEON_SESSION_DATA_COOKIE)?.value, cookieSecret());
+  return sessionUserFromSignedCookie(store.get(NEON_SESSION_DATA_COOKIE)?.value, cookieSecret(), Date.now());
 }
 
 export async function requireSessionUser(): Promise<{ user: SessionUser } | { error: string }> {

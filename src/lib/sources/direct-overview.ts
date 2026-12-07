@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import {
   directOrderPredicate,
@@ -61,13 +62,26 @@ export async function loadDirectOverview(
   period: ResolvedPeriod,
   today: string,
 ): Promise<DirectOverview> {
-  if (!hasDatabase()) return { state: "no-database" };
-  const sql = getSql();
-  if (!sql) return { state: "no-database" };
-
+  if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    await ensureSchema();
-    const organizationId = await leiloOrganizationId(sql);
+    return await cachedDirectOverview(region, period, today);
+  } catch (error) {
+    return { state: "error", message: publicError(error) };
+  }
+}
+
+async function cachedDirectOverview(
+  region: RegionKey,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<Extract<DirectOverview, { state: "ready" }>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  await ensureSchema();
+  const organizationId = await leiloOrganizationId(sql);
     const skuNames = await loadSkuDisplayMap(sql, organizationId);
     const trendScope = directScope(organizationId, region);
     const [sales, cuts, activity, syncs, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders, health] =
@@ -106,9 +120,6 @@ export async function loadDirectOverview(
       account90: activity.a90,
       hubspotSyncedAt: syncs.hubspot,
     };
-  } catch (error) {
-    return { state: "error", message: publicError(error) };
-  }
 }
 
 function scope(region: RegionKey, params: unknown[]) {

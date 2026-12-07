@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { connection } from "next/server";
 import { refreshSessionCache, requireSessionUser } from "@/lib/auth/server";
 import { importSourceFile, runConfiguredSources, runConnector } from "@/lib/sources/run";
@@ -24,6 +24,7 @@ export async function syncSourceAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/promos");
   revalidatePath("/locator");
   revalidatePath("/map");
+  if (result.ok) updateTag("sales-reports");
   return result;
 }
 
@@ -61,5 +62,6 @@ export async function importFileAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/locator");
   revalidatePath("/map");
   revalidatePath("/tracking");
+  if (result.ok) updateTag("sales-reports");
   return result;
 }

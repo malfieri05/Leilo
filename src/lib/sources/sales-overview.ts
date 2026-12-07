@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import {
   hubspotIndustryCte,
@@ -138,13 +139,26 @@ export async function loadSalesOverview(
   period: ResolvedPeriod,
   today: string,
 ): Promise<SalesOverview> {
-  if (!hasDatabase()) return { state: "no-database" };
-  const sql = getSql();
-  if (!sql) return { state: "no-database" };
-
+  if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    await ensureSchema();
-    const organizationId = await leiloOrganizationId(sql);
+    return await cachedSalesOverview(query, period, today);
+  } catch (error) {
+    return { state: "error", message: publicError(error) };
+  }
+}
+
+async function cachedSalesOverview(
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<Extract<SalesOverview, { state: "ready" }>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  await ensureSchema();
+  const organizationId = await leiloOrganizationId(sql);
     const [
       methodRows,
       everRows,
@@ -222,9 +236,6 @@ export async function loadSalesOverview(
       enrichment: enrichment.state === "ready" ? enrichment : null,
       distributorFlows,
     };
-  } catch (error) {
-    return { state: "error", message: publicError(error) };
-  }
 }
 
 async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {

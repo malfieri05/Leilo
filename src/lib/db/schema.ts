@@ -1,4 +1,8 @@
-import { arkStateCodeFunctionSql } from "@/lib/sources/landed-state";
+import {
+  accountStateCodeBackfillSql,
+  arkStateCodeFunctionSql,
+  orderShipStateCodeBackfillSql,
+} from "@/lib/sources/landed-state";
 
 export const schemaStatements = [
   arkStateCodeFunctionSql(),
@@ -91,6 +95,10 @@ export const schemaStatements = [
    $$`,
   `CREATE INDEX IF NOT EXISTS accounts_org_source_idx
     ON accounts (organization_id, source)`,
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS state_code text`,
+  `CREATE INDEX IF NOT EXISTS accounts_org_state_code_idx
+    ON accounts (organization_id, state_code)`,
+  accountStateCodeBackfillSql,
   `CREATE TABLE IF NOT EXISTS orders (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),
@@ -125,6 +133,10 @@ export const schemaStatements = [
     WHERE ship_date IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS orders_org_account_idx
     ON orders (organization_id, account_id)`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS ship_state_code text`,
+  `CREATE INDEX IF NOT EXISTS orders_org_ship_state_code_idx
+    ON orders (organization_id, ship_state_code)`,
+  orderShipStateCodeBackfillSql,
   `CREATE TABLE IF NOT EXISTS order_lines (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id uuid NOT NULL REFERENCES orders (id) ON DELETE CASCADE,

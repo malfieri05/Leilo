@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { AskChat } from "@/components/ask-chat";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
@@ -130,6 +130,7 @@ function NavLink({
   collapsed,
   onNavigate,
   activeClassName,
+  warmOnHover = false,
 }: {
   href: string;
   label: string;
@@ -141,7 +142,13 @@ function NavLink({
   collapsed: boolean;
   onNavigate: () => void;
   activeClassName?: string;
+  /** Prefetch this sales route on pointer enter instead of when the link is on screen. */
+  warmOnHover?: boolean;
 }) {
+  const router = useRouter();
+  const warm = warmOnHover
+    ? { prefetch: false as const, onPointerEnter: () => router.prefetch(href) }
+    : {};
   const shared = active
     ? (activeClassName ?? "bg-white/10 text-lime")
     : "text-on-chrome/85 hover:bg-white/5 hover:text-on-chrome";
@@ -158,6 +165,7 @@ function NavLink({
         aria-label={label}
         aria-current={active ? "page" : undefined}
         className={`flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors ${shared}`}
+        {...warm}
       >
         {glyph}
       </Link>
@@ -170,6 +178,7 @@ function NavLink({
       onClick={onNavigate}
       className={`flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${shared}`}
       aria-current={active ? "page" : undefined}
+      {...warm}
     >
       {glyph}
       <span className="min-w-0 leading-snug">{label}</span>
@@ -209,6 +218,7 @@ function SalesNavGroup({
   onToggle: () => void;
   onNavigate: () => void;
 }) {
+  const router = useRouter();
   const parentActive = pathname === salesNavGroup.href;
 
   if (collapsed) {
@@ -222,6 +232,7 @@ function SalesNavGroup({
           collapsed
           onNavigate={onNavigate}
           activeClassName="bg-white/10 text-purple"
+          warmOnHover
         />
         {salesNavGroup.children.map((item) => {
           const mark = salesChildMark(item.href);
@@ -236,6 +247,7 @@ function SalesNavGroup({
               active={isActive(pathname, item.href)}
               collapsed
               onNavigate={onNavigate}
+              warmOnHover
             />
           );
         })}
@@ -248,6 +260,8 @@ function SalesNavGroup({
       <div className={`flex items-center rounded-[10px] ${parentActive ? "bg-white/10" : ""}`}>
         <Link
           href={salesNavGroup.href}
+          prefetch={false}
+          onPointerEnter={() => router.prefetch(salesNavGroup.href)}
           onClick={onNavigate}
           aria-current={parentActive ? "page" : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${
@@ -305,6 +319,7 @@ function SalesNavGroup({
                   active={isActive(pathname, item.href)}
                   collapsed={false}
                   onNavigate={onNavigate}
+                  warmOnHover
                 />
               );
             })}

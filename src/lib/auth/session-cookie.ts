@@ -27,7 +27,7 @@ export function sessionUserFromAuthUser(user: { email?: string | null; name?: st
  * The real session expiry inside the payload still has to be in the future.
  * Used when a Server Component cannot refresh the cookie.
  */
-export function sessionUserFromSignedCookie(token: string | null | undefined, secret: string, now = Date.now()) {
+export function sessionUserFromSignedCookie(token: string | null | undefined, secret: string, now: number) {
   const payload = verifyHs256(token ?? "", secret);
   if (!payload) return null;
   const session = payload.session;

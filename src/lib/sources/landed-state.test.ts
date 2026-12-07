@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  accountStateCodeBackfillSql,
   companyStateSql,
   directLandedStateSql,
   directRegionSql,
   normalizeStateCode,
+  orderShipStateCodeBackfillSql,
   overviewLandedSql,
   storeRegionSql,
 } from "@/lib/sources/landed-state";
@@ -24,29 +26,42 @@ describe("normalizeStateCode", () => {
 });
 
 describe("landed state SQL", () => {
-  it("reads Direct from the order shipping state before the company", () => {
-    assert.match(directLandedStateSql(), /ark_state_code\(o\.ship_region\)/);
-    assert.match(directLandedStateSql(), /ark_state_code\(a\.region\)/);
+  it("reads Direct from the stored ship state before the company", () => {
+    assert.match(directLandedStateSql(), /NULLIF\(o\.ship_state_code, ''\)/);
+    assert.match(directLandedStateSql(), /NULLIF\(a\.state_code, ''\)/);
+    assert.doesNotMatch(directLandedStateSql(), /ark_state_code/);
   });
 
-  it("reads a store from the company, not the order shipping state", () => {
+  it("reads a store from the stored company state", () => {
     const sql = storeRegionSql("california", []);
-    assert.match(sql, /ark_state_code\(a\.region\)/);
-    assert.doesNotMatch(sql, /ship_region/);
+    assert.match(sql, /NULLIF\(a\.state_code, ''\)/);
+    assert.doesNotMatch(sql, /ship_state_code/);
+    assert.doesNotMatch(sql, /ark_state_code/);
     assert.match(sql, /\$1/);
   });
 
   it("puts ship-to Direct and through orders in one regional predicate", () => {
     const params: unknown[] = ["org"];
     const sql = overviewLandedSql("southeast", params);
-    assert.match(sql, /o\.ship_region/);
+    assert.match(sql, /o\.ship_state_code/);
     assert.match(sql, /direction = 'through'/);
     assert.doesNotMatch(sql, /direction = 'to'/);
+    assert.doesNotMatch(sql, /ark_state_code/);
     assert.deepEqual(params.slice(1), ["FL", "GA", "SC", "NC", "MS", "TN", "AL"]);
   });
 
   it("leaves nationwide unfiltered", () => {
     assert.equal(directRegionSql("nationwide", []), "");
-    assert.equal(companyStateSql("a").includes("ark_state_code"), true);
+    assert.equal(companyStateSql("a").includes("state_code"), true);
+  });
+
+  it("backfills with ark_state_code and leaves every other column alone", () => {
+    assert.match(accountStateCodeBackfillSql, /ark_state_code\(region\)/);
+    assert.match(accountStateCodeBackfillSql, /ark_state_code\(substring\(address from/);
+    assert.match(orderShipStateCodeBackfillSql, /ark_state_code\(ship_region\)/);
+    assert.match(accountStateCodeBackfillSql, /WHERE state_code IS NULL/);
+    assert.match(orderShipStateCodeBackfillSql, /WHERE ship_state_code IS NULL/);
+    assert.doesNotMatch(accountStateCodeBackfillSql, /updated_at/);
+    assert.doesNotMatch(orderShipStateCodeBackfillSql, /updated_at/);
   });
 });

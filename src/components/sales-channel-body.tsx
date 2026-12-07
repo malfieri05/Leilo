@@ -7,7 +7,7 @@ import { SalesOverviewView, compareLabel } from "@/components/sales-overview-vie
 import { UnfiView } from "@/components/unfi-view";
 import { loadDirectOverview } from "@/lib/sources/direct-overview";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
-import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map";
+import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { loadDsdOverview } from "@/lib/sources/dsd-overview";
 import { loadKeheOverview } from "@/lib/sources/kehe-overview";
 import { loadSalesOverview } from "@/lib/sources/sales-overview";

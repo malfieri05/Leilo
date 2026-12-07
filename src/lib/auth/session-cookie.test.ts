@@ -30,7 +30,7 @@ describe("session cookie fallback", () => {
       session: { expiresAt: "2026-12-01T00:00:00.000Z" },
     });
     assert.equal(sessionUserFromSignedCookie(token, secret, Date.parse("2026-12-03T18:00:00.000Z")), null);
-    assert.equal(sessionUserFromSignedCookie(`${token}x`, secret), null);
+    assert.equal(sessionUserFromSignedCookie(`${token}x`, secret, Date.parse("2026-12-03T18:00:00.000Z")), null);
     assert.equal(isCookieMutationError(new Error("Cookies can only be modified in a Server Action or Route Handler.")), true);
   });
 });

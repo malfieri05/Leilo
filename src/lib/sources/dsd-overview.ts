@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
 import { trackedTypeCase } from "@/lib/sources/channel-trends";
@@ -72,14 +73,27 @@ export async function loadDsdOverview(
   period: ResolvedPeriod,
   partner: string | null,
 ): Promise<DsdOverview> {
-  if (!hasDatabase()) return { state: "no-database" };
-  const sql = getSql();
-  if (!sql) return { state: "no-database" };
-
+  if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    await ensureSchema();
-    const organizationId = await leiloOrganizationId(sql);
-    const today = new Date().toISOString().slice(0, 10);
+    return await cachedDsdOverview(region, period, partner);
+  } catch (error) {
+    return { state: "error", message: publicError(error) };
+  }
+}
+
+async function cachedDsdOverview(
+  region: RegionKey,
+  period: ResolvedPeriod,
+  partner: string | null,
+): Promise<Extract<DsdOverview, { state: "ready" }>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  await ensureSchema();
+  const organizationId = await leiloOrganizationId(sql);
+  const today = new Date().toISOString().slice(0, 10);
     const scope = dsdScope(organizationId, region, partner);
     const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend, leaders, accountLeaders, health] =
       await Promise.all([
@@ -120,9 +134,6 @@ export async function loadDsdOverview(
       knownPartners: [...known.entries()].map(([slug, label]) => ({ slug, label })),
       distributorFlow,
     };
-  } catch (error) {
-    return { state: "error", message: publicError(error) };
-  }
 }
 
 function scope(region: RegionKey, partner: string | null, params: unknown[]) {

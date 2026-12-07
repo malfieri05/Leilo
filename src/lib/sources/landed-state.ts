@@ -100,18 +100,36 @@ function stateList(region: RegionKey, params: unknown[]) {
     .join(", ");
 }
 
-function addressTail(account: string) {
-  return `substring(${account}.address from ',[[:space:]]*([^,]+)$')`;
+function addressTail(addressSql: string) {
+  return `substring(${addressSql} from ',[[:space:]]*([^,]+)$')`;
 }
 
-/** Company State, then the state on the company address. */
+export function accountStateCodeExpression(regionSql: string, addressSql: string) {
+  return `COALESCE(ark_state_code(${regionSql}), ark_state_code(${addressTail(addressSql)}), '')`;
+}
+
+export function orderShipStateCodeExpression(shipRegionSql: string) {
+  return `COALESCE(ark_state_code(${shipRegionSql}), '')`;
+}
+
+/** Fills only a null state_code. Does not touch updated_at or any other column. */
+export const accountStateCodeBackfillSql = `UPDATE accounts
+SET state_code = ${accountStateCodeExpression("region", "address")}
+WHERE state_code IS NULL`;
+
+/** Fills only a null ship_state_code. Does not touch updated_at or any other column. */
+export const orderShipStateCodeBackfillSql = `UPDATE orders
+SET ship_state_code = ${orderShipStateCodeExpression("ship_region")}
+WHERE ship_state_code IS NULL`;
+
+/** Stored company state. Empty string means the code was computed and is not a state. */
 export function companyStateSql(account = "a") {
-  return `COALESCE(ark_state_code(${account}.region), ark_state_code(${addressTail(account)}))`;
+  return `NULLIF(${account}.state_code, '')`;
 }
 
-/** Direct: order shipping state, then the company state. */
+/** Stored ship-to state, then the stored company state. */
 export function directLandedStateSql(order = "o", account = "a") {
-  return `COALESCE(ark_state_code(${order}.ship_region), ${companyStateSql(account)})`;
+  return `COALESCE(NULLIF(${order}.ship_state_code, ''), NULLIF(${account}.state_code, ''))`;
 }
 
 export function directRegionSql(region: RegionKey, params: unknown[], order = "o", account = "a") {

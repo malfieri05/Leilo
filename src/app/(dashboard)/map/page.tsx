@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { MapPageView } from "@/components/map-page-view";
-import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map";
+import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { loadStoreLocations } from "@/lib/store-locations";
 import { storeLocatorActiveDays } from "@/lib/sources/locator/config";
 
