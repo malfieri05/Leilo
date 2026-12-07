@@ -1,5 +1,5 @@
 import type { Sql } from "@/lib/db";
-import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { storeRegionSql } from "@/lib/sources/landed-state";
@@ -198,7 +198,7 @@ async function trackedTypeRows(sql: Sql, scope: ChannelScope, asOf: string, prio
   return { current, prior };
 }
 
-function trackedTypeCase(ordersCol: string, lastCol: string, asOfSlot: string) {
+export function trackedTypeCase(ordersCol: string, lastCol: string, asOfSlot: string) {
   return `CASE
     WHEN ${lastCol} IS NULL OR ${ordersCol} < 1 THEN NULL
     WHEN (${asOfSlot}::date - ${lastCol}) >= 180 THEN NULL
@@ -332,7 +332,7 @@ export async function topAccountLeaders(
          COALESCE(MAX(sk.sku_count), 0)::int AS sku_count
        FROM orders o
        JOIN accounts a ON a.id = o.account_id
-       LEFT JOIN accounts parent ON parent.id = a.parent_account_id
+       ${accountRootJoinSql("a")}
        ${hubspotIndustryJoin()}
        LEFT JOIN sku_counts sk ON sk.rollup_key = ${rollup}
        WHERE o.organization_id = $1

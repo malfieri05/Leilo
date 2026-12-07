@@ -49,17 +49,25 @@ export type CheckpointRate = {
   rate: number | null;
 };
 
-/** Share of accounts with a second paid order by each day. An account is skipped until it is that old. */
+/** One cohort per row: accounts old enough for the furthest checkpoint anyone has reached. Earlier days use that set, so the rate cannot fall. */
 export function reorderCheckpointRates(accounts: CheckpointInput[], today: string): CheckpointRate[] {
+  const aged = accounts.map((account) => ({
+    age: daysBetween(account.firstOrder, today),
+    reorderDays: account.secondOrder ? daysBetween(account.firstOrder, account.secondOrder) : null,
+  }));
+  let horizon: ReorderCheckpoint | null = null;
+  for (const days of REORDER_CHECKPOINTS) {
+    if (aged.some((row) => row.age >= days)) horizon = days;
+  }
+  if (horizon == null) {
+    return REORDER_CHECKPOINTS.map((days) => ({ days, eligible: 0, reordered: 0, rate: null }));
+  }
+  const matureDays = horizon;
+  const cohort = aged.filter((row) => row.age >= matureDays);
   return REORDER_CHECKPOINTS.map((days) => {
-    let eligible = 0;
-    let reordered = 0;
-    for (const account of accounts) {
-      if (daysBetween(account.firstOrder, today) < days) continue;
-      eligible += 1;
-      if (account.secondOrder && daysBetween(account.firstOrder, account.secondOrder) <= days) reordered += 1;
-    }
-    return { days, eligible, reordered, rate: eligible > 0 ? reordered / eligible : null };
+    if (days > matureDays) return { days, eligible: 0, reordered: 0, rate: null };
+    const reordered = cohort.filter((row) => row.reorderDays != null && row.reorderDays <= days).length;
+    return { days, eligible: cohort.length, reordered, rate: reordered / cohort.length };
   });
 }
 

@@ -5,7 +5,7 @@ import { loadKeheFill } from "@/lib/sources/kehe-fill";
 import type { KeheFillReport } from "@/lib/sources/kehe-fill-model";
 import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
-import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import {
   cityFromAccountAddress,
@@ -377,7 +377,7 @@ async function keheLeaders(
              COALESCE(SUM(o.revenue), 0) AS revenue
            FROM orders o
            JOIN accounts a ON a.id = o.account_id
-           LEFT JOIN accounts parent ON parent.id = a.parent_account_id
+           ${accountRootJoinSql("a")}
            WHERE o.organization_id = $1
              AND ${channelThroughPredicate("KEHE")}
              AND ${current}

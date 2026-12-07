@@ -136,7 +136,7 @@ describe("parent resolve", () => {
     assert.match(chainNameLinkSql, /lower\(btrim\(parent\.name\)\) = lower\(btrim\(child\.chain_name\)\)/);
     assert.match(chainNameLinkSql, /picked\.matches = 1/);
     assert.doesNotMatch(chainNameLinkSql, /LIKE/i);
-    assert.match(accountRollupKeySql("a"), /a\.parent_account_id/);
+    assert.match(accountRollupKeySql("a"), /account_root_id\(a\.id\)/);
     assert.match(accountRollupKeySql("a"), /a\.chain_name/);
   });
 });

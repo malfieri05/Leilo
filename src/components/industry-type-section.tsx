@@ -59,6 +59,37 @@ export function IndustryTypeSection({
   );
 }
 
+export function IndustryMonthlyTable({
+  rows,
+}: {
+  rows: { type: string; locations: number; monthly: number }[];
+}) {
+  if (rows.length === 0) return <p className="text-sm text-muted">No retailer revenue in this period.</p>;
+
+  return (
+    <ScrollRegion tall>
+      <table className="sales-table w-full min-w-[520px] text-left text-sm">
+        <thead>
+          <tr>
+            <th className="pb-2">Type</th>
+            <th className="pb-2">Locations</th>
+            <th className="pb-2">Per month</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.type}>
+              <td className="font-medium text-heading">{row.type}</td>
+              <td className="tabular">{row.locations.toLocaleString()}</td>
+              <td className="tabular">{money(row.monthly)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollRegion>
+  );
+}
+
 function money(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 }

@@ -142,15 +142,7 @@ export function HeroAreaChart({
             const isActive = activeIndex === index;
             const idle = activeIndex == null;
             return (
-              <g
-                key={item.key}
-                className="cursor-pointer"
-                onPointerEnter={() => focus.focusBucket(index, "pointer")}
-                onFocus={() => focus.focusBucket(index, "keyboard")}
-                tabIndex={0}
-                role="button"
-                aria-label={`${points[index].label}, ${format(points[index].value)}`}
-              >
+              <g key={item.key} className="cursor-pointer" onPointerEnter={() => focus.focusBucket(index, "pointer")}>
                 <rect
                   x={item.hitX}
                   y={layout.plot.top}

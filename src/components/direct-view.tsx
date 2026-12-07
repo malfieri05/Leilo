@@ -114,12 +114,13 @@ export function DirectView({
       <SalesSection
         title="Top accounts"
         symbol="top-accounts"
-        description="By location is each store. By account rolls stores to the HubSpot parent."
+        description="By location is each store. By account rolls stores up to the chain parent."
       >
         <AccountLocationLeaders
           locations={report.topAccounts}
           accounts={report.accountLeaders}
           periodLabel={period.label}
+          locationName="Location"
           emptyMessage="No Direct wholesale orders in this period."
         />
       </SalesSection>

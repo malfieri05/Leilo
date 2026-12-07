@@ -52,8 +52,8 @@ describe("win-back", () => {
 });
 
 describe("reorder checkpoints", () => {
-  it("counts a day-45 reorder from 60 on, and leaves a 50-day-old account out of the 60-day rate", () => {
-    const today = "2026-06-01";
+  it("counts a day-45 reorder from 60 on for every account old enough for the furthest filled day", () => {
+    const today = "2027-06-01";
     const rates = reorderCheckpointRates(
       [
         { firstOrder: "2026-01-01", secondOrder: "2026-02-15" },
@@ -63,20 +63,34 @@ describe("reorder checkpoints", () => {
     );
     const byDay = Object.fromEntries(rates.map((rate) => [rate.days, rate]));
     assert.equal(daysBetween("2026-01-01", "2026-02-15"), 45);
-    assert.equal(daysBetween("2026-04-12", today), 50);
-    assert.deepEqual(
-      [byDay[30].eligible, byDay[30].reordered],
-      [2, 0],
+    assert.deepEqual([byDay[30].eligible, byDay[30].reordered], [2, 0]);
+    assert.deepEqual([byDay[60].eligible, byDay[60].reordered, byDay[60].rate], [2, 1, 0.5]);
+    assert.deepEqual([byDay[360].eligible, byDay[360].reordered, byDay[360].rate], [2, 1, 0.5]);
+  });
+
+  it("does not let a later day fall below an earlier one when newer accounts reordered faster", () => {
+    const today = "2026-12-07";
+    const rates = reorderCheckpointRates(
+      [
+        { firstOrder: "2026-01-01", secondOrder: "2026-02-10" },
+        { firstOrder: "2026-01-15", secondOrder: null },
+        { firstOrder: "2026-08-01", secondOrder: "2026-08-20" },
+      ],
+      today,
     );
-    assert.deepEqual(
-      [byDay[60].eligible, byDay[60].reordered, byDay[60].rate],
-      [1, 1, 1],
-    );
-    assert.deepEqual(
-      [byDay[120].eligible, byDay[120].reordered],
-      [1, 1],
-    );
-    assert.equal(byDay[180].eligible, 0);
-    assert.equal(byDay[180].rate, null);
+    const byDay = Object.fromEntries(rates.map((rate) => [rate.days, rate]));
+    assert.equal(daysBetween("2026-01-01", today) >= 240, true);
+    assert.equal(daysBetween("2026-08-01", today) < 180, true);
+    assert.equal(byDay[360].rate, null);
+    assert.deepEqual([byDay[30].eligible, byDay[30].reordered], [2, 0]);
+    assert.equal(byDay[60].rate, 0.5);
+    assert.equal(byDay[120].rate, 0.5);
+    assert.equal(byDay[240].rate, 0.5);
+    let previous = 0;
+    for (const rate of rates) {
+      if (rate.rate == null) continue;
+      assert.equal(rate.rate >= previous, true);
+      previous = rate.rate;
+    }
   });
 });

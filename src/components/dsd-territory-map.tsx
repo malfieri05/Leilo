@@ -72,7 +72,7 @@ export function DsdTerritoryMap({
 
   const partnerById = useMemo(() => new Map(partners.map((row) => [row.id, row])), [partners]);
 
-  const help = `The map includes HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A company with no territory still gets a pin. Click a pin for year-to-date sales, SKUs, and active accounts. HubSpot ${
+  const help = `The map includes HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. Each pin uses that company’s state, nudged so pins in one state do not stack. A company with no US state stays in the list and is not pinned. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. Click a pin for year-to-date sales, SKUs, and active accounts. HubSpot ${
     hubspotSyncedAt ? `synced ${formatWhen(hubspotSyncedAt)}` : "not synced recently"
   }. Re-sync HubSpot on Sources after updating territories.`;
 
@@ -158,6 +158,7 @@ export function DsdTerritoryMap({
             fillOpacity: 0.22,
           }).addTo(markers);
         }
+        if (partner.lat == null || partner.lng == null) continue;
         const marker = L.circleMarker([partner.lat, partner.lng], {
           radius: partner.id === selectedId ? 9 : 6,
           color: "#0f172a",
@@ -186,7 +187,7 @@ export function DsdTerritoryMap({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted">
             Pins are Regional, Independent, or Smoke Shop Cash and Carry distributors whose Type is Active Distributor.
-            Distributor Territory shades a state, named counties, or a greater-city area.{" "}
+            Each pin uses that company’s state. Distributor Territory shades a state, named counties, or a greater-city area.{" "}
             {partners.length.toLocaleString()} partner{partners.length === 1 ? "" : "s"} ·{" "}
             {Object.keys(stateCoverage).length.toLocaleString()} states.
           </p>
@@ -223,6 +224,7 @@ export function DsdTerritoryMap({
                   type="button"
                   onClick={() => {
                     setSelectedId(partner.id);
+                    if (partner.lat == null || partner.lng == null) return;
                     mapRef.current?.flyTo([partner.lat, partner.lng], 6, { duration: 0.45 });
                   }}
                   className={`w-full px-4 py-3 text-left ${partner.id === selectedId ? "bg-lime/40" : "hover:bg-foam"}`}
@@ -231,6 +233,7 @@ export function DsdTerritoryMap({
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: partner.color }} />
                     <span className="text-sm font-medium">{partner.name}</span>
                   </span>
+                  {partner.lat == null ? <span className="mt-0.5 block text-xs text-muted">No US address</span> : null}
                   {partner.id === selectedId ? (
                     <span className="mt-0.5 block text-xs text-muted">
                       {coverageLine(partner)}

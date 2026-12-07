@@ -18,13 +18,17 @@ import {
   type TierBand,
 } from "@/lib/sources/sales-overview-model";
 
+type TierGrain = "account" | "location";
+
 export function TieredDirectPanel({
   query,
   accounts,
+  locations,
   periodLabel,
 }: {
   query: SalesQuery;
   accounts: TierAccount[];
+  locations: TierAccount[];
   periodLabel: string;
 }) {
   const [segment, setSegment] = useState<SegmentKey>(query.segment);
@@ -43,7 +47,8 @@ export function TieredDirectPanel({
   }
 
   const viewQuery = { ...query, segment, segmentValue };
-  const bands = assignTiers(accounts.filter((account) => matchesSegment(account, viewQuery)));
+  const accountBands = assignTiers(accounts.filter((account) => matchesSegment(account, viewQuery)));
+  const locationBands = assignTiers(locations.filter((account) => matchesSegment(account, viewQuery)));
 
   return (
     <>
@@ -51,17 +56,63 @@ export function TieredDirectPanel({
       <SegmentControls
         segment={segment}
         segmentValue={segmentValue}
-        options={segmentOptions(accounts, segment)}
+        options={segmentOptions([...accounts, ...locations], segment)}
         onChange={update}
       />
-      <div id="tier-accounts" className="mt-4">
-        {bands.every((band) => band.accounts.length === 0) ? (
-          <p className="text-sm text-muted">No Direct retailer revenue in this period.</p>
-        ) : (
-          <SalesTierBands query={viewQuery} bands={bands} periodLabel={periodLabel} />
-        )}
+      <div className="mt-4 flex flex-col gap-8">
+        <TierList
+          title="Accounts"
+          note="Parent companies that make up each share of Direct revenue."
+          empty="No Direct account revenue in this period."
+          grain="account"
+          query={viewQuery}
+          bands={accountBands}
+          periodLabel={periodLabel}
+        />
+        <TierList
+          title="Locations"
+          note="Stores that make up each share of Direct revenue."
+          empty="No Direct location revenue in this period."
+          grain="location"
+          query={viewQuery}
+          bands={locationBands}
+          periodLabel={periodLabel}
+        />
       </div>
     </>
+  );
+}
+
+function TierList({
+  title,
+  note,
+  empty,
+  grain,
+  query,
+  bands,
+  periodLabel,
+}: {
+  title: string;
+  note: string;
+  empty: string;
+  grain: TierGrain;
+  query: SalesQuery;
+  bands: TierBand[];
+  periodLabel: string;
+}) {
+  const anchor = grain === "account" ? "tier-accounts" : "tier-locations";
+  return (
+    <div>
+      <h3 className="text-sm font-medium text-heading">{title}</h3>
+      <p className="mt-1 text-sm text-muted">{note}</p>
+      <div id={anchor} className="mt-3">
+        {bands.every((band) => band.accounts.length === 0) ? (
+          <p className="text-sm text-muted">{empty}</p>
+        ) : (
+          <SalesTierBands query={query} bands={bands} periodLabel={periodLabel} grain={grain} anchor={anchor} />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -69,10 +120,14 @@ export function SalesTierBands({
   query,
   bands,
   periodLabel,
+  grain,
+  anchor,
 }: {
   query: SalesQuery;
   bands: TierBand[];
   periodLabel: string;
+  grain: TierGrain;
+  anchor: string;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -82,6 +137,8 @@ export function SalesTierBands({
           query={query}
           band={band}
           periodLabel={periodLabel}
+          grain={grain}
+          anchor={anchor}
           openDefault={query.tier === band.id}
         />
       ))}
@@ -93,31 +150,36 @@ function TierBandDetails({
   query,
   band,
   periodLabel,
+  grain,
+  anchor,
   openDefault,
 }: {
   query: SalesQuery;
   band: TierBand;
   periodLabel: string;
+  grain: TierGrain;
+  anchor: string;
   openDefault: boolean;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
-    if (openDefault && ref.current) {
-      ref.current.open = true;
+    if (!openDefault || !ref.current) return;
+    ref.current.open = true;
+    if (window.location.hash === `#${anchor}`) {
       ref.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [openDefault]);
+  }, [openDefault, anchor]);
 
-  const href = `${salesHref(query, { tier: query.tier === band.id ? null : band.id })}#tier-accounts`;
+  const href = `${salesHref(query, { tier: query.tier === band.id ? null : band.id })}#${anchor}`;
+  const noun = grain === "account" ? "account" : "location";
   const accountLabel =
-    band.accounts.length === 1 ? "1 account" : `${band.accounts.length.toLocaleString()} accounts`;
+    band.accounts.length === 1 ? `1 ${noun}` : `${band.accounts.length.toLocaleString()} ${noun}s`;
   const borderClass = resolveSalesContentBorder(useSalesContentChrome(), "border-line/85");
 
   return (
     <details
       ref={ref}
-      id={band.id === "top5" ? "tier-accounts" : undefined}
       className={`ark-surface ark-surface-flat rounded-xl px-4 py-3 ${borderClass}`}
     >
       <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3 marker:text-muted">
@@ -127,7 +189,7 @@ function TierBandDetails({
         </span>
       </summary>
       <p className="mt-2 text-xs leading-relaxed text-muted">
-        Direct retailers ranked by share of revenue in {periodLabel}. SKU count and 90 day revenue roll from today.{" "}
+        Ranked by share of Direct revenue in {periodLabel}. SKU count and 90 day revenue roll from today.{" "}
         <Link href={href} className="font-medium text-heading underline">
           {query.tier === band.id ? "Clear bookmark" : "Bookmark band"}
         </Link>
@@ -139,8 +201,8 @@ function TierBandDetails({
           <table className="sales-table w-full min-w-[880px] text-left text-sm">
             <thead>
               <tr>
-                <th className="pb-2">Account</th>
-                <th className="pb-2">City, state</th>
+                <th className="pb-2">{grain === "account" ? "Account" : "Location"}</th>
+                <th className="pb-2">{grain === "account" ? "Locations" : "City, state"}</th>
                 <th className="pb-2">SKUs 90d</th>
                 <th className="pb-2">Revenue 90d</th>
                 <th className="pb-2">Industry type</th>
@@ -148,7 +210,7 @@ function TierBandDetails({
             </thead>
             <tbody>
               {band.accounts.map((account) => (
-                <TierRow key={account.id} account={account} />
+                <TierRow key={account.id} account={account} grain={grain} />
               ))}
             </tbody>
           </table>
@@ -158,7 +220,7 @@ function TierBandDetails({
   );
 }
 
-function TierRow({ account }: { account: TierAccount }) {
+function TierRow({ account, grain }: { account: TierAccount; grain: TierGrain }) {
   const place = [account.city, account.state].filter(Boolean).join(", ") || "—";
   return (
     <tr>
@@ -168,7 +230,9 @@ function TierRow({ account }: { account: TierAccount }) {
           {account.accountStatus ? <AccountStatusBadge status={account.accountStatus} /> : null}
         </span>
       </td>
-      <td className="py-2.5 text-muted">{place}</td>
+      <td className="py-2.5 text-muted">
+        {grain === "account" ? (account.locationCount ?? 0).toLocaleString() : place}
+      </td>
       <td className="py-2.5 tabular-nums">{account.skuCount90.toLocaleString()}</td>
       <td className="py-2.5 tabular-nums">{money(account.revenue90d)}</td>
       <td className="py-2.5 text-muted">{account.industryType || "Needs a type"}</td>

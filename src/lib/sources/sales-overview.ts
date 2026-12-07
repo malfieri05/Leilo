@@ -5,7 +5,7 @@ import {
   resolvedCustomerSql,
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
-import { companyRegionSql, directRegionSql, overviewLandedSql } from "@/lib/sources/landed-state";
+import { directRegionSql, overviewLandedSql } from "@/lib/sources/landed-state";
 import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
 import { distributorToThroughRows, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import {
@@ -28,6 +28,7 @@ import {
   type RetentionChannel,
   type WinBackAccount,
 } from "@/lib/sources/cohort-retention";
+import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { HUBSPOT_ORDER_SOURCE, hubspotOverviewChannelSql, hubspotOverviewToSql } from "@/lib/sources/hubspot-sales-segment";
 import { healthSnapshot, type HealthSnapshot } from "@/lib/sources/channel-trends";
 import { loadSalesTrends } from "@/lib/sources/sales-overview-trends";
@@ -44,6 +45,7 @@ import {
 import {
   buildMethods,
   foldLines,
+  industryMonthlyPerLocation,
   mergeIndustry,
   unclassifiedInPeriod,
   unclassifiedRevenueInPeriod,
@@ -108,7 +110,9 @@ export type SalesOverview =
       trends: SalesTrends;
       cohort: { total: number; names: AccountName[] } | null;
       tierAccounts: TierAccount[];
+      tierLocations: TierAccount[];
       industry: IndustryRow[];
+      industryMonthly: { type: string; locations: number; monthly: number }[];
       enrichment: {
         shopifyAccounts: number;
         hubspotMatched: number;
@@ -148,8 +152,10 @@ export async function loadSalesOverview(
       healthRows,
       retention,
       tierRows,
+      tierLocationRows,
       industryAccounts,
       industryRevenue,
+      industryMonthly,
       blank,
       enrichment,
       distributorFlows,
@@ -161,10 +167,12 @@ export async function loadSalesOverview(
         skuTotals(sql, organizationId, query, period),
       healthTotals(sql, organizationId, query, period, today),
       loadRetentionSections(sql, organizationId, query, today),
-        tierAccounts(sql, organizationId, query, period, today),
-        industryAccountCounts(sql, organizationId, query),
+        tierAccounts(sql, organizationId, query, period, today, "account"),
+        tierAccounts(sql, organizationId, query, period, today, "location"),
+        industryAccountCounts(sql, organizationId, query, period),
         industryRevenueTotals(sql, organizationId, query, period),
-        blankIndustry(sql, organizationId, query),
+        industryMonthlyAverages(sql, organizationId, query, period),
+        blankIndustry(sql, organizationId, query, period),
         accountEnrichmentStats(sql, organizationId),
         distributorToThroughRows(sql, organizationId, query.region, period),
         loadAccountStatusLookup(organizationId),
@@ -207,20 +215,10 @@ export async function loadSalesOverview(
       retention,
       trends,
       cohort: cohortWithStatus,
-      tierAccounts: tierRows.map((account) => ({
-        id: account.id,
-        name: account.name,
-        revenue: account.revenue,
-        revenue12m: account.revenue12m,
-        revenue90d: account.revenue90d,
-        skuCount90: account.skuCount90,
-        city: account.city,
-        state: account.state,
-        industryType: account.industryType,
-        customerType: account.customerType,
-        accountStatus: lookupAccountStatus(statusLookup, account),
-      })),
+      tierAccounts: mapTierRows(tierRows, statusLookup),
+      tierLocations: mapTierRows(tierLocationRows, statusLookup),
       industry: mergeIndustry(industryAccounts, industryRevenue, blank, statusLookup),
+      industryMonthly: industryMonthlyPerLocation(industryMonthly),
       enrichment: enrichment.state === "ready" ? enrichment : null,
       distributorFlows,
     };
@@ -318,12 +316,21 @@ async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery,
 
 type TierSource = TierAccount & { industryType: string | null; customerType: string | null };
 
+function mapTierRows(rows: TierSource[], statusLookup: AccountStatusLookup): TierAccount[] {
+  return rows.map((account) => ({
+    ...account,
+    accountStatus: lookupAccountStatus(statusLookup, account),
+  }));
+}
+
+/** Account rows roll stores to the HubSpot parent. Location rows are the company on the order. */
 async function tierAccounts(
   sql: Sql,
   organizationId: string,
   query: SalesQuery,
   period: ResolvedPeriod,
   today: string,
+  grain: "account" | "location",
 ) {
   const params: unknown[] = [organizationId];
   const region = directRegionSql(query.region, params);
@@ -334,9 +341,11 @@ async function tierAccounts(
   const rolling12 = `o.ship_date >= ${yearStart}::date AND o.ship_date <= ${yearEnd}::date`;
   const rolling90 = `o.ship_date >= ${day90}::date AND o.ship_date <= ${yearEnd}::date`;
   const directOrder = `${hubspotOverviewChannelSql("direct")} AND o.ship_date IS NOT NULL`;
+  const rollup = accountRollupKeySql("a");
   const result = rows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()},
+      grain === "location"
+        ? `WITH ${hubspotIndustryCte()},
        sku_90 AS (
          SELECT o.account_id,
                 COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
@@ -358,6 +367,7 @@ async function tierAccounts(
          NULLIF(btrim(a.region), '') AS state,
          NULLIF(btrim(${resolvedIndustrySql()}), '') AS industry_type,
          NULLIF(btrim(${resolvedCustomerSql()}), '') AS customer_type,
+         1 AS location_count,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling12}), 0) AS revenue_12m,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling90}), 0) AS revenue_90,
@@ -371,39 +381,85 @@ async function tierAccounts(
          ${region}
          ${NOT_DISTRIBUTOR_ACCOUNT}
        GROUP BY a.id, a.name, a.address, a.region, 5, 6
+       HAVING COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) > 0`
+        : `WITH ${hubspotIndustryCte()},
+       sku_90 AS (
+         SELECT ${rollup} AS rollup_key,
+                COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
+         FROM orders o
+         JOIN order_lines l ON l.order_id = o.id
+         JOIN accounts a ON a.id = o.account_id
+         WHERE o.organization_id = $1
+           AND ${directOrder}
+           AND ${rolling90}
+           AND l.revenue > 0
+           ${region}
+           ${NOT_DISTRIBUTOR_ACCOUNT}
+         GROUP BY 1
+       )
+       SELECT
+         ${rollup} AS id,
+         COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), MAX(a.name)) AS name,
+         COALESCE(NULLIF(btrim(MAX(parent.industry_type)), ''), NULLIF(btrim(MAX(${resolvedIndustrySql()})), ''), '') AS industry_type,
+         COALESCE(NULLIF(btrim(MAX(parent.customer_type)), ''), NULLIF(btrim(MAX(${resolvedCustomerSql()})), ''), '') AS customer_type,
+         COUNT(DISTINCT a.id)::int AS location_count,
+         COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
+         COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling12}), 0) AS revenue_12m,
+         COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling90}), 0) AS revenue_90,
+         COALESCE(MAX(sk.sku_count), 0)::int AS sku_count_90
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       ${accountRootJoinSql("a")}
+       ${hubspotIndustryJoin()}
+       LEFT JOIN sku_90 sk ON sk.rollup_key = ${rollup}
+       WHERE o.organization_id = $1
+         AND ${directOrder}
+         ${region}
+         ${NOT_DISTRIBUTOR_ACCOUNT}
+       GROUP BY ${rollup}
        HAVING COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) > 0`,
       params,
     ),
   );
   return result.map((row) => {
     const address = blank(row.address);
+    const id = text(row.id);
     return {
-      id: text(row.id),
-      name: text(row.name),
+      id: id.startsWith("id:") ? id.slice(3) : id,
+      name: text(row.name) || "Unnamed account",
       revenue: num(row.revenue),
       revenue12m: num(row.revenue_12m),
       revenue90d: num(row.revenue_90),
       skuCount90: num(row.sku_count_90),
-      city: cityFromAccountAddress(address),
-      state: blank(row.state),
+      city: grain === "location" ? cityFromAccountAddress(address) : null,
+      state: grain === "location" ? blank(row.state) : null,
       industryType: blank(row.industry_type),
       customerType: blank(row.customer_type),
+      locationCount: num(row.location_count),
     };
   });
 }
 
-async function industryAccountCounts(sql: Sql, organizationId: string, query: SalesQuery) {
+/** Same orders as the industry revenue total. Counting every company puts non-buyers in Needs a type at $0. */
+function industryOrderScope(query: SalesQuery, period: ResolvedPeriod, params: unknown[]) {
+  const scope = query.region === "nationwide" ? `AND ${hubspotOverviewToSql("o")}` : overviewLandedSql(query.region, params);
+  const current = between("o.ship_date", period.from, period.to, params);
+  return `${scope}
+         AND ${current}`;
+}
+
+async function industryAccountCounts(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const region = companyRegionSql(query.region, params);
+  const scope = industryOrderScope(query, period, params);
   return rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()}
-       SELECT COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), '') AS industry, COUNT(*)::int AS accounts
-       FROM accounts a
+       SELECT COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), '') AS industry, COUNT(DISTINCT a.id)::int AS accounts
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
-       WHERE a.organization_id = $1
-         ${region}
-         ${excludeDistributorAccountSql("a.name")}
+       WHERE o.organization_id = $1
+         ${scope}
        GROUP BY 1`,
       params,
     ),
@@ -412,8 +468,7 @@ async function industryAccountCounts(sql: Sql, organizationId: string, query: Sa
 
 async function industryRevenueTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const scope = query.region === "nationwide" ? `AND ${hubspotOverviewToSql("o")}` : overviewLandedSql(query.region, params);
-  const current = between("o.ship_date", period.from, period.to, params);
+  const scope = industryOrderScope(query, period, params);
   return rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()}
@@ -423,39 +478,66 @@ async function industryRevenueTotals(sql: Sql, organizationId: string, query: Sa
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
          ${scope}
-         AND ${current}
        GROUP BY 1`,
       params,
     ),
   );
 }
 
-async function blankIndustry(sql: Sql, organizationId: string, query: SalesQuery) {
+async function industryMonthlyAverages(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const region = companyRegionSql(query.region, params);
+  const scope = industryOrderScope(query, period, params);
+  return rows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()},
+       loc AS (
+         SELECT COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), '') AS industry,
+                a.id,
+                SUM(o.revenue) AS revenue,
+                COUNT(DISTINCT date_trunc('month', o.ship_date))::int AS months
+         FROM orders o
+         JOIN accounts a ON a.id = o.account_id
+         ${hubspotIndustryJoin()}
+         WHERE o.organization_id = $1
+           ${scope}
+         GROUP BY 1, a.id
+       )
+       SELECT industry, COUNT(*)::int AS locations, AVG(revenue / months) AS monthly
+       FROM loc
+       WHERE revenue > 0 AND months > 0
+       GROUP BY 1`,
+      params,
+    ),
+  );
+}
+
+async function blankIndustry(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
+  const params: unknown[] = [organizationId];
+  const scope = industryOrderScope(query, period, params);
   const needsType = `NULLIF(btrim(${resolvedIndustrySql()}), '') IS NULL`;
   const [countRows, nameRows] = await Promise.all([
     sql.query(
       `WITH ${hubspotIndustryCte()}
-       SELECT COUNT(*)::int AS count
-       FROM accounts a
+       SELECT COUNT(DISTINCT a.id)::int AS count
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
-       WHERE a.organization_id = $1
-         AND a.source = 'hubspot'
+       WHERE o.organization_id = $1
          AND ${needsType}
-         ${region}`,
+         ${scope}`,
       params,
     ),
     sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT a.id::text AS id, a.name
-       FROM accounts a
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
-       WHERE a.organization_id = $1
-         AND a.source = 'hubspot'
+       WHERE o.organization_id = $1
          AND ${needsType}
-         ${region}
-       ORDER BY a.name
+         ${scope}
+       GROUP BY a.id, a.name
+       ORDER BY SUM(o.revenue) DESC, a.name
        LIMIT ${NAME_LIMIT}`,
       params,
     ),

@@ -1,4 +1,6 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
+import { mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
+import { trackedTypeCase } from "@/lib/sources/channel-trends";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import { dsdThroughPredicate, partnerFilterSql } from "@/lib/sources/dsd-model";
@@ -35,7 +37,10 @@ export type DsdPartnerRow = {
   slug: string;
   label: string;
   revenue: number;
+  priorRevenue: number | null;
   syncedAt: string | null;
+  /** Key, New, Mature, and At Risk customers of this partner. */
+  types: HealthTypeRow[];
 };
 
 export type DsdOverview =
@@ -275,18 +280,41 @@ async function distributorTotals(
   period: ResolvedPeriod,
   partner: string | null,
 ) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [rows, types] = await Promise.all([
+    partnerRevenue(sql, organizationId, region, period, partner),
+    partnerTypeCounts(sql, organizationId, region, period, partner, today),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    types: types.get(row.slug) ?? emptyPartnerTypes(period.compareTo != null),
+  }));
+}
+
+async function partnerRevenue(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  period: ResolvedPeriod,
+  partner: string | null,
+) {
   const params: unknown[] = [organizationId];
   const where = scope(region, partner, params);
   const current = between("o.ship_date", period.from, period.to, params);
+  const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
   const rows = asRows(
     await sql.query(
-      `SELECT COALESCE(NULLIF(btrim(o.partner), ''), 'unassigned') AS partner, COALESCE(SUM(o.revenue), 0) AS revenue
+      `SELECT COALESCE(NULLIF(btrim(o.partner), ''), 'unassigned') AS partner,
+              COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
+              COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
          AND ${where}
-         AND ${current}
+         AND o.ship_date IS NOT NULL
+         AND (${current} OR ${prior})
        GROUP BY 1
+       HAVING COUNT(*) FILTER (WHERE ${current}) > 0
        ORDER BY revenue DESC, 1`,
       params,
     ),
@@ -295,7 +323,81 @@ async function distributorTotals(
     slug: text(row.partner),
     label: partnerLabel(text(row.partner)),
     revenue: num(row.revenue),
+    priorRevenue: period.compareFrom ? num(row.prior_revenue) : null,
   }));
+}
+
+async function partnerTypeCounts(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  period: ResolvedPeriod,
+  partner: string | null,
+  today: string,
+) {
+  const asOf = period.to ?? today;
+  const priorAsOf = period.compareTo;
+  const params: unknown[] = [organizationId];
+  const where = scope(region, partner, params);
+  params.push(asOf);
+  const asOfSlot = `$${params.length}`;
+  let priorCols = "";
+  let priorSelect = "";
+  if (priorAsOf) {
+    params.push(priorAsOf);
+    const priorSlot = `$${params.length}`;
+    priorCols = `, COUNT(*) FILTER (WHERE o.ship_date <= ${priorSlot}::date)::int AS prior_orders,
+             MAX(o.ship_date) FILTER (WHERE o.ship_date <= ${priorSlot}::date) AS prior_last`;
+    priorSelect = `
+       UNION ALL
+       SELECT partner, 'prior' AS side, ${trackedTypeCase("prior_orders", "prior_last", priorSlot)} AS type, COUNT(*)::int AS count
+       FROM rolled
+       WHERE ${trackedTypeCase("prior_orders", "prior_last", priorSlot)} IS NOT NULL
+       GROUP BY 1, 3`;
+  }
+  const currentCase = trackedTypeCase("current_orders", "current_last", asOfSlot);
+  const rows = asRows(
+    await sql.query(
+      `WITH rolled AS (
+         SELECT COALESCE(NULLIF(btrim(o.partner), ''), 'unassigned') AS partner,
+                a.id,
+                COUNT(*) FILTER (WHERE o.ship_date <= ${asOfSlot}::date)::int AS current_orders,
+                MAX(o.ship_date) FILTER (WHERE o.ship_date <= ${asOfSlot}::date) AS current_last
+                ${priorCols}
+         FROM orders o
+         JOIN accounts a ON a.id = o.account_id
+         WHERE o.organization_id = $1
+           AND o.ship_date IS NOT NULL
+           AND ${where}
+         GROUP BY 1, a.id
+       )
+       SELECT partner, 'current' AS side, ${currentCase} AS type, COUNT(*)::int AS count
+       FROM rolled
+       WHERE ${currentCase} IS NOT NULL
+       GROUP BY 1, 3
+       ${priorSelect}`,
+      params,
+    ),
+  );
+  const grouped = new Map<string, { current: { type: string; count: number }[]; prior: { type: string; count: number }[] }>();
+  for (const row of rows) {
+    const slug = text(row.partner);
+    const bucket = grouped.get(slug) ?? { current: [], prior: [] };
+    const item = { type: text(row.type), count: num(row.count) };
+    if (!item.type) continue;
+    if (text(row.side) === "prior") bucket.prior.push(item);
+    else bucket.current.push(item);
+    grouped.set(slug, bucket);
+  }
+  const result = new Map<string, HealthTypeRow[]>();
+  for (const [slug, bucket] of grouped) {
+    result.set(slug, mergeHealthTypes([], bucket.current, priorAsOf ? bucket.prior : null));
+  }
+  return result;
+}
+
+function emptyPartnerTypes(withPrior: boolean): HealthTypeRow[] {
+  return mergeHealthTypes([], [], withPrior ? [] : null);
 }
 
 async function skuCuts(

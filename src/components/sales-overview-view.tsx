@@ -10,7 +10,7 @@ import { RetentionWinBack } from "@/components/retention-winback";
 import { SalesContentAside } from "@/components/sales-content-aside";
 import { SalesInset, SalesSection } from "@/components/sales-section";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import { IndustryTypeSection } from "@/components/industry-type-section";
+import { IndustryMonthlyTable, IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { TieredDirectPanel } from "@/components/sales-tier-bands";
 import { AccountStatusBadge } from "@/components/account-status-badge";
@@ -120,14 +120,15 @@ export function SalesOverviewView({
           />
         </SalesInset>
 
-        <SalesInset className="mt-4" contentChrome={contentChrome}>
+        <div className="mt-4">
           <RetentionWinBack
             winBackCount={report.retention.winBackCount}
             buyerCount={report.retention.buyerCount}
             breakout={report.retention.breakout}
             retailers={report.retention.retailers}
+            contentChrome={contentChrome}
           />
-        </SalesInset>
+        </div>
 
         <SalesInset className="mt-4" contentChrome={contentChrome}>
           <RetentionReorderTable years={report.retention.reorderYears} defaultYear={report.retention.defaultYear} />
@@ -147,12 +148,17 @@ export function SalesOverviewView({
       </SalesSection>
 
       <SalesSection
-        title="Tiered Direct accounts"
+        title="Tiered Direct"
         symbol="tiers"
-        description="Top Direct retailers in the selected region or industry type. Open a band for city, 90 day SKU count, 90 day revenue, and industry type."
+        description="Which accounts and which stores make up each share of Direct revenue. Accounts roll stores to the HubSpot parent. Locations are the company on the order."
       >
         <Panel title="Bands" action={period.label} variant="refined">
-          <TieredDirectPanel query={query} accounts={report.tierAccounts} periodLabel={period.label} />
+          <TieredDirectPanel
+            query={query}
+            accounts={report.tierAccounts}
+            locations={report.tierLocations}
+            periodLabel={period.label}
+          />
         </Panel>
       </SalesSection>
 
@@ -164,6 +170,16 @@ export function SalesOverviewView({
             emptyMessage="No accounts in this view."
             renderTypeExtras={(row) => industryTypeExtras(row as IndustryRow)}
           />
+        </Panel>
+      </SalesSection>
+
+      <SalesSection
+        title="Monthly revenue by industry"
+        symbol="industry"
+        description="Average of what one location spent in each month it ordered. A store that bought $900 across three months counts as $300."
+      >
+        <Panel title="Per location" action={period.label} variant="refined">
+          <IndustryMonthlyTable rows={report.industryMonthly} />
         </Panel>
       </SalesSection>
     </div>

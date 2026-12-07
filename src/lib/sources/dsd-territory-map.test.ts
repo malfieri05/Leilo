@@ -50,6 +50,35 @@ describe("DSD map partners", () => {
     assert.ok((partners[0]?.lat ?? 0) < 45);
   });
 
+  it("pins a full state name on that state, not central Texas", () => {
+    const partners = buildDsdMapPartners([
+      row({
+        name: "Speedy",
+        distributor_territory: "",
+        region: "Florida",
+        address: "4675 nw 103rd, 33351, Florida",
+      }),
+    ]);
+    assert.ok(Math.abs((partners[0]?.lng ?? 0) + 82.4) < 2);
+    assert.ok(Math.abs((partners[0]?.lng ?? 0) + 99.4) > 5);
+  });
+
+  it("does not drop a company with no US state on Texas", () => {
+    const partners = buildDsdMapPartners([
+      row({ name: "Nowhere", distributor_territory: "", region: null, address: "" }),
+    ]);
+    assert.equal(partners[0]?.lat, null);
+    assert.equal(partners[0]?.lng, null);
+  });
+
+  it("nudges two distributors in the same state apart", () => {
+    const partners = buildDsdMapPartners([
+      row({ name: "One", region: "Texas", address: "1 Main, Houston, Texas" }),
+      row({ name: "Two", region: "Texas", address: "2 Main, Dallas, Texas" }),
+    ]);
+    assert.notEqual(partners[0]?.lat, partners[1]?.lat);
+  });
+
   it("pins a matching company with no territory and shades nothing", () => {
     const partners = buildDsdMapPartners([
       row({

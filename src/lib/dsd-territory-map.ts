@@ -1,6 +1,5 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { parseDistributorTerritory, stateNameFromCode } from "@/lib/dsd/territory-states";
-import { US_STATE_CENTROID } from "@/lib/dsd/us-state-centroids";
 import { resolveHubSpotPin } from "@/lib/dsd/hubspot-pin";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import { loadDsdPartnerStats, partnerCommerce, type PartnerCommerce } from "@/lib/sources/dsd-partner-stats";
@@ -22,8 +21,8 @@ export type DsdTerritoryPartner = {
   states: string[];
   counties: DsdTerritoryCounty[];
   metros: DsdTerritoryMetro[];
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   color: string;
   slug: string | null;
   pinKind: "territory" | "local";
@@ -136,8 +135,7 @@ function toPartner(row: Record<string, unknown>, index: number, displayName: str
   const territory = text(row.distributor_territory).trim();
   const parsed = territory ? parseDistributorTerritory(territory) : { states: [], counties: [], metros: [] };
   const pinState = (parsed.states.length > 10 ? null : parsed.states[0]) ?? parsed.counties[0]?.state ?? null;
-  const centroid = pinState ? US_STATE_CENTROID[pinState] : null;
-  const located = resolveHubSpotPin({ name: displayName, address, region });
+  const located = resolveHubSpotPin({ name: displayName, address, region, fallbackState: pinState });
   return {
     id: stableId(["dsd-map", slug ?? displayName]),
     name: displayName,
@@ -150,12 +148,12 @@ function toPartner(row: Record<string, unknown>, index: number, displayName: str
     states: parsed.states,
     counties: parsed.counties,
     metros: parsed.metros.map((metro) => ({ place: metro.place, hint: metro.hint, lat: null, lng: null })),
-    lat: centroid?.[0] ?? located.lat,
-    lng: centroid?.[1] ?? located.lng,
+    lat: located.lat,
+    lng: located.lng,
     color: PARTNER_COLORS[index % PARTNER_COLORS.length],
     slug,
     pinKind: territory ? "territory" : "local",
-    approximate: centroid ? false : located.approximate,
+    approximate: located.lat != null && located.approximate,
     city: located.city,
     industryWarning: false,
     stats: { ytdRevenue: 0, skuCount: 0, activeAccounts: 0 },

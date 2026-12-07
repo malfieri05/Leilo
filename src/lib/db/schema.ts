@@ -67,6 +67,25 @@ export const schemaStatements = [
   `ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_parent_account_fk`,
   `ALTER TABLE accounts ADD CONSTRAINT accounts_parent_account_fk FOREIGN KEY (parent_account_id) REFERENCES accounts (id) ON DELETE SET NULL`,
   `CREATE INDEX IF NOT EXISTS accounts_parent_idx ON accounts (organization_id, parent_account_id)`,
+  `CREATE OR REPLACE FUNCTION account_root_id(start_id uuid)
+   RETURNS uuid
+   LANGUAGE sql
+   STABLE
+   AS $$
+     WITH RECURSIVE chain AS (
+       SELECT id, parent_account_id, 0 AS n, ARRAY[id] AS path
+       FROM accounts
+       WHERE id = start_id
+       UNION ALL
+       SELECT parent.id, parent.parent_account_id, chain.n + 1, chain.path || parent.id
+       FROM accounts AS parent
+       JOIN chain ON parent.id = chain.parent_account_id
+       WHERE chain.parent_account_id IS NOT NULL
+         AND chain.n < 8
+         AND NOT parent.id = ANY (chain.path)
+     )
+     SELECT id FROM chain ORDER BY n DESC LIMIT 1
+   $$`,
   `CREATE INDEX IF NOT EXISTS accounts_org_source_idx
     ON accounts (organization_id, source)`,
   `CREATE TABLE IF NOT EXISTS orders (

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { mergeIndustry } from "@/lib/sources/sales-overview-shape";
+import { industryMonthlyPerLocation, mergeIndustry } from "@/lib/sources/sales-overview-shape";
 
 const emptyStatus = { byId: new Map<string, string>(), byNameKey: new Map<string, string>() };
 
@@ -25,5 +25,43 @@ describe("sales overview industry mix", () => {
     );
     assert.equal(rows[0]?.share, 1);
     assert.equal(rows[0]?.revenue, 50);
+  });
+
+  it("drops types with no period revenue and sorts Needs a type with the money", () => {
+    const rows = mergeIndustry(
+      [
+        { industry: "", accounts: 9000 },
+        { industry: "Kava Bars", accounts: 4 },
+      ],
+      [
+        { industry: "", revenue: 5 },
+        { industry: "Kava Bars", revenue: 50 },
+        { industry: "Liquor Store", revenue: 0 },
+      ],
+      { total: 1, names: [{ id: "1", name: "Native Grocery" }] },
+      emptyStatus,
+    );
+    assert.deepEqual(
+      rows.map((row) => row.type),
+      ["Kava Bars", "Needs a type"],
+    );
+    assert.equal(rows[1]?.blankTotal, 1);
+    assert.equal(rows[1]?.blankNames[0]?.name, "Native Grocery");
+  });
+
+  it("averages monthly revenue per location and drops distributors", () => {
+    const rows = industryMonthlyPerLocation([
+      { industry: "Liquor Store", locations: 10, monthly: 300 },
+      { industry: "Mainline Distributor", locations: 2, monthly: 9000 },
+      { industry: "", locations: 3, monthly: 50 },
+      { industry: "Cafe/Coffee Shop", locations: 4, monthly: 0 },
+    ]);
+    assert.deepEqual(
+      rows.map((row) => [row.type, row.monthly]),
+      [
+        ["Liquor Store", 300],
+        ["Needs a type", 50],
+      ],
+    );
   });
 });

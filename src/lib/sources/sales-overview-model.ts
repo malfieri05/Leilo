@@ -69,6 +69,8 @@ export type TierAccount = {
   industryType?: string | null;
   customerType?: string | null;
   accountStatus?: string | null;
+  /** Stores rolled into this row. Location rows are 1. */
+  locationCount?: number;
 };
 
 export type TierBand = {

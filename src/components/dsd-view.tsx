@@ -111,17 +111,33 @@ export function DsdView({
       <SalesSection
         title="Top accounts"
         symbol="top-accounts"
-        description="By location is each store. By account rolls stores to the HubSpot parent."
+        description="Stores rolled up to the HubSpot parent."
       >
         <AccountLocationLeaders
           locations={report.topRetailers}
           accounts={report.accountLeaders}
           periodLabel={period.label}
           emptyMessage="No DSD through revenue in this period."
+          grain="account"
         />
       </SalesSection>
 
-      <SalesSection title="By distributor" symbol="distributors">
+      <SalesSection title="Top locations" symbol="top-accounts" description="Each store with through revenue in this period.">
+        <AccountLocationLeaders
+          locations={report.topRetailers}
+          accounts={report.accountLeaders}
+          periodLabel={period.label}
+          emptyMessage="No DSD through revenue in this period."
+          locationName="Location"
+          grain="location"
+        />
+      </SalesSection>
+
+      <SalesSection
+        title="By distributor"
+        symbol="distributors"
+        description="Revenue against the same period last year, and customers in each type."
+      >
         <Panel title="Partners" action={partner ? "One partner" : period.label} variant="refined">
           {report.distributors.length === 0 ? (
             <p className="text-sm text-muted">No through revenue in this period.</p>
@@ -129,12 +145,23 @@ export function DsdView({
             <ScrollRegion>
               <ul className="divide-y divide-line/80 text-sm">
                 {report.distributors.map((row) => (
-                  <li key={row.slug} className="flex items-baseline justify-between gap-3 py-2.5">
-                    <span className="font-medium text-heading">{row.label}</span>
-                    <span className="text-muted">
-                      {money(row.revenue)}
-                      {row.syncedAt ? ` · file ${when(row.syncedAt)}` : ""}
-                    </span>
+                  <li key={row.slug} className="py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="font-medium text-heading">{row.label}</span>
+                      <span className="text-right text-muted">
+                        {money(row.revenue)}
+                        <span className="block text-xs">{priorDelta(row.revenue, row.priorRevenue)}</span>
+                        {row.syncedAt ? <span className="block text-xs">file {when(row.syncedAt)}</span> : null}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted">
+                      {row.types.map((type) => (
+                        <span key={type.type} className="mr-3 inline-block">
+                          {type.type} {type.count.toLocaleString()}
+                          {typeShift(type.count, type.priorCount)}
+                        </span>
+                      ))}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -264,6 +291,13 @@ function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number
 
 function Empty() {
   return <p className="text-sm text-muted">No DSD sales through in this period.</p>;
+}
+
+function typeShift(current: number, prior: number | null) {
+  if (prior == null || prior === current) return "";
+  const delta = current - prior;
+  const sign = delta > 0 ? "+" : "";
+  return ` (${sign}${delta})`;
 }
 
 function priorDelta(current: number, prior: number | null) {

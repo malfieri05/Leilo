@@ -17,6 +17,7 @@ export function AccountLocationLeaders({
   locationName = "Account",
   showDetail = true,
   tall = false,
+  grain: lockedGrain,
 }: {
   locations: TopAccountRow[];
   accounts: TopAccountRow[];
@@ -26,10 +27,13 @@ export function AccountLocationLeaders({
   /** City, SKUs, and industry. KEHE keeps revenue and place only. */
   showDetail?: boolean;
   tall?: boolean;
+  /** Hides the toggle and shows one grain. */
+  grain?: Grain;
 }) {
-  const [grain, setGrain] = useState<Grain>("location");
-  const rows = grain === "location" ? locations : accounts;
-  const nameHeader = grain === "location" ? locationName : "Account";
+  const [grain, setGrain] = useState<Grain>(lockedGrain ?? "location");
+  const active = lockedGrain ?? grain;
+  const rows = active === "location" ? locations : accounts;
+  const nameHeader = active === "location" ? locationName : "Account";
 
   return (
     <Panel
@@ -37,16 +41,18 @@ export function AccountLocationLeaders({
       variant="refined"
       action={
         <div className="flex flex-wrap items-center justify-end gap-3">
-          <SlideToggle
-            label="Rank by"
-            size="compact"
-            value={grain}
-            options={[
-              { id: "account", label: "By account" },
-              { id: "location", label: "By location" },
-            ]}
-            onChange={setGrain}
-          />
+          {lockedGrain ? null : (
+            <SlideToggle
+              label="Rank by"
+              size="compact"
+              value={grain}
+              options={[
+                { id: "account", label: "By account" },
+                { id: "location", label: "By location" },
+              ]}
+              onChange={setGrain}
+            />
+          )}
           <span className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{periodLabel}</span>
         </div>
       }
@@ -59,7 +65,7 @@ export function AccountLocationLeaders({
             <thead>
               <tr>
                 <th className="pb-2">{nameHeader}</th>
-                {grain === "location" ? <th className="pb-2">City, state</th> : <th className="pb-2">Locations</th>}
+                {active === "location" ? <th className="pb-2">City, state</th> : <th className="pb-2">Locations</th>}
                 <th className="pb-2">Revenue</th>
                 {showDetail ? (
                   <>
@@ -71,9 +77,9 @@ export function AccountLocationLeaders({
             </thead>
             <tbody>
               {rows.map((row, index) => (
-                <tr key={`${grain}-${row.name}-${row.city ?? ""}-${row.state ?? ""}-${index}`}>
+                <tr key={`${active}-${row.name}-${row.city ?? ""}-${row.state ?? ""}-${index}`}>
                   <td className="py-3 font-medium text-heading">{row.name}</td>
-                  {grain === "location" ? (
+                  {active === "location" ? (
                     <td className="py-3 text-muted">{[row.city, row.state].filter(Boolean).join(", ") || "—"}</td>
                   ) : (
                     <td className="py-3 tabular text-ink">{row.locationCount.toLocaleString()}</td>

@@ -117,16 +117,33 @@ export function KeheView({
       <SalesSection
         title="Top KEHE retailers"
         symbol="top-accounts"
-        description="By location is each store. By account rolls stores to the HubSpot parent."
+        description="Stores rolled up to the HubSpot parent."
       >
         <AccountLocationLeaders
           locations={report.topRetailers}
           accounts={report.accountLeaders}
           periodLabel={period.label}
           emptyMessage="No KEHE through revenue in this period."
-          locationName="Retailer"
           showDetail={false}
           tall
+          grain="account"
+        />
+      </SalesSection>
+
+      <SalesSection
+        title="Top locations"
+        symbol="top-accounts"
+        description="Each store with through revenue in this period."
+      >
+        <AccountLocationLeaders
+          locations={report.topRetailers}
+          accounts={report.accountLeaders}
+          periodLabel={period.label}
+          emptyMessage="No KEHE through revenue in this period."
+          locationName="Location"
+          showDetail={false}
+          tall
+          grain="location"
         />
       </SalesSection>
 
@@ -201,8 +218,8 @@ export function KeheView({
             <StockLegend />
             <p className="mb-4 text-sm text-muted">
               Each cell has two figures. The top number is weeks on hand: predicted weeks of that SKU’s inventory at the
-              DC. The bottom number is weeks on PO: predicted weeks of that SKU’s inventory on purchase order. Color uses
-              the two added together.
+              DC. The bottom number is weeks on PO: predicted weeks of that SKU’s inventory on purchase order. The box
+              on the right is those two added together. Color uses that total.
             </p>
             <StockGrid cells={report.stock} />
             {report.nearMisses.length > 0 ? (
@@ -249,14 +266,14 @@ function StockGrid({ cells }: { cells: KeheStockCell[] }) {
   const productLabel = new Map(flagged.map((cell) => [cell.upc, cell.description || cell.upc]));
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-xs">
+      <table className="w-full min-w-[720px] border-separate border-spacing-y-2 text-left text-xs">
         <thead>
           <tr>
-            <th className="pb-2 pr-3 font-medium text-muted">DC</th>
+            <th className="pb-1 pr-3 font-medium text-muted">KEHE DC</th>
             {upcs.map((upc) => {
               const label = productLabel.get(upc) ?? upc;
               return (
-                <th key={upc} className="max-w-[8rem] truncate pb-2 px-1 font-medium text-muted" title={label}>
+                <th key={upc} className="max-w-[8rem] truncate pb-1 px-2 font-medium text-muted" title={label}>
                   {label}
                 </th>
               );
@@ -266,18 +283,34 @@ function StockGrid({ cells }: { cells: KeheStockCell[] }) {
         <tbody>
           {dcs.map(([code, name]) => (
             <tr key={code}>
-              <th className="py-1 pr-3 text-left font-medium">{name}</th>
-              {upcs.map((upc) => {
+              <th className="rounded-l-xl border border-line/80 bg-cream/40 px-3 py-3 text-left align-middle">
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted">DC {code}</span>
+                <span className="mt-0.5 block text-sm font-semibold text-heading">{name}</span>
+              </th>
+              {upcs.map((upc, index) => {
                 const cell = lookup.get(`${code}|${upc}`);
+                const last = index === upcs.length - 1;
                 return (
-                  <td key={upc} className="px-1 py-1">
+                  <td
+                    key={upc}
+                    className={`border-y border-line/80 bg-paper px-2 py-3 align-middle ${last ? "rounded-r-xl border-r" : ""}`}
+                  >
                     {cell ? (
                       <span
-                        title={`${cell.description ?? upc}: ${formatWeeks(cell.weeksOnHand)} weeks on hand at this DC, ${formatWeeks(cell.weeksOnPo)} weeks on purchase order. ${cell.note ?? ""}`}
-                        className={`inline-flex min-w-12 flex-col items-center rounded px-1.5 py-1 font-semibold leading-tight tabular-nums ${flagClass(cell.flag)}`}
+                        title={`${cell.dcName} · ${cell.description ?? upc}: ${formatWeeks(cell.weeksOnHand)} weeks on hand, ${formatWeeks(cell.weeksOnPo)} weeks on purchase order, ${formatWeeks(cell.combinedWeeks)} combined. ${cell.note ?? ""}`}
+                        className="inline-flex items-stretch overflow-hidden rounded"
                       >
-                        <span>{formatWeeks(cell.weeksOnHand)}</span>
-                        <span className="text-[10px] font-medium opacity-80">{formatWeeks(cell.weeksOnPo)}</span>
+                        <span
+                          className={`inline-flex min-w-10 flex-col items-center px-1.5 py-1 font-semibold leading-tight tabular-nums ${flagClass(cell.flag)}`}
+                        >
+                          <span>{formatWeeks(cell.weeksOnHand)}</span>
+                          <span className="text-[10px] font-medium opacity-80">{formatWeeks(cell.weeksOnPo)}</span>
+                        </span>
+                        <span
+                          className={`inline-flex min-w-9 items-center justify-center border-l border-white/25 px-1.5 text-sm font-semibold tabular-nums ${flagClass(cell.flag)}`}
+                        >
+                          {formatWeeks(cell.combinedWeeks)}
+                        </span>
                       </span>
                     ) : (
                       <span className="text-muted">—</span>

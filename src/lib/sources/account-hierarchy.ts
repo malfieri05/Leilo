@@ -41,13 +41,19 @@ export function accountRollupKey(row: {
   return `id:${row.id}`;
 }
 
-/** Postgres expression. `alias` is the location (order company), not the parent. */
+/** Postgres expression. `alias` is the location (order company). Walks to the chain parent. */
 export function accountRollupKeySql(alias = "a") {
+  const root = `account_root_id(${alias}.id)`;
   return `CASE
-    WHEN ${alias}.parent_account_id IS NOT NULL THEN 'id:' || ${alias}.parent_account_id::text
+    WHEN ${root} IS DISTINCT FROM ${alias}.id THEN 'id:' || ${root}::text
     WHEN NULLIF(btrim(${alias}.chain_name), '') IS NOT NULL THEN 'chain:' || lower(btrim(${alias}.chain_name))
     ELSE 'id:' || ${alias}.id::text
   END`;
+}
+
+/** Join the chain parent. A company with no parent does not match, so the name stays the chain or the store. */
+export function accountRootJoinSql(alias = "a", parentAlias = "parent") {
+  return `LEFT JOIN accounts ${parentAlias} ON ${parentAlias}.id = account_root_id(${alias}.id) AND ${parentAlias}.id <> ${alias}.id`;
 }
 
 export type RollupLocation = {

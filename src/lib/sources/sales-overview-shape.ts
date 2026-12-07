@@ -140,14 +140,22 @@ export function mergeIndustry(
       blankTotal: type ? 0 : blankBlock.total,
     });
   }
-  const retail = merged.filter((row) => !isDirectDistributorIndustry(row.type));
+  const retail = merged.filter((row) => row.revenue > 0 && !isDirectDistributorIndustry(row.type));
   const total = retail.reduce((sum, row) => sum + row.revenue, 0);
   for (const row of retail) row.share = total > 0 ? row.revenue / total : 0;
-  return retail.sort((a, b) => {
-    if (a.type === "Needs a type") return -1;
-    if (b.type === "Needs a type") return 1;
-    return b.revenue - a.revenue || a.type.localeCompare(b.type);
-  });
+  return retail.sort((a, b) => b.revenue - a.revenue || a.type.localeCompare(b.type));
+}
+
+/** Mean of each location's revenue divided by the months that location ordered. */
+export function industryMonthlyPerLocation(rows: SqlRow[]): { type: string; locations: number; monthly: number }[] {
+  return rows
+    .map((row) => ({
+      type: text(row.industry) || "Needs a type",
+      locations: num(row.locations),
+      monthly: num(row.monthly),
+    }))
+    .filter((row) => row.monthly > 0 && row.locations > 0 && !isDirectDistributorIndustry(row.type))
+    .sort((a, b) => b.monthly - a.monthly || a.type.localeCompare(b.type));
 }
 
 export function accountName(row: SqlRow): AccountName {

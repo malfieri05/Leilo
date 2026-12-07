@@ -1,33 +1,33 @@
 import { US_STATE_CENTROID } from "@/lib/dsd/us-state-centroids";
+import { normalizeStateCode } from "@/lib/sources/landed-state";
 import { cityFromAccountAddress } from "@/lib/sources/sales-overview-model";
 
-const STATE_CODES = new Set(Object.keys(US_STATE_CENTROID));
-
-/** Place a HubSpot company that has no territory on a state centroid, nudged so pins do not stack. */
-export function resolveHubSpotPin(input: { name: string; address: string | null; region: string | null }) {
-  const state = normalizeState(input.region) ?? stateFromAddress(input.address);
+/** Company state, nudged so pins in the same state do not stack. No US state means no pin. */
+export function resolveHubSpotPin(input: {
+  name: string;
+  address: string | null;
+  region: string | null;
+  /** Territory state, used only when the company itself has none. */
+  fallbackState?: string | null;
+}) {
   const city = cityFromAccountAddress(input.address);
-  const code = state && US_STATE_CENTROID[state] ? state : null;
-  const [baseLat, baseLng] = US_STATE_CENTROID[code ?? "TX"];
+  const state =
+    normalizeStateCode(input.region) ?? stateFromAddress(input.address) ?? normalizeStateCode(input.fallbackState);
+  const base = state ? US_STATE_CENTROID[state] : null;
+  if (!base) return { lat: null, lng: null, approximate: true, city, state: null };
   const jitter = hashJitter(input.name || input.address || "pin");
   return {
-    lat: round(baseLat + jitter.lat),
-    lng: round(baseLng + jitter.lng),
+    lat: round(base[0] + jitter.lat),
+    lng: round(base[1] + jitter.lng),
     approximate: true,
     city,
-    state: code,
+    state,
   };
 }
 
-function normalizeState(value: string | null) {
-  const code = value?.trim().toUpperCase() ?? "";
-  return STATE_CODES.has(code) ? code : null;
-}
-
 function stateFromAddress(address: string | null) {
-  const match = address?.match(/\b([A-Z]{2})\b(?=[^A-Z]*$)/);
-  const code = match?.[1] ?? "";
-  return STATE_CODES.has(code) ? code : null;
+  const tail = address?.split(",").at(-1) ?? "";
+  return normalizeStateCode(tail);
 }
 
 function hashJitter(name: string) {

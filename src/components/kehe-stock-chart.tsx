@@ -44,7 +44,7 @@ export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; his
           onChange={setDc}
         />
       ) : null}
-      <WeeksCoverage rows={shown} showDc={activeDc === "all"} />
+      <WeeksCoverage rows={shown} />
       {historyStamps.size > 1 && selected ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -73,7 +73,7 @@ export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; his
   );
 }
 
-function WeeksCoverage({ rows, showDc }: { rows: KeheStockCell[]; showDc: boolean }) {
+function WeeksCoverage({ rows }: { rows: KeheStockCell[] }) {
   if (rows.length === 0) return <ChartEmpty message="No SKU rows in this DC." />;
 
   const ordered = [...rows].sort(
@@ -86,23 +86,46 @@ function WeeksCoverage({ rows, showDc }: { rows: KeheStockCell[]; showDc: boolea
 
   return (
     <div>
-      <p className="mb-1 text-xs text-muted">Latest pull. Shortest coverage is first.</p>
-      <ul className="divide-y divide-line">
+      <p className="mb-2 text-xs text-muted">Latest pull. Shortest coverage is first.</p>
+      <ul className="flex flex-col gap-3">
         {ordered.map((row) => (
-          <li key={`${row.dcCode}-${row.upc}`} className="py-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="font-medium text-heading">{row.description || row.upc}</span>
-              {showDc ? <span className="shrink-0 text-xs text-muted">{row.dcName}</span> : null}
-            </div>
-            <div className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
-              <WeekMeter label="Weeks on hand" color={HAND} weeks={row.weeksOnHand} qty={row.qtyOnHand} max={max} />
-              <WeekMeter label="Weeks on PO" color={PO} weeks={row.weeksOnPo} qty={row.qtyOnPo} max={max} />
+          <li key={`${row.dcCode}-${row.upc}`} className="rounded-xl border border-line/80 bg-cream/25 px-3 py-3">
+            <div className="flex items-start gap-4">
+              <div className="w-36 shrink-0 border-r border-line/80 pr-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">KEHE DC</p>
+                <p className="text-sm font-semibold leading-snug text-heading">{row.dcName}</p>
+                <p className="text-xs tabular-nums text-muted">DC {row.dcCode}</p>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium text-heading" title={row.description || row.upc}>
+                  {row.description || row.upc}
+                </p>
+                <div className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+                  <WeekMeter label="Weeks on hand" color={HAND} weeks={row.weeksOnHand} qty={row.qtyOnHand} max={max} />
+                  <WeekMeter label="Weeks on PO" color={PO} weeks={row.weeksOnPo} qty={row.qtyOnPo} max={max} />
+                </div>
+              </div>
+              <div
+                className={`flex w-[4.5rem] shrink-0 flex-col items-center justify-center rounded-lg px-2 py-2 text-center ${stockTone(row.flag)}`}
+                title="Weeks on hand plus weeks on PO"
+              >
+                <span className="text-[10px] font-semibold uppercase tracking-wide">Combined</span>
+                <span className="text-lg font-semibold tabular-nums leading-tight">{formatWeeks(row.combinedWeeks)}</span>
+              </div>
             </div>
           </li>
         ))}
       </ul>
     </div>
   );
+}
+
+function stockTone(flag: KeheStockCell["flag"]) {
+  if (flag === "red") return "bg-[#b42318] text-white";
+  if (flag === "orange") return "bg-[#f5c061] text-slate";
+  if (flag === "yellow") return "bg-[#f4eeda] text-slate";
+  if (flag === "green") return "bg-[#2f6b4f] text-white";
+  return "bg-paper text-heading ring-1 ring-line";
 }
 
 function WeekMeter({
@@ -192,15 +215,7 @@ function HistoryLines({ series }: { series: StockHistorySeries }) {
           />
         ) : null}
         {series.points.map((point, index) => (
-          <g
-            key={point.capturedAt}
-            className="cursor-pointer"
-            onPointerEnter={() => focus.focusBucket(index, "pointer")}
-            onFocus={() => focus.focusBucket(index, "keyboard")}
-            tabIndex={0}
-            role="button"
-            aria-label={`${point.capturedAt}, ${point.weeksOnHand} weeks on hand, ${point.weeksOnPo} weeks on PO`}
-          >
+          <g key={point.capturedAt} className="cursor-pointer" onPointerEnter={() => focus.focusBucket(index, "pointer")}>
             <rect
               x={x(index) - slot / 2}
               y={plot.top}

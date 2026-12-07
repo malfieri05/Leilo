@@ -69,15 +69,18 @@ export function SalesInset({
   children,
   className = "",
   contentChrome = "",
+  id,
 }: {
   children: ReactNode;
   className?: string;
   /** `sales-content-chrome-*` from channelAccent when set outside SalesChannelProvider scope. */
   contentChrome?: string;
+  id?: string;
 }) {
   const borderClass = contentChrome || "border border-line/85";
   return (
     <div
+      id={id}
       className={`sales-channel-bordered rounded-2xl ${borderClass} bg-paper/80 p-4 shadow-[0_8px_32px_rgba(15,23,42,0.04)] sm:p-5 ${className}`}
     >
       {children}

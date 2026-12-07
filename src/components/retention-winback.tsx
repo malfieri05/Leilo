@@ -1,94 +1,164 @@
+"use client";
+
+import { useState } from "react";
+import { SalesInset } from "@/components/sales-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { formatMoney } from "@/lib/format/money";
 import type { RetentionBreakout } from "@/lib/sources/cohort-retention";
 import type { WinBackRetailer } from "@/lib/sources/sales-overview";
+
+type Filter = { kind: "industry" | "channel"; group: string } | null;
 
 export function RetentionWinBack({
   winBackCount,
   buyerCount,
   breakout,
   retailers,
+  contentChrome = "",
 }: {
   winBackCount: number;
   buyerCount: number;
   breakout: RetentionBreakout[];
   retailers: WinBackRetailer[];
+  contentChrome?: string;
 }) {
-  const firstChannel = breakout.findIndex((row) => row.kind === "channel");
+  const [filter, setFilter] = useState<Filter>(null);
+  const industries = breakout.filter((row) => row.kind === "industry");
+  const channels = breakout.filter((row) => row.kind === "channel");
+  const shown = filter
+    ? retailers.filter((row) => (filter.kind === "industry" ? row.industryType : row.channel) === filter.group)
+    : retailers;
+
+  function pick(next: Filter) {
+    setFilter(next);
+    if (next) document.getElementById("win-back-retailers")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
-    <div>
-      <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted">Win-back</p>
-      <p className="text-sm text-heading">
-        {winBackCount.toLocaleString()} retailers · {share(winBackCount, buyerCount)} of{" "}
-        {buyerCount.toLocaleString()} that ordered in the past 365 days
-      </p>
-      <p className="mb-4 mt-1 text-sm text-muted">
-        One or two paid orders ever, and the last one more than 90 days ago. Direct, KEHE, and DSD only. This ignores
-        the period filter.
-      </p>
-      <div className="overflow-x-auto">
-        <table className="sales-table w-full min-w-[640px] text-left text-sm">
-          <thead>
-            <tr>
-              <th className="pb-2">Group</th>
-              <th className="pb-2 text-right">Win-back</th>
-              <th className="pb-2 text-right">Ordered in 365 days</th>
-              <th className="pb-2 text-right">Share</th>
-            </tr>
-          </thead>
-          <tbody>
-            {breakout.map((row, index) => (
-              <tr key={`${row.kind}-${row.group}`} className={index === firstChannel ? "border-t border-line" : ""}>
-                <td className="py-3 font-medium">{row.group}</td>
+    <>
+      <SalesInset contentChrome={contentChrome}>
+        <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted">Win-back</p>
+        <p className="text-sm text-heading">
+          {winBackCount.toLocaleString()} retailers · {share(winBackCount, buyerCount)} of{" "}
+          {buyerCount.toLocaleString()} that ordered in the past 365 days
+        </p>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          One or two paid orders ever, and the last one more than 90 days ago. Direct, KEHE, and DSD only. This ignores
+          the period filter. Open an industry type or channel to see those retailers.
+        </p>
+        <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted">Industry type</p>
+        <BreakoutTable rows={industries} column="Industry type" filter={filter} onPick={pick} />
+      </SalesInset>
+      <SalesInset className="mt-4" contentChrome={contentChrome}>
+        <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted">Channel</p>
+        <BreakoutTable rows={channels} column="Channel" filter={filter} onPick={pick} />
+      </SalesInset>
+      <SalesInset id="win-back-retailers" className="mt-4 scroll-mt-24" contentChrome={contentChrome}>
+        <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+            Retailers{filter ? ` · ${filter.group}` : ""}
+          </p>
+          {filter ? (
+            <button
+              type="button"
+              className="text-sm font-medium text-heading underline"
+              onClick={() => setFilter(null)}
+            >
+              Show all
+            </button>
+          ) : null}
+        </div>
+        {shown.length === 0 ? (
+          <p className="text-sm text-muted">{filter ? "No retailers in this group." : "No retailers match."}</p>
+        ) : (
+          <ScrollRegion tall>
+            <table className="sales-table w-full min-w-[880px] text-left text-sm">
+              <thead>
+                <tr>
+                  <th className="pb-2">Retailer</th>
+                  <th className="pb-2">Industry type</th>
+                  <th className="pb-2">Channel</th>
+                  <th className="pb-2">Owner</th>
+                  <th className="pb-2 text-right">Orders</th>
+                  <th className="pb-2">Last order</th>
+                  <th className="pb-2 text-right">Lifetime revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((retailer) => (
+                  <tr key={retailer.id}>
+                    <td className="py-3 font-medium">
+                      {retailer.hubspotUrl ? (
+                        <a href={retailer.hubspotUrl} target="_blank" rel="noreferrer" className="text-heading underline">
+                          {retailer.name}
+                        </a>
+                      ) : (
+                        retailer.name
+                      )}
+                    </td>
+                    <td className="py-3">{retailer.industryType}</td>
+                    <td className="py-3">{retailer.channel}</td>
+                    <td className="py-3">{retailer.owner ?? "—"}</td>
+                    <td className="py-3 text-right tabular-nums">{retailer.orders}</td>
+                    <td className="py-3 tabular-nums">{formatDay(retailer.lastOrder)}</td>
+                    <td className="py-3 text-right tabular-nums">{formatMoney(retailer.lifetimeRevenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        )}
+      </SalesInset>
+    </>
+  );
+}
+
+function BreakoutTable({
+  rows,
+  column,
+  filter,
+  onPick,
+}: {
+  rows: RetentionBreakout[];
+  column: string;
+  filter: Filter;
+  onPick: (next: Filter) => void;
+}) {
+  if (rows.length === 0) return <p className="text-sm text-muted">No rows in this view.</p>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="sales-table w-full min-w-[640px] text-left text-sm">
+        <thead>
+          <tr>
+            <th className="pb-2">{column}</th>
+            <th className="pb-2 text-right">Win-back</th>
+            <th className="pb-2 text-right">Ordered in 365 days</th>
+            <th className="pb-2 text-right">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const active = filter?.kind === row.kind && filter.group === row.group;
+            return (
+              <tr key={`${row.kind}-${row.group}`} className={active ? "bg-heading/[0.06]" : undefined}>
+                <td className="py-3">
+                  <button
+                    type="button"
+                    className={`font-medium text-heading underline-offset-2 ${active ? "underline" : "hover:underline"}`}
+                    aria-pressed={active}
+                    onClick={() => onPick(active ? null : { kind: row.kind, group: row.group })}
+                  >
+                    {row.group}
+                  </button>
+                </td>
                 <td className="py-3 text-right tabular-nums">{row.winBack.toLocaleString()}</td>
                 <td className="py-3 text-right tabular-nums">{row.buyers.toLocaleString()}</td>
                 <td className="py-3 text-right tabular-nums">{share(row.winBack, row.buyers)}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mb-2 mt-6 text-xs font-medium uppercase tracking-[0.12em] text-muted">Retailers</p>
-      {retailers.length === 0 ? (
-        <p className="text-sm text-muted">No retailers match.</p>
-      ) : (
-        <ScrollRegion tall>
-          <table className="sales-table w-full min-w-[880px] text-left text-sm">
-            <thead>
-              <tr>
-                <th className="pb-2">Retailer</th>
-                <th className="pb-2">Industry type</th>
-                <th className="pb-2">Channel</th>
-                <th className="pb-2">Owner</th>
-                <th className="pb-2 text-right">Orders</th>
-                <th className="pb-2">Last order</th>
-                <th className="pb-2 text-right">Lifetime revenue</th>
-              </tr>
-            </thead>
-            <tbody>
-              {retailers.map((retailer) => (
-                <tr key={retailer.id}>
-                  <td className="py-3 font-medium">
-                    {retailer.hubspotUrl ? (
-                      <a href={retailer.hubspotUrl} target="_blank" rel="noreferrer" className="text-heading underline">
-                        {retailer.name}
-                      </a>
-                    ) : (
-                      retailer.name
-                    )}
-                  </td>
-                  <td className="py-3">{retailer.industryType}</td>
-                  <td className="py-3">{retailer.channel}</td>
-                  <td className="py-3">{retailer.owner ?? "—"}</td>
-                  <td className="py-3 text-right tabular-nums">{retailer.orders}</td>
-                  <td className="py-3 tabular-nums">{formatDay(retailer.lastOrder)}</td>
-                  <td className="py-3 text-right tabular-nums">{formatMoney(retailer.lifetimeRevenue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollRegion>
-      )}
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
