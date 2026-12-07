@@ -7,11 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "npx --yes tsx --test src/lib/theme.test.ts src/lib/sources/*.test.ts src/components/analytics/*.test.ts src/components/sales-charts.test.ts"
+    "test": "npx --yes tsx --test src/lib/theme.test.ts src/lib/ask/*.test.ts src/lib/sources/*.test.ts src/components/analytics/*.test.ts src/components/sales-charts.test.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/react": "^4.0.196",
     "@neon/auth": "^0.8.2",
     "@neondatabase/serverless": "^1.2.1",
+    "ai": "^7.1.1",
     "leaflet": "^1.9.4",
     "mermaid": "^11.17.2",
     "next": "16.4.6",

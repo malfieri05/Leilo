@@ -1,3 +1,4 @@
+import { arkBrainDocumentOpenUrl } from "@/lib/sources/ark-brain/doc-config";
 import { driveFolderUrl } from "@/lib/sources/google/drive-list";
 import { feedSheetUrl, googleSheetEditUrl, GOOGLE_SHEET_FEEDS } from "@/lib/sources/google-sheet-feeds";
 import { spinsApiLive, spinsDriveFolderId, spinsDriveLive } from "@/lib/sources/spins/spins-connection";
@@ -22,6 +23,8 @@ export function infoLinkForCatalogSource(source: string, partner: string): Sourc
       return { url: "https://login.zoominfo.com/", label: "Open ZoomInfo" };
     case "shipstation":
       return { url: "https://ss.shipstation.com/", label: "Open ShipStation" };
+    case "ark_brain":
+      return { url: arkBrainDocumentOpenUrl(), label: "Open ARK Brain Google Doc" };
     case "spins": {
       if (spinsDriveLive()) {
         return { url: driveFolderUrl(spinsDriveFolderId()), label: "Open SPINS Data Drive folder" };

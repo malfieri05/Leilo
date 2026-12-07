@@ -30,7 +30,7 @@ export function SalesFlowCard({
   return (
     <div className={`sales-channel-bordered rounded-xl bg-cream/25 px-4 py-4 sm:px-5 sm:py-5 ${borderClass}`}>
       <p className="text-xs font-medium text-muted">
-        <span className="mr-1.5 text-sky" aria-hidden>
+        <span className="sales-flow-mark mr-1.5 text-sky" aria-hidden>
           {kind === "to" ? "→" : "⋯"}
         </span>
         {label}

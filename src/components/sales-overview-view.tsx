@@ -208,7 +208,7 @@ function CohortCard({
       patch={{ cohort: open ? null : id }}
       hash={open ? "" : "#accounts"}
       ariaCurrent={open ? "true" : undefined}
-      className={`block h-full rounded-xl transition-shadow duration-200 ${open ? "ring-2 ring-sky ring-offset-2 ring-offset-cream" : ""}`}
+      className={`block h-full rounded-xl transition-shadow duration-200 ${open ? "ring-2 ring-purple ring-offset-2 ring-offset-cream" : ""}`}
     >
       <KpiCard
         label={cohortTitle(id)}

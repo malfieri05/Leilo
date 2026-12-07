@@ -8,7 +8,7 @@ export async function pullArkBrainDoc(): Promise<PullResult> {
   const account = readServiceAccount();
   const documentId = arkBrainDocumentId();
   const token = await googleAccessToken(account, [GOOGLE_SCOPE.drive]);
-  const exported = await exportGoogleDocPlainText(token, documentId);
+  const exported = await exportGoogleDocPlainText(token, documentId, account.client_email);
   const snapshot: ArkBrainSnapshotDraft = {
     documentId: exported.documentId,
     title: exported.title,

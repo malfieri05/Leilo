@@ -17,16 +17,16 @@ export type ChannelAccent = {
 const accents: Record<ChannelKey, ChannelAccent> = {
   all: {
     symbol: "◇",
-    chromeBorder: "border-l-[3px] border-l-sky",
+    chromeBorder: "border-l-[3px] border-l-purple",
     contentChrome: "sales-content-chrome-all",
     chromePanel: "sales-filter-chrome-all",
-    metaBox: "border-sky/25 bg-sky/8 text-ink",
-    tipBox: "border-sky/20 bg-paper text-ink",
+    metaBox: "border-purple/25 bg-purple/8 text-ink",
+    tipBox: "border-purple/20 bg-paper text-ink",
     hero: "sales-hero-all",
-    bar: "bg-sky",
-    chip: "bg-sky/15 text-sky",
-    toggleSelected: "text-sky",
-    toggleThumbRing: "ring-sky",
+    bar: "bg-purple",
+    chip: "bg-purple/15 text-purple",
+    toggleSelected: "text-purple",
+    toggleThumbRing: "ring-purple",
   },
   direct: {
     symbol: "↑",
@@ -86,6 +86,9 @@ export function channelAccent(channel: ChannelKey): ChannelAccent {
   return accents[channel];
 }
 
+export const salesOverviewMarkClass = "border border-purple/40 bg-purple/15 text-purple";
+export const salesOverviewMarkClassOnDark = "bg-white/10 text-purple";
+
 const trendLabelToChannel: Record<string, ChannelKey> = {
   direct: "direct",
   dsd: "dsd",
@@ -95,7 +98,7 @@ const trendLabelToChannel: Record<string, ChannelKey> = {
 
 /** Tailwind `fill-*` for stacked revenue trend bars and legend swatches. */
 const channelTrendFill: Record<ChannelKey, string> = {
-  all: "fill-sky",
+  all: "fill-purple",
   direct: "fill-sky",
   kehe: "fill-[#f5c061]",
   dsd: "fill-mint",

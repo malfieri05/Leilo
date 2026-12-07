@@ -4,11 +4,14 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
+import { DirectLogo } from "@/components/direct-logo";
+import { DsdLogo } from "@/components/dsd-logo";
 import { KeheLogo } from "@/components/kehe-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
+import { NavIcon } from "@/components/nav-icon";
 import { SlideToggle } from "@/components/slide-toggle";
 import { channelDescriptions, channelTitles, salesHref, salesHrefLive } from "@/lib/sales-channel";
-import { channelAccent, channelToggleSelectedText } from "@/lib/sales-channel-theme";
+import { channelAccent, channelToggleSelectedText, salesOverviewMarkClass } from "@/lib/sales-channel-theme";
 import {
   channelKeys,
   rangeKeys,
@@ -111,10 +114,21 @@ export function SalesFilters({
           {showChannelFilter ? (
             <div className="flex shrink-0 items-stretch gap-3 self-stretch">
               <div className="inline-flex items-center gap-2">
-                {query.channel === "kehe" ? (
+                {query.channel === "direct" ? (
+                  <DirectLogo className="h-8 w-8" />
+                ) : query.channel === "kehe" ? (
                   <KeheLogo className="h-8 w-8" />
+                ) : query.channel === "dsd" ? (
+                  <DsdLogo className="h-8" />
                 ) : query.channel === "unfi" ? (
                   <UnfiLogo className="h-8 w-8" />
+                ) : query.channel === "all" ? (
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${salesOverviewMarkClass}`}
+                    aria-hidden
+                  >
+                    <NavIcon id="sales" className="h-4 w-4" />
+                  </span>
                 ) : (
                   <span
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}

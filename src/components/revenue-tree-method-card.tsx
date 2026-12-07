@@ -55,8 +55,8 @@ export function RevenueTreeMethodCard({
       onMouseEnter={() => router.prefetch(href)}
       onFocus={() => router.prefetch(href)}
       aria-current={selected ? "page" : undefined}
-      className={`group/rev-method block origin-center rounded-2xl outline-none transition-[transform,box-shadow] duration-200 ease-out will-change-transform hover:z-10 hover:scale-[1.035] focus-visible:ring-2 focus-visible:ring-sky focus-visible:ring-offset-2 focus-visible:ring-offset-cream motion-reduce:transition-none motion-reduce:hover:scale-100 ${
-        selected ? "ring-2 ring-sky ring-offset-2 ring-offset-cream" : ""
+      className={`group/rev-method block origin-center rounded-2xl outline-none transition-[transform,box-shadow] duration-200 ease-out will-change-transform hover:z-10 hover:scale-[1.035] focus-visible:ring-2 focus-visible:ring-purple focus-visible:ring-offset-2 focus-visible:ring-offset-cream motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+        selected ? "ring-2 ring-purple ring-offset-2 ring-offset-cream" : ""
       }`}
     >
       <KpiCard

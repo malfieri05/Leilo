@@ -1,4 +1,4 @@
-import { CHANNEL_COLORS, HeroAreaChart, SINGLE_SERIES_COLOR } from "@/components/analytics";
+import { CHANNEL_COLORS, HeroAreaChart, SALES_OVERVIEW_CHART_COLOR } from "@/components/analytics";
 import { InfoTip } from "@/components/info-tip";
 import { KpiCard } from "@/components/kpi-card";
 import { SalesRevenueTreeLeaves, type RevenueTreeThroughLeaf } from "@/components/sales-revenue-tree-leaves";
@@ -205,7 +205,7 @@ function RevenueTree({
         <div className="flex min-h-[18.7rem] min-w-0 items-center justify-center self-stretch">
           <HeroAreaChart
             points={trend}
-            color={SINGLE_SERIES_COLOR}
+            color={SALES_OVERVIEW_CHART_COLOR}
             emptyMessage={trendEmptyMessage}
             className="w-full"
           />

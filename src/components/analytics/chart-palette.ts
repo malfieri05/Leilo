@@ -24,6 +24,9 @@ export const SERIES_COLORS = [
 
 export const SINGLE_SERIES_COLOR = "#57c3ee";
 
+/** Hero revenue chart on Sales Overview (all methods). */
+export const SALES_OVERVIEW_CHART_COLOR = "#a78bfa";
+
 const CHANNEL_BY_KEY: Record<string, keyof typeof CHANNEL_COLORS> = {
   direct: "direct",
   dsd: "dsd",

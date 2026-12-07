@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/info-tip";
+import { DirectLogo } from "@/components/direct-logo";
+import { DsdLogo } from "@/components/dsd-logo";
 import { KeheLogo } from "@/components/kehe-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import { SectionMark, type SectionMarkId } from "@/components/section-mark";
@@ -34,8 +36,12 @@ export function SalesSection({
   return (
     <section id={id} className="flex flex-col gap-4" aria-labelledby={id ? `${id}-heading` : undefined}>
       <header className="flex items-center gap-2.5">
-        {channel === "kehe" ? (
+        {channel === "direct" ? (
+          <DirectLogo className="h-8 w-8" />
+        ) : channel === "kehe" ? (
           <KeheLogo className="h-8 w-8" />
+        ) : channel === "dsd" ? (
+          <DsdLogo className="h-8" />
         ) : channel === "unfi" ? (
           <UnfiLogo className="h-8 w-8" />
         ) : channel ? (

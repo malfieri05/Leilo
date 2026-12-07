@@ -168,7 +168,7 @@ function FlowArrowBetween() {
 
 function FlowArrowGraphic() {
   return (
-    <svg className="h-3.5 w-[4.25rem] text-sky" viewBox="0 0 68 14" fill="none" role="presentation">
+    <svg className="sales-flow-mark h-3.5 w-[4.25rem] text-sky" viewBox="0 0 68 14" fill="none" role="presentation">
       <line x1="1" y1="7" x2="52" y2="7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
       <path d="M50 1.5 L67 7 L50 12.5 Z" fill="currentColor" />
     </svg>

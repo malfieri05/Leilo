@@ -1,3 +1,5 @@
+import { DirectLogo } from "@/components/direct-logo";
+import { DsdLogo } from "@/components/dsd-logo";
 import { KeheLogo } from "@/components/kehe-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
@@ -40,8 +42,11 @@ export function KpiCard({
   const heroSkin = accentTheme?.hero ?? "sales-hero-all";
   const chromeClass = accentTheme?.contentChrome ?? "";
   const barClass = shareBarClass ?? "bg-sky";
+  const directMark = accent === "direct" && label.trim().toLowerCase() === "direct";
   const keheMark = accent === "kehe" && label.trim().toLowerCase() === "kehe";
+  const dsdMark = accent === "dsd" && label.trim().toLowerCase() === "dsd";
   const unfiMark = accent === "unfi" && label.trim().toLowerCase() === "unfi";
+  const methodMark = directMark || keheMark || dsdMark || unfiMark;
   const neutralFlat = flat ? "border border-line/85" : "";
   const neutralHero = "border border-sky/25";
 
@@ -69,8 +74,10 @@ export function KpiCard({
           {glyph}
         </span>
       ) : null}
-      <p className={`${keheMark || unfiMark ? "flex items-center gap-1.5 " : ""}${labelClassName ?? defaultLabelClass}`}>
+      <p className={`${methodMark ? "flex items-center gap-1.5 " : ""}${labelClassName ?? defaultLabelClass}`}>
+        {directMark ? <DirectLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
         {keheMark ? <KeheLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
+        {dsdMark ? <DsdLogo className={compact ? "h-3.5" : "h-4"} /> : null}
         {unfiMark ? <UnfiLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
         {label}
       </p>

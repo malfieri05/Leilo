@@ -12,6 +12,7 @@
   --muted: #64748b;
   --line: #e5e7eb;
   --sky: #57c3ee;
+  --purple: #a78bfa;
   --mint: #8fbfa4;
   --gold: #f5c061;
   --silver: #c5ced6;
@@ -66,6 +67,7 @@ html.dark {
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-sky: var(--sky);
+  --color-purple: var(--purple);
   --color-mint: var(--mint);
   --color-gold: var(--gold);
   --color-silver: var(--silver);
@@ -482,6 +484,15 @@ h2,
   );
 }
 
+.sales-channel-frame[data-channel="all"] .sales-hero-all,
+.sales-channel-frame[data-channel="all"] .sales-revenue-hero {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--paper) 92%, var(--purple) 8%) 0%,
+    color-mix(in srgb, var(--sand) 55%, var(--paper) 45%) 100%
+  );
+}
+
 .sales-hero-direct {
   background: linear-gradient(
     135deg,
@@ -562,12 +573,12 @@ h2,
 .sales-filter-chrome-all {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--paper) 82%, var(--sky) 18%) 0%,
-    color-mix(in srgb, var(--paper) 90%, var(--sky) 10%) 100%
+    color-mix(in srgb, var(--paper) 82%, var(--purple) 18%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--purple) 10%) 100%
   );
-  border-color: color-mix(in srgb, var(--sky) 42%, var(--line));
+  border-color: color-mix(in srgb, var(--purple) 42%, var(--line));
   border-left-width: 3px;
-  border-left-color: var(--sky);
+  border-left-color: var(--purple);
 }
 
 .sales-filter-chrome-direct {
@@ -615,8 +626,8 @@ h2,
 }
 
 .ark-surface-flat.sales-filter-chrome-all:hover {
-  border-color: color-mix(in srgb, var(--sky) 42%, var(--line));
-  border-left-color: var(--sky);
+  border-color: color-mix(in srgb, var(--purple) 42%, var(--line));
+  border-left-color: var(--purple);
 }
 
 .ark-surface-flat.sales-filter-chrome-direct:hover {
@@ -765,7 +776,10 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 }
 
 /* Sales Overview data panels — channel-colored rims (must stay last in file). */
-.sales-channel-frame[data-channel="all"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
+.sales-channel-frame[data-channel="all"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered) {
+  border: 1.5px solid color-mix(in srgb, var(--purple) 72%, var(--line)) !important;
+}
+
 .ark-surface.sales-content-chrome-all,
 .ark-surface-flat.sales-content-chrome-all,
 .sales-content-chrome-all {
@@ -819,7 +833,7 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 }
 
 .sales-channel-frame[data-channel="all"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, var(--sky) 88%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--purple) 88%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel="direct"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
@@ -871,9 +885,21 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 }
 
 .sales-channel-frame[data-channel="all"] .section-mark {
-  border-color: color-mix(in srgb, var(--sky) 40%, var(--line));
-  background-color: color-mix(in srgb, var(--sky) 12%, var(--paper));
-  color: var(--sky);
+  border-color: color-mix(in srgb, var(--purple) 40%, var(--line));
+  background-color: color-mix(in srgb, var(--purple) 12%, var(--paper));
+  color: var(--purple);
+}
+
+.sales-channel-frame[data-channel="all"] .sales-flow-mark {
+  color: var(--purple);
+}
+
+.sales-channel-frame[data-channel="all"] .sales-content-chrome-all {
+  border-color: color-mix(in srgb, var(--purple) 72%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="all"] .sales-content-chrome-all:hover {
+  border-color: color-mix(in srgb, var(--purple) 88%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel="direct"] .section-mark {

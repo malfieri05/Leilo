@@ -34,7 +34,7 @@ export type RevenueTreeThroughLeaf = {
 };
 
 const TREE_LEAF_HOVER =
-  "block h-full cursor-pointer rounded-[10px] outline-none transition-transform duration-200 ease-out hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-sky/35 motion-reduce:transition-none motion-reduce:hover:scale-100";
+  "block h-full cursor-pointer rounded-[10px] outline-none transition-transform duration-200 ease-out hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-purple/35 motion-reduce:transition-none motion-reduce:hover:scale-100";
 
 function methodLabelClass(methodKey: ChannelKey) {
   const { toggleSelected } = channelAccent(methodKey);
@@ -226,7 +226,7 @@ function ThroughRetailersLeaf({
 function RevenueTreeStem() {
   return (
     <div className="flex h-full w-full justify-center" aria-hidden>
-      <svg className="h-full w-3 text-sky/40" viewBox="0 0 12 40" preserveAspectRatio="none" role="presentation">
+      <svg className="h-full w-3 text-purple/40" viewBox="0 0 12 40" preserveAspectRatio="none" role="presentation">
         <path
           d="M 6 0 V 40"
           fill="none"

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { AskChat } from "@/components/ask-chat";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
+import { DsdLogo } from "@/components/dsd-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import { PlatformTitle } from "@/components/platform-title";
 import { ProfileMenu } from "@/components/profile-menu";
@@ -94,6 +96,9 @@ function NavGlyph({
   if (markImage === "/UNFI-U.png") {
     return <UnfiLogo className={collapsed ? "h-[18px] w-[18px]" : "h-4 w-4"} />;
   }
+  if (markImage === "/DSD%20logo.png") {
+    return <DsdLogo className={collapsed ? "h-[18px]" : "h-4"} />;
+  }
   if (markImage) {
     return (
       <img src={markImage} alt="" className={`shrink-0 object-contain ${collapsed ? "h-[18px] w-[18px]" : "h-4 w-4"}`} />
@@ -124,6 +129,7 @@ function NavLink({
   active,
   collapsed,
   onNavigate,
+  activeClassName,
 }: {
   href: string;
   label: string;
@@ -134,9 +140,10 @@ function NavLink({
   active: boolean;
   collapsed: boolean;
   onNavigate: () => void;
+  activeClassName?: string;
 }) {
   const shared = active
-    ? "bg-white/10 text-lime"
+    ? (activeClassName ?? "bg-white/10 text-lime")
     : "text-on-chrome/85 hover:bg-white/5 hover:text-on-chrome";
   const glyph = (
     <NavGlyph icon={icon} mark={mark} markClassName={markClassName} markImage={markImage} collapsed={collapsed} />
@@ -176,7 +183,16 @@ function salesChildMark(href: string) {
   return {
     symbol: channelAccent(channel).symbol,
     className: salesChildMarkClass[channel],
-    image: channel === "kehe" ? "/KeHE.png" : channel === "unfi" ? "/UNFI-U.png" : undefined,
+    image:
+      channel === "direct"
+        ? "/Direct%20LOGO.png"
+        : channel === "kehe"
+          ? "/KeHE.png"
+          : channel === "dsd"
+            ? "/DSD%20logo.png"
+            : channel === "unfi"
+              ? "/UNFI-U.png"
+              : undefined,
   };
 }
 
@@ -205,6 +221,7 @@ function SalesNavGroup({
           active={parentActive}
           collapsed
           onNavigate={onNavigate}
+          activeClassName="bg-white/10 text-purple"
         />
         {salesNavGroup.children.map((item) => {
           const mark = salesChildMark(item.href);
@@ -234,16 +251,19 @@ function SalesNavGroup({
           onClick={onNavigate}
           aria-current={parentActive ? "page" : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${
-            parentActive ? "text-lime" : "text-on-chrome/85 hover:bg-white/5 hover:text-on-chrome"
+            parentActive ? "text-purple" : "text-on-chrome/85 hover:bg-white/5 hover:text-on-chrome"
           }`}
         >
-          <NavIcon id={salesNavGroup.icon} className="h-4 w-4 shrink-0 opacity-90" />
+          <NavIcon
+            id={salesNavGroup.icon}
+            className={`h-4 w-4 shrink-0 opacity-90 ${parentActive ? "text-purple" : ""}`}
+          />
           <span className="min-w-0 leading-snug">{salesNavGroup.label}</span>
         </Link>
         <button
           type="button"
           className={`mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] transition-colors ${
-            parentActive ? "text-lime hover:bg-white/10" : "text-on-chrome/70 hover:bg-white/5 hover:text-on-chrome"
+            parentActive ? "text-purple hover:bg-white/10" : "text-on-chrome/70 hover:bg-white/5 hover:text-on-chrome"
           }`}
           aria-expanded={open}
           aria-controls="sales-nav"
@@ -543,6 +563,7 @@ export function DashboardShell({
           {children}
         </main>
       </div>
+      <AskChat />
     </div>
   );
 }
