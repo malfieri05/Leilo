@@ -21,9 +21,9 @@ Both blocks ignore the Period filter and follow the region filter. A paid order 
 
 A retailer is on the list when it has one or two paid orders in its history, at least one of those in the past 365 days, and its latest paid order is more than 90 days ago. The headline is that count as a share of every retailer with a paid order in the past 365 days.
 
-The summary table lists Industry Type (blank is Needs a type), then Direct, KEHE, and DSD. Each share is win-back retailers in that group divided by retailers in that group who ordered in the past 365 days. Channel is the channel of the most recent paid order.
+One panel toggles Industry Type, Channel, and Retailers. Industry Type lists every type (blank is Needs a type). Channel lists Direct, KEHE, and DSD. Each share is win-back retailers in that group divided by retailers in that group who ordered in the past 365 days. Channel uses the most recent paid order. A row filters the retailer list and switches to Retailers.
 
-The list is every win-back retailer, sorted by lifetime revenue of those paid orders. Owner is the HubSpot company owner. It stays blank until a company sync that reads `hubspot_owner_id`.
+The retailer list is every win-back retailer, sorted by lifetime revenue of those paid orders. Owner is the HubSpot company owner. It stays blank until a company sync that reads `hubspot_owner_id`.
 
 ### Second order
 

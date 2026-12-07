@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { censusMatch, hubspotAddressParts, hubspotPinQuery } from "@/lib/dsd/hubspot-pin";
 import { buildDsdMapPartners, dsdPartnerPopupHtml } from "@/lib/dsd-territory-map";
 
 function row(overrides: Record<string, unknown> = {}) {
@@ -42,41 +43,50 @@ describe("DSD map partners", () => {
     assert.equal(buildDsdMapPartners([]).length, 0);
   });
 
-  it("pins a nationwide distributor on the company instead of the first state", () => {
-    const partners = buildDsdMapPartners([
-      row({ distributor_territory: "Nationwide (U.S.)", region: "FL", address: "1 Main, Elkton, FL 32033" }),
-    ]);
-    assert.ok(partners[0]?.states.includes("FL"));
-    assert.ok((partners[0]?.lat ?? 0) < 45);
-  });
-
-  it("pins a full state name on that state, not central Texas", () => {
+  it("does not park a street address on a state centroid", () => {
     const partners = buildDsdMapPartners([
       row({
-        name: "Speedy",
+        name: "Gold Coast",
         distributor_territory: "",
-        region: "Florida",
-        address: "4675 nw 103rd, 33351, Florida",
+        region: "New York",
+        address: "79-11 69th Drive, Brooklyn, New York",
+        postal_code: "11379",
       }),
     ]);
-    assert.ok(Math.abs((partners[0]?.lng ?? 0) + 82.4) < 2);
-    assert.ok(Math.abs((partners[0]?.lng ?? 0) + 99.4) > 5);
+    assert.equal(partners[0]?.lat, null);
+    assert.equal(partners[0]?.lng, null);
+    assert.equal(partners[0]?.approximate, true);
   });
 
-  it("does not drop a company with no US state on Texas", () => {
+  it("reuses a stored street geocode instead of a state centroid", () => {
+    const query = hubspotPinQuery({
+      address: "79-11 69th Drive, Brooklyn, New York",
+      region: "New York",
+      postalCode: "11379",
+    });
+    const partners = buildDsdMapPartners([
+      row({
+        name: "Gold Coast",
+        distributor_territory: "",
+        region: "New York",
+        address: "79-11 69th Drive, Brooklyn, New York",
+        postal_code: "11379",
+        geocode_query: query,
+        lat: 40.708461488812,
+        lng: -73.873053330293,
+      }),
+    ]);
+    assert.ok(Math.abs((partners[0]?.lat ?? 0) - 40.708) < 0.01);
+    assert.ok(Math.abs((partners[0]?.lng ?? 0) + 73.873) < 0.01);
+    assert.equal(partners[0]?.approximate, false);
+  });
+
+  it("does not drop a company with no US address onto Texas", () => {
     const partners = buildDsdMapPartners([
       row({ name: "Nowhere", distributor_territory: "", region: null, address: "" }),
     ]);
     assert.equal(partners[0]?.lat, null);
     assert.equal(partners[0]?.lng, null);
-  });
-
-  it("nudges two distributors in the same state apart", () => {
-    const partners = buildDsdMapPartners([
-      row({ name: "One", region: "Texas", address: "1 Main, Houston, Texas" }),
-      row({ name: "Two", region: "Texas", address: "2 Main, Dallas, Texas" }),
-    ]);
-    assert.notEqual(partners[0]?.lat, partners[1]?.lat);
   });
 
   it("pins a matching company with no territory and shades nothing", () => {
@@ -112,5 +122,47 @@ describe("DSD map partners", () => {
       ["Los Angeles", "Orange"],
     );
     assert.match(dsdPartnerPopupHtml(partners[0]!), /CA counties: Los Angeles, Orange/);
+  });
+
+  it("builds a Census query from HubSpot street, city, state, and zip", () => {
+    assert.equal(
+      hubspotPinQuery({ address: "79-11 69th Drive, Brooklyn, New York", region: "New York", postalCode: "11379" }),
+      "79-11 69th Drive, Brooklyn, New York 11379",
+    );
+    assert.equal(hubspotPinQuery({ address: null, region: "TX", postalCode: null }), null);
+    const parts = hubspotAddressParts({
+      address: "79-11 69th Drive, Brooklyn, New York",
+      region: "New York",
+      postalCode: "11379",
+    });
+    assert.equal(parts.street, "79-11 69th Drive");
+    assert.equal(parts.city, "Brooklyn");
+    assert.equal(parts.state, "NY");
+    assert.equal(parts.zip, "11379");
+    const hit = censusMatch({
+      result: {
+        addressMatches: [{ coordinates: { x: -73.873053330293, y: 40.708461488812 } }],
+      },
+    });
+    assert.ok(hit);
+    assert.ok(Math.abs(hit.lat - 40.708) < 0.01);
+    assert.ok(Math.abs(hit.lng + 73.873) < 0.01);
+  });
+
+  it("shows sales to, sales through, accounts, and SKUs on the pin", () => {
+    const partners = buildDsdMapPartners([row()]);
+    partners[0]!.stats = {
+      salesTo: 500,
+      salesThrough: 1200,
+      accountCount: 4,
+      skus: ["FG-12-RH"],
+    };
+    const html = dsdPartnerPopupHtml(partners[0]!);
+    assert.match(html, /Sales to/);
+    assert.match(html, /\$500/);
+    assert.match(html, /Sales through/);
+    assert.match(html, /\$1,200/);
+    assert.match(html, /4 retailers/);
+    assert.match(html, /FG-12-RH/);
   });
 });

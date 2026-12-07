@@ -1,6 +1,7 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { parseDistributorTerritory, stateNameFromCode } from "@/lib/dsd/territory-states";
-import { resolveHubSpotPin } from "@/lib/dsd/hubspot-pin";
+import { cityFromAccountAddress } from "@/lib/sources/sales-overview-model";
+import { geocodeHubSpotPin, hubspotPinQuery } from "@/lib/dsd/hubspot-pin";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import { loadDsdPartnerStats, partnerCommerce, type PartnerCommerce } from "@/lib/sources/dsd-partner-stats";
 import { stableId } from "@/lib/sources/fields";
@@ -11,9 +12,12 @@ export type DsdTerritoryMetro = { place: string; hint: string; lat: number | nul
 
 export type DsdTerritoryPartner = {
   id: string;
+  accountId: string | null;
   name: string;
   address: string | null;
+  postalCode: string | null;
   region: string | null;
+  geocodeQuery: string | null;
   industryType: string | null;
   customerType: string | null;
   orderingMethod: string | null;
@@ -81,8 +85,9 @@ export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {
     ]);
     const partners = attachStats(
       buildDsdMapPartners(hubspotRows),
-      await loadDsdPartnerStats(sql, organizationId, new Date().toISOString().slice(0, 10)),
+      await loadDsdPartnerStats(sql, organizationId),
     );
+    await fillAddressPins(sql, partners);
     await fillMetroCenters(partners);
     const stateCoverage: Record<string, string[]> = {};
     for (const partner of partners) {
@@ -101,7 +106,8 @@ export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {
 async function listHubspotAccounts(sql: Sql, organizationId: string) {
   return asRows(
     await sql.query(
-      `SELECT name, address, region, industry_type, customer_type, ordering_method, distributor_territory
+      `SELECT id::text AS id, name, address, region, postal_code, lat, lng, geocode_query,
+              industry_type, customer_type, ordering_method, distributor_territory
        FROM accounts
        WHERE organization_id = $1
          AND source = 'hubspot'
@@ -125,22 +131,28 @@ function isActiveDistributor(value: unknown) {
   return text(value).trim().toLowerCase().replace(/\s+/g, " ") === "active distributor";
 }
 
-function attachStats(partners: DsdTerritoryPartner[], rows: Awaited<ReturnType<typeof loadDsdPartnerStats>>) {
-  return partners.map((partner) => ({ ...partner, stats: partnerCommerce(partner, rows) }));
+function attachStats(partners: DsdTerritoryPartner[], stats: Awaited<ReturnType<typeof loadDsdPartnerStats>>) {
+  return partners.map((partner) => ({ ...partner, stats: partnerCommerce(partner, stats) }));
 }
 
 function toPartner(row: Record<string, unknown>, index: number, displayName: string, slug: string | null): DsdTerritoryPartner {
   const address = text(row.address) || null;
+  const postalCode = text(row.postal_code) || null;
   const region = text(row.region) || null;
   const territory = text(row.distributor_territory).trim();
   const parsed = territory ? parseDistributorTerritory(territory) : { states: [], counties: [], metros: [] };
-  const pinState = (parsed.states.length > 10 ? null : parsed.states[0]) ?? parsed.counties[0]?.state ?? null;
-  const located = resolveHubSpotPin({ name: displayName, address, region, fallbackState: pinState });
+  const query = hubspotPinQuery({ address, region, postalCode });
+  const storedLat = finite(row.lat);
+  const storedLng = finite(row.lng);
+  const cached = Boolean(query && text(row.geocode_query) === query && storedLat != null && storedLng != null);
   return {
     id: stableId(["dsd-map", slug ?? displayName]),
+    accountId: text(row.id) || null,
     name: displayName,
     address,
+    postalCode,
     region,
+    geocodeQuery: query,
     industryType: text(row.industry_type) || null,
     customerType: text(row.customer_type) || null,
     orderingMethod: text(row.ordering_method) || null,
@@ -148,15 +160,15 @@ function toPartner(row: Record<string, unknown>, index: number, displayName: str
     states: parsed.states,
     counties: parsed.counties,
     metros: parsed.metros.map((metro) => ({ place: metro.place, hint: metro.hint, lat: null, lng: null })),
-    lat: located.lat,
-    lng: located.lng,
+    lat: cached ? storedLat : null,
+    lng: cached ? storedLng : null,
     color: PARTNER_COLORS[index % PARTNER_COLORS.length],
     slug,
     pinKind: territory ? "territory" : "local",
-    approximate: located.lat != null && located.approximate,
-    city: located.city,
+    approximate: !cached,
+    city: cityFromAccountAddress(address),
     industryWarning: false,
-    stats: { ytdRevenue: 0, skuCount: 0, activeAccounts: 0 },
+    stats: { salesTo: 0, salesThrough: 0, accountCount: 0, skus: [] },
   };
 }
 
@@ -190,24 +202,42 @@ async function hubspotSyncTime(sql: Sql, organizationId: string) {
 export function dsdPartnerPopupHtml(partner: DsdTerritoryPartner) {
   const raw = partner.territory?.trim() ?? "";
   const territory = raw || "Serves the area around this location. No HubSpot territory.";
-  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(
-    partner.stats.ytdRevenue,
-  );
+  const skuRows = partner.stats.skus
+    .map((sku) => `<div class="door-sku-row"><span class="door-sku-label">${escapeHtml(sku)}</span></div>`)
+    .join("");
   return `<div class="door-popup door-popup--wide dsd-popup">
     <p class="door-popup-name">${escapeHtml(partner.name)}</p>
+    <p class="door-commerce-meta">${escapeHtml(pinAddress(partner) || "No HubSpot street address")}</p>
     <div class="door-popup-columns">
       <div class="door-popup-col door-popup-col--details">
-        <p class="door-commerce-heading">Year to date</p>
-        <p class="door-commerce-meta">${escapeHtml(money)} · ${partner.stats.skuCount.toLocaleString()} SKUs · ${partner.stats.activeAccounts.toLocaleString()} active accounts</p>
-        <p class="door-commerce-heading door-commerce-heading--skus">Coverage</p>
-        <p class="door-line-text">${escapeHtml(coverageLine(partner))}</p>
+        <p class="door-commerce-heading">Sales to</p>
+        <p class="door-commerce-total">${escapeHtml(money(partner.stats.salesTo))}</p>
+        <p class="door-commerce-heading door-commerce-heading--skus">Sales through</p>
+        <p class="door-commerce-total">${escapeHtml(money(partner.stats.salesThrough))}</p>
+        <p class="door-commerce-heading door-commerce-heading--skus">Accounts</p>
+        <p class="door-commerce-meta">${partner.stats.accountCount.toLocaleString()} retailers</p>
       </div>
       <div class="door-popup-col door-popup-col--commerce">
-        <p class="door-commerce-heading">${raw ? "Distributor territory" : "Local distributor"}</p>
-        <p class="dsd-territory-body">${escapeHtml(territory)}${partner.approximate ? " Pin is approximate." : ""}</p>
+        <p class="door-commerce-heading">SKUs carried</p>
+        <div class="door-sku-list" style="max-height:160px;overflow:auto">${
+          skuRows || `<p class="door-commerce-empty">No through SKU lines yet.</p>`
+        }</div>
+        <p class="door-commerce-heading door-commerce-heading--skus">${raw ? "Distributor territory" : "Local distributor"}</p>
+        <p class="dsd-territory-body">${escapeHtml(territory)}</p>
       </div>
     </div>
   </div>`;
+}
+
+function pinAddress(partner: DsdTerritoryPartner) {
+  const base = partner.address?.trim() ?? "";
+  const zip = partner.postalCode?.trim() ?? "";
+  if (zip && !base.includes(zip)) return [base, zip].filter(Boolean).join(" ");
+  return base || [partner.city, partner.region].filter(Boolean).join(", ");
+}
+
+function money(value: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 }
 
 export function coverageLine(partner: DsdTerritoryPartner) {
@@ -221,6 +251,30 @@ function cityMatchesPlace(city: string | null, place: string) {
   if (!city) return false;
   const norm = (value: string) => value.toLowerCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
   return norm(city) === norm(place);
+}
+
+/** Street pin from the Census geocoder. Never falls back to a state centroid. */
+async function fillAddressPins(sql: Sql, partners: DsdTerritoryPartner[]) {
+  for (const partner of partners) {
+    if (!partner.geocodeQuery) continue;
+    if (partner.lat != null && partner.lng != null && !partner.approximate) continue;
+    const hit = await geocodeHubSpotPin({
+      address: partner.address,
+      region: partner.region,
+      postalCode: partner.postalCode,
+    });
+    if (!hit) continue;
+    partner.lat = hit.lat;
+    partner.lng = hit.lng;
+    partner.approximate = false;
+    if (!partner.accountId) continue;
+    await sql.query(`UPDATE accounts SET lat = $1, lng = $2, geocode_query = $3 WHERE id = $4::uuid`, [
+      hit.lat,
+      hit.lng,
+      partner.geocodeQuery,
+      partner.accountId,
+    ]);
+  }
 }
 
 const placeCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
@@ -237,9 +291,6 @@ async function fillMetroCenters(partners: DsdTerritoryPartner[]) {
         if (!hit) return;
         metro.lat = hit.lat;
         metro.lng = hit.lng;
-        partner.lat = hit.lat;
-        partner.lng = hit.lng;
-        partner.approximate = false;
       }),
     ),
   );
@@ -281,4 +332,9 @@ function text(value: unknown) {
   if (typeof value === "string") return value;
   if (value == null) return "";
   return String(value);
+}
+
+function finite(value: unknown) {
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(amount) ? amount : null;
 }

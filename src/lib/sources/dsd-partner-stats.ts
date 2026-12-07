@@ -1,24 +1,38 @@
 import type { Sql } from "@/lib/db";
 import { dsdThroughPredicate } from "@/lib/sources/dsd-model";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
+import { HUBSPOT_ORDER_SOURCE } from "@/lib/sources/hubspot-sales-segment";
 
 export type PartnerCommerce = {
-  ytdRevenue: number;
-  skuCount: number;
-  activeAccounts: number;
+  salesTo: number;
+  salesThrough: number;
+  accountCount: number;
+  skus: string[];
 };
 
-export type PartnerStatRow = PartnerCommerce & { key: string };
+export type PartnerStatRow = {
+  key: string;
+  salesThrough: number;
+  accountCount: number;
+  skus: string[];
+};
 
-const EMPTY: PartnerCommerce = { ytdRevenue: 0, skuCount: 0, activeAccounts: 0 };
+export type PartnerToRow = { key: string; salesTo: number };
 
-export async function loadDsdPartnerStats(sql: Sql, organizationId: string, today: string): Promise<PartnerStatRow[]> {
-  const yearStart = `${today.slice(0, 4)}-01-01`;
-  const activeFrom = addDays(today, -90);
+export type PartnerStatsBundle = { through: PartnerStatRow[]; to: PartnerToRow[] };
+
+const EMPTY: PartnerCommerce = { salesTo: 0, salesThrough: 0, accountCount: 0, skus: [] };
+
+export async function loadDsdPartnerStats(sql: Sql, organizationId: string): Promise<PartnerStatsBundle> {
+  const [through, to] = await Promise.all([loadThroughStats(sql, organizationId), loadToStats(sql, organizationId)]);
+  return { through, to };
+}
+
+async function loadThroughStats(sql: Sql, organizationId: string): Promise<PartnerStatRow[]> {
   const rows = asRows(
     await sql.query(
       `WITH scoped AS (
-         SELECT o.id, lower(btrim(COALESCE(o.partner, ''))) AS partner_key, o.revenue, o.account_id, o.ship_date
+         SELECT o.id, lower(btrim(COALESCE(o.partner, ''))) AS partner_key, o.revenue, o.account_id
          FROM orders o
          WHERE o.organization_id = $1
            AND o.ship_date IS NOT NULL
@@ -26,39 +40,73 @@ export async function loadDsdPartnerStats(sql: Sql, organizationId: string, toda
        ),
        money AS (
          SELECT partner_key,
-                COALESCE(SUM(revenue) FILTER (WHERE ship_date >= $2::date AND ship_date <= $3::date), 0) AS ytd_revenue,
-                COUNT(DISTINCT account_id) FILTER (
-                  WHERE account_id IS NOT NULL AND ship_date >= $4::date AND ship_date <= $3::date
-                )::int AS active_accounts
+                COALESCE(SUM(revenue), 0) AS sales_through,
+                COUNT(DISTINCT account_id) FILTER (WHERE account_id IS NOT NULL)::int AS account_count
          FROM scoped
          GROUP BY partner_key
        ),
        skus AS (
-         SELECT s.partner_key, COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
+         SELECT s.partner_key, NULLIF(btrim(l.sku), '') AS sku, SUM(COALESCE(l.revenue, 0)) AS revenue
          FROM scoped s
          JOIN order_lines l ON l.order_id = s.id
-         WHERE s.ship_date >= $2::date
-           AND s.ship_date <= $3::date
+         WHERE NULLIF(btrim(l.sku), '') IS NOT NULL
            AND COALESCE(l.revenue, 0) > 0
-         GROUP BY s.partner_key
+         GROUP BY s.partner_key, 2
        )
-       SELECT m.partner_key, m.ytd_revenue, m.active_accounts, COALESCE(sk.sku_count, 0) AS sku_count
-       FROM money m
-       LEFT JOIN skus sk ON sk.partner_key = m.partner_key`,
-      [organizationId, yearStart, today, activeFrom],
+       SELECT m.partner_key,
+              m.sales_through,
+              m.account_count,
+              COALESCE((
+                SELECT json_agg(sk.sku ORDER BY sk.revenue DESC, sk.sku)
+                FROM skus sk
+                WHERE sk.partner_key = m.partner_key
+              ), '[]'::json) AS skus
+       FROM money m`,
+      [organizationId],
     ),
   );
   return rows.map((row) => ({
     key: text(row.partner_key),
-    ytdRevenue: num(row.ytd_revenue),
-    skuCount: num(row.sku_count),
-    activeAccounts: num(row.active_accounts),
+    salesThrough: num(row.sales_through),
+    accountCount: num(row.account_count),
+    skus: skuList(row.skus),
   }));
 }
 
-/** Match HubSpot distributor name or slug onto `orders.partner`. */
-export function partnerCommerce(partner: { slug: string | null; name: string }, rows: PartnerStatRow[]): PartnerCommerce {
-  const index = new Map<string, PartnerCommerce>();
+async function loadToStats(sql: Sql, organizationId: string): Promise<PartnerToRow[]> {
+  const rows = asRows(
+    await sql.query(
+      `SELECT lower(btrim(a.name)) AS name_key, COALESCE(SUM(o.revenue), 0) AS sales_to
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       WHERE o.organization_id = $1
+         AND o.source = $2
+         AND o.ordering_method = 'DSD'
+         AND o.direction = 'to'
+         AND COALESCE(o.revenue, 0) > 0
+       GROUP BY 1`,
+      [organizationId, HUBSPOT_ORDER_SOURCE],
+    ),
+  );
+  return rows.map((row) => ({ key: text(row.name_key), salesTo: num(row.sales_to) }));
+}
+
+/** Match HubSpot distributor name or slug onto through `orders.partner` and sales-to company names. */
+export function partnerCommerce(
+  partner: { slug: string | null; name: string },
+  stats: PartnerStatsBundle,
+): PartnerCommerce {
+  const through = matchThrough(partner, stats.through);
+  return {
+    salesTo: matchTo(partner, stats.to),
+    salesThrough: through?.salesThrough ?? 0,
+    accountCount: through?.accountCount ?? 0,
+    skus: through?.skus ?? [],
+  };
+}
+
+function matchThrough(partner: { slug: string | null; name: string }, rows: PartnerStatRow[]) {
+  const index = new Map<string, PartnerStatRow>();
   for (const row of rows) {
     if (!row.key) continue;
     index.set(row.key, row);
@@ -69,16 +117,32 @@ export function partnerCommerce(partner: { slug: string | null; name: string }, 
   );
   for (const key of keys) {
     const hit = index.get(key) ?? index.get(key.toLowerCase());
-    if (hit) return { ytdRevenue: hit.ytdRevenue, skuCount: hit.skuCount, activeAccounts: hit.activeAccounts };
+    if (hit) return hit;
   }
-  return EMPTY;
+  return null;
 }
 
-function addDays(iso: string, days: number) {
-  const [year, month, day] = iso.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+function matchTo(partner: { slug: string | null; name: string }, rows: PartnerToRow[]) {
+  const slug = partner.slug ?? normalizePartnerName(partner.name);
+  const nameKey = partner.name.trim().toLowerCase();
+  let matched = 0;
+  for (const row of rows) {
+    if (!row.key) continue;
+    if (row.key === nameKey || (slug && normalizePartnerName(row.key) === slug)) matched += row.salesTo;
+  }
+  return matched;
+}
+
+function skuList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string" && Boolean(item.trim()));
+  if (typeof value === "string") {
+    try {
+      return skuList(JSON.parse(value));
+    } catch {
+      return [];
+    }
+  }
+  return [];
 }
 
 function asRows(value: unknown) {
