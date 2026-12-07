@@ -5,6 +5,7 @@ import {
   createUIMessageStreamResponse,
   streamText,
   type UIMessage,
+  type UIMessageStreamWriter,
 } from "ai";
 import { formatAskSearch, searchAsk } from "@/lib/ask/search";
 import {
@@ -92,7 +93,7 @@ function textStream(text: string) {
   });
 }
 
-function writeSearch(writer: { write: (part: { type: string; id?: string; delta?: string }) => void }, text: string) {
+function writeSearch(writer: UIMessageStreamWriter, text: string) {
   writer.write({ type: "text-start", id: "ask" });
   writer.write({ type: "text-delta", id: "ask", delta: text });
   writer.write({ type: "text-end", id: "ask" });
