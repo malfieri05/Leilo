@@ -27,4 +27,7 @@ test("through revenue is HubSpot channel orders only", () => {
   assert.match(fill, /ordering_method = 'KEHE'/);
   assert.match(fill, /direction = 'through'/);
   assert.doesNotMatch(fill, /source = 'kehe'/);
+  assert.doesNotMatch(fill, /revenue/);
+  assert.match(fill, /971689544/);
+  assert.match(fill, /1508836188/);
 });

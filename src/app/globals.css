@@ -12,15 +12,17 @@
   --muted: #64748b;
   --line: #e5e7eb;
   --sky: #57c3ee;
+  --mint: #8fbfa4;
   --gold: #f5c061;
+  --silver: #c5ced6;
   --sale: #e35c5c;
   --background: var(--cream);
   --foreground: var(--ink);
   --on-chrome: #f8fafc;
   --up: #2f6b4f;
   --warm: #9a6b1a;
-  --kehe-ink: #7c5cba;
-  --unfi-ink: #b8860b;
+  --kehe-ink: #b8860b;
+  --unfi-ink: #5e6b76;
   --link: #0f172a;
   --ticket: #0091ae;
 
@@ -45,8 +47,8 @@ html.dark {
   --sale: #ef6a6a;
   --up: #8fbfa4;
   --warm: #e4c07a;
-  --kehe-ink: #c4b0ea;
-  --unfi-ink: #f5c061;
+  --kehe-ink: #f5c061;
+  --unfi-ink: #e6edf2;
   --link: #d5deea;
   --ticket: #5ec8dc;
 }
@@ -64,7 +66,9 @@ html.dark {
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-sky: var(--sky);
+  --color-mint: var(--mint);
   --color-gold: var(--gold);
+  --color-silver: var(--silver);
   --color-sale: var(--sale);
   --color-lagoon: var(--lagoon);
   --color-lagoon-deep: var(--lagoon-deep);
@@ -481,7 +485,7 @@ h2,
 .sales-hero-direct {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--paper) 90%, #2f6b4f 10%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--sky) 10%) 0%,
     color-mix(in srgb, var(--sand) 70%, var(--paper) 30%) 100%
   );
 }
@@ -489,7 +493,7 @@ h2,
 .sales-hero-kehe {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--paper) 88%, #7c5cba 12%) 0%,
+    color-mix(in srgb, var(--paper) 88%, var(--gold) 12%) 0%,
     color-mix(in srgb, var(--sand) 60%, var(--paper) 40%) 100%
   );
 }
@@ -497,7 +501,7 @@ h2,
 .sales-hero-dsd {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--paper) 92%, var(--sky) 8%) 0%,
+    color-mix(in srgb, var(--paper) 92%, var(--mint) 8%) 0%,
     color-mix(in srgb, var(--sand) 65%, var(--paper) 35%) 100%
   );
 }
@@ -505,7 +509,7 @@ h2,
 .sales-hero-unfi {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--paper) 90%, var(--gold) 10%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--silver) 10%) 0%,
     color-mix(in srgb, var(--cream) 80%, var(--paper) 20%) 100%
   );
 }
@@ -569,45 +573,45 @@ h2,
 .sales-filter-chrome-direct {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--paper) 78%, #2f6b4f 22%) 0%,
-    color-mix(in srgb, var(--paper) 88%, #2f6b4f 12%) 100%
+    color-mix(in srgb, var(--paper) 78%, var(--sky) 22%) 0%,
+    color-mix(in srgb, var(--paper) 88%, var(--sky) 12%) 100%
   );
-  border-color: color-mix(in srgb, #2f6b4f 45%, var(--line));
+  border-color: color-mix(in srgb, var(--sky) 45%, var(--line));
   border-left-width: 3px;
-  border-left-color: #2f6b4f;
+  border-left-color: var(--sky);
 }
 
 .sales-filter-chrome-kehe {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--paper) 78%, #7c5cba 22%) 0%,
-    color-mix(in srgb, var(--paper) 88%, #7c5cba 12%) 100%
+    color-mix(in srgb, var(--paper) 78%, var(--gold) 22%) 0%,
+    color-mix(in srgb, var(--paper) 88%, var(--gold) 12%) 100%
   );
-  border-color: color-mix(in srgb, #7c5cba 45%, var(--line));
+  border-color: color-mix(in srgb, var(--gold) 45%, var(--line));
   border-left-width: 3px;
-  border-left-color: #7c5cba;
+  border-left-color: var(--gold);
 }
 
 .sales-filter-chrome-dsd {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--paper) 82%, var(--sky) 18%) 0%,
-    color-mix(in srgb, var(--paper) 90%, var(--sky) 10%) 100%
+    color-mix(in srgb, var(--paper) 82%, var(--mint) 18%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--mint) 10%) 100%
   );
-  border-color: color-mix(in srgb, var(--sky) 42%, var(--line));
+  border-color: color-mix(in srgb, var(--mint) 42%, var(--line));
   border-left-width: 3px;
-  border-left-color: var(--sky);
+  border-left-color: var(--mint);
 }
 
 .sales-filter-chrome-unfi {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--paper) 80%, var(--gold) 20%) 0%,
-    color-mix(in srgb, var(--paper) 90%, var(--gold) 10%) 100%
+    color-mix(in srgb, var(--paper) 80%, var(--silver) 20%) 0%,
+    color-mix(in srgb, var(--paper) 90%, var(--silver) 10%) 100%
   );
-  border-color: color-mix(in srgb, var(--gold) 50%, var(--line));
+  border-color: color-mix(in srgb, var(--silver) 50%, var(--line));
   border-left-width: 3px;
-  border-left-color: var(--gold);
+  border-left-color: var(--silver);
 }
 
 .ark-surface-flat.sales-filter-chrome-all:hover {
@@ -616,23 +620,23 @@ h2,
 }
 
 .ark-surface-flat.sales-filter-chrome-direct:hover {
-  border-color: color-mix(in srgb, #2f6b4f 45%, var(--line));
-  border-left-color: #2f6b4f;
-}
-
-.ark-surface-flat.sales-filter-chrome-kehe:hover {
-  border-color: color-mix(in srgb, #7c5cba 45%, var(--line));
-  border-left-color: #7c5cba;
-}
-
-.ark-surface-flat.sales-filter-chrome-dsd:hover {
-  border-color: color-mix(in srgb, var(--sky) 42%, var(--line));
+  border-color: color-mix(in srgb, var(--sky) 45%, var(--line));
   border-left-color: var(--sky);
 }
 
-.ark-surface-flat.sales-filter-chrome-unfi:hover {
-  border-color: color-mix(in srgb, var(--gold) 50%, var(--line));
+.ark-surface-flat.sales-filter-chrome-kehe:hover {
+  border-color: color-mix(in srgb, var(--gold) 45%, var(--line));
   border-left-color: var(--gold);
+}
+
+.ark-surface-flat.sales-filter-chrome-dsd:hover {
+  border-color: color-mix(in srgb, var(--mint) 42%, var(--line));
+  border-left-color: var(--mint);
+}
+
+.ark-surface-flat.sales-filter-chrome-unfi:hover {
+  border-color: color-mix(in srgb, var(--silver) 50%, var(--line));
+  border-left-color: var(--silver);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -773,7 +777,7 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 .ark-surface.sales-content-chrome-direct,
 .ark-surface-flat.sales-content-chrome-direct,
 .sales-content-chrome-direct {
-  border: 1.5px solid color-mix(in srgb, #2f6b4f 75%, var(--line)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--sky) 75%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel="kehe"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
@@ -781,7 +785,7 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 .ark-surface.sales-content-chrome-kehe,
 .ark-surface-flat.sales-content-chrome-kehe,
 .sales-content-chrome-kehe {
-  border: 1.5px solid color-mix(in srgb, #7c5cba 75%, var(--line)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--gold) 75%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel="dsd"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
@@ -789,7 +793,7 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 .ark-surface.sales-content-chrome-dsd,
 .ark-surface-flat.sales-content-chrome-dsd,
 .sales-content-chrome-dsd {
-  border: 1.5px solid color-mix(in srgb, var(--sky) 72%, var(--line)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--mint) 72%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel="unfi"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
@@ -797,7 +801,7 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 .ark-surface.sales-content-chrome-unfi,
 .ark-surface-flat.sales-content-chrome-unfi,
 .sales-content-chrome-unfi {
-  border: 1.5px solid color-mix(in srgb, var(--gold) 78%, var(--line)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--silver) 78%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel] :where(.ark-surface:hover, .ark-surface-flat:hover),
@@ -819,19 +823,19 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 }
 
 .sales-channel-frame[data-channel="direct"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, #2f6b4f 92%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--sky) 92%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel="kehe"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, #7c5cba 92%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel="dsd"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, var(--sky) 88%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--mint) 88%, var(--line)) !important;
 }
 
 .sales-channel-frame[data-channel="unfi"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--silver) 92%, var(--line)) !important;
 }
 
 .ark-surface.sales-content-chrome-all:hover,
@@ -841,22 +845,22 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 
 .ark-surface.sales-content-chrome-direct:hover,
 .ark-surface-flat.sales-content-chrome-direct:hover {
-  border-color: color-mix(in srgb, #2f6b4f 92%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--sky) 92%, var(--line)) !important;
 }
 
 .ark-surface.sales-content-chrome-kehe:hover,
 .ark-surface-flat.sales-content-chrome-kehe:hover {
-  border-color: color-mix(in srgb, #7c5cba 92%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
 }
 
 .ark-surface.sales-content-chrome-dsd:hover,
 .ark-surface-flat.sales-content-chrome-dsd:hover {
-  border-color: color-mix(in srgb, var(--sky) 88%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--mint) 88%, var(--line)) !important;
 }
 
 .ark-surface.sales-content-chrome-unfi:hover,
 .ark-surface-flat.sales-content-chrome-unfi:hover {
-  border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
+  border-color: color-mix(in srgb, var(--silver) 92%, var(--line)) !important;
 }
 
 /* Section marks outside a sales tab use the sidebar navy. */
@@ -873,25 +877,25 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 }
 
 .sales-channel-frame[data-channel="direct"] .section-mark {
-  border-color: color-mix(in srgb, #2f6b4f 35%, var(--line));
-  background-color: color-mix(in srgb, #2f6b4f 12%, var(--paper));
-  color: var(--up);
+  border-color: color-mix(in srgb, var(--sky) 35%, var(--line));
+  background-color: color-mix(in srgb, var(--sky) 12%, var(--paper));
+  color: var(--sky);
 }
 
 .sales-channel-frame[data-channel="kehe"] .section-mark {
-  border-color: color-mix(in srgb, #7c5cba 35%, var(--line));
-  background-color: color-mix(in srgb, #7c5cba 15%, var(--paper));
+  border-color: color-mix(in srgb, var(--gold) 35%, var(--line));
+  background-color: color-mix(in srgb, var(--gold) 15%, var(--paper));
   color: var(--kehe-ink);
 }
 
 .sales-channel-frame[data-channel="dsd"] .section-mark {
-  border-color: color-mix(in srgb, var(--sky) 40%, var(--line));
-  background-color: color-mix(in srgb, var(--sky) 15%, var(--paper));
-  color: var(--sky);
+  border-color: color-mix(in srgb, var(--mint) 40%, var(--line));
+  background-color: color-mix(in srgb, var(--mint) 15%, var(--paper));
+  color: var(--mint);
 }
 
 .sales-channel-frame[data-channel="unfi"] .section-mark {
-  border-color: color-mix(in srgb, var(--gold) 50%, var(--line));
-  background-color: color-mix(in srgb, var(--gold) 25%, var(--paper));
+  border-color: color-mix(in srgb, var(--silver) 50%, var(--line));
+  background-color: color-mix(in srgb, var(--silver) 25%, var(--paper));
   color: var(--unfi-ink);
 }

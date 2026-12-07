@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   dsdPartnerFromHubSpotOrder,
   hubspotOrderIsExcluded,
+  hubspotKeheFill,
   hubspotOrderMoney,
   hubspotOrderShipDate,
   hubspotProductRevenue,
@@ -53,6 +54,38 @@ describe("hubspot order money", () => {
       215.28,
     );
     assert.equal(hubspotOrderMoney({ hs_total_price: "238.28", hs_shipping_cost: "23" }).shippingCost, 23);
+  });
+});
+
+describe("hubspotKeheFill", () => {
+  it("prefers kehe product dollars and keeps a blank ship as zero", () => {
+    const fill = hubspotKeheFill({
+      kehe_product_ordered: "287.28",
+      kehe_product_shipped: "",
+      product_ordered: "1",
+      product_shipped: "1",
+      hs_external_created_date: "2025-08-02",
+      hs_processed_date: "2025-08-09",
+      hs_createdate: "2026-11-29",
+      hs_pipeline: "971689544",
+      hs_pipeline_stage: "1508836188",
+    });
+    assert.equal(fill.productOrdered, 287.28);
+    assert.equal(fill.productShipped, 0);
+    assert.equal(fill.reportWeek, "2025-08-02");
+    assert.equal(fill.pipelineId, "971689544");
+    assert.equal(fill.pipelineStage, "1508836188");
+  });
+
+  it("uses processed date when external created is empty, and skips dollars that were not read", () => {
+    const fill = hubspotKeheFill({
+      hs_processed_date: "2025-08-02T17:00:00Z",
+      hs_createdate: "2026-11-29T00:58:11.536Z",
+    });
+    assert.equal(fill.dollarsRead, false);
+    assert.equal(fill.productOrdered, null);
+    assert.equal(fill.productShipped, null);
+    assert.equal(fill.reportWeek, "2025-08-02");
   });
 });
 

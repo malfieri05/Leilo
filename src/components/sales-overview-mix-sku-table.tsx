@@ -1,4 +1,5 @@
 import { formatMoney as money } from "@/lib/format/money";
+import { flavorColor } from "@/lib/flavor-color";
 
 export function SalesOverviewMixSkuTable({
   rows,
@@ -19,6 +20,7 @@ export function SalesOverviewMixSkuTable({
       <tbody>
         {rows.map((row) => {
           const portion = total > 0 ? row.revenue / total : 0;
+          const color = flavorColor(row.sku);
           return (
             <tr key={row.sku}>
               <td className="font-medium text-heading">{row.sku}</td>
@@ -29,8 +31,11 @@ export function SalesOverviewMixSkuTable({
                   {portion > 0 ? (
                     <span className="h-1 w-full max-w-[7rem] overflow-hidden rounded-full bg-heading/[0.06]">
                       <span
-                        className="block h-full rounded-full bg-sky/80"
-                        style={{ width: `${Math.min(100, Math.round(portion * 1000) / 10)}%` }}
+                        className={`block h-full rounded-full ${color ? "" : "bg-sky/80"}`}
+                        style={{
+                          width: `${Math.min(100, Math.round(portion * 1000) / 10)}%`,
+                          backgroundColor: color ?? undefined,
+                        }}
                       />
                     </span>
                   ) : null}

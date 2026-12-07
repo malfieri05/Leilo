@@ -226,7 +226,7 @@ async function upsertOrders(
   for (const group of chunk(orders, 80)) {
     const params: unknown[] = [];
     const values = group.map((order, index) => {
-      const base = index * 16;
+      const base = index * 21;
       params.push(
         organizationId,
         source,
@@ -244,14 +244,20 @@ async function upsertOrders(
         order.reference ?? null,
         order.shipCompany ?? null,
         order.shipRegion ?? null,
+        order.productOrdered ?? null,
+        order.productShipped ?? null,
+        order.reportWeek ?? null,
+        order.pipelineId ?? null,
+        order.pipelineStage ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)}, ${slot(17)}, ${slot(18)}, ${slot(19)}, ${slot(20)}, ${slot(21)})`;
     });
     const rows = (await sql.query(
       `INSERT INTO orders (
         organization_id, source, external_id, account_id, ordering_method, direction,
-        ship_date, revenue, shipping_cost, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region
+        ship_date, revenue, shipping_cost, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region,
+        product_ordered, product_shipped, report_week, pipeline_id, pipeline_stage
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
       DO UPDATE SET
@@ -268,6 +274,11 @@ async function upsertOrders(
         reference = EXCLUDED.reference,
         ship_company = COALESCE(EXCLUDED.ship_company, orders.ship_company),
         ship_region = COALESCE(EXCLUDED.ship_region, orders.ship_region),
+        product_ordered = COALESCE(EXCLUDED.product_ordered, orders.product_ordered),
+        product_shipped = COALESCE(EXCLUDED.product_shipped, orders.product_shipped),
+        report_week = COALESCE(EXCLUDED.report_week, orders.report_week),
+        pipeline_id = COALESCE(EXCLUDED.pipeline_id, orders.pipeline_id),
+        pipeline_stage = COALESCE(EXCLUDED.pipeline_stage, orders.pipeline_stage),
         updated_at = now()
       RETURNING id, external_id`,
       params,

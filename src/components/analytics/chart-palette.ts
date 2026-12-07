@@ -1,12 +1,13 @@
+import { flavorColor } from "@/lib/flavor-color";
 import { channelTrendFillClass } from "@/lib/sales-channel-theme";
 import type { TrendSeries } from "@/lib/sources/trend-buckets";
 
-/** Direct green, DSD sky, KEHE purple, UNFI gold — same hues as sales chrome. */
+/** Direct sky, DSD mint, KEHE gold, UNFI silver — same hues as sales chrome. */
 export const CHANNEL_COLORS = {
-  direct: "#2f6b4f",
-  dsd: "#57c3ee",
-  kehe: "#7c5cba",
-  unfi: "#f5c061",
+  direct: "#57c3ee",
+  dsd: "#8fbfa4",
+  kehe: "#f5c061",
+  unfi: "#c5ced6",
 } as const;
 
 /** Non-channel series (SKU, product type). Distinct hues, not slate. */
@@ -50,7 +51,12 @@ export function channelColor(idOrLabel: string): string | null {
 export function seriesPaint(series: Pick<TrendSeries, "id" | "label">, index: number): SeriesPaint {
   const status = STATUS_COLORS[series.id.trim().toLowerCase()] ?? STATUS_COLORS[series.label.trim().toLowerCase()];
   const color =
-    channelColor(series.id) ?? channelColor(series.label) ?? status ?? SERIES_COLORS[index % SERIES_COLORS.length];
+    channelColor(series.id) ??
+    channelColor(series.label) ??
+    status ??
+    flavorColor(series.label) ??
+    flavorColor(series.id) ??
+    SERIES_COLORS[index % SERIES_COLORS.length];
   return { color, fillClass: `fill-[${color}]` };
 }
 

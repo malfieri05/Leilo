@@ -15,7 +15,7 @@ import type { KeheStockCell } from "@/lib/sources/kehe-overview";
 import type { StockHistorySeries } from "@/lib/sources/kehe-stock-history";
 
 const HAND = CHANNEL_COLORS.kehe;
-const PO = CHANNEL_COLORS.dsd;
+const PO = "#57c3ee";
 
 export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; history: StockHistorySeries[] }) {
   const dcs = useMemo(() => {

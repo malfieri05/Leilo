@@ -1,7 +1,8 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { industryTotals, salesSyncedAt, salesTotals, skuCuts } from "@/lib/sources/distributor-through-queries";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
-import { fillRate } from "@/lib/sources/kehe-model";
+import { loadKeheFill } from "@/lib/sources/kehe-fill";
+import type { KeheFillReport } from "@/lib/sources/kehe-fill-model";
 import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
@@ -12,8 +13,14 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
-import { accountsTrendBuckets, accountRegionSql, revenueTrendBuckets, type TopAccountRow } from "@/lib/sources/channel-trends";
-import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql } from "@/lib/sources/direct-model";
+import {
+  accountsTrendBuckets,
+  accountRegionSql,
+  healthSnapshot,
+  revenueTrendBuckets,
+  type HealthSnapshot,
+  type TopAccountRow,
+} from "@/lib/sources/channel-trends";
 import { groupStockHistory, type StockHistorySeries } from "@/lib/sources/kehe-stock-history";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
@@ -48,9 +55,9 @@ export type KeheOverview =
       skusCarried: number;
       pods: number;
       fillRate: number | null;
-      casesOrdered: number;
-      casesShipped: number;
-      shortShips: { name: string; ordered: number; shipped: number; fill: number }[];
+      dollarsOrdered: number;
+      dollarsShipped: number;
+      fill: KeheFillReport;
       skus: { sku: string; productName: string; revenue: number; pods: number }[];
       topRetailers: TopAccountRow[];
       accountLeaders: TopAccountRow[];
@@ -66,7 +73,7 @@ export type KeheOverview =
       nearMisses: KeheStockCell[];
       warnings: { code: string; message: string }[];
       newAccounts: KeheName[];
-      health: { lifetime: number; types: { type: string; count: number }[] };
+      health: HealthSnapshot;
       distributorFlow: DistributorFlowRow;
     };
 
@@ -74,6 +81,7 @@ export async function loadKeheOverview(
   region: RegionKey,
   period: ResolvedPeriod,
   today: string,
+  storeId: string | null = null,
 ): Promise<KeheOverview> {
   if (!hasDatabase()) return { state: "no-database" };
   const sql = getSql();
@@ -83,11 +91,11 @@ export async function loadKeheOverview(
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     const trendScope = keheScope(organizationId, region);
-    const [sales, cuts, fill, industry, salesSync, stockSync, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, historyRows] =
+    const [sales, cuts, fill, industry, salesSync, stockSync, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, historyRows, health] =
       await Promise.all([
       salesTotals(sql, organizationId, "kehe", region, period),
       skuCuts(sql, organizationId, "kehe", region, period),
-      fillTotals(sql, organizationId, region, period),
+      loadKeheFill(sql, organizationId, region, period, today, storeId),
       industryTotals(sql, organizationId, "kehe", region, period),
       salesSyncedAt(sql, organizationId, "kehe"),
       stockSyncedAt(sql, organizationId),
@@ -99,6 +107,7 @@ export async function loadKeheOverview(
       revenueTrendBuckets(sql, trendScope, period, today),
       accountsTrendBuckets(sql, trendScope, period, today),
       stockHistoryRows(sql, organizationId),
+      healthSnapshot(sql, trendScope, period, today),
     ]);
 
     const stockView = decorateStock(stockPair.current, stockPair.prior, skuNames);
@@ -110,10 +119,10 @@ export async function loadKeheOverview(
       priorRevenue: period.compareFrom ? sales.priorRevenue : null,
       skusCarried: sales.skus,
       pods: sales.pods,
-      fillRate: fillRate(fill.shipped, fill.ordered),
-      casesOrdered: fill.ordered,
-      casesShipped: fill.shipped,
-      shortShips: fill.shortShips,
+      fillRate: fill.period.fill,
+      dollarsOrdered: fill.period.ordered,
+      dollarsShipped: fill.period.shipped,
+      fill,
       skus: cuts.skus.map((row) => ({
         sku: row.sku,
         productName: resolveSkuDisplayName(row.sku, row.title, skuNames),
@@ -139,7 +148,7 @@ export async function loadKeheOverview(
       nearMisses: stockView.nearMisses,
       warnings: stockView.warnings,
       newAccounts: growth.newAccounts,
-      health: growth.health,
+      health,
       distributorFlow,
     };
   } catch (error) {
@@ -147,64 +156,7 @@ export async function loadKeheOverview(
   }
 }
 
-/** Fill rate is HubSpot `#K-` through orders (product shipped / product ordered), not the KEHE sheet. */
-export function keheFillOrderSql(alias = "o") {
-  return channelThroughPredicate("KEHE", alias);
-}
-
-async function fillTotals(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId];
-  const regionSql = storeRegionSql(region, params);
-  const current = between("o.ship_date", period.from, period.to, params);
-  const fillOrders = keheFillOrderSql();
-  const totals = first(
-    await sql.query(
-      `SELECT
-         COALESCE(SUM(l.cases_ordered), 0) AS ordered,
-         COALESCE(SUM(l.cases_shipped), 0) AS shipped
-       FROM orders o
-       JOIN order_lines l ON l.order_id = o.id
-       LEFT JOIN accounts a ON a.id = o.account_id
-       WHERE o.organization_id = $1
-         AND ${fillOrders}
-         AND ${current}
-         ${regionSql}`,
-      params,
-    ),
-  );
-  const shortParams: unknown[] = [organizationId];
-  const shortRegion = storeRegionSql(region, shortParams);
-  const shortCurrent = between("o.ship_date", period.from, period.to, shortParams);
-  const shorts = asRows(
-    await sql.query(
-      `SELECT
-         COALESCE(a.name, 'Unassigned') AS name,
-         COALESCE(SUM(l.cases_ordered), 0) AS ordered,
-         COALESCE(SUM(l.cases_shipped), 0) AS shipped
-       FROM orders o
-       JOIN order_lines l ON l.order_id = o.id
-       LEFT JOIN accounts a ON a.id = o.account_id
-       WHERE o.organization_id = $1
-         AND ${keheFillOrderSql()}
-         AND ${shortCurrent}
-         ${shortRegion}
-       GROUP BY 1
-       HAVING COALESCE(SUM(l.cases_ordered), 0) > COALESCE(SUM(l.cases_shipped), 0)
-       ORDER BY (COALESCE(SUM(l.cases_ordered), 0) - COALESCE(SUM(l.cases_shipped), 0)) DESC
-       LIMIT 8`,
-      shortParams,
-    ),
-  );
-  return {
-    ordered: num(totals.ordered),
-    shipped: num(totals.shipped),
-    shortShips: shorts.map((row) => {
-      const ordered = num(row.ordered);
-      const shipped = num(row.shipped);
-      return { name: text(row.name), ordered, shipped, fill: ordered > 0 ? shipped / ordered : 0 };
-    }),
-  };
-}
+export { keheFillOrderSql } from "@/lib/sources/kehe-fill";
 
 function keheScope(organizationId: string, region: RegionKey) {
   const params: unknown[] = [organizationId];
@@ -343,35 +295,6 @@ function decorateStock(
 }
 
 async function growthSlice(sql: Sql, organizationId: string, region: RegionKey, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId];
-  const regionSql = storeRegionSql(region, params);
-  const healthRows = asRows(
-    await sql.query(
-      `WITH ${hubspotIndustryCte()},
-       rolled AS (
-         SELECT a.id,
-                COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type
-         FROM orders o
-         JOIN accounts a ON a.id = o.account_id
-         ${hubspotIndustryJoin()}
-         WHERE o.organization_id = $1
-           AND ${channelThroughPredicate("KEHE")}
-           AND o.ship_date IS NOT NULL
-           ${regionSql}
-         GROUP BY a.id, 2
-       )
-       SELECT customer_type, COUNT(*)::int AS count
-       FROM rolled
-       GROUP BY 1
-       ORDER BY count DESC, customer_type`,
-      params,
-    ),
-  );
-  const types = healthRows.map((row) => ({
-    type: text(row.customer_type) || "No type",
-    count: num(row.count),
-  }));
-
   const newParams: unknown[] = [organizationId];
   const newRegion = storeRegionSql(region, newParams);
   let dateSql = "";
@@ -402,10 +325,6 @@ async function growthSlice(sql: Sql, organizationId: string, region: RegionKey, 
 
   return {
     newAccounts: newcomers.map((row) => ({ id: text(row.id), name: text(row.name) })),
-    health: {
-      lifetime: types.reduce((sum, row) => sum + row.count, 0),
-      types,
-    },
   };
 }
 

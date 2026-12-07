@@ -1,5 +1,6 @@
 import type { Sql } from "@/lib/db";
 import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
+import { mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -35,7 +36,7 @@ export type TopAccountRow = {
 
 export type HealthSnapshot = {
   lifetime: number;
-  types: { type: string; count: number }[];
+  types: HealthTypeRow[];
 };
 
 type Range = { from: string; to: string; grain: "week" | "month" };
@@ -101,33 +102,111 @@ export async function accountsTrendBuckets(sql: Sql, scope: ChannelScope, period
   return alignPoints(rows, "accounts", range);
 }
 
-export async function healthSnapshot(sql: Sql, scope: ChannelScope): Promise<HealthSnapshot> {
+export async function healthSnapshot(
+  sql: Sql,
+  scope: ChannelScope,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<HealthSnapshot> {
+  const asOf = period.to ?? today;
+  const priorAsOf = period.compareTo;
+  const [storedRows, asOfRows] = await Promise.all([
+    asRows(
+      await sql.query(
+        `WITH ${hubspotIndustryCte()},
+         rolled AS (
+           SELECT a.id,
+                  COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type
+           FROM orders o
+           JOIN accounts a ON a.id = o.account_id
+           ${hubspotIndustryJoin()}
+           WHERE o.organization_id = $1
+             AND o.ship_date IS NOT NULL
+             AND ${scope.whereSql}
+           GROUP BY a.id, 2
+         )
+         SELECT customer_type, COUNT(*)::int AS count
+         FROM rolled
+         GROUP BY 1
+         ORDER BY count DESC, customer_type`,
+        scope.params,
+      ),
+    ),
+    trackedTypeRows(sql, scope, asOf, priorAsOf),
+  ]);
+  const stored = storedRows.map((row) => ({
+    type: text(row.customer_type) || "No type",
+    count: num(row.count),
+  }));
+  return {
+    lifetime: stored.reduce((sum, row) => sum + row.count, 0),
+    types: mergeHealthTypes(stored, asOfRows.current, priorAsOf ? asOfRows.prior : null),
+  };
+}
+
+/** shortcut: HubSpot Type has no history; rebuild Key/New/Mature/At Risk from order recency as of the period end */
+async function trackedTypeRows(sql: Sql, scope: ChannelScope, asOf: string, priorAsOf: string | null) {
+  const params = [...scope.params, asOf];
+  const asOfSlot = `$${params.length}`;
+  let priorSelect = "";
+  if (priorAsOf) {
+    params.push(priorAsOf);
+    const priorSlot = `$${params.length}`;
+    priorSelect = `
+      UNION ALL
+      SELECT 'prior' AS side, ${trackedTypeCase("prior_orders", "prior_last", priorSlot)} AS type, COUNT(*)::int AS count
+      FROM rolled
+      WHERE ${trackedTypeCase("prior_orders", "prior_last", priorSlot)} IS NOT NULL
+      GROUP BY 2`;
+  }
+  const priorCols = priorAsOf
+    ? `, COUNT(*) FILTER (WHERE o.ship_date <= $${params.length}::date)::int AS prior_orders,
+       MAX(o.ship_date) FILTER (WHERE o.ship_date <= $${params.length}::date) AS prior_last`
+    : "";
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
        rolled AS (
          SELECT a.id,
-                COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type
+                COUNT(*) FILTER (WHERE o.ship_date <= ${asOfSlot}::date)::int AS current_orders,
+                MAX(o.ship_date) FILTER (WHERE o.ship_date <= ${asOfSlot}::date) AS current_last
+                ${priorCols}
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
          ${hubspotIndustryJoin()}
          WHERE o.organization_id = $1
            AND o.ship_date IS NOT NULL
            AND ${scope.whereSql}
-         GROUP BY a.id, 2
+         GROUP BY a.id
        )
-       SELECT customer_type, COUNT(*)::int AS count
+       SELECT 'current' AS side, ${trackedTypeCase("current_orders", "current_last", asOfSlot)} AS type, COUNT(*)::int AS count
        FROM rolled
-       GROUP BY 1
-       ORDER BY count DESC, customer_type`,
-      scope.params,
+       WHERE ${trackedTypeCase("current_orders", "current_last", asOfSlot)} IS NOT NULL
+       GROUP BY 2
+       ${priorSelect}`,
+      params,
     ),
   );
-  const types = rows.map((row) => ({
-    type: text(row.customer_type) || "No type",
-    count: num(row.count),
-  }));
-  return { lifetime: types.reduce((sum, row) => sum + row.count, 0), types };
+  const current: { type: string; count: number }[] = [];
+  const prior: { type: string; count: number }[] = [];
+  for (const row of rows) {
+    const item = { type: text(row.type), count: num(row.count) };
+    if (!item.type) continue;
+    if (text(row.side) === "prior") prior.push(item);
+    else current.push(item);
+  }
+  return { current, prior };
+}
+
+function trackedTypeCase(ordersCol: string, lastCol: string, asOfSlot: string) {
+  return `CASE
+    WHEN ${lastCol} IS NULL OR ${ordersCol} < 1 THEN NULL
+    WHEN (${asOfSlot}::date - ${lastCol}) >= 180 THEN NULL
+    WHEN (${asOfSlot}::date - ${lastCol}) >= 120 THEN 'At Risk Customer'
+    WHEN ${ordersCol} >= 16 THEN 'Key Customer'
+    WHEN ${ordersCol} >= 3 THEN 'Mature Customer'
+    ELSE 'New Customer'
+  END`;
 }
 
 export async function industryRevenueTrend(

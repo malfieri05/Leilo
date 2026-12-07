@@ -13,7 +13,7 @@ export const channelDescriptions: Record<ChannelKey, string> = {
   all: "HubSpot #B- orders. Includes Direct plus invoices to KEHE, UNFI, and DSD. That is topline revenue. Does not include sales through KEHE, DSD, or UNFI. Those are #K-, #DSD-, and #U- orders on their own tabs, so they are not counted twice. A region filter shows store through on the KEHE, DSD, and UNFI cards instead of the warehouse invoice.",
   direct:
     "HubSpot #B- retailer orders, plus Rep Rally. Excludes invoices to KEHE and UNFI, DSD distributors, and sample, POS, and merch. Industry type is the HubSpot company industry_type.",
-  kehe: "HubSpot #K- orders. Sales through KEHE to retailers. Not Leilo's invoice to KEHE. Those #B- invoices stay on Sales Overview and are not added here. Fill rate still uses the KEHE stock sheet.",
+  kehe: "HubSpot #K- orders. Sales through KEHE to retailers. Not Leilo's invoice to KEHE. Those #B- invoices stay on Sales Overview and are not added here. Fill rate is dollars shipped divided by dollars ordered on those orders.",
   dsd: "HubSpot #DSD- orders. Sales through DSD partners to retailers. Not Leilo's invoice to a distributor. Those #B- invoices stay on Sales Overview and are not added here.",
   unfi: "HubSpot #U- orders. Sales through UNFI to retailers. Not Leilo's invoice to UNFI. Those #B- invoices stay on Sales Overview and are not added here.",
 };

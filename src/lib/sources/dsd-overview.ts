@@ -89,7 +89,7 @@ export async function loadDsdOverview(
         accountsTrendBuckets(sql, organizationId, region, period, partner, today),
         topAccounts(sql, scope, period, today),
         topAccountLeaders(sql, scope, period, today),
-        healthSnapshot(sql, scope),
+        healthSnapshot(sql, scope, period, today),
       ]);
     const known = new Map<string, string>(DSD_PARTNERS.map((item) => [item.slug, item.label]));
     for (const slug of seen) {

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/info-tip";
+import { KeheLogo } from "@/components/kehe-logo";
+import { UnfiLogo } from "@/components/unfi-logo";
 import { SectionMark, type SectionMarkId } from "@/components/section-mark";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
@@ -7,10 +9,10 @@ import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 type MethodChannel = Exclude<ChannelKey, "all">;
 
 const methodMarkBox: Record<MethodChannel, string> = {
-  direct: "border-[#2f6b4f]/35 bg-[#2f6b4f]/12 text-up",
-  kehe: "border-[#7c5cba]/35 bg-[#7c5cba]/15 text-kehe-ink",
-  dsd: "border-sky/40 bg-sky/15 text-sky",
-  unfi: "border-[#f5c061]/50 bg-[#f5c061]/25 text-unfi-ink",
+  direct: "border-sky/40 bg-sky/15 text-sky",
+  kehe: "border-[#f5c061]/50 bg-[#f5c061]/25 text-kehe-ink",
+  dsd: "border-mint/40 bg-mint/15 text-mint",
+  unfi: "border-[#c5ced6]/50 bg-[#c5ced6]/25 text-unfi-ink",
 };
 
 export function SalesSection({
@@ -32,7 +34,11 @@ export function SalesSection({
   return (
     <section id={id} className="flex flex-col gap-4" aria-labelledby={id ? `${id}-heading` : undefined}>
       <header className="flex items-center gap-2.5">
-        {channel ? (
+        {channel === "kehe" ? (
+          <KeheLogo className="h-8 w-8" />
+        ) : channel === "unfi" ? (
+          <UnfiLogo className="h-8 w-8" />
+        ) : channel ? (
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border text-[15px] leading-none ${methodMarkBox[channel]}`}
             aria-hidden

@@ -34,10 +34,17 @@ export const ORDER_OPTIONAL_PROPERTIES = [
   "hs_tags",
   "hs_object_source_detail_1",
   "hs_shipping_address_state",
-  // Not on the order object yet. A 400 drops them until the KEHE import adds the labels.
+  "hs_pipeline",
+  // KEHE fill dollars. A 400 drops a name HubSpot does not have; the other name is the fallback.
+  "kehe_product_ordered",
+  "kehe_product_shipped",
   "product_ordered",
   "product_shipped",
 ] as const;
+
+export const KEHE_PIPELINE_ID = "971689544";
+export const KEHE_SHIPPED_STAGE = "1500654253";
+export const KEHE_UNFILLED_STAGE = "1508836188";
 
 export const ORDER_READ_PROPERTIES = [...ORDER_CORE_PROPERTIES, ...ORDER_OPTIONAL_PROPERTIES];
 
@@ -102,21 +109,57 @@ export function hubspotProductRevenue(properties: Record<string, string | null |
 
 export function hubspotOrderMoney(properties: Record<string, string | null | undefined>) {
   const excluded = hubspotOrderIsExcluded(properties);
+  const fill = hubspotKeheFill(properties);
   return {
     excluded,
     revenue: excluded ? 0 : hubspotMoney(properties.hs_total_price),
     shippingCost: hubspotMoney(properties.hs_shipping_cost),
     productRevenue: excluded ? 0 : hubspotProductRevenue(properties),
-    casesOrdered: hubspotMoney(properties.product_ordered),
-    casesShipped: hubspotMoney(properties.product_shipped),
+    casesOrdered: fill.productOrdered,
+    casesShipped: fill.productShipped,
+  };
+}
+
+/** KEHE report week and product dollars. Null dollars mean the properties were not on the payload. */
+export function hubspotKeheFill(properties: Record<string, string | null | undefined>) {
+  const ordered = keyedMoney(properties, "kehe_product_ordered", "product_ordered");
+  const shipped = keyedMoney(properties, "kehe_product_shipped", "product_shipped");
+  const dollarsRead = ordered !== undefined || shipped !== undefined;
+  return {
+    dollarsRead,
+    productOrdered: ordered ?? null,
+    productShipped: dollarsRead ? (shipped ?? (ordered != null ? 0 : null)) : null,
+    reportWeek:
+      hubspotPropertyDate(properties.hs_external_created_date) ??
+      hubspotPropertyDate(properties.hs_processed_date),
+    pipelineId: (properties.hs_pipeline ?? "").trim() || null,
+    pipelineStage: (properties.hs_pipeline_stage ?? "").trim() || null,
   };
 }
 
 function hubspotMoney(value: string | null | undefined) {
-  const text = (value ?? "").trim();
-  if (!text) return null;
-  const amount = Number(text);
-  return Number.isFinite(amount) ? amount : null;
+  return firstMoney(value);
+}
+
+/** `undefined` when neither property was on the payload. A present blank KEHE field does not fall through. */
+function keyedMoney(
+  properties: Record<string, string | null | undefined>,
+  primary: string,
+  fallback: string,
+) {
+  if (Object.prototype.hasOwnProperty.call(properties, primary)) return firstMoney(properties[primary]);
+  if (Object.prototype.hasOwnProperty.call(properties, fallback)) return firstMoney(properties[fallback]);
+  return undefined;
+}
+
+function firstMoney(...values: (string | null | undefined)[]) {
+  for (const value of values) {
+    const text = (value ?? "").trim();
+    if (!text) continue;
+    const amount = Number(text);
+    if (Number.isFinite(amount)) return amount;
+  }
+  return null;
 }
 
 /** Fulfilled when HubSpot has it. KEHE/DSD use processed date because fulfilled is empty. */

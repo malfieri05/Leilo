@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 import { KpiCard } from "@/components/kpi-card";
-import { customerTypeLabel } from "@/lib/sources/account-status";
+import {
+  TRACKED_CUSTOMER_TYPES,
+  customerCountDelta,
+  customerCountTone,
+  customerTypeLabel,
+  isTrackedCustomerType,
+  type HealthTypeRow,
+} from "@/lib/sources/account-status";
 
 export function lifetimeTypeCard(lifetime: number) {
   return (
@@ -13,7 +20,7 @@ export function HubSpotTypeSection({
   types,
 }: {
   lifetime: number;
-  types: { type: string; count: number }[];
+  types: HealthTypeRow[];
 }) {
   return (
     <div className="mt-4">
@@ -28,15 +35,44 @@ export function CustomerTypeCounts({
   types,
 }: {
   leading?: ReactNode;
-  types: { type: string; count: number }[];
+  types: HealthTypeRow[];
 }) {
-  if (!leading && types.length === 0) {
+  const byLabel = new Map(types.map((row) => [customerTypeLabel(row.type), row]));
+  const tracked = TRACKED_CUSTOMER_TYPES.map((type) => {
+    const row = byLabel.get(type);
+    return { type, count: row?.count ?? 0, priorCount: row?.priorCount ?? null };
+  });
+  const total = tracked.reduce((sum, row) => sum + row.count, 0);
+  const priorTotal = tracked.every((row) => row.priorCount == null)
+    ? null
+    : tracked.reduce((sum, row) => sum + (row.priorCount ?? 0), 0);
+  const rest = types.filter((row) => !isTrackedCustomerType(row.type));
+  if (!leading && types.length === 0 && total === 0) {
     return <p className="text-sm text-muted">No accounts in this view.</p>;
   }
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <KpiCard
+        label="Total customers"
+        value={total.toLocaleString()}
+        delta={customerCountDelta(total, priorTotal)}
+        tone={customerCountTone(total, priorTotal)}
+        flat
+        variant="compact"
+      />
       {leading}
-      {types.map((row) => (
+      {tracked.map((row) => (
+        <KpiCard
+          key={row.type}
+          label={row.type}
+          value={row.count.toLocaleString()}
+          delta={customerCountDelta(row.count, row.priorCount)}
+          tone={customerCountTone(row.count, row.priorCount, row.type === "At Risk Customer")}
+          flat
+          variant="compact"
+        />
+      ))}
+      {rest.map((row) => (
         <KpiCard
           key={row.type}
           label={customerTypeLabel(row.type)}

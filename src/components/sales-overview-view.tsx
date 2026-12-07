@@ -101,7 +101,7 @@ export function SalesOverviewView({
         id="accounts"
         title="Accounts"
         symbol="accounts"
-        description="Counts are HubSpot company Type for retailers with a paid order. KEHE, UNFI, and DSD partner names stay out."
+        description="Total is Key, New, Mature, and At Risk as of the period end, versus last year. Other counts are HubSpot Type today. Distributor partner names stay out."
       >
         <SalesInset contentChrome={contentChrome}>
           <p className="mb-4 text-xs font-medium uppercase tracking-[0.12em] text-muted">Health snapshot</p>

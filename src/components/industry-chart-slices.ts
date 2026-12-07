@@ -1,3 +1,5 @@
+import { flavorColor } from "@/lib/flavor-color";
+
 /** Distinct hues so adjacent slices are easy to tell apart on the donut. */
 const CHART_COLORS = [
   "#0d9488",
@@ -18,7 +20,7 @@ const OTHER_SLICE_COLOR = "#64748b";
 function sliceColor(label: string, index: number) {
   if (isNeedsTypeLabel(label)) return NEEDS_TYPE_COLOR;
   if (label === "Other") return OTHER_SLICE_COLOR;
-  return CHART_COLORS[index % CHART_COLORS.length];
+  return flavorColor(label) ?? CHART_COLORS[index % CHART_COLORS.length];
 }
 
 function isNeedsTypeLabel(label: string) {

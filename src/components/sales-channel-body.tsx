@@ -19,11 +19,13 @@ export async function SalesChannelBody({
   period,
   today,
   partner,
+  storeId = null,
 }: {
   query: SalesQuery;
   period: ResolvedPeriod;
   today: string;
   partner: string | null;
+  storeId?: string | null;
 }) {
   if (query.channel === "all") {
     const report = await loadSalesOverview(query, period, today);
@@ -64,7 +66,7 @@ export async function SalesChannelBody({
   }
 
   if (query.channel === "kehe") {
-    const report = await loadKeheOverview(query.region, period, today);
+    const report = await loadKeheOverview(query.region, period, today, storeId);
     if (report.state === "no-database") {
       return (
         <Panel title="KEHE">
@@ -79,7 +81,7 @@ export async function SalesChannelBody({
         </Panel>
       );
     }
-    return <KeheView report={report} period={period} region={query.region} />;
+    return <KeheView report={report} period={period} region={query.region} query={query} />;
   }
 
   if (query.channel === "dsd") {

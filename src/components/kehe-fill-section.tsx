@@ -1,0 +1,281 @@
+import Link from "next/link";
+import { KeheFillChart } from "@/components/kehe-fill-chart";
+import { KpiCard } from "@/components/kpi-card";
+import { Panel } from "@/components/panel";
+import { SalesSection } from "@/components/sales-section";
+import { ScrollRegion } from "@/components/scroll-region";
+import { salesHref } from "@/lib/sales-channel";
+import type { FillBreakdownRow, FillHeadline, FillStoreRow, KeheFillReport } from "@/lib/sources/kehe-fill-model";
+import type { ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
+
+const HUBSPOT_COMPANY = "https://app.hubspot.com/contacts/21506788/record/0-2";
+
+export function KeheFillSection({
+  fill,
+  query,
+  period,
+  syncedAt,
+}: {
+  fill: KeheFillReport;
+  query: SalesQuery;
+  period: ResolvedPeriod;
+  syncedAt: string | null;
+}) {
+  return (
+    <SalesSection
+      id="kehe-fill"
+      title="KEHE Fill Rate"
+      channel="kehe"
+      description="Dollars shipped divided by dollars ordered. Weeks that shipped $0 stay in the total."
+    >
+      <p className="text-sm text-muted">
+        Data as of {weekLabel(fill.latestWeek)}. HubSpot sync {when(syncedAt)}.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <HeadlineCard query={query} period={period} headline={fill.headlines.latest} label="Latest week" />
+        <HeadlineCard query={query} period={period} headline={fill.headlines.weeks13} label="Last 13 weeks" />
+        <HeadlineCard query={query} period={period} headline={fill.headlines.ytd} label="Year to date" />
+        <HeadlineCard query={query} period={period} headline={fill.headlines.allTime} label="All time" />
+      </div>
+      <Panel variant="refined" title="Weekly fill" action={period.label}>
+        <KeheFillChart weeks={fill.weeks} />
+      </Panel>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <FillPanel title="By chain" action={period.label} name="Chain" rows={fill.chains} />
+        <FillPanel title="By industry type" action={period.label} name="Industry type" rows={fill.industries} />
+        <FillPanel title="By sales rep" action={period.label} name="Sales rep" rows={fill.owners} />
+        <FillPanel title="By state" action={period.label} name="State" rows={fill.states} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <StorePanel
+          title="Lowest fill"
+          action="At least $100 ordered"
+          query={query}
+          rows={fill.lowest}
+          empty="No store ordered $100 or more in this period."
+        />
+        <StorePanel
+          title="0% fill in a row"
+          action={period.label}
+          query={query}
+          rows={fill.streaks}
+          empty="No store shipped $0 for two weeks in a row."
+        />
+      </div>
+      <StoreHistory fill={fill} query={query} period={period} />
+    </SalesSection>
+  );
+}
+
+function HeadlineCard({
+  query,
+  period,
+  headline,
+  label,
+}: {
+  query: SalesQuery;
+  period: ResolvedPeriod;
+  headline: FillHeadline;
+  label: string;
+}) {
+  const active = headlineActive(period, headline);
+  return (
+    <Link href={rangeHref(query, headline)} className={`block rounded-2xl ${active ? "outline outline-2 outline-[#f5c061]" : ""}`}>
+      <KpiCard
+        accent="kehe"
+        label={label}
+        value={formatFillPercent(headline.fill)}
+        delta={moneyLine(headline.ordered, headline.shipped)}
+        tone="flat"
+        flat
+      />
+    </Link>
+  );
+}
+
+function FillPanel({
+  title,
+  action,
+  name,
+  rows,
+}: {
+  title: string;
+  action: string;
+  name: string;
+  rows: FillBreakdownRow[];
+}) {
+  return (
+    <Panel variant="refined" title={title} action={action}>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">No KEHE orders in this period.</p>
+      ) : (
+        <ScrollRegion tall>
+          <FillTable name={name} rows={rows} />
+        </ScrollRegion>
+      )}
+    </Panel>
+  );
+}
+
+function StorePanel({
+  title,
+  action,
+  query,
+  rows,
+  empty,
+}: {
+  title: string;
+  action: string;
+  query: SalesQuery;
+  rows: FillStoreRow[];
+  empty: string;
+}) {
+  return (
+    <Panel variant="refined" title={title} action={action}>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">{empty}</p>
+      ) : (
+        <ScrollRegion tall>
+          <FillTable
+            name="Store"
+            rows={rows.map((row) => ({ ...row, key: row.accountId, label: row.name }))}
+            storeHref={(accountId) => storeHref(query, accountId)}
+          />
+        </ScrollRegion>
+      )}
+    </Panel>
+  );
+}
+
+function StoreHistory({
+  fill,
+  query,
+  period,
+}: {
+  fill: KeheFillReport;
+  query: SalesQuery;
+  period: ResolvedPeriod;
+}) {
+  const store = fill.store;
+  if (!store) return null;
+  const hubspot = store.externalId ? `${HUBSPOT_COMPANY}/${store.externalId}` : null;
+  return (
+    <Panel variant="refined" title={store.name} action={period.label}>
+      <div id="kehe-fill-store" className="mb-3 flex flex-wrap items-baseline gap-3 text-sm">
+        {hubspot ? (
+          <a href={hubspot} className="font-medium text-warm underline" target="_blank" rel="noreferrer">
+            HubSpot record
+          </a>
+        ) : null}
+        <Link href={`${salesHref(query)}#kehe-fill`} className="text-muted underline">
+          Close
+        </Link>
+      </div>
+      {store.weeks.length === 0 ? (
+        <p className="text-sm text-muted">No KEHE orders for this store in this period.</p>
+      ) : (
+        <ScrollRegion tall>
+          <FillTable name="Week" rows={store.weeks.map((week) => ({ ...week, key: week.week, label: weekLabel(week.week), zeroWeeks: week.ordered > 0 && week.shipped <= 0 ? 1 : 0 }))} />
+        </ScrollRegion>
+      )}
+    </Panel>
+  );
+}
+
+function FillTable({
+  name,
+  rows,
+  storeHref: hrefFor,
+}: {
+  name: string;
+  rows: { key: string; label: string; ordered: number; shipped: number; fill: number | null; zeroWeeks: number; accountId?: string }[];
+  storeHref?: (accountId: string) => string;
+}) {
+  return (
+    <table className="sales-table w-full text-left text-sm">
+      <thead>
+        <tr>
+          <th className="pb-2">{name}</th>
+          <th className="pb-2 text-right">$ Ordered</th>
+          <th className="pb-2 text-right">$ Shipped</th>
+          <th className="pb-2 text-right">Fill rate</th>
+          <th className="pb-2 text-right">0% weeks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key}>
+            <td className="py-2 pr-3">
+              {hrefFor && row.accountId ? (
+                <Link href={hrefFor(row.accountId)} className="font-medium text-heading hover:underline">
+                  {row.label}
+                </Link>
+              ) : (
+                row.label
+              )}
+            </td>
+            <td className="py-2 text-right tabular-nums">{formatFillMoney(row.ordered)}</td>
+            <td className="py-2 text-right tabular-nums">{formatFillMoney(row.shipped)}</td>
+            <td className="py-2 text-right tabular-nums">{formatFillPercent(row.fill)}</td>
+            <td className="py-2 text-right tabular-nums">{row.zeroWeeks.toLocaleString()}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function rangeHref(query: SalesQuery, headline: FillHeadline) {
+  if (headline.key === "all") return `${salesHref(query, { range: "all", from: null, to: null })}#kehe-fill`;
+  if (headline.key === "ytd") return `${salesHref(query, { range: "ytd", from: null, to: null })}#kehe-fill`;
+  if (!headline.from || !headline.to) return `${salesHref(query)}#kehe-fill`;
+  return `${salesHref(query, { range: "custom", from: headline.from, to: headline.to })}#kehe-fill`;
+}
+
+function storeHref(query: SalesQuery, accountId: string) {
+  const href = salesHref(query);
+  return `${href}${href.includes("?") ? "&" : "?"}store=${encodeURIComponent(accountId)}#kehe-fill-store`;
+}
+
+function headlineActive(period: ResolvedPeriod, headline: FillHeadline) {
+  if (headline.key === "ytd") return period.key === "ytd";
+  if (headline.key === "all") return period.key === "all";
+  return Boolean(headline.from && headline.to && period.from === headline.from && period.to === headline.to);
+}
+
+function moneyLine(ordered: number, shipped: number) {
+  if (!(ordered > 0)) return "Nothing ordered";
+  return `${formatFillMoney(ordered)} ordered · ${formatFillMoney(shipped)} shipped`;
+}
+
+export function formatFillMoney(value: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+export function formatFillPercent(fill: number | null) {
+  if (fill == null) return "—";
+  return `${(fill * 100).toFixed(2)}%`;
+}
+
+function weekLabel(iso: string | null) {
+  if (!iso) return "—";
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function when(value: string | null) {
+  if (!value) return "not imported";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}

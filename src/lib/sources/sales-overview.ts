@@ -29,6 +29,7 @@ import {
   type WinBackAccount,
 } from "@/lib/sources/cohort-retention";
 import { HUBSPOT_ORDER_SOURCE, hubspotOverviewChannelSql, hubspotOverviewToSql } from "@/lib/sources/hubspot-sales-segment";
+import { healthSnapshot, type HealthSnapshot } from "@/lib/sources/channel-trends";
 import { loadSalesTrends } from "@/lib/sources/sales-overview-trends";
 import type { SalesTrends } from "@/lib/sources/trend-buckets";
 import {
@@ -102,10 +103,7 @@ export type SalesOverview =
       skus: { sku: string; revenue: number }[];
       families: { family: ProductFamily; revenue: number }[];
       lineRevenue: number;
-      health: {
-        lifetime: number;
-        types: { type: string; count: number }[];
-      };
+      health: HealthSnapshot;
       retention: RetentionSections;
       trends: SalesTrends;
       cohort: { total: number; names: AccountName[] } | null;
@@ -161,7 +159,7 @@ export async function loadSalesOverview(
         methodTotals(sql, organizationId, query, period),
         everLanded(sql, organizationId),
         skuTotals(sql, organizationId, query, period),
-      healthTotals(sql, organizationId, query),
+      healthTotals(sql, organizationId, query, period, today),
       loadRetentionSections(sql, organizationId, query, today),
         tierAccounts(sql, organizationId, query, period, today),
         industryAccountCounts(sql, organizationId, query),
@@ -304,41 +302,18 @@ async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, pe
   );
 }
 
-async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery) {
+async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod, today: string) {
   const params: unknown[] = [organizationId];
   const region = overviewLandedSql(query.region, params);
-  const result = rows(
-    await sql.query(
-      `WITH ${hubspotIndustryCte()},
-       rolled AS (
-         SELECT a.id,
-                COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type
-         FROM accounts a
-         JOIN orders o ON o.account_id = a.id
-         ${hubspotIndustryJoin()}
-         WHERE a.organization_id = $1
-           AND o.organization_id = $1
-           AND o.ship_date IS NOT NULL
-           AND ${retailerRevenueOrderSql()}
-           ${region}
-           ${excludeDistributorAccountSql("a.name")}
-         GROUP BY a.id, 2
-       )
-       SELECT customer_type, COUNT(*)::int AS count
-       FROM rolled
-       GROUP BY 1
-       ORDER BY count DESC, customer_type`,
+  return healthSnapshot(
+    sql,
+    {
       params,
-    ),
+      whereSql: `${retailerRevenueOrderSql()} ${region} ${excludeDistributorAccountSql("a.name")}`,
+    },
+    period,
+    today,
   );
-  const types = result.map((row) => ({
-    type: text(row.customer_type) || "No type",
-    count: num(row.count),
-  }));
-  return {
-    lifetime: types.reduce((sum, row) => sum + row.count, 0),
-    types,
-  };
 }
 
 type TierSource = TierAccount & { industryType: string | null; customerType: string | null };

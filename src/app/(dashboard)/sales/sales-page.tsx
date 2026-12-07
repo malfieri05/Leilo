@@ -54,7 +54,9 @@ async function SalesResults({
   defaultChannel: ChannelKey;
 }) {
   await connection();
-  const parsed = parseSalesQuery({ ...(await searchParams), channel: defaultChannel });
+  const params = await searchParams;
+  const parsed = parseSalesQuery({ ...params, channel: defaultChannel });
+  const storeId = storeParam(params.store);
   const partner =
     parsed.query.channel === "dsd" && parsed.query.partner
       ? normalizePartnerName(parsed.query.partner) || null
@@ -62,9 +64,15 @@ async function SalesResults({
   const query = partner ? { ...parsed.query, partner } : parsed.query;
   return (
     <SalesChannelFrame channel={query.channel}>
-      <SalesChannelBody query={query} period={parsed.period} today={parsed.today} partner={partner} />
+      <SalesChannelBody query={query} period={parsed.period} today={parsed.today} partner={partner} storeId={storeId} />
     </SalesChannelFrame>
   );
+}
+
+function storeParam(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) return null;
+  return raw;
 }
 
 function ResultsPlaceholder() {

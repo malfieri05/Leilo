@@ -1,3 +1,5 @@
+import { KeheLogo } from "@/components/kehe-logo";
+import { UnfiLogo } from "@/components/unfi-logo";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 import { channelAccent } from "@/lib/sales-channel-theme";
 
@@ -38,6 +40,8 @@ export function KpiCard({
   const heroSkin = accentTheme?.hero ?? "sales-hero-all";
   const chromeClass = accentTheme?.contentChrome ?? "";
   const barClass = shareBarClass ?? "bg-sky";
+  const keheMark = accent === "kehe" && label.trim().toLowerCase() === "kehe";
+  const unfiMark = accent === "unfi" && label.trim().toLowerCase() === "unfi";
   const neutralFlat = flat ? "border border-line/85" : "";
   const neutralHero = "border border-sky/25";
 
@@ -65,7 +69,11 @@ export function KpiCard({
           {glyph}
         </span>
       ) : null}
-      <p className={labelClassName ?? defaultLabelClass}>{label}</p>
+      <p className={`${keheMark || unfiMark ? "flex items-center gap-1.5 " : ""}${labelClassName ?? defaultLabelClass}`}>
+        {keheMark ? <KeheLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
+        {unfiMark ? <UnfiLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
+        {label}
+      </p>
       <p
         className={`font-display tabular-nums leading-none text-heading ${
           hero ? "mt-2 text-4xl sm:text-[2.75rem] sm:leading-none" : compact ? "mt-1 text-xl" : "mt-3 text-3xl"

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KeheFillSection, formatFillMoney, formatFillPercent } from "@/components/kehe-fill-section";
 import { KeheStockChart } from "@/components/kehe-stock-chart";
 import { KeheTrendPanels } from "@/components/kehe-trend-panels";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
@@ -15,7 +16,7 @@ import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import type { KeheOverview, KeheStockCell } from "@/lib/sources/kehe-overview";
-import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import type { RegionKey, ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
 import type { StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { formatMoney as money } from "@/lib/format/money";
 
@@ -23,10 +24,12 @@ export function KeheView({
   report,
   period,
   region,
+  query,
 }: {
   report: Extract<KeheOverview, { state: "ready" }>;
   period: ResolvedPeriod;
   region: RegionKey;
+  query: SalesQuery;
 }) {
   const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
   const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
@@ -83,16 +86,18 @@ export function KeheView({
             { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
             {
               label: "Fill rate",
-              value: report.fillRate === null ? "—" : percent(report.fillRate),
+              value: formatFillPercent(report.fillRate),
               delta:
-                report.casesOrdered > 0
-                  ? `${formatQty(report.casesShipped)} shipped / ${formatQty(report.casesOrdered)} ordered`
+                report.dollarsOrdered > 0
+                  ? `${formatFillMoney(report.dollarsShipped)} shipped / ${formatFillMoney(report.dollarsOrdered)} ordered`
                   : "No product ordered on these orders",
               tone: "flat",
             },
           ]}
         />
       </SalesSection>
+
+      <KeheFillSection fill={report.fill} query={query} period={period} syncedAt={report.salesSyncedAt} />
 
       <SalesToThroughPanel
         rows={[report.distributorFlow]}
@@ -178,29 +183,6 @@ export function KeheView({
         />
       </Panel>
 
-      <Panel variant="refined" title="KEHE Fill Rate" action={period.label}>
-        {report.shortShips.length === 0 ? (
-          <p className="text-sm text-muted">
-            {report.casesOrdered > 0
-              ? "No retailer shipped fewer cases than were ordered in this period."
-              : "Fill rate needs product ordered and product shipped on the HubSpot #K- orders."}
-          </p>
-        ) : (
-          <ScrollRegion>
-            <ul className="divide-y divide-line text-sm">
-            {report.shortShips.map((row) => (
-              <li key={row.name} className="flex items-baseline justify-between gap-3 py-2">
-                <span className="font-medium">{row.name}</span>
-                <span className="text-muted">
-                  {formatQty(row.shipped)} / {formatQty(row.ordered)} · {percent(row.fill)}
-                </span>
-              </li>
-            ))}
-            </ul>
-          </ScrollRegion>
-        )}
-      </Panel>
-
       <Panel variant="refined" title="KEHE DC stock status" action={report.stockSyncedAt ? "Latest pull" : "No pull yet"}>
         {report.warnings.length > 0 ? (
           <ul className="mb-4 space-y-1 text-sm text-hibiscus">
@@ -251,7 +233,7 @@ export function KeheView({
           <NameList names={report.newAccounts.map((account) => account.name)} />
         )}
       </Panel>
-      <Panel variant="refined" title="HubSpot type" action="As of today">
+      <Panel variant="refined" title="HubSpot type" action={period.label}>
         <CustomerTypeCounts leading={lifetimeTypeCard(report.health.lifetime)} types={report.health.types} />
       </Panel>
     </div>
@@ -425,16 +407,8 @@ function when(value: string | null) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function percent(value: number) {
-  return `${Math.round(value * 100)}%`;
-}
-
 function count(value: number) {
   return value.toLocaleString();
-}
-
-function formatQty(value: number) {
-  return value.toLocaleString(undefined, { maximumFractionDigits: 1 });
 }
 
 function cellsForStockChart(stock: KeheStockCell[]) {

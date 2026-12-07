@@ -103,6 +103,14 @@ export type OrderDraft = {
   shipCompany?: string | null;
   /** HubSpot order shipping state, `hs_shipping_address_state`. Two letters when we can read it. */
   shipRegion?: string | null;
+  /** KEHE `kehe_product_ordered` (fallback `product_ordered`). Null when the pull did not read it. */
+  productOrdered?: number | null;
+  /** KEHE `kehe_product_shipped`. Blank shipped with dollars ordered is stored as 0. */
+  productShipped?: number | null;
+  /** KEHE report week: external created date, else processed date. Never HubSpot create time. */
+  reportWeek?: string | null;
+  pipelineId?: string | null;
+  pipelineStage?: string | null;
   lines: LineDraft[];
 };
 

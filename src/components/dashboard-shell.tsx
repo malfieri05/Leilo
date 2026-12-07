@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
+import { UnfiLogo } from "@/components/unfi-logo";
 import { PlatformTitle } from "@/components/platform-title";
 import { ProfileMenu } from "@/components/profile-menu";
 import { channelAccent } from "@/lib/sales-channel-theme";
@@ -71,23 +72,33 @@ const salesChildChannel: Record<string, Exclude<ChannelKey, "all">> = {
 
 /** Channel hues light enough to read on the dark sidebar. */
 const salesChildMarkClass: Record<Exclude<ChannelKey, "all">, string> = {
-  direct: "text-[#8fbfa4]",
-  kehe: "text-[#c4b0ea]",
-  dsd: "text-sky",
-  unfi: "text-[#f5c061]",
+  direct: "text-sky",
+  kehe: "text-[#f5c061]",
+  dsd: "text-mint",
+  unfi: "text-[#c5ced6]",
 };
 
 function NavGlyph({
   icon,
   mark,
   markClassName,
+  markImage,
   collapsed,
 }: {
   icon?: NavIconId;
   mark?: string;
   markClassName?: string;
+  markImage?: string;
   collapsed: boolean;
 }) {
+  if (markImage === "/UNFI-U.png") {
+    return <UnfiLogo className={collapsed ? "h-[18px] w-[18px]" : "h-4 w-4"} />;
+  }
+  if (markImage) {
+    return (
+      <img src={markImage} alt="" className={`shrink-0 object-contain ${collapsed ? "h-[18px] w-[18px]" : "h-4 w-4"}`} />
+    );
+  }
   if (mark) {
     return (
       <span
@@ -109,6 +120,7 @@ function NavLink({
   icon,
   mark,
   markClassName,
+  markImage,
   active,
   collapsed,
   onNavigate,
@@ -118,6 +130,7 @@ function NavLink({
   icon?: NavIconId;
   mark?: string;
   markClassName?: string;
+  markImage?: string;
   active: boolean;
   collapsed: boolean;
   onNavigate: () => void;
@@ -125,7 +138,9 @@ function NavLink({
   const shared = active
     ? "bg-white/10 text-lime"
     : "text-on-chrome/85 hover:bg-white/5 hover:text-on-chrome";
-  const glyph = <NavGlyph icon={icon} mark={mark} markClassName={markClassName} collapsed={collapsed} />;
+  const glyph = (
+    <NavGlyph icon={icon} mark={mark} markClassName={markClassName} markImage={markImage} collapsed={collapsed} />
+  );
 
   if (collapsed) {
     return (
@@ -158,7 +173,11 @@ function NavLink({
 function salesChildMark(href: string) {
   const channel = salesChildChannel[href];
   if (!channel) return null;
-  return { symbol: channelAccent(channel).symbol, className: salesChildMarkClass[channel] };
+  return {
+    symbol: channelAccent(channel).symbol,
+    className: salesChildMarkClass[channel],
+    image: channel === "kehe" ? "/KeHE.png" : channel === "unfi" ? "/UNFI-U.png" : undefined,
+  };
 }
 
 function SalesNavGroup({
@@ -196,6 +215,7 @@ function SalesNavGroup({
               label={item.label}
               mark={mark?.symbol}
               markClassName={mark?.className}
+              markImage={mark?.image}
               active={isActive(pathname, item.href)}
               collapsed
               onNavigate={onNavigate}
@@ -261,6 +281,7 @@ function SalesNavGroup({
                   label={item.label}
                   mark={mark?.symbol}
                   markClassName={mark?.className}
+                  markImage={mark?.image}
                   active={isActive(pathname, item.href)}
                   collapsed={false}
                   onNavigate={onNavigate}

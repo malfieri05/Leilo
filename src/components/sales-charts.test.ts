@@ -16,6 +16,17 @@ describe("industryChartSlices", () => {
     assert.ok(slices[0].color.length > 0);
   });
 
+  it("uses the can color for a flavor and leaves a mixed pack on the index palette", () => {
+    const slices = industryChartSlices([
+      { type: "Lime Margarita – Single Can", revenue: 40, share: 0.4 },
+      { type: "Piña Colada – 4-Pack", revenue: 30, share: 0.3 },
+      { type: "Classic Variety", revenue: 30, share: 0.3 },
+    ]);
+    assert.equal(slices[0]?.color, "#9CC57A");
+    assert.equal(slices[1]?.color, "#F2D98A");
+    assert.equal(slices[2]?.color, "#7c3aed");
+  });
+
   it("uses neutral gray for Needs a type", () => {
     const slices = industryChartSlices([{ type: "Needs a type", revenue: 500, share: 0.5 }]);
     assert.equal(slices[0]?.color, "#d4d4d8");

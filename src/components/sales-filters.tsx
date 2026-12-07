@@ -4,6 +4,8 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
+import { KeheLogo } from "@/components/kehe-logo";
+import { UnfiLogo } from "@/components/unfi-logo";
 import { SlideToggle } from "@/components/slide-toggle";
 import { channelDescriptions, channelTitles, salesHref, salesHrefLive } from "@/lib/sales-channel";
 import { channelAccent, channelToggleSelectedText } from "@/lib/sales-channel-theme";
@@ -109,12 +111,18 @@ export function SalesFilters({
           {showChannelFilter ? (
             <div className="flex shrink-0 items-stretch gap-3 self-stretch">
               <div className="inline-flex items-center gap-2">
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}
-                  aria-hidden
-                >
-                  {accent.symbol}
-                </span>
+                {query.channel === "kehe" ? (
+                  <KeheLogo className="h-8 w-8" />
+                ) : query.channel === "unfi" ? (
+                  <UnfiLogo className="h-8 w-8" />
+                ) : (
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}
+                    aria-hidden
+                  >
+                    {accent.symbol}
+                  </span>
+                )}
                 <h2
                   id="sales-channel-heading"
                   className="whitespace-nowrap font-display text-lg font-semibold tracking-tight text-heading"

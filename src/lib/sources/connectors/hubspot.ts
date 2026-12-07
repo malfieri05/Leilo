@@ -29,6 +29,7 @@ import {
   ORDER_OPTIONAL_PROPERTIES,
   ORDER_READ_PROPERTIES,
   dsdPartnerFromHubSpotOrder,
+  hubspotKeheFill,
   hubspotOrderMoney,
   hubspotOrderShipDate,
   isHubSpotDsdReturn,
@@ -198,6 +199,7 @@ export async function pullHubSpot(): Promise<PullResult> {
         excludeFromDirect: classified.excludeFromDirect,
         partner: partnerName,
         shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
+        ...orderFillFields(properties),
         lines: amounts.lines,
       });
       result.raw.push({ kind: "sale", externalId: order.id, payload: order });
@@ -845,10 +847,22 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       excludeFromDirect: classified.excludeFromDirect,
       partner: partnerName,
       shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
+      ...orderFillFields(properties),
       lines: amounts.lines,
     });
   }
   return { accounts, orders };
+}
+
+function orderFillFields(properties: Record<string, string | null>) {
+  const fill = hubspotKeheFill(properties);
+  return {
+    productOrdered: fill.productOrdered,
+    productShipped: fill.productShipped,
+    reportWeek: fill.reportWeek,
+    pipelineId: fill.pipelineId,
+    pipelineStage: fill.pipelineStage,
+  };
 }
 
 async function readCompaniesByIds(token: string, companyIds: string[], owners: Map<string, string>) {

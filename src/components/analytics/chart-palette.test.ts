@@ -16,6 +16,14 @@ describe("chart-palette", () => {
     assert.equal(seriesPaint({ id: "past", label: "Past" }, 0).color, "#e35c5c");
   });
 
+  it("paints a SKU with its can color, including another pack size of the same flavor", () => {
+    assert.equal(seriesPaint({ id: "Raspberry Hibiscus – Single Can", label: "Raspberry Hibiscus – Single Can" }, 3).color, "#F3B5B0");
+    assert.equal(seriesPaint({ id: "Raspberry Hibiscus – 4-Pack", label: "Raspberry Hibiscus – 4-Pack" }, 0).color, "#F3B5B0");
+    assert.equal(seriesPaint({ id: "Blackberry Orange", label: "Blackberry Orange" }, 0).color, "#B9A7D6");
+    assert.equal(seriesPaint({ id: "Drink Mix Berry", label: "Drink Mix Berry – Single Stick" }, 1).color, "#9D8CC0");
+    assert.equal(seriesPaint({ id: "Pina Colada Variety", label: "Pina Colada Variety" }, 0).color, SERIES_COLORS[0]);
+  });
+
   it("uses a distinct hue for unknown series, not slate", () => {
     assert.equal(seriesPaint({ id: "other", label: "Other" }, 0).color, SERIES_COLORS[0]);
     assert.equal(seriesPaint({ id: "other", label: "Other" }, 1).color, SERIES_COLORS[1]);

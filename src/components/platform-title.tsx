@@ -2,27 +2,36 @@
 
 import { usePathname } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
+import { KeheLogo } from "@/components/kehe-logo";
+import { UnfiLogo } from "@/components/unfi-logo";
 import { NavIcon } from "@/components/nav-icon";
 import { navIconForPath } from "@/lib/nav";
 import { pageMetaFor, type PageMeta } from "@/lib/page-meta";
 
 export function PlatformTitle({ onDark = false }: { onDark?: boolean }) {
   const pathname = usePathname();
-  return <TitleRow meta={pageMetaFor(pathname)} icon={navIconForPath(pathname)} onDark={onDark} />;
+  const mark = pathname === "/sales/kehe" ? "kehe" : pathname === "/sales/unfi" ? "unfi" : null;
+  return <TitleRow meta={pageMetaFor(pathname)} icon={navIconForPath(pathname)} onDark={onDark} mark={mark} />;
 }
 
 function TitleRow({
   meta,
   icon,
   onDark,
+  mark,
 }: {
   meta: PageMeta;
   icon: ReturnType<typeof navIconForPath>;
   onDark: boolean;
+  mark: "kehe" | "unfi" | null;
 }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      {icon ? (
+      {mark === "kehe" ? (
+        <KeheLogo className="h-8 w-8" />
+      ) : mark === "unfi" ? (
+        <UnfiLogo className="h-8 w-8" />
+      ) : icon ? (
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
             onDark ? "bg-white/10 text-lime" : "bg-heading/[0.06] text-heading"

@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, type Sql } from "@/lib/db";
+import { daysBetween } from "@/lib/sources/cohort-retention";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql } from "@/lib/sources/direct-model";
 import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 
@@ -42,6 +43,60 @@ export function customerTypeTone(value: string): "current" | "at-risk" | "past" 
   if (key === "past customer" || key === "past distributor") return "past";
   if (key === "prospect" || key === "prospect - distributor") return "prospect";
   return "other";
+}
+
+/** HubSpot Type values that make up the living customer book. */
+export const TRACKED_CUSTOMER_TYPES = ["Key Customer", "New Customer", "Mature Customer", "At Risk Customer"] as const;
+export type TrackedCustomerType = (typeof TRACKED_CUSTOMER_TYPES)[number];
+
+export type HealthTypeRow = { type: string; count: number; priorCount: number | null };
+
+export function isTrackedCustomerType(value: string): value is TrackedCustomerType {
+  return (TRACKED_CUSTOMER_TYPES as readonly string[]).includes(customerTypeLabel(value));
+}
+
+/** HubSpot Type as of a date. Past / no orders are null so they stay out of Total. */
+export function classifyTrackedType(paidOrders: number, lastOrder: string | null, asOf: string): TrackedCustomerType | null {
+  if (!lastOrder || paidOrders < 1) return null;
+  const days = daysBetween(lastOrder, asOf);
+  if (days >= 180) return null;
+  if (days >= 120) return "At Risk Customer";
+  if (paidOrders >= 16) return "Key Customer";
+  if (paidOrders >= 3) return "Mature Customer";
+  return "New Customer";
+}
+
+export function mergeHealthTypes(
+  stored: { type: string; count: number }[],
+  current: { type: string; count: number }[],
+  prior: { type: string; count: number }[] | null,
+): HealthTypeRow[] {
+  const currentMap = new Map(current.map((row) => [customerTypeLabel(row.type), row.count]));
+  const priorMap = new Map((prior ?? []).map((row) => [customerTypeLabel(row.type), row.count]));
+  const tracked = TRACKED_CUSTOMER_TYPES.map((type) => ({
+    type,
+    count: currentMap.get(type) ?? 0,
+    priorCount: prior ? (priorMap.get(type) ?? 0) : null,
+  }));
+  const rest = stored
+    .filter((row) => !isTrackedCustomerType(row.type))
+    .map((row) => ({ type: row.type, count: row.count, priorCount: null }));
+  return [...tracked, ...rest];
+}
+
+export function customerCountDelta(current: number, prior: number | null) {
+  if (prior == null) return "Accounts";
+  if (prior === 0) return "No accounts last year";
+  const change = Math.round(((current - prior) / prior) * 100);
+  const sign = change > 0 ? "+" : "";
+  return `${sign}${change}% vs last year (${prior.toLocaleString()})`;
+}
+
+export function customerCountTone(current: number, prior: number | null, invert = false): "up" | "down" | "flat" {
+  if (prior == null || prior === 0 || current === prior) return "flat";
+  const up = current > prior;
+  if (invert) return up ? "down" : "up";
+  return up ? "up" : "down";
 }
 
 export const loadAccountStatusLookup = cache(async function loadAccountStatusLookup(

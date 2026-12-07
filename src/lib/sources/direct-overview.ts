@@ -82,7 +82,7 @@ export async function loadDirectOverview(
       industryRevenueTrend(sql, trendScope, period, today),
       topAccounts(sql, trendScope, period, today),
       topAccountLeaders(sql, trendScope, period, today),
-      healthSnapshot(sql, trendScope),
+      healthSnapshot(sql, trendScope, period, today),
     ]);
     return {
       state: "ready",

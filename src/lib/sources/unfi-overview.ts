@@ -50,7 +50,7 @@ export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod
       salesSyncedAt(sql, organizationId, "unfi"),
       distributorFlowForChannel(sql, organizationId, "UNFI", region, period),
       revenueTrendBuckets(sql, trendScope, period, today),
-      healthSnapshot(sql, trendScope),
+      healthSnapshot(sql, trendScope, period, today),
     ]);
     return {
       state: "ready",
