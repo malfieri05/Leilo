@@ -149,13 +149,12 @@ export function assignTiers(accounts: TierAccount[]): TierBand[] {
     .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
   const total = ranked.reduce((sum, account) => sum + account.revenue, 0);
   const grouped = new Map<TierBand["id"], TierAccount[]>(BANDS.map((band) => [band.id, []]));
-  let cumulative = 0;
-  for (const account of ranked) {
-    const start = total === 0 ? 0 : cumulative / total;
+  const n = ranked.length;
+  ranked.forEach((account, index) => {
+    const start = n === 0 ? 0 : index / n;
     const band = BANDS.find((item) => start < item.maxStart) ?? BANDS[BANDS.length - 1];
     grouped.get(band.id)?.push(account);
-    cumulative += account.revenue;
-  }
+  });
   return BANDS.map((band) => {
     const rows = grouped.get(band.id) ?? [];
     const revenue = rows.reduce((sum, account) => sum + account.revenue, 0);

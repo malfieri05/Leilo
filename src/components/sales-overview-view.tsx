@@ -150,7 +150,7 @@ export function SalesOverviewView({
       <SalesSection
         title="Tiered Direct"
         symbol="tiers"
-        description="Which accounts and which stores make up each share of Direct revenue. Accounts roll stores to the HubSpot parent. Locations are the company on the order."
+        description="Which accounts and which stores sit in each percentile of Direct revenue. Accounts roll stores to the HubSpot parent. Locations are the company on the order."
       >
         <Panel title="Bands" action={period.label} variant="refined">
           <TieredDirectPanel

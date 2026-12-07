@@ -27,13 +27,13 @@ The list is every win-back retailer, sorted by lifetime revenue of those paid or
 
 ### Second order
 
-The table is new accounts whose first paid order falls in the selected calendar year. The year control offers this year and the two before it, and starts on last year.
+The table is new accounts whose first paid order falls in the selected calendar year. The year control offers this year and the two before it, and starts on this year.
 
 Columns are 30, 60, 120, 180, 240, and 360 days after that first order. A second order on day 45 counts at 60 days and every later checkpoint. Each row uses one cohort: the accounts old enough for the furthest checkpoint any of them has reached. Earlier columns use that same set, so the percent cannot fall. Later columns stay blank. Rows are Industry Type, then Direct, KEHE, and DSD. Channel is the channel of the first paid order.
 
 ## Tier account rows
 
-Tier bands still rank Direct retailers by share of revenue in the selected period. Each row also shows, as of today:
+Tier bands rank Direct retailers by revenue in the selected period, then split them by percentile of that ranked list (top 5% of accounts, next 5%, and so on). Each row also shows, as of today:
 
 - distinct SKUs on Direct lines in the last 90 days
 - Direct revenue in the last 90 days

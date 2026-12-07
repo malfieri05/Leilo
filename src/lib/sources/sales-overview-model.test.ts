@@ -146,11 +146,11 @@ describe("cityFromAccountAddress", () => {
 });
 
 describe("assignTiers", () => {
-  it("places each account by the revenue share already counted above it", () => {
+  it("splits the ranked list by account count, not by dollar share", () => {
     const accounts = Array.from({ length: 20 }, (_, index) => ({
       id: String(index + 1),
       name: `Account ${String(index + 1).padStart(2, "0")}`,
-      revenue: 5,
+      revenue: index === 0 ? 80 : 1,
       revenue12m: 5,
       revenue90d: 5,
       skuCount90: 1,
@@ -164,11 +164,10 @@ describe("assignTiers", () => {
     );
     assert.equal(bands[0].accounts[0].name, "Account 01");
     assert.equal(bands[4].label, "The other half");
-    assert.equal(bands[0].share, 0.05);
-    assert.equal(bands[4].share, 0.5);
+    assert.ok(bands[0].share > 0.5);
   });
 
-  it("keeps a single large account in the top band", () => {
+  it("still ranks the largest account first", () => {
     const bands = assignTiers([
       { id: "a", name: "Big", revenue: 80, revenue12m: 80, revenue90d: 40, skuCount90: 3, city: "LA", state: "CA" },
       { id: "b", name: "Small", revenue: 20, revenue12m: 20, revenue90d: 10, skuCount90: 1, city: "Miami", state: "FL" },

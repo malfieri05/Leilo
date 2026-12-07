@@ -62,7 +62,7 @@ export function TieredDirectPanel({
       <div className="mt-4 flex flex-col gap-8">
         <TierList
           title="Accounts"
-          note="Parent companies that make up each share of Direct revenue."
+          note="Parent companies ranked by Direct revenue, then split by percentile of that list."
           empty="No Direct account revenue in this period."
           grain="account"
           query={viewQuery}
@@ -71,7 +71,7 @@ export function TieredDirectPanel({
         />
         <TierList
           title="Locations"
-          note="Stores that make up each share of Direct revenue."
+          note="Stores ranked by Direct revenue, then split by percentile of that list."
           empty="No Direct location revenue in this period."
           grain="location"
           query={viewQuery}
@@ -189,7 +189,8 @@ function TierBandDetails({
         </span>
       </summary>
       <p className="mt-2 text-xs leading-relaxed text-muted">
-        Ranked by share of Direct revenue in {periodLabel}. SKU count and 90 day revenue roll from today.{" "}
+        Ranked by Direct revenue in {periodLabel}. Bands are percentiles of this list. SKU count and 90 day revenue
+        roll from today.{" "}
         <Link href={href} className="font-medium text-heading underline">
           {query.tier === band.id ? "Clear bookmark" : "Bookmark band"}
         </Link>

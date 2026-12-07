@@ -159,5 +159,5 @@ export function retentionYearOptions(today: string) {
 }
 
 export function defaultRetentionYear(today: string) {
-  return Number(today.slice(0, 4)) - 1;
+  return Number(today.slice(0, 4));
 }
