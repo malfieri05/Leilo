@@ -31,7 +31,7 @@ For boolean on/off (not a segmented pick), use a pattern already in the repo or 
 
 ## Account type badge
 
-The badge is the HubSpot company property **Type**, stored as `customer_type`. It is not computed from ship dates. UI uses **`AccountStatusBadge`** (`src/components/account-status-badge.tsx`)—a small color-coordinated capsule with ring; do not invent alternate badge styles for the same labels. Colors: **green** Key, New, and Mature Customer; **orange** At Risk Customer; **red** Past Customer and Past Distributor; **yellow** Prospect and Prospect – Distributor; **neutral** for every other stored value. A blank Type shows no badge.
+The badge is **customer type** — the HubSpot company property **Type**, stored as `customer_type`. It is not computed from ship dates. UI uses **`AccountStatusBadge`** (`src/components/account-status-badge.tsx`)—a small color-coordinated capsule with ring; do not invent alternate badge styles for the same labels. Colors: **green** Key, New, and Mature Customer; **orange** At Risk Customer; **red** Past Customer and Past Distributor; **yellow** Prospect and Prospect – Distributor; **neutral** for every other stored value. A blank Type shows no badge.
 
 ## Leaflet map views
 

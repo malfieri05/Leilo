@@ -53,9 +53,9 @@ describe("ask search", () => {
     assert.equal(result.liveData, false);
   });
 
-  it("points KEHE stock at the KEHE tab", () => {
+  it("points KEHE stock at Fill Rate / Inventory", () => {
     const result = searchAsk("Where is KEHE stock?", BRAIN);
-    assert.ok(result.tabs.some((tab) => tab.href === "/sales/kehe"));
+    assert.ok(result.tabs.some((tab) => tab.href === "/fill-inventory"));
   });
 
   it("refuses live revenue questions", () => {

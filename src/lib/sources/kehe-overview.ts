@@ -301,7 +301,7 @@ function decorateStock(
       note: classified.note,
     };
     if (classified.nearMiss) nearMisses.push(cell);
-    if (classified.flag !== "none") cells.push(cell);
+    cells.push(cell);
   });
   return { cells, nearMisses, warnings };
 }

@@ -4,6 +4,7 @@ import { sourceCatalog, sourceConfigured, specFor } from "@/lib/sources/catalog"
 import { pullArkBrainDoc } from "@/lib/sources/connectors/ark-brain-doc";
 import { pullGoogleSheets } from "@/lib/sources/connectors/google-sheets";
 import { keheStockSheetConfigured, pullKeheStockFromGoogleSheet } from "@/lib/sources/connectors/kehe-google-sheets";
+import { keheStockDriveConfigured, pullKeheStockFromDrive } from "@/lib/sources/connectors/kehe-stock-drive";
 import { pullHubSpot } from "@/lib/sources/connectors/hubspot";
 import { runHubSpotSyncSlice } from "@/lib/sources/hubspot-sync-run";
 import { pullShipStation } from "@/lib/sources/connectors/shipstation";
@@ -84,13 +85,30 @@ async function syncGoogleSheetsBundle(method: string): Promise<SyncResult> {
   ok = ok && Boolean(hub.ok);
   parts.push(hub.message ?? "Google Sheets: no message.");
 
-  if (keheStockSheetConfigured()) {
-    const stock = await execute("kehe", "stock-status", "Google Sheet Stock Status", pullKeheStockFromGoogleSheet);
+  const stock = await syncKeheStockStatus();
+  if (stock) {
     ok = ok && Boolean(stock.ok);
     parts.push(stock.message ?? "KEHE stock: no message.");
   }
 
   return { ok, message: parts.join(" ") };
+}
+
+/** Prefer the dated Drive folder; fall back to the single Google Sheet when Drive is empty or unset. */
+export async function syncKeheStockStatus(): Promise<SyncResult | null> {
+  if (keheStockDriveConfigured()) {
+    const drive = await execute("kehe", "stock-status", "Drive Stock Status", pullKeheStockFromDrive);
+    if (drive.ok || !keheStockSheetConfigured()) return drive;
+    const fallback = await execute("kehe", "stock-status", "Google Sheet Stock Status", pullKeheStockFromGoogleSheet);
+    return {
+      ok: Boolean(fallback.ok),
+      message: `Drive stock failed (${drive.message}). ${fallback.message ?? "Sheet fallback ran."}`,
+    };
+  }
+  if (keheStockSheetConfigured()) {
+    return execute("kehe", "stock-status", "Google Sheet Stock Status", pullKeheStockFromGoogleSheet);
+  }
+  return null;
 }
 
 async function syncDsdFromDrive(method: string): Promise<SyncResult> {

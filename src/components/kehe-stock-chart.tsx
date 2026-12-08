@@ -25,8 +25,7 @@ export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; his
   }, [cells]);
   const [dc, setDc] = useState("all");
   const activeDc = dc === "all" || dcs.some(([code]) => code === dc) ? dc : "all";
-  const rows = cells.filter((cell) => cell.flag !== "none" && (activeDc === "all" || cell.dcCode === activeDc));
-  const shown = (rows.length > 0 ? rows : cells.filter((cell) => activeDc === "all" || cell.dcCode === activeDc)).slice(0, 12);
+  const shown = cells.filter((cell) => activeDc === "all" || cell.dcCode === activeDc);
   const historyStamps = new Set(history.flatMap((series) => series.points.map((point) => point.capturedAt)));
   const historyForDc = history.filter((series) => activeDc === "all" || series.dcCode === activeDc);
   const [skuId, setSkuId] = useState(historyForDc[0]?.id ?? "");
@@ -73,91 +72,114 @@ export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; his
   );
 }
 
+const SKUS_PER_ROW = 3;
+
 function WeeksCoverage({ rows }: { rows: KeheStockCell[] }) {
   if (rows.length === 0) return <ChartEmpty message="No SKU rows in this DC." />;
 
-  const ordered = [...rows].sort(
-    (a, b) =>
-      a.combinedWeeks - b.combinedWeeks ||
-      (a.description || a.upc).localeCompare(b.description || b.upc) ||
-      a.dcName.localeCompare(b.dcName),
-  );
-  const max = Math.max(...ordered.flatMap((row) => [row.weeksOnHand, row.weeksOnPo]), 1);
+  const byDc = new Map<string, { code: string; name: string; skus: KeheStockCell[] }>();
+  for (const row of rows) {
+    const group = byDc.get(row.dcCode) ?? { code: row.dcCode, name: row.dcName || row.dcCode, skus: [] };
+    group.skus.push(row);
+    byDc.set(row.dcCode, group);
+  }
+
+  const sections = [...byDc.values()]
+    .map((section) => ({
+      ...section,
+      skus: [...section.skus].sort(
+        (a, b) =>
+          a.combinedWeeks - b.combinedWeeks ||
+          (a.description || a.upc).localeCompare(b.description || b.upc),
+      ),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
 
   return (
-    <div>
-      <p className="mb-2 text-xs text-muted">Latest pull. Shortest coverage is first.</p>
-      <ul className="flex flex-col gap-3">
-        {ordered.map((row) => (
-          <li key={`${row.dcCode}-${row.upc}`} className="rounded-xl border border-line/80 bg-cream/25 px-3 py-3">
-            <div className="flex items-start gap-4">
-              <div className="w-36 shrink-0 border-r border-line/80 pr-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">KEHE DC</p>
-                <p className="text-sm font-semibold leading-snug text-heading">{row.dcName}</p>
-                <p className="text-xs tabular-nums text-muted">DC {row.dcCode}</p>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-heading" title={row.description || row.upc}>
-                  {row.description || row.upc}
-                </p>
-                <div className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
-                  <WeekMeter label="Weeks on hand" color={HAND} weeks={row.weeksOnHand} qty={row.qtyOnHand} max={max} />
-                  <WeekMeter label="Weeks on PO" color={PO} weeks={row.weeksOnPo} qty={row.qtyOnPo} max={max} />
-                </div>
-              </div>
-              <div
-                className={`flex w-[4.5rem] shrink-0 flex-col items-center justify-center rounded-lg px-2 py-2 text-center ${stockTone(row.flag)}`}
-                title="Weeks on hand plus weeks on PO"
-              >
-                <span className="text-[10px] font-semibold uppercase tracking-wide">Combined</span>
-                <span className="text-lg font-semibold tabular-nums leading-tight">{formatWeeks(row.combinedWeeks)}</span>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className="flex flex-col gap-4">
+      <p className="text-xs text-muted">
+        Each DC lists SKUs three across. Quantities and weeks sit on the right of each cell. Color uses combined weeks.
+      </p>
+      {sections.map((section) => (
+        <section key={section.code} className="overflow-hidden rounded-xl border border-line/80">
+          <header className="relative flex items-center justify-center gap-2 border-b border-line/80 bg-cream/40 px-3 py-1.5">
+            <h3 className="text-[15px] font-semibold tracking-tight text-heading">
+              {section.name}{" "}
+              <span className="font-semibold text-heading/80">DC {section.code}</span>
+            </h3>
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] tabular-nums text-muted">
+              {section.skus.length} SKUs
+            </span>
+          </header>
+          <ul className="divide-y divide-line/60">
+            {chunk(section.skus, SKUS_PER_ROW).map((trio, rowIndex) => (
+              <li key={`${section.code}-row-${rowIndex}`} className="grid grid-cols-1 sm:grid-cols-3">
+                {trio.map((sku, index) => (
+                  <SkuCell
+                    key={`${sku.dcCode}-${sku.upc}`}
+                    cell={sku}
+                    className={index < trio.length - 1 ? "sm:border-r sm:border-line/60" : ""}
+                  />
+                ))}
+                {trio.length < SKUS_PER_ROW
+                  ? Array.from({ length: SKUS_PER_ROW - trio.length }, (_, empty) => (
+                      <div key={`pad-${empty}`} className="hidden sm:block" aria-hidden />
+                    ))
+                  : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
 
-function stockTone(flag: KeheStockCell["flag"]) {
-  if (flag === "red") return "bg-[#b42318] text-white";
-  if (flag === "orange") return "bg-[#f5c061] text-slate";
-  if (flag === "yellow") return "bg-[#f4eeda] text-slate";
-  if (flag === "green") return "bg-[#2f6b4f] text-white";
-  return "bg-paper text-heading ring-1 ring-line";
-}
-
-function WeekMeter({
-  label,
-  color,
-  weeks,
-  qty,
-  max,
-}: {
-  label: string;
-  color: string;
-  weeks: number;
-  qty: number;
-  max: number;
-}) {
-  const width = Math.min(100, (weeks / max) * 100);
+function SkuCell({ cell, className = "" }: { cell: KeheStockCell; className?: string }) {
+  const label = cell.description || cell.upc;
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3 text-xs">
-        <span className="flex items-center gap-1.5 text-muted">
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
-          {label}
-        </span>
-        <span className="tabular-nums text-ink">
-          {formatWeeks(weeks)} · {formatQty(qty)} units
-        </span>
+    <div
+      className={`flex min-w-0 items-center gap-2.5 px-2.5 py-2 ${className}`}
+      title={`${label}: ${formatQty(cell.qtyOnHand)} on hand (${formatWeeks(cell.weeksOnHand)}), ${formatQty(cell.qtyOnPo)} on PO (${formatWeeks(cell.weeksOnPo)})`}
+    >
+      <span className={`h-[21px] w-[21px] shrink-0 rounded-sm ring-1 ring-black/15 ${flagDot(cell.flag)}`} aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-medium leading-tight text-heading">{label}</p>
       </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-heading/[0.06]" aria-hidden>
-        <div className="h-full rounded-full" style={{ width: `${width}%`, backgroundColor: color }} />
+      <div className="shrink-0 text-right text-[15px] leading-snug tabular-nums text-muted">
+        <p>
+          <span className="font-semibold text-heading/70">OH</span>{" "}
+          <span className="text-heading">{formatQty(cell.qtyOnHand)}</span>
+          <span className="mx-1.5 text-heading/30">·</span>
+          <span className="font-semibold text-heading/70">Wks OH</span>{" "}
+          <span className="text-heading">{formatWeeksValue(cell.weeksOnHand)}</span>
+        </p>
+        <p className="mt-0.5">
+          <span className="font-semibold text-heading/70">PO</span>{" "}
+          <span className="text-heading">{formatQty(cell.qtyOnPo)}</span>
+          <span className="mx-1.5 text-heading/30">·</span>
+          <span className="font-semibold text-heading/70">Wks PO</span>{" "}
+          <span className="text-heading">{formatWeeksValue(cell.weeksOnPo)}</span>
+        </p>
       </div>
     </div>
   );
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    rows.push(items.slice(index, index + size));
+  }
+  return rows;
+}
+
+function flagDot(flag: KeheStockCell["flag"]) {
+  if (flag === "red") return "bg-[#e11d48]";
+  if (flag === "orange") return "bg-[#f97316]";
+  if (flag === "yellow") return "bg-[#eab308]";
+  if (flag === "green") return "bg-[#16a34a]";
+  return "bg-[#94a3b8]";
 }
 
 function HistoryLines({ series }: { series: StockHistorySeries }) {
@@ -216,13 +238,7 @@ function HistoryLines({ series }: { series: StockHistorySeries }) {
         ) : null}
         {series.points.map((point, index) => (
           <g key={point.capturedAt} className="cursor-pointer" onPointerEnter={() => focus.focusBucket(index, "pointer")}>
-            <rect
-              x={x(index) - slot / 2}
-              y={plot.top}
-              width={slot}
-              height={innerH}
-              fill="transparent"
-            />
+            <rect x={x(index) - slot / 2} y={plot.top} width={slot} height={innerH} fill="transparent" />
             <circle cx={x(index)} cy={y(point.weeksOnHand)} r={3.5} fill={HAND} />
             <circle cx={x(index)} cy={y(point.weeksOnPo)} r={3.5} fill={PO} />
             <text x={x(index)} y={height - 8} textAnchor="middle" className="fill-muted text-[9px]">
@@ -253,7 +269,11 @@ function formatQty(value: number) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
 }
 
+function formatWeeksValue(value: number) {
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value);
+}
+
 function formatWeeks(value: number) {
-  const weeks = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value);
+  const weeks = formatWeeksValue(value);
   return `${weeks} ${weeks === "1" ? "wk" : "wks"}`;
 }

@@ -11,7 +11,7 @@ Sales Overview charts movement inside the selected period. The SKU and product-t
 | Revenue by SKU | Same buckets | Line revenue on those invoices. The five largest SKUs in the period, plus Other. Names come from the master SKU list when the code matches. |
 | Revenue by product type | Same buckets | Same lines, folded with the product-family rules used by the table. |
 
-Nationwide channel revenue does not include HubSpot `#K-`, `#DSD-`, or `#U-` sales through. A region does. HubSpot Type is a current value, so there is no at-risk history chart.
+Nationwide channel revenue does not include HubSpot `#K-`, `#DSD-`, or `#U-` sales through. A region does. Customer type (HubSpot company Type) is a current value, so there is no at-risk history chart.
 
 ## Retention
 

@@ -66,7 +66,8 @@ export const sourceCatalog: SourceSpec[] = [
   {
     source: "kehe",
     name: "KEHE",
-    method: "Stock status Google Sheet only. KEHE sales through is HubSpot #K- orders",
+    method:
+      "Stock status from the dated Drive folder (Inventory Stock Status tab); optional Google Sheet fallback. KEHE sales through is HubSpot #K- orders",
     kind: "file",
     env: [],
   },

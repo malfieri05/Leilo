@@ -4,7 +4,8 @@ import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { SalesSection } from "@/components/sales-section";
 import { ScrollRegion } from "@/components/scroll-region";
-import { salesHref } from "@/lib/sales-channel";
+import { formatMoney } from "@/lib/format/money";
+import { fillInventoryHref, salesHref } from "@/lib/sales-channel";
 import type { FillBreakdownRow, FillHeadline, FillStoreRow, KeheFillReport } from "@/lib/sources/kehe-fill-model";
 import type { ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
 
@@ -15,11 +16,13 @@ export function KeheFillSection({
   query,
   period,
   syncedAt,
+  pathMode = "sales",
 }: {
   fill: KeheFillReport;
   query: SalesQuery;
   period: ResolvedPeriod;
   syncedAt: string | null;
+  pathMode?: "sales" | "fill-inventory";
 }) {
   return (
     <SalesSection
@@ -32,10 +35,34 @@ export function KeheFillSection({
         Data as of {weekLabel(fill.latestWeek)}. HubSpot sync {when(syncedAt)}.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <HeadlineCard query={query} period={period} headline={fill.headlines.latest} label="Latest week" />
-        <HeadlineCard query={query} period={period} headline={fill.headlines.weeks13} label="Last 13 weeks" />
-        <HeadlineCard query={query} period={period} headline={fill.headlines.ytd} label="Year to date" />
-        <HeadlineCard query={query} period={period} headline={fill.headlines.allTime} label="All time" />
+        <HeadlineCard
+          query={query}
+          period={period}
+          headline={fill.headlines.latest}
+          label="Latest week"
+          pathMode={pathMode}
+        />
+        <HeadlineCard
+          query={query}
+          period={period}
+          headline={fill.headlines.weeks13}
+          label="Last 13 weeks"
+          pathMode={pathMode}
+        />
+        <HeadlineCard
+          query={query}
+          period={period}
+          headline={fill.headlines.ytd}
+          label="Year to date"
+          pathMode={pathMode}
+        />
+        <HeadlineCard
+          query={query}
+          period={period}
+          headline={fill.headlines.allTime}
+          label="All time"
+          pathMode={pathMode}
+        />
       </div>
       <Panel variant="refined" title="Weekly fill" action={period.label}>
         <KeheFillChart weeks={fill.weeks} />
@@ -53,6 +80,7 @@ export function KeheFillSection({
           query={query}
           rows={fill.lowest}
           empty="No store ordered $100 or more in this period."
+          pathMode={pathMode}
         />
         <StorePanel
           title="0% fill in a row"
@@ -60,9 +88,10 @@ export function KeheFillSection({
           query={query}
           rows={fill.streaks}
           empty="No store shipped $0 for two weeks in a row."
+          pathMode={pathMode}
         />
       </div>
-      <StoreHistory fill={fill} query={query} period={period} />
+      <StoreHistory fill={fill} query={query} period={period} pathMode={pathMode} />
     </SalesSection>
   );
 }
@@ -72,15 +101,20 @@ function HeadlineCard({
   period,
   headline,
   label,
+  pathMode,
 }: {
   query: SalesQuery;
   period: ResolvedPeriod;
   headline: FillHeadline;
   label: string;
+  pathMode: "sales" | "fill-inventory";
 }) {
   const active = headlineActive(period, headline);
   return (
-    <Link href={rangeHref(query, headline)} className={`block rounded-2xl ${active ? "outline outline-2 outline-[#f5c061]" : ""}`}>
+    <Link
+      href={rangeHref(query, headline, pathMode)}
+      className={`block rounded-2xl ${active ? "outline outline-2 outline-[#f5c061]" : ""}`}
+    >
       <KpiCard
         accent="kehe"
         label={label}
@@ -123,12 +157,14 @@ function StorePanel({
   query,
   rows,
   empty,
+  pathMode,
 }: {
   title: string;
   action: string;
   query: SalesQuery;
   rows: FillStoreRow[];
   empty: string;
+  pathMode: "sales" | "fill-inventory";
 }) {
   return (
     <Panel variant="refined" title={title} action={action}>
@@ -139,7 +175,7 @@ function StorePanel({
           <FillTable
             name="Store"
             rows={rows.map((row) => ({ ...row, key: row.accountId, label: row.name }))}
-            storeHref={(accountId) => storeHref(query, accountId)}
+            storeHref={(accountId) => storeHref(query, accountId, pathMode)}
           />
         </ScrollRegion>
       )}
@@ -151,14 +187,17 @@ function StoreHistory({
   fill,
   query,
   period,
+  pathMode,
 }: {
   fill: KeheFillReport;
   query: SalesQuery;
   period: ResolvedPeriod;
+  pathMode: "sales" | "fill-inventory";
 }) {
   const store = fill.store;
   if (!store) return null;
   const hubspot = store.externalId ? `${HUBSPOT_COMPANY}/${store.externalId}` : null;
+  const closeHref = pathMode === "fill-inventory" ? fillInventoryHref(query) : salesHref(query);
   return (
     <Panel variant="refined" title={store.name} action={period.label}>
       <div id="kehe-fill-store" className="mb-3 flex flex-wrap items-baseline gap-3 text-sm">
@@ -167,7 +206,7 @@ function StoreHistory({
             HubSpot record
           </a>
         ) : null}
-        <Link href={`${salesHref(query)}#kehe-fill`} className="text-muted underline">
+        <Link href={`${closeHref}#kehe-fill`} className="text-muted underline">
           Close
         </Link>
       </div>
@@ -192,7 +231,7 @@ function FillTable({
   storeHref?: (accountId: string) => string;
 }) {
   return (
-    <table className="sales-table w-full text-left text-sm">
+    <table className="sales-table w-full min-w-[560px] text-left text-sm">
       <thead>
         <tr>
           <th className="pb-2">{name}</th>
@@ -205,7 +244,7 @@ function FillTable({
       <tbody>
         {rows.map((row) => (
           <tr key={row.key}>
-            <td className="py-2 pr-3">
+            <td className="py-2">
               {hrefFor && row.accountId ? (
                 <Link href={hrefFor(row.accountId)} className="font-medium text-heading hover:underline">
                   {row.label}
@@ -225,15 +264,19 @@ function FillTable({
   );
 }
 
-function rangeHref(query: SalesQuery, headline: FillHeadline) {
-  if (headline.key === "all") return `${salesHref(query, { range: "all", from: null, to: null })}#kehe-fill`;
-  if (headline.key === "ytd") return `${salesHref(query, { range: "ytd", from: null, to: null })}#kehe-fill`;
-  if (!headline.from || !headline.to) return `${salesHref(query)}#kehe-fill`;
-  return `${salesHref(query, { range: "custom", from: headline.from, to: headline.to })}#kehe-fill`;
+function pathHref(query: SalesQuery, pathMode: "sales" | "fill-inventory", patch: Partial<SalesQuery> = {}) {
+  return pathMode === "fill-inventory" ? fillInventoryHref(query, patch) : salesHref(query, patch);
 }
 
-function storeHref(query: SalesQuery, accountId: string) {
-  const href = salesHref(query);
+function rangeHref(query: SalesQuery, headline: FillHeadline, pathMode: "sales" | "fill-inventory") {
+  if (headline.key === "all") return `${pathHref(query, pathMode, { range: "all", from: null, to: null })}#kehe-fill`;
+  if (headline.key === "ytd") return `${pathHref(query, pathMode, { range: "ytd", from: null, to: null })}#kehe-fill`;
+  if (!headline.from || !headline.to) return `${pathHref(query, pathMode)}#kehe-fill`;
+  return `${pathHref(query, pathMode, { range: "custom", from: headline.from, to: headline.to })}#kehe-fill`;
+}
+
+function storeHref(query: SalesQuery, accountId: string, pathMode: "sales" | "fill-inventory") {
+  const href = pathHref(query, pathMode);
   return `${href}${href.includes("?") ? "&" : "?"}store=${encodeURIComponent(accountId)}#kehe-fill-store`;
 }
 
@@ -249,12 +292,7 @@ function moneyLine(ordered: number, shipped: number) {
 }
 
 export function formatFillMoney(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
+  return formatMoney(value);
 }
 
 export function formatFillPercent(fill: number | null) {

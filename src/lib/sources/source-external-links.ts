@@ -1,6 +1,7 @@
 import { arkBrainDocumentOpenUrl } from "@/lib/sources/ark-brain/doc-config";
 import { driveFolderUrl } from "@/lib/sources/google/drive-list";
 import { feedSheetUrl, googleSheetEditUrl, GOOGLE_SHEET_FEEDS } from "@/lib/sources/google-sheet-feeds";
+import { keheStockDriveFolderLink, keheStockDriveLive } from "@/lib/sources/kehe/stock-drive-connection";
 import { spinsApiLive, spinsDriveFolderId, spinsDriveLive } from "@/lib/sources/spins/spins-connection";
 
 export type SourceInfoLink = { url: string; label: string };
@@ -38,6 +39,9 @@ export function infoLinkForCatalogSource(source: string, partner: string): Sourc
     case "dsd":
       return { url: "https://app.hubspot.com/", label: "Open HubSpot" };
     case "kehe":
+      if (keheStockDriveLive()) {
+        return { url: keheStockDriveFolderLink(), label: "Open KEHE stock Drive folder" };
+      }
       return { url: "https://connect.kehe.com/", label: "Open KEHE Connect" };
     case "unfi":
       return { url: "https://connect.unfi.com/", label: "Open UNFI Connect" };

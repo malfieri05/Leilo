@@ -15,7 +15,7 @@ export function lifetimeTypeCard(lifetime: number) {
   );
 }
 
-export function HubSpotTypeSection({
+export function CustomerTypeSection({
   lifetime,
   types,
 }: {
@@ -24,7 +24,7 @@ export function HubSpotTypeSection({
 }) {
   return (
     <div className="mt-4">
-      <p className="mb-3 text-xs font-medium uppercase tracking-[0.12em] text-muted">HubSpot type</p>
+      <p className="mb-3 text-xs font-medium uppercase tracking-[0.12em] text-muted">Customer type</p>
       <CustomerTypeCounts leading={lifetimeTypeCard(lifetime)} types={types} />
     </div>
   );

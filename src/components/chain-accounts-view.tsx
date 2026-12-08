@@ -1,0 +1,148 @@
+import { Panel } from "@/components/panel";
+import { formatMoney } from "@/lib/format/money";
+import { customerTypeLabel } from "@/lib/sources/account-status";
+import type { ChainAccountCard } from "@/lib/sources/chain-accounts";
+
+const HUBSPOT_COMPANY = "https://app.hubspot.com/contacts/21506788/record/0-2";
+
+export function ChainAccountsView({
+  chains,
+  today,
+}: {
+  chains: ChainAccountCard[];
+  today: string;
+}) {
+  if (chains.length === 0) {
+    return (
+      <Panel title="Chain Accounts" variant="refined">
+        <p className="text-sm text-muted">
+          No HubSpot parent companies found yet. Sync HubSpot companies so store locations link to their chain parents.
+        </p>
+      </Panel>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-sm text-muted">
+        HubSpot parent companies and their child locations. Revenue is Direct plus KEHE, DSD, and UNFI sales through.
+        Fill rate uses KEHE dollars ordered vs shipped over the prior 30 days when available. As of {formatDay(today)}.
+      </p>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {chains.map((chain) => (
+          <ChainCard key={chain.accountId} chain={chain} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ChainCard({ chain }: { chain: ChainAccountCard }) {
+  const hubspot =
+    chain.hubspotExternalId != null && chain.hubspotExternalId !== ""
+      ? `${HUBSPOT_COMPANY}/${chain.hubspotExternalId}`
+      : null;
+  const yoy = yoyLabel(chain.yoyRevenuePct);
+  const fill = formatFill(chain.fillRatePrior30d);
+
+  return (
+    <Panel
+      variant="refined"
+      title={chain.name}
+      titleAside={
+        <p className="text-sm text-muted">
+          Customer since{" "}
+          <span className="font-medium text-heading">{formatDay(chain.firstOrderDate)}</span>
+        </p>
+      }
+      action={
+        hubspot ? (
+          <a href={hubspot} className="text-xs font-medium text-warm underline" target="_blank" rel="noreferrer">
+            HubSpot
+          </a>
+        ) : (
+          `${chain.locationCount} locations`
+        )
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label="Total revenue" value={formatMoney(chain.revenueAllTime)} detail="All time" />
+        <Metric label="Total revenue YTD" value={formatMoney(chain.revenueYtd)} detail="Year to date" />
+        <Metric
+          label="YoY growth"
+          value={yoy.text}
+          detail={
+            chain.revenueYtdPrior > 0
+              ? `${formatMoney(chain.revenueYtdPrior)} prior YTD`
+              : "No prior-year revenue"
+          }
+          tone={yoy.tone}
+        />
+        <Metric
+          label="Total locations"
+          value={chain.locationCount.toLocaleString()}
+          detail="Child companies"
+        />
+        <Metric label="Prior 90 days revenue" value={formatMoney(chain.revenuePrior90d)} detail="Last 90 days" />
+        <Metric
+          label="Avg monthly rev/location"
+          value={chain.avgMonthlyRevPerLocation == null ? "—" : formatMoney(chain.avgMonthlyRevPerLocation)}
+          detail="Total rev ÷ months since first order ÷ locations"
+        />
+        <Metric
+          label="Customer type"
+          value={chain.customerType ? customerTypeLabel(chain.customerType) : "—"}
+          detail="HubSpot company type"
+        />
+        <Metric
+          label="30-day fill rate"
+          value={fill}
+          detail={chain.fillRatePrior30d == null ? "No KEHE fill in window" : "KEHE $ shipped / ordered"}
+        />
+      </div>
+    </Panel>
+  );
+}
+
+function Metric({
+  label,
+  value,
+  detail,
+  tone = "flat",
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  tone?: "up" | "down" | "flat";
+}) {
+  const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-heading";
+  return (
+    <div className="rounded-xl border border-line/80 bg-cream/30 px-3 py-2.5">
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{label}</p>
+      <p className={`mt-1 font-display text-xl tabular-nums leading-tight ${toneClass}`}>{value}</p>
+      <p className="mt-0.5 text-xs text-muted">{detail}</p>
+    </div>
+  );
+}
+
+function formatDay(iso: string | null) {
+  if (!iso) return "—";
+  const date = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function formatFill(fill: number | null) {
+  if (fill == null) return "—";
+  return `${(fill * 100).toFixed(1)}%`;
+}
+
+function yoyLabel(pct: number | null) {
+  if (pct == null) return { text: "—", tone: "flat" as const };
+  const change = Math.round(pct * 100);
+  const sign = change > 0 ? "+" : "";
+  return {
+    text: `${sign}${change}%`,
+    tone: change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("flat" as const),
+  };
+}

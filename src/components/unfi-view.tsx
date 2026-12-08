@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { ChartEmpty } from "@/components/analytics";
-import { HubSpotTypeSection } from "@/components/customer-type-counts";
+import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
@@ -67,7 +67,7 @@ export function UnfiView({
             { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
           ]}
         />
-        <HubSpotTypeSection lifetime={report.health.lifetime} types={report.health.types} />
+        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} />
       </SalesSection>
 
       <SalesToThroughPanel rows={[report.distributorFlow]} period={period} region={region} channelLabel="UNFI" />

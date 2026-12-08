@@ -2,12 +2,15 @@
 
 export function Panel({
   title,
+  titleAside,
   action,
   children,
   variant = "default",
   className = "",
 }: {
   title: string;
+  /** Secondary label next to the title (e.g. Customer since). */
+  titleAside?: React.ReactNode;
   action?: React.ReactNode;
   children: React.ReactNode;
   /** Refined cards for Sales Overview and similar dense dashboards */
@@ -25,7 +28,10 @@ export function Panel({
       } ${className}`.trim()}
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className={`font-display text-heading ${refined ? "text-lg sm:text-xl" : "text-xl"}`}>{title}</h3>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 className={`font-display text-heading ${refined ? "text-lg sm:text-xl" : "text-xl"}`}>{title}</h3>
+          {titleAside}
+        </div>
         {action ? (
           actionLooksLikeLabel ? (
             <p

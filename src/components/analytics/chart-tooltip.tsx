@@ -132,7 +132,7 @@ export function ChartTooltip({
         {model.total ? (
           <p className="mt-[5px] whitespace-nowrap font-display text-[24px] tabular-nums leading-none text-heading">
             {model.total}
-            {model.totalComparison ? (
+            {model.totalComparison && !(model.series && model.series.length > 0) ? (
               <span className={`ml-[11px] align-middle text-base font-semibold ${comparisonClass(model.totalComparison)}`}>
                 {model.totalComparison}
               </span>
@@ -160,6 +160,13 @@ export function ChartTooltip({
               </li>
             ))}
           </ul>
+        ) : null}
+        {model.totalComparison && model.series && model.series.length > 0 ? (
+          <p
+            className={`mt-2 border-t border-line/80 pt-2 text-xs font-semibold ${comparisonClass(model.totalComparison)}`}
+          >
+            {model.totalComparison}
+          </p>
         ) : null}
       </div>
     </>,

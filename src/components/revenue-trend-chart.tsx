@@ -68,9 +68,12 @@ export function RevenueTrendChart({
   const mom = activeIndex != null ? summary.momByIndex[activeIndex] : null;
   const innerBottom = layout.plot.top + (layout.height - layout.plot.top - layout.plot.bottom);
 
+  const priorValue = point?.priorYearValue ?? 0;
+  const showPriorMarker = Boolean(point && priorValue > 0);
+
   return (
-    <div className="flex flex-col gap-4">
-      <dl className="grid gap-3 sm:grid-cols-3">
+    <div className="grid gap-4 lg:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)] lg:items-stretch">
+      <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 lg:content-start">
         <Stat label="Period total" value={format(summary.total)} detail={`${points.length} buckets`} />
         <Stat
           label="Best period"
@@ -82,6 +85,7 @@ export function RevenueTrendChart({
 
       <ChartFrame
         ref={focus.containerRef}
+        className="min-w-0"
         tabIndex={0}
         onMouseLeave={focus.onContainerLeave}
         onKeyDown={focus.onKeyDown}
@@ -92,7 +96,7 @@ export function RevenueTrendChart({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="h-auto w-full max-h-[280px] min-h-[200px]"
+          className="h-auto w-full min-h-[220px] lg:min-h-[300px]"
           role="img"
           aria-labelledby={chartId}
         >
@@ -121,12 +125,27 @@ export function RevenueTrendChart({
             </g>
           ))}
 
+          {layout.priorPath ? (
+            <path
+              d={layout.priorPath}
+              fill="none"
+              stroke={accentColor}
+              strokeWidth={1.75}
+              strokeDasharray="5 4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={0.45}
+              pointerEvents="none"
+            />
+          ) : null}
+
           {activeIndex != null ? (
             <ChartCrosshair
               x={bar?.centerX ?? null}
               top={layout.plot.top}
               bottom={innerBottom}
               markerY={bar?.y ?? null}
+              secondaryMarkerY={showPriorMarker ? (bar?.priorY ?? null) : null}
               color={accentColor}
             />
           ) : null}
@@ -181,8 +200,24 @@ export function RevenueTrendChart({
           model={{
             open: activeIndex != null && Boolean(point),
             title: point?.tooltipLabel ?? point?.label ?? "",
-            total: point ? format(point.value) : undefined,
             totalComparison: mom?.label ?? null,
+            series: point
+              ? [
+                  {
+                    id: "current",
+                    label: "This period",
+                    color: accentColor,
+                    value: format(point.value),
+                  },
+                  {
+                    id: "prior",
+                    label: "Prior year",
+                    color: accentColor,
+                    swatchClass: "opacity-55 ring-1 ring-inset ring-heading/25",
+                    value: priorValue > 0 ? format(priorValue) : "—",
+                  },
+                ]
+              : [],
           }}
           anchorX={anchor?.x ?? null}
           anchorY={anchor?.y ?? null}
@@ -259,11 +294,11 @@ export function bucketChangeLabel(current: number, prior: number) {
 
 function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
   const width = 720;
-  const height = 240;
-  const plot = { left: 52, right: 12, top: 16, bottom: 36 };
+  const height = 280;
+  const plot = { left: 44, right: 8, top: 12, bottom: 32 };
   const innerW = width - plot.left - plot.right;
   const innerH = height - plot.top - plot.bottom;
-  const maxValue = Math.max(...points.map((point) => point.value), 1);
+  const maxValue = Math.max(...points.flatMap((point) => [point.value, point.priorYearValue ?? 0]), 1);
   const yMax = niceCeil(maxValue, metric);
 
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((fraction) => {
@@ -273,7 +308,7 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
   });
 
   const slot = innerW / points.length;
-  const barWidth = Math.min(36, Math.max(10, slot * 0.48));
+  const barWidth = Math.min(42, Math.max(12, slot * 0.58));
   const baseline = plot.top + innerH;
 
   const bars = points.map((point, index) => {
@@ -282,10 +317,12 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
     const centerX = plot.left + slot * index + slot / 2;
     const x = centerX - barWidth / 2;
     const y = baseline - barHeight;
+    const priorY = baseline - ((point.priorYearValue ?? 0) / yMax) * innerH;
     return {
       key: point.label,
       x,
       y,
+      priorY,
       width: barWidth,
       height: barHeight,
       centerX,
@@ -300,8 +337,11 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
     trendPoints.length > 1
       ? trendPoints.map((item, index) => `${index === 0 ? "M" : "L"} ${item.centerX} ${item.y}`).join(" ")
       : "";
+  const priorPath = points.some((point) => (point.priorYearValue ?? 0) > 0)
+    ? bars.map((item, index) => `${index === 0 ? "M" : "L"} ${item.centerX} ${item.priorY}`).join(" ")
+    : "";
 
-  return { width, height, plot, ticks, bars, trendPath, yMax, baseline };
+  return { width, height, plot, ticks, bars, trendPath, priorPath, yMax, baseline };
 }
 
 function shortBucketLabel(label: string, all: TrendPoint[]) {

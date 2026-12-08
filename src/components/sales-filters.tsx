@@ -10,7 +10,13 @@ import { KeheLogo } from "@/components/kehe-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import { NavIcon } from "@/components/nav-icon";
 import { SlideToggle } from "@/components/slide-toggle";
-import { channelDescriptions, channelTitles, salesHref, salesHrefLive } from "@/lib/sales-channel";
+import {
+  channelDescriptions,
+  channelTitles,
+  fillInventoryHrefLive,
+  salesHref,
+  salesHrefLive,
+} from "@/lib/sales-channel";
 import { channelAccent, channelToggleSelectedText, salesOverviewMarkClass } from "@/lib/sales-channel-theme";
 import {
   channelKeys,
@@ -52,6 +58,7 @@ export function SalesFilters({
   compareLabel,
   showChannelFilter = false,
   showMethodToggle = false,
+  pathMode = "sales",
 }: {
   query: SalesQuery;
   periodLabel: string;
@@ -60,6 +67,8 @@ export function SalesFilters({
   showChannelFilter?: boolean;
   /** In-page method switch. Sales channels live in the sidebar instead. */
   showMethodToggle?: boolean;
+  /** Stay on Fill Rate / Inventory when changing period or region. */
+  pathMode?: "sales" | "fill-inventory";
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -74,7 +83,7 @@ export function SalesFilters({
   }, [query.from, query.range, query.to]);
 
   function hrefFor(patch: Partial<SalesQuery>) {
-    return salesHrefLive(query, patch);
+    return pathMode === "fill-inventory" ? fillInventoryHrefLive(query, patch) : salesHrefLive(query, patch);
   }
 
   function go(patch: Partial<SalesQuery>) {

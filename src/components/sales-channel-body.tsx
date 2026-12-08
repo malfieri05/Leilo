@@ -81,7 +81,7 @@ export async function SalesChannelBody({
         </Panel>
       );
     }
-    return <KeheView report={report} period={period} region={query.region} query={query} />;
+    return <KeheView report={report} period={period} region={query.region} />;
   }
 
   if (query.channel === "dsd") {

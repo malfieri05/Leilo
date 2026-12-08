@@ -36,24 +36,22 @@ export async function LeadsView({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">
-        At Risk and Past are the HubSpot company Type on each channel. Contact is the HubSpot company contact
-        with the lowest id. Channel revenue is on that channel. All-channel revenue is lifetime across retailer
-        channels. Shipper and upsell lists are Key, New, and Mature customers in the top 30% of an Industry Type
-        that already carry cans or kava powders.
+        At Risk and Past use the HubSpot company Type on each channel. Rows are HubSpot companies (not contacts). Channel
+        revenue is on that channel. All-channel revenue is lifetime across retailer channels. Shipper and upsell lists are
+        Key, New, and Mature locations in the top 30% by revenue. Assortment uses SKUs purchased in the past 6 months
+        against the 6 can flavors and 3 drink-mix powders.
       </p>
 
-      <NewBusinessOutboundScaffold />
-
-      <CohortPanel
+      <CohortSection
         title="At Risk customers"
-        note="HubSpot Type is At Risk Customer"
+        note="Customer type is At Risk Customer"
         cohorts={report.atRisk}
         revenueHeader={`Revenue (${period.label})`}
         showRank
       />
-      <CohortPanel
+      <CohortSection
         title="Past customers"
-        note="HubSpot Type is Past Customer — ranked by lifetime channel revenue"
+        note="Customer type is Past Customer — ranked by lifetime channel revenue"
         cohorts={report.past}
         revenueHeader="Lifetime revenue"
         showRank
@@ -61,40 +59,28 @@ export async function LeadsView({
         periodLabel={period.label}
       />
 
-      <Panel title="Shipper opportunities" action="Top 30% · cans or powders">
-        <p className="mb-4 text-sm text-muted">
-          Key, New, and Mature customers in the top 30% of their Industry Type that already carry cans or kava powders. Sorted by{" "}
-          {period.label.toLowerCase()} revenue.
-        </p>
-        <div className="grid gap-4 xl:grid-cols-3">
-          {CHANNELS.map((channel) => (
-            <AssortmentPanel
-              key={channel}
-              channel={channel}
-              rows={report.shippers[channel].rows}
-              total={report.shippers[channel].total}
-            />
-          ))}
-        </div>
-      </Panel>
+      <AssortmentSection
+        title="Shipper opportunities"
+        action="Top 30% · cans or powders · 6 mo"
+        note={`Key, New, and Mature locations in the top 30% of their Industry Type (or channel) that already carry cans or kava powders in the past 6 months. Sorted by ${period.label.toLowerCase()} revenue.`}
+        channels={CHANNELS.map((channel) => ({
+          channel,
+          rows: report.shippers[channel].rows,
+          total: report.shippers[channel].total,
+        }))}
+      />
 
-      <Panel title="Upsell opportunities" action="High volume · partial assortment">
-        <p className="mb-4 text-sm text-muted">
-          The same high-volume accounts when they carry some, but not all, of the can flavors or kava powders on that
-          channel.
-        </p>
-        <div className="grid gap-4 xl:grid-cols-3">
-          {CHANNELS.map((channel) => (
-            <AssortmentPanel
-              key={channel}
-              channel={channel}
-              rows={report.upsells[channel].rows}
-              total={report.upsells[channel].total}
-              showMissing
-            />
-          ))}
-        </div>
-      </Panel>
+      <AssortmentSection
+        title="Upsell opportunities"
+        action="Channel gaps · 6 mo SKUs"
+        note="Same high-volume locations when the past-6-month assortment is incomplete for that channel. KEHE and non–kava-bar Direct need all 6 cans and 3 powders. Kava bars need cans plus extract or flakes. DSD needs all 6 cans. Sorted by location revenue."
+        channels={CHANNELS.map((channel) => ({
+          channel,
+          rows: report.upsells[channel].rows,
+          total: report.upsells[channel].total,
+          showMissing: true,
+        }))}
+      />
 
       <Panel title="New leads" action="Coming soon">
         <p className="text-sm text-muted">
@@ -126,11 +112,13 @@ export async function LeadsView({
         </ScrollRegion>
         <CompetitorDoorFilter competitors={report.competitors} filters={doorFilters} doors={doors} query={query} />
       </Panel>
+
+      <NewBusinessOutboundScaffold />
     </div>
   );
 }
 
-function CohortPanel({
+function CohortSection({
   title,
   note,
   cohorts,
@@ -148,22 +136,69 @@ function CohortPanel({
   periodLabel?: string;
 }) {
   return (
-    <Panel title={title} action={note}>
-      <p className="mb-4 text-sm text-muted">Separate lists for KEHE, Direct, and DSD — highest revenue at the top.</p>
-      <div className="grid gap-4 xl:grid-cols-3">
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="font-display text-xl text-heading">{title}</h2>
+        <p className="mt-1 text-sm text-muted">
+          {note}. Full-width KEHE, Direct, and DSD charts — five rows visible, scroll for more.
+        </p>
+      </div>
+      <div className="flex flex-col gap-4">
         {CHANNELS.map((channel) => (
-          <ChannelTable
+          <Panel
             key={channel}
-            channel={channel}
-            cohort={cohorts[channel]}
-            revenueHeader={revenueHeader}
-            showRank={showRank}
-            showPeriodRevenue={showPeriodRevenue}
-            periodLabel={periodLabel}
-          />
+            variant="refined"
+            title={channel}
+            action={shown(cohorts[channel].rows.length, cohorts[channel].total)}
+          >
+            <ChannelTable
+              channel={channel}
+              cohort={cohorts[channel]}
+              revenueHeader={revenueHeader}
+              showRank={showRank}
+              showPeriodRevenue={showPeriodRevenue}
+              periodLabel={periodLabel}
+            />
+          </Panel>
         ))}
       </div>
-    </Panel>
+    </section>
+  );
+}
+
+function AssortmentSection({
+  title,
+  action,
+  note,
+  channels,
+}: {
+  title: string;
+  action: string;
+  note: string;
+  channels: {
+    channel: LeadChannel;
+    rows: (ShipperAccount | UpsellAccount)[];
+    total: number;
+    showMissing?: boolean;
+  }[];
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="font-display text-xl text-heading">{title}</h2>
+          <p className="mt-1 text-sm text-muted">{note}</p>
+        </div>
+        <p className="text-xs uppercase tracking-[0.14em] text-muted">{action}</p>
+      </div>
+      <div className="flex flex-col gap-4">
+        {channels.map(({ channel, rows, total, showMissing }) => (
+          <Panel key={channel} variant="refined" title={channel} action={shown(rows.length, total)}>
+            <AssortmentList channel={channel} rows={rows} total={total} showMissing={showMissing} />
+          </Panel>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -182,60 +217,50 @@ function ChannelTable({
   showPeriodRevenue?: boolean;
   periodLabel?: string;
 }) {
+  if (cohort.total === 0) return <EmptyChannel channel={channel} />;
   return (
-    <div>
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg text-heading">{channel}</h3>
-        <p className="text-xs uppercase tracking-[0.14em] text-muted">{shown(cohort.rows.length, cohort.total)}</p>
-      </div>
-      {cohort.total === 0 ? (
-        <EmptyChannel channel={channel} />
-      ) : (
-        <ScrollRegion>
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase tracking-[0.14em] text-muted">
-              <tr>
-                {showRank ? <th className="w-8 py-2 pr-1 font-medium">#</th> : null}
-                <th className="py-2 font-medium">Contact</th>
-                <th className="py-2 font-medium">Company</th>
-                <th className="py-2 font-medium">Last order</th>
-                <th className="py-2 text-right font-medium">{revenueHeader}</th>
-                <th className="py-2 text-right font-medium">All channels</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cohort.rows.map((row, index) => (
-                <tr key={row.name} className="border-t border-line">
-                  {showRank ? <td className="py-2 pr-1 text-right tabular-nums text-muted">{index + 1}</td> : null}
-                  <td className="py-2 pr-2 text-heading">{row.contactName ?? "—"}</td>
-                  <td className="py-2 pr-2 text-heading">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span>{row.companyName}</span>
-                      {row.accountStatus ? <AccountStatusBadge status={row.accountStatus} /> : null}
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted">{row.industry}</span>
-                  </td>
-                  <td className="py-2 text-muted">{row.lastShip ?? "—"}</td>
-                  <td className="py-2 text-right tabular-nums text-heading">
-                    {money(row.revenueChannel)}
-                    {showPeriodRevenue && row.revenueInPeriod != null && periodLabel ? (
-                      <span className="mt-0.5 block text-xs font-normal text-muted">
-                        {money(row.revenueInPeriod)} {periodLabel}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="py-2 text-right tabular-nums text-muted">{money(row.revenueAllChannels)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollRegion>
-      )}
-    </div>
+    <ScrollRegion rows={5}>
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs uppercase tracking-[0.14em] text-muted">
+          <tr>
+            {showRank ? <th className="w-8 py-2 pr-1 font-medium">#</th> : null}
+            <th className="py-2 font-medium">Company</th>
+            <th className="py-2 font-medium">Industry</th>
+            <th className="py-2 font-medium">Last order</th>
+            <th className="py-2 pr-4 text-right font-medium">{revenueHeader}</th>
+            <th className="py-2 text-right font-medium">All channels</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cohort.rows.map((row, index) => (
+            <tr key={row.name} className="border-t border-line">
+              {showRank ? <td className="py-2 pr-1 text-right tabular-nums text-muted">{index + 1}</td> : null}
+              <td className="py-2 pr-3 text-heading">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{row.companyName}</span>
+                  {row.accountStatus ? <AccountStatusBadge status={row.accountStatus} /> : null}
+                </span>
+              </td>
+              <td className="py-2 pr-3 text-muted">{row.industry}</td>
+              <td className="py-2 pr-4 text-muted">{row.lastShip ?? "—"}</td>
+              <td className="py-2 pr-4 text-right tabular-nums text-heading">
+                {money(row.revenueChannel)}
+                {showPeriodRevenue && row.revenueInPeriod != null && periodLabel ? (
+                  <span className="mt-0.5 block text-xs font-normal text-muted">
+                    {money(row.revenueInPeriod)} {periodLabel}
+                  </span>
+                ) : null}
+              </td>
+              <td className="py-2 text-right tabular-nums text-muted">{money(row.revenueAllChannels)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollRegion>
   );
 }
 
-function AssortmentPanel({
+function AssortmentList({
   channel,
   rows,
   total,
@@ -246,38 +271,29 @@ function AssortmentPanel({
   total: number;
   showMissing?: boolean;
 }) {
+  if (total === 0) return <EmptyChannel channel={channel} />;
   return (
-    <div className="ark-surface px-4 py-3">
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg text-heading">{channel}</h3>
-        <p className="text-xs uppercase tracking-[0.14em] text-muted">{shown(rows.length, total)}</p>
-      </div>
-      {total === 0 ? (
-        <EmptyChannel channel={channel} />
-      ) : (
-        <ScrollRegion>
-          <ul className="flex flex-col gap-3">
-            {rows.map((row, index) => (
-              <li key={row.name} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-heading">
-                    <span className="tabular-nums text-muted">{index + 1}.</span>
-                    <span>{row.name}</span>
-                    {row.accountStatus ? <AccountStatusBadge status={row.accountStatus} /> : null}
-                  </p>
-                  <p className="text-sm tabular-nums text-heading">{money(row.revenue)}</p>
-                </div>
-                <p className="text-xs text-muted">{row.industry}</p>
-                {row.coverage ? <p className="mt-1 text-xs text-heading">{row.coverage}</p> : null}
-                {showMissing && "missing" in row && row.missing.length > 0 ? (
-                  <p className="mt-1 text-xs text-muted">Missing {row.missing.join(", ")}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </ScrollRegion>
-      )}
-    </div>
+    <ScrollRegion rows={5}>
+      <ul className="flex flex-col gap-3">
+        {rows.map((row, index) => (
+          <li key={row.name} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-heading">
+                <span className="tabular-nums text-muted">{index + 1}.</span>
+                <span>{row.name}</span>
+                {row.accountStatus ? <AccountStatusBadge status={row.accountStatus} /> : null}
+              </p>
+              <p className="text-sm tabular-nums text-heading">{money(row.revenue)}</p>
+            </div>
+            <p className="text-xs text-muted">{row.industry}</p>
+            {row.coverage ? <p className="mt-1 text-xs text-heading">{row.coverage}</p> : null}
+            {showMissing && "missing" in row && row.missing.length > 0 ? (
+              <p className="mt-1 text-xs text-muted">Missing {row.missing.join(", ")}</p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </ScrollRegion>
   );
 }
 
@@ -447,7 +463,6 @@ function sourceLabel(source: string) {
 function shown(visible: number, total: number) {
   return `${count(visible)} of ${count(total)}`;
 }
-
 
 function count(value: number) {
   return new Intl.NumberFormat("en-US").format(value);

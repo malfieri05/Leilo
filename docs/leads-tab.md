@@ -12,15 +12,22 @@ Three lists, each split by channel. The partner filter from other tabs is ignore
 
 Status uses the last ship date on that channel against today. At Risk is more than 90 days and within 150. Past is more than 150. An account can be Past on Direct and Active on KEHE. Switching the period does not change who is on these lists.
 
-Each row shows the HubSpot primary contact (lowest contact id on the company), the company name, last order, **channel revenue**, and **all-channel lifetime revenue**. Contacts appear after a HubSpot sync. The private app needs `crm.objects.contacts.read` (and `crm.objects.contacts.sensitive.read.v2` when email should sync). Regenerate the token after adding scopes. **Past customers** rank within each channel by **lifetime revenue on that channel**. **At Risk** ranks by revenue in the selected period. Each cohort shows at most 40 accounts per channel.
+Each row is a HubSpot **company** (not a contact): company name, industry type, last order, **channel revenue**, and **all-channel lifetime revenue**. **Past customers** rank within each channel by **lifetime revenue on that channel**. **At Risk** ranks by revenue in the selected period. Each cohort shows at most 40 companies per channel in a full-width chart.
 
 ## Shipper opportunities
 
-Active means the last ship on that channel is within 90 days. An account is high volume when it is in the top 30% of its Industry Type by period revenue, or the top 30% of all active accounts on that channel. Rank is 1-based and ties share a rank. A shipper opportunity is a high-volume account that already carries at least one can flavor or kava powder. Kava flakes and extract are excluded.
+Key, New, and Mature locations are high volume when they sit in the top 30% of their Industry Type by period revenue, or the top 30% of all active locations on that channel. Rank is 1-based and ties share a rank. A shipper opportunity is a high-volume location that already carries at least one of the six can flavors or three drink-mix powders in the **past 6 months**. Lists are sorted by location revenue and show five rows before scrolling.
 
 ## Upsell opportunities
 
-The same high-volume accounts when they carry some, but not all, of the can flavors or kava powders seen on that channel. Coverage is shown as Cans n/n and Powders n/n. The tab lists up to 25 accounts per channel.
+Same high-volume locations, ranked by location revenue, when the past-6-month assortment is incomplete for that channel:
+
+- **KEHE:** missing any of the 6 cans or any of the 3 powders.
+- **Direct (not a kava bar):** same as KEHE.
+- **Direct (kava bar):** carries extract or flakes but not cans; or carries cans but not extract/flakes; or missing any of the 6 cans.
+- **DSD:** missing any of the 6 cans.
+
+Coverage is shown as Cans n/6 and Powders n/3. The tab lists up to 25 accounts per channel chart.
 
 ## New leads
 

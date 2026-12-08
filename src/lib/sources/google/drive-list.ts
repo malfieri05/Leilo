@@ -33,7 +33,7 @@ export async function listDriveChildren(token: string, folderId: string): Promis
     });
     if (response.status === 403 || response.status === 404) {
       throw new Error(
-        `SPINS Drive folder could not be listed (${response.status}). Share the folder with the service account.`,
+        `Google Drive folder could not be listed (${response.status}). Share the folder with the service account.`,
       );
     }
     if (!response.ok) throw new Error(`Drive list failed (${response.status}).`);

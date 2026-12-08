@@ -185,5 +185,10 @@ function Card({ title, detail }: { title: string; detail: string }) {
 
 function money(value: number | null) {
   if (value == null) return null;
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(value);
 }

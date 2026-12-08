@@ -33,10 +33,22 @@ const pages: ({ href: string } & PageMeta)[] = [
     description: channelDescriptions.unfi,
   },
   {
+    href: "/fill-inventory",
+    title: "Fill Rate",
+    description:
+      "KEHE fill rate (latest week, last 13 weeks, YTD, all time), weekly fill, and DC stock status from the latest Stock Status report.",
+  },
+  {
+    href: "/chain-accounts",
+    title: "Chain Accounts",
+    description:
+      "HubSpot parent companies with total and YTD revenue, prior-90-day revenue, average monthly revenue per location, customer type, child locations, prior-30-day KEHE fill rate, and YTD vs prior year.",
+  },
+  {
     href: "/leads",
     title: "New Business",
     description:
-      "At Risk and Past lead lists by KEHE, Direct, and DSD, with contact, company, and revenue. Shipper and upsell gaps, HeyReach, and Symbo call counts sit on this tab.",
+      "At Risk and Past company lists by KEHE, Direct, and DSD (full-width charts). Shipper and upsell use past-6-month SKUs against the 6 cans and 3 powders. HeyReach and Symbo sit at the bottom of the tab.",
   },
   {
     href: "/spins",

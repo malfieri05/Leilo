@@ -4,7 +4,7 @@ import { CHANNEL_COLORS } from "@/components/analytics";
 import { DirectRevenueTrack } from "@/components/direct-revenue-track";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { Panel } from "@/components/panel";
-import { HubSpotTypeSection } from "@/components/customer-type-counts";
+import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
@@ -84,7 +84,7 @@ export function DirectView({
             { label: "Accounts 90d", value: count(report.account90), delta: "Parent company", tone: "flat" },
           ]}
         />
-        <HubSpotTypeSection lifetime={report.health.lifetime} types={report.health.types} />
+        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} />
       </SalesSection>
 
       <SalesSection title="Trends" symbol="trends">

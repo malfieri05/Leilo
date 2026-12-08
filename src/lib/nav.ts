@@ -21,6 +21,18 @@ export const salesNavGroup: NavItem & { children: NavItem[] } = {
 };
 
 export const primaryNav: NavItem[] = [
+  {
+    href: "/fill-inventory",
+    label: "Fill Rate",
+    hint: "KEHE fill rate and DC stock",
+    icon: "sales",
+  },
+  {
+    href: "/chain-accounts",
+    label: "Chain Accounts",
+    hint: "HubSpot parent companies and locations",
+    icon: "sales",
+  },
   { href: "/spins", label: "Competition", hint: "SPINS scan dollars and competitors", icon: "spins" },
   { href: "/tracking", label: "Tracking", hint: "Shipments and samples", icon: "tracking" },
   { href: "/customer-service", label: "Customer service", hint: "HubSpot DTC and B2B tickets", icon: "customer-service" },

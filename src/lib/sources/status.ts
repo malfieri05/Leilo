@@ -209,7 +209,9 @@ function present(
     detail = detail || "UNFI sales through is HubSpot #U- orders. Sync HubSpot.";
   } else if (spec.source === "kehe") {
     canSync = false;
-    detail = detail || "KEHE sales through is HubSpot #K- orders. Stock still syncs from the KEHE stock Google Sheet.";
+    detail =
+      detail ||
+      "KEHE sales through is HubSpot #K- orders. Stock syncs from the dated Drive folder (or sheet fallback) via Google Sheets Sync / every-other-day cron.";
   } else if (spec.source === "google_sheets" && sheetIdsConfigured().length === 0) {
     status = "Needs sheet ids";
     detail = detail || "Add sheet ids (SKU, LTL, locator, promotion calendar).";

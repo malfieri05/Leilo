@@ -101,7 +101,7 @@ export function SalesOverviewView({
         id="accounts"
         title="Accounts"
         symbol="accounts"
-        description="Total is Key, New, Mature, and At Risk as of the period end, versus last year. Other counts are HubSpot Type today. Distributor partner names stay out."
+        description="Total is Key, New, Mature, and At Risk as of the period end, versus last year. Other counts are customer type today (HubSpot company Type). Distributor partner names stay out."
       >
         <SalesInset contentChrome={contentChrome}>
           <p className="mb-4 text-xs font-medium uppercase tracking-[0.12em] text-muted">Health snapshot</p>

@@ -1,7 +1,9 @@
 import { Panel } from "@/components/panel";
 import { SymboCallWindow } from "@/components/symbo-call-window";
 import { sendHeyreachReplyAction } from "@/app/(dashboard)/leads/actions";
+import type { HeyreachConversation } from "@/lib/heyreach/client";
 import { loadHeyreachOutboundOverview } from "@/lib/heyreach/outbound-overview";
+import type { HeyreachReply } from "@/lib/heyreach/replies";
 import { iveeOutboundFolderUrl } from "@/lib/outbound-resource-links";
 import { loadSymboCallCounts } from "@/lib/symbo/call-metrics";
 
@@ -11,7 +13,7 @@ const SYMBO_APP_URL = "https://app.symbo.ai/";
 export async function NewBusinessOutboundScaffold() {
   const [heyreach, calls] = await Promise.all([loadHeyreachOutboundOverview(), loadSymboCallCounts()]);
   const ready = heyreach.snapshot.state === "ready";
-  const unibox = heyreach.conversations.length > 0 ? heyreach.conversations : [];
+  const unibox = recentUnibox(heyreach.replies, heyreach.conversations, 5);
 
   return (
     <section aria-labelledby="outbound-heading" className="flex flex-col gap-4">
@@ -53,41 +55,47 @@ export async function NewBusinessOutboundScaffold() {
                 Open HeyReach
               </a>
             </div>
-            {heyreach.replies.length === 0 && unibox.length === 0 ? (
+            {unibox.length === 0 ? (
               <p className="mt-2 text-sm text-muted">
                 No replies in the last 14 days. Point HeyReach webhooks at ARK for reply notifications.
               </p>
             ) : (
               <ul className="mt-3 flex flex-col gap-3">
-                {heyreach.replies.map((reply) => (
-                  <li key={reply.id} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-                    <p className="text-sm font-semibold text-heading">{reply.lead}</p>
-                    <p className="text-xs text-muted">{reply.campaign ?? "Campaign"} · {reply.receivedAt ? reply.receivedAt.slice(0, 10) : ""}</p>
-                    {reply.message ? <p className="mt-1 text-sm text-muted">{reply.message}</p> : null}
-                  </li>
-                ))}
-                {unibox.map((thread) => (
-                  <li key={thread.id} className="border-t border-line pt-3">
-                    <p className="text-sm font-semibold text-heading">{thread.lead}</p>
-                    <p className="text-xs text-muted">{thread.at ? thread.at.slice(0, 16).replace("T", " ") : "Inbox"}</p>
-                    {thread.preview ? <p className="mt-1 text-sm text-muted">{thread.preview}</p> : null}
-                    {heyreach.canReply && thread.accountId != null ? (
-                      <form action={sendHeyreachReplyAction} className="mt-2 flex flex-col gap-2">
-                        <input type="hidden" name="conversationId" value={thread.id} />
-                        <input type="hidden" name="linkedInAccountId" value={thread.accountId} />
-                        <textarea
-                          name="message"
-                          rows={2}
-                          placeholder="Reply on LinkedIn"
-                          className="rounded-[10px] border border-line bg-paper px-3 py-2 text-sm text-heading"
-                        />
-                        <button type="submit" className="self-start rounded-full bg-heading px-3 py-1.5 text-xs font-semibold text-paper">
-                          Send reply
-                        </button>
-                      </form>
-                    ) : null}
-                  </li>
-                ))}
+                {unibox.map((item) =>
+                  item.kind === "reply" ? (
+                    <li key={item.id} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+                      <p className="text-sm font-semibold text-heading">{item.lead}</p>
+                      <p className="text-xs text-muted">
+                        {item.campaign ?? "Campaign"} · {item.at ? item.at.slice(0, 10) : ""}
+                      </p>
+                      {item.message ? <p className="mt-1 text-sm text-muted">{item.message}</p> : null}
+                    </li>
+                  ) : (
+                    <li key={item.id} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+                      <p className="text-sm font-semibold text-heading">{item.lead}</p>
+                      <p className="text-xs text-muted">{item.at ? item.at.slice(0, 16).replace("T", " ") : "Inbox"}</p>
+                      {item.preview ? <p className="mt-1 text-sm text-muted">{item.preview}</p> : null}
+                      {heyreach.canReply && item.accountId != null ? (
+                        <form action={sendHeyreachReplyAction} className="mt-2 flex flex-col gap-2">
+                          <input type="hidden" name="conversationId" value={item.id} />
+                          <input type="hidden" name="linkedInAccountId" value={item.accountId} />
+                          <textarea
+                            name="message"
+                            rows={2}
+                            placeholder="Reply on LinkedIn"
+                            className="rounded-[10px] border border-line bg-paper px-3 py-2 text-sm text-heading"
+                          />
+                          <button
+                            type="submit"
+                            className="self-start rounded-full bg-heading px-3 py-1.5 text-xs font-semibold text-paper"
+                          >
+                            Send reply
+                          </button>
+                        </form>
+                      ) : null}
+                    </li>
+                  ),
+                )}
               </ul>
             )}
           </div>
@@ -112,4 +120,47 @@ export async function NewBusinessOutboundScaffold() {
       </div>
     </section>
   );
+}
+
+type UniboxItem =
+  | {
+      kind: "reply";
+      id: string;
+      lead: string;
+      campaign: string | null;
+      message: string | null;
+      at: string | null;
+    }
+  | {
+      kind: "thread";
+      id: string;
+      lead: string;
+      preview: string;
+      at: string | null;
+      accountId: number | null;
+    };
+
+/** Newest replies and inbox threads, capped for the Unibox. */
+function recentUnibox(replies: HeyreachReply[], conversations: HeyreachConversation[], limit: number): UniboxItem[] {
+  const items: UniboxItem[] = [
+    ...replies.map((reply) => ({
+      kind: "reply" as const,
+      id: `reply-${reply.id}`,
+      lead: reply.lead,
+      campaign: reply.campaign,
+      message: reply.message,
+      at: reply.receivedAt,
+    })),
+    ...conversations.map((thread) => ({
+      kind: "thread" as const,
+      id: `thread-${thread.id}`,
+      lead: thread.lead,
+      preview: thread.preview,
+      at: thread.at,
+      accountId: thread.accountId,
+    })),
+  ];
+  return items
+    .sort((left, right) => (right.at ?? "").localeCompare(left.at ?? ""))
+    .slice(0, limit);
 }

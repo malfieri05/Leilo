@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { KeheFillSection, formatFillMoney, formatFillPercent } from "@/components/kehe-fill-section";
-import { KeheStockChart } from "@/components/kehe-stock-chart";
+import { formatFillMoney, formatFillPercent } from "@/components/kehe-fill-section";
 import { KeheTrendPanels } from "@/components/kehe-trend-panels";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
@@ -15,21 +14,18 @@ import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
-import type { KeheOverview, KeheStockCell } from "@/lib/sources/kehe-overview";
-import type { RegionKey, ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
-import type { StockFlag } from "@/lib/sources/kehe-stock-flags";
+import type { KeheOverview } from "@/lib/sources/kehe-overview";
+import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import { formatMoney as money } from "@/lib/format/money";
 
 export function KeheView({
   report,
   period,
   region,
-  query,
 }: {
   report: Extract<KeheOverview, { state: "ready" }>;
   period: ResolvedPeriod;
   region: RegionKey;
-  query: SalesQuery;
 }) {
   const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
   const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
@@ -41,11 +37,15 @@ export function KeheView({
         channel="kehe"
         meta={
           <>
-            HubSpot sales {when(report.salesSyncedAt)}. Last stock file {when(report.stockSyncedAt)}.{" "}
+            HubSpot sales {when(report.salesSyncedAt)}.{" "}
             <Link href="/sources" className="font-medium text-warm underline">
               Data Sources
             </Link>
-            . KEHE through is HubSpot #K- orders. Stock still comes from the KEHE stock sheet.
+            . KEHE through is HubSpot #K- orders. Fill rate and DC stock live on{" "}
+            <Link href="/fill-inventory" className="font-medium text-warm underline">
+              Fill Rate
+            </Link>
+            .
             {fileNote(report.latestShip, period.to)}
           </>
         }
@@ -97,7 +97,9 @@ export function KeheView({
         />
       </SalesSection>
 
-      <KeheFillSection fill={report.fill} query={query} period={period} syncedAt={report.salesSyncedAt} />
+      <Panel variant="refined" title="Customer type" action={period.label}>
+        <CustomerTypeCounts leading={lifetimeTypeCard(report.health.lifetime)} types={report.health.types} />
+      </Panel>
 
       <SalesToThroughPanel
         rows={[report.distributorFlow]}
@@ -200,49 +202,6 @@ export function KeheView({
         />
       </Panel>
 
-      <Panel variant="refined" title="KEHE DC stock status" action={report.stockSyncedAt ? "Latest pull" : "No pull yet"}>
-        {report.warnings.length > 0 ? (
-          <ul className="mb-4 space-y-1 text-sm text-hibiscus">
-            {report.warnings.map((warning) => (
-              <li key={warning.code}>{warning.message}</li>
-            ))}
-          </ul>
-        ) : null}
-        {report.stock.length === 0 && report.nearMisses.length === 0 ? (
-          <p className="text-sm text-muted">
-            No stock snapshot yet. On Sources, import a Stock Status CSV and choose Stock Status Report.
-          </p>
-        ) : (
-          <>
-            <KeheStockChart cells={cellsForStockChart(report.stock)} history={report.stockHistory} />
-            <StockLegend />
-            <p className="mb-4 text-sm text-muted">
-              Each cell has two figures. The top number is weeks on hand: predicted weeks of that SKU’s inventory at the
-              DC. The bottom number is weeks on PO: predicted weeks of that SKU’s inventory on purchase order. The box
-              on the right is those two added together. Color uses that total.
-            </p>
-            <StockGrid cells={report.stock} />
-            {report.nearMisses.length > 0 ? (
-              <div className="mt-4">
-                <p className="text-sm font-semibold text-heading">Near misses ({report.nearMisses.length})</p>
-                <p className="mt-1 text-sm text-muted">
-                  These SKUs meet the sales-order test, but neither weeks figure is above 8, so they are not green.
-                </p>
-                <ScrollRegion className="mt-2">
-                  <ul className="divide-y divide-line text-sm">
-                    {report.nearMisses.map((cell) => (
-                      <li key={`${cell.dcCode}-${cell.upc}`} className="py-2">
-                        {cell.dcName} · {cell.description || cell.upc}
-                      </li>
-                    ))}
-                  </ul>
-                </ScrollRegion>
-              </div>
-            ) : null}
-          </>
-        )}
-      </Panel>
-
       <Panel variant="refined" title="New KEHE retailers" action={period.label}>
         {report.newAccounts.length === 0 ? (
           <p className="text-sm text-muted">No first-time KEHE retailers in this period.</p>
@@ -250,113 +209,8 @@ export function KeheView({
           <NameList names={report.newAccounts.map((account) => account.name)} />
         )}
       </Panel>
-      <Panel variant="refined" title="HubSpot type" action={period.label}>
-        <CustomerTypeCounts leading={lifetimeTypeCard(report.health.lifetime)} types={report.health.types} />
-      </Panel>
     </div>
   );
-}
-
-function StockGrid({ cells }: { cells: KeheStockCell[] }) {
-  const flagged = cells.filter((cell) => cell.flag !== "none");
-  const upcs = [...new Set(flagged.map((cell) => cell.upc))].slice(0, 16);
-  const dcs = [...new Map(flagged.map((cell) => [cell.dcCode, cell.dcName])).entries()];
-  if (upcs.length === 0) return <p className="text-sm text-muted">No flagged DC and SKU pairs in the latest pull.</p>;
-  const lookup = new Map(flagged.map((cell) => [`${cell.dcCode}|${cell.upc}`, cell]));
-  const productLabel = new Map(flagged.map((cell) => [cell.upc, cell.description || cell.upc]));
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] border-separate border-spacing-y-2 text-left text-xs">
-        <thead>
-          <tr>
-            <th className="pb-1 pr-3 font-medium text-muted">KEHE DC</th>
-            {upcs.map((upc) => {
-              const label = productLabel.get(upc) ?? upc;
-              return (
-                <th key={upc} className="max-w-[8rem] truncate pb-1 px-2 font-medium text-muted" title={label}>
-                  {label}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {dcs.map(([code, name]) => (
-            <tr key={code}>
-              <th className="rounded-l-xl border border-line/80 bg-cream/40 px-3 py-3 text-left align-middle">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted">DC {code}</span>
-                <span className="mt-0.5 block text-sm font-semibold text-heading">{name}</span>
-              </th>
-              {upcs.map((upc, index) => {
-                const cell = lookup.get(`${code}|${upc}`);
-                const last = index === upcs.length - 1;
-                return (
-                  <td
-                    key={upc}
-                    className={`border-y border-line/80 bg-paper px-2 py-3 align-middle ${last ? "rounded-r-xl border-r" : ""}`}
-                  >
-                    {cell ? (
-                      <span
-                        title={`${cell.dcName} · ${cell.description ?? upc}: ${formatWeeks(cell.weeksOnHand)} weeks on hand, ${formatWeeks(cell.weeksOnPo)} weeks on purchase order, ${formatWeeks(cell.combinedWeeks)} combined. ${cell.note ?? ""}`}
-                        className="inline-flex items-stretch overflow-hidden rounded"
-                      >
-                        <span
-                          className={`inline-flex min-w-10 flex-col items-center px-1.5 py-1 font-semibold leading-tight tabular-nums ${flagClass(cell.flag)}`}
-                        >
-                          <span>{formatWeeks(cell.weeksOnHand)}</span>
-                          <span className="text-[10px] font-medium opacity-80">{formatWeeks(cell.weeksOnPo)}</span>
-                        </span>
-                        <span
-                          className={`inline-flex min-w-9 items-center justify-center border-l border-white/25 px-1.5 text-sm font-semibold tabular-nums ${flagClass(cell.flag)}`}
-                        >
-                          {formatWeeks(cell.combinedWeeks)}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-muted">—</span>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function StockLegend() {
-  const items: { flag: StockFlag; label: string }[] = [
-    { flag: "red", label: "Under 3 weeks" },
-    { flag: "orange", label: "Under 5" },
-    { flag: "yellow", label: "Under 7" },
-    { flag: "green", label: "Heavy demand" },
-  ];
-  return (
-    <ul className="mb-4 flex flex-wrap gap-3 text-xs">
-      {items.map((item) => (
-        <li key={item.flag} className="flex items-center gap-2">
-          <span className={`inline-block h-3 w-3 rounded-sm ${flagClass(item.flag)}`} />
-          {item.label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function formatWeeks(value: number) {
-  if (!Number.isFinite(value)) return "—";
-  const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-}
-
-function flagClass(flag: StockFlag) {
-  if (flag === "red") return "bg-[#b42318] text-white";
-  if (flag === "orange") return "bg-[#f5c061] text-slate";
-  if (flag === "yellow") return "bg-[#f4eeda] text-slate";
-  if (flag === "green") return "bg-[#2f6b4f] text-white";
-  return "bg-line text-muted";
 }
 
 function SkuTable({
@@ -444,17 +298,3 @@ function count(value: number) {
   return value.toLocaleString();
 }
 
-function cellsForStockChart(stock: KeheStockCell[]) {
-  const byDc = new Map<string, KeheStockCell[]>();
-  for (const cell of stock) {
-    const list = byDc.get(cell.dcCode) ?? [];
-    list.push(cell);
-    byDc.set(cell.dcCode, list);
-  }
-  const limited: KeheStockCell[] = [];
-  for (const list of byDc.values()) {
-    const flagged = list.filter((cell) => cell.flag !== "none");
-    limited.push(...(flagged.length > 0 ? flagged : list).slice(0, 12));
-  }
-  return limited;
-}

@@ -460,6 +460,12 @@ h2,
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
+  padding-right: 1rem;
+  white-space: nowrap;
+}
+
+.sales-table thead th:last-child {
+  padding-right: 0;
 }
 
 .sales-table tbody tr {
@@ -469,7 +475,12 @@ h2,
 .sales-table tbody td {
   padding-top: 0.65rem;
   padding-bottom: 0.65rem;
+  padding-right: 1rem;
   vertical-align: top;
+}
+
+.sales-table tbody td:last-child {
+  padding-right: 0;
 }
 
 .sales-table .tabular {
@@ -677,6 +688,11 @@ h2,
 
 .ark-scroll-panel--compact {
   max-height: 10rem;
+}
+
+/** About five New Business account rows before scroll. */
+.ark-scroll-panel--rows-5 {
+  max-height: 16.5rem;
 }
 
 .ark-scroll-panel table thead th {

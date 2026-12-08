@@ -13,7 +13,7 @@ export const channelDescriptions: Record<ChannelKey, string> = {
   all: "HubSpot #B- orders. Includes Direct plus invoices to KEHE, UNFI, and DSD. That is topline revenue. Does not include sales through KEHE, DSD, or UNFI. Those are #K-, #DSD-, and #U- orders on their own tabs, so they are not counted twice. A region filter shows store through on the KEHE, DSD, and UNFI cards instead of the warehouse invoice.",
   direct:
     "HubSpot #B- retailer orders, plus Rep Rally. Excludes invoices to KEHE and UNFI, DSD distributors, and sample, POS, and merch. Industry type is the HubSpot company industry_type.",
-  kehe: "HubSpot #K- orders. Sales through KEHE to retailers. Not Leilo's invoice to KEHE. Those #B- invoices stay on Sales Overview and are not added here. Fill rate is dollars shipped divided by dollars ordered on those orders.",
+  kehe: "HubSpot #K- orders. Sales through KEHE to retailers. Not Leilo's invoice to KEHE. Those #B- invoices stay on Sales Overview and are not added here. Fill rate and DC stock status live on Fill Rate.",
   dsd: "HubSpot #DSD- orders. Sales through DSD partners to retailers. Not Leilo's invoice to a distributor. Those #B- invoices stay on Sales Overview and are not added here.",
   unfi: "HubSpot #U- orders. Sales through UNFI to retailers. Not Leilo's invoice to UNFI. Those #B- invoices stay on Sales Overview and are not added here.",
 };
@@ -28,6 +28,16 @@ export function salesPath(channel: ChannelKey) {
 export function salesHref(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
   const next: SalesQuery = { ...query, ...patch };
   return `${salesPath(next.channel)}${salesQueryString(next)}`;
+}
+
+/** Fill Rate / Inventory keeps KEHE fill math but stays on its own route. */
+export function fillInventoryHref(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
+  const next: SalesQuery = { ...query, ...patch, channel: "kehe" };
+  return `/fill-inventory${salesQueryString(next)}`;
+}
+
+export function fillInventoryHrefLive(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
+  return fillInventoryHref(locationSalesQuery(query), patch);
 }
 
 /** Segment filters are written to the address bar without a Next.js navigation. Read them at click time. */

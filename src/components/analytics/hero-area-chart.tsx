@@ -53,6 +53,8 @@ export function HeroAreaChart({
   const activeIndex = focus.activeIndex;
   const node = activeIndex != null ? layout.nodes[activeIndex] : null;
   const point = activeIndex != null ? points[activeIndex] : null;
+  const priorValue = point?.priorYearValue ?? 0;
+  const showPriorMarker = Boolean(point && hasPriorYear && priorValue > 0);
   const innerBottom = layout.plot.top + (layout.height - layout.plot.top - layout.plot.bottom);
 
   return (
@@ -134,6 +136,7 @@ export function HeroAreaChart({
               top={layout.plot.top}
               bottom={innerBottom}
               markerY={node?.y ?? null}
+              secondaryMarkerY={showPriorMarker ? (node?.priorY ?? null) : null}
               color={color}
             />
           ) : null}
@@ -182,8 +185,28 @@ export function HeroAreaChart({
           model={{
             open: activeIndex != null && Boolean(point),
             title: point?.tooltipLabel ?? point?.label ?? "",
-            total: point ? format(point.value) : undefined,
-            totalComparison: point ? priorYearChangeLabel(point.value, point.priorYearValue ?? 0) : null,
+            totalComparison: point ? priorYearChangeLabel(point.value, priorValue) : null,
+            series: point
+              ? [
+                  {
+                    id: "current",
+                    label: "This period",
+                    color,
+                    value: format(point.value),
+                  },
+                  ...(hasPriorYear
+                    ? [
+                        {
+                          id: "prior",
+                          label: "Prior year",
+                          color,
+                          swatchClass: "opacity-55 ring-1 ring-inset ring-heading/25",
+                          value: priorValue > 0 ? format(priorValue) : "—",
+                        },
+                      ]
+                    : []),
+                ]
+              : [],
           }}
           anchorX={anchor?.x ?? null}
           anchorY={anchor?.y ?? null}

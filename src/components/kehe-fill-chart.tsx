@@ -1,4 +1,14 @@
-import { CHANNEL_COLORS } from "@/components/analytics";
+"use client";
+
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  CHANNEL_COLORS,
+  ChartCrosshair,
+  ChartFrame,
+  ChartTooltip,
+  svgToClient,
+  useChartFocus,
+} from "@/components/analytics";
 import type { FillWeekPoint } from "@/lib/sources/kehe-fill-model";
 
 const ORDERED = "#f6e7b2";
@@ -10,6 +20,12 @@ export function KeheFillChart({ weeks }: { weeks: FillWeekPoint[] }) {
     return <p className="text-sm text-muted">No KEHE orders in this period.</p>;
   }
 
+  return <FillChartBody weeks={weeks} />;
+}
+
+function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const focus = useChartFocus(weeks.length);
   const width = 720;
   const height = 240;
   const plot = { left: 52, right: 36, top: 12, bottom: 28 };
@@ -37,56 +53,112 @@ export function KeheFillChart({ weeks }: { weeks: FillWeekPoint[] }) {
     })
     .join(" ");
 
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    if (focus.activeIndex == null) {
+      setAnchor(null);
+      return;
+    }
+    const week = weeks[focus.activeIndex];
+    if (!week) {
+      setAnchor(null);
+      return;
+    }
+    const center = plot.left + slot * focus.activeIndex + slot / 2;
+    const tipY = Math.min(yDollar(week.ordered), yDollar(week.shipped), week.fill != null ? yFill(week.fill) : baseline);
+    const next = svgToClient(svgRef.current, center, tipY);
+    setAnchor((prev) => (prev && next && prev.x === next.x && prev.y === next.y ? prev : next));
+  }, [focus.activeIndex, weeks]);
+
+  const active = focus.activeIndex != null ? weeks[focus.activeIndex] : null;
+
   return (
     <figure className="flex flex-col gap-3">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" className="h-auto w-full text-muted">
-        <title>
-          {weeks
-            .map((week) => `${week.week} ordered ${week.ordered} shipped ${week.shipped}`)
-            .join(", ")}
-        </title>
-        {[0, 0.5, 1].map((fraction) => {
-          const value = maxDollar * fraction;
-          const y = yDollar(value);
-          return (
-            <g key={fraction}>
-              <line x1={plot.left} x2={width - plot.right} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.12" />
-              <text x={plot.left - 8} y={y + 4} textAnchor="end" fill="currentColor" fontSize="10">
-                {compactMoney(value)}
-              </text>
-            </g>
-          );
-        })}
-        {[0, 0.5, 1].map((fraction) => (
-          <text
-            key={fraction}
-            x={width - 4}
-            y={plot.top + innerH - fraction * innerH + 4}
-            textAnchor="end"
-            fill="currentColor"
-            fontSize="10"
-          >
-            {Math.round(fraction * 100)}%
-          </text>
-        ))}
-        {weeks.map((week, index) => {
-          const center = plot.left + slot * index + slot / 2;
-          const orderedH = Math.max(baseline - yDollar(week.ordered), week.ordered > 0 ? 1 : 0);
-          const shippedH = Math.max(baseline - yDollar(week.shipped), week.shipped > 0 ? 1 : 0);
-          return (
-            <g key={week.week}>
-              <rect x={center - barW - 1} y={baseline - orderedH} width={barW} height={orderedH} fill={ORDERED} rx="1" />
-              <rect x={center + 1} y={baseline - shippedH} width={barW} height={shippedH} fill={SHIPPED} rx="1" />
-              {index % labelEvery === 0 ? (
-                <text x={center} y={height - 8} textAnchor="middle" fill="currentColor" fontSize="10">
-                  {shortWeek(week.week)}
+      <ChartFrame ref={focus.containerRef} tabIndex={0} onMouseLeave={focus.onContainerLeave} onKeyDown={focus.onKeyDown}>
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label="Weekly KEHE dollars ordered, dollars shipped, and fill rate"
+          className="h-auto w-full text-muted"
+        >
+          {[0, 0.5, 1].map((fraction) => {
+            const value = maxDollar * fraction;
+            const y = yDollar(value);
+            return (
+              <g key={fraction}>
+                <line x1={plot.left} x2={width - plot.right} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.12" />
+                <text x={plot.left - 8} y={y + 4} textAnchor="end" fill="currentColor" fontSize="10">
+                  {compactMoney(value)}
                 </text>
-              ) : null}
-            </g>
-          );
-        })}
-        {line ? <path d={line} fill="none" stroke={LINE} strokeWidth="2" /> : null}
-      </svg>
+              </g>
+            );
+          })}
+          {[0, 0.5, 1].map((fraction) => (
+            <text
+              key={fraction}
+              x={width - 4}
+              y={plot.top + innerH - fraction * innerH + 4}
+              textAnchor="end"
+              fill="currentColor"
+              fontSize="10"
+            >
+              {Math.round(fraction * 100)}%
+            </text>
+          ))}
+          {weeks.map((week, index) => {
+            const center = plot.left + slot * index + slot / 2;
+            const orderedH = Math.max(baseline - yDollar(week.ordered), week.ordered > 0 ? 1 : 0);
+            const shippedH = Math.max(baseline - yDollar(week.shipped), week.shipped > 0 ? 1 : 0);
+            return (
+              <g key={week.week} className="cursor-pointer" onPointerEnter={() => focus.focusBucket(index, "pointer")}>
+                <rect x={plot.left + slot * index} y={plot.top} width={slot} height={innerH} fill="transparent" />
+                <rect x={center - barW - 1} y={baseline - orderedH} width={barW} height={orderedH} fill={ORDERED} rx="1" />
+                <rect x={center + 1} y={baseline - shippedH} width={barW} height={shippedH} fill={SHIPPED} rx="1" />
+                {index % labelEvery === 0 ? (
+                  <text x={center} y={height - 8} textAnchor="middle" fill="currentColor" fontSize="10">
+                    {shortWeek(week.week)}
+                  </text>
+                ) : null}
+              </g>
+            );
+          })}
+          {line ? <path d={line} fill="none" stroke={LINE} strokeWidth="2" pointerEvents="none" /> : null}
+          {focus.activeIndex != null && active ? (
+            <ChartCrosshair
+              x={plot.left + slot * focus.activeIndex + slot / 2}
+              top={plot.top}
+              bottom={baseline}
+              markerY={Math.min(
+                yDollar(active.ordered),
+                yDollar(active.shipped),
+                active.fill != null ? yFill(active.fill) : baseline,
+              )}
+              color={SHIPPED}
+            />
+          ) : null}
+        </svg>
+        <ChartTooltip
+          model={{
+            open: Boolean(active),
+            title: active ? weekTitle(active.week) : "",
+            series: active
+              ? [
+                  { id: "ordered", label: "$ ordered", color: ORDERED, value: compactMoney(active.ordered) },
+                  { id: "shipped", label: "$ shipped", color: SHIPPED, value: compactMoney(active.shipped) },
+                  {
+                    id: "fill",
+                    label: "Fill rate",
+                    color: LINE,
+                    value: active.fill == null ? "—" : `${(active.fill * 100).toFixed(1)}%`,
+                  },
+                ]
+              : [],
+          }}
+          anchorX={anchor?.x ?? null}
+          anchorY={anchor?.y ?? null}
+        />
+      </ChartFrame>
       <figcaption className="flex flex-wrap gap-4 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: ORDERED }} /> $ ordered
@@ -105,6 +177,16 @@ export function KeheFillChart({ weeks }: { weeks: FillWeekPoint[] }) {
 function shortWeek(iso: string) {
   const [, month, day] = iso.split("-");
   return `${Number(month)}/${Number(day)}`;
+}
+
+function weekTitle(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 function compactMoney(value: number) {

@@ -12,17 +12,16 @@ import { dsdThroughPredicate } from "@/lib/sources/dsd-model";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
 import {
-  assortmentFit,
-  catalogSlot,
-  carriedSlotKeys,
+  accumulateAssortment,
+  assortmentCoverage,
+  channelUpsellFit,
   competitionRanks,
   isHighVolume,
-  uniqueCatalogSlots,
-  type CatalogSlot,
 } from "@/lib/sources/leads-model";
 import { SPINS_COMPETITOR_BRANDS } from "@/lib/sources/spins-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import { loadAccountStatusLookup, lookupAccountStatus } from "@/lib/sources/account-status";
+import { shiftMonths } from "@/lib/sources/cohort-retention";
 import { directRegionSql, storeRegionSql } from "@/lib/sources/landed-state";
 import { type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
@@ -31,7 +30,6 @@ export type LeadChannel = "KEHE" | "Direct" | "DSD";
 export type LeadAccount = {
   name: string;
   companyName: string;
-  contactName: string | null;
   lastShip: string | null;
   /** Primary sort/display revenue for this row (lifetime on channel for Past). */
   revenue: number;
@@ -148,14 +146,6 @@ async function cohort(
          rolled AS (
            SELECT
              a.name,
-             (
-               SELECT c.full_name
-               FROM hubspot_contacts c
-               WHERE c.organization_id = $1
-                 AND c.company_external_id = h.hubspot_external_id
-               ORDER BY c.external_id
-               LIMIT 1
-             ) AS contact_name,
              MAX(o.ship_date) AS last_ship,
              COALESCE(SUM(o.revenue), 0) AS revenue_lifetime,
              COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue_period,
@@ -175,11 +165,10 @@ async function cohort(
            WHERE o.organization_id = $1
              AND o.ship_date IS NOT NULL
              AND ${listWhere}
-           GROUP BY a.id, a.name, h.hubspot_external_id, ${resolvedIndustrySql()}, ${resolvedCustomerSql()}
+           GROUP BY a.id, a.name, ${resolvedIndustrySql()}, ${resolvedCustomerSql()}
          )
          SELECT
            name,
-           contact_name,
            last_ship::text AS last_ship,
            revenue_lifetime,
            revenue_period,
@@ -204,7 +193,6 @@ async function cohort(
       return {
         name: companyName,
         companyName,
-        contactName: text(row.contact_name) || null,
         lastShip: text(row.last_ship) || null,
         revenue: channelRevenue,
         revenueChannel: channelRevenue,
@@ -225,113 +213,135 @@ async function assortmentLists(
   period: ResolvedPeriod,
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
 ) {
-  const catalogParams: unknown[] = [organizationId];
-  const catalogWhere = channelWhere(channel, region, catalogParams);
   const accountParams: unknown[] = [organizationId];
   const accountWhere = channelWhere(channel, region, accountParams);
   const current = between("o.ship_date", period.from, period.to, accountParams);
+  const asOf = period.to ?? new Date().toISOString().slice(0, 10);
+  const skuFrom = shiftMonths(asOf, -6);
+  const skuFromSlot = bind(accountParams, skuFrom);
+  const skuToSlot = bind(accountParams, asOf);
   // shortcut: Key/New/Mature are HubSpot's current paid customers; update when the Type dropdown changes
   const currentTypes = `lower(btrim(${resolvedCustomerSql()})) IN ('key customer', 'new customer', 'mature customer')`;
-  const [catalogRows, accountRows] = await Promise.all([
-    asRows(
-      await sql.query(
-        `WITH ${hubspotIndustryCte()}
-         SELECT DISTINCT l.sku, COALESCE(l.product_type, '') AS title
-         FROM order_lines l
-         JOIN orders o ON o.id = l.order_id
+  const accountRows = asRows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()},
+       active AS (
+         SELECT
+           a.id,
+           a.name,
+           COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
+           ${resolvedIndustrySql()} AS industry
+         FROM orders o
+         JOIN accounts a ON a.id = o.account_id
+         ${hubspotIndustryJoin()}
+         WHERE o.organization_id = $1
+           AND o.ship_date IS NOT NULL
+           AND ${accountWhere}
+           AND ${currentTypes}
+         GROUP BY a.id, a.name, ${resolvedIndustrySql()}
+       ),
+       carried AS (
+         SELECT
+           o.account_id,
+           l.sku,
+           COALESCE(l.product_type, '') AS title
+         FROM orders o
+         JOIN order_lines l ON l.order_id = o.id
          LEFT JOIN accounts a ON a.id = o.account_id
          ${hubspotIndustryJoin()}
          WHERE o.organization_id = $1
+           AND o.ship_date IS NOT NULL
+           AND o.ship_date >= ${skuFromSlot}::date
+           AND o.ship_date <= ${skuToSlot}::date
            AND l.sku IS NOT NULL
            AND btrim(l.sku) <> ''
-           AND ${catalogWhere}`,
-        catalogParams,
-      ),
+           AND ${accountWhere}
+       )
+       SELECT
+         active.name,
+         active.revenue,
+         active.industry,
+         COALESCE(
+           json_agg(json_build_object('sku', carried.sku, 'title', carried.title))
+             FILTER (WHERE carried.sku IS NOT NULL),
+           '[]'::json
+         ) AS lines
+       FROM active
+       LEFT JOIN carried ON carried.account_id = active.id
+       GROUP BY active.id, active.name, active.revenue, active.industry`,
+      accountParams,
     ),
-    asRows(
-      await sql.query(
-        `WITH ${hubspotIndustryCte()},
-         active AS (
-           SELECT
-             a.id,
-             a.name,
-             COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
-             ${resolvedIndustrySql()} AS industry
-           FROM orders o
-           JOIN accounts a ON a.id = o.account_id
-           ${hubspotIndustryJoin()}
-           WHERE o.organization_id = $1
-             AND o.ship_date IS NOT NULL
-             AND ${accountWhere}
-             AND ${currentTypes}
-           GROUP BY a.id, a.name, ${resolvedIndustrySql()}
-         ),
-         carried AS (
-           SELECT o.account_id, l.sku, COALESCE(l.product_type, '') AS title
-           FROM orders o
-           JOIN order_lines l ON l.order_id = o.id
-           LEFT JOIN accounts a ON a.id = o.account_id
-           ${hubspotIndustryJoin()}
-           WHERE o.organization_id = $1
-             AND l.sku IS NOT NULL
-             AND btrim(l.sku) <> ''
-             AND ${accountWhere}
-         )
-         SELECT active.name, active.revenue, active.industry,
-                COALESCE(array_agg(DISTINCT carried.sku) FILTER (WHERE carried.sku IS NOT NULL), '{}') AS skus
-         FROM active
-         LEFT JOIN carried ON carried.account_id = active.id
-         GROUP BY active.id, active.name, active.revenue, active.industry`,
-        accountParams,
-      ),
-    ),
-  ]);
+  );
 
-  const catalog: CatalogSlot[] = [];
-  const catalogBySku = new Map<string, CatalogSlot>();
-  for (const row of catalogRows) {
-    const sku = text(row.sku);
-    const label = resolveSkuDisplayName(sku, text(row.title), skuNames);
-    const slot = catalogSlot(sku, label);
-    if (!slot) continue;
-    catalog.push(slot);
-    catalogBySku.set(sku, slot);
-  }
-  const slots = uniqueCatalogSlots(catalog);
-  const accounts = accountRows.map((row) => ({
-    name: text(row.name),
-    revenue: num(row.revenue),
-    industry: resolvedIndustryType(text(row.industry), null),
-    carried: carriedSlotKeys(skuSet(row.skus), catalogBySku),
-  }));
+  const accounts = accountRows.map((row) => {
+    const industry = resolvedIndustryType(text(row.industry), null);
+    const lines = linePairs(row.lines).map((line) => ({
+      sku: line.sku,
+      title: resolveSkuDisplayName(line.sku, line.title, skuNames),
+    }));
+    const carried = accumulateAssortment(lines);
+    return {
+      name: text(row.name),
+      revenue: num(row.revenue),
+      industry,
+      carried,
+    };
+  });
   const highVolume = highVolumeIds(accounts);
+  // Locations ranked by period revenue (highest first).
   const ranked = accounts
     .filter((account) => highVolume.has(account.name))
-    .map((account) => ({ ...account, fit: assortmentFit(account.carried, slots) }))
     .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
+
   const shipperRows = ranked
-    .filter((account) => account.fit.carriesAny)
+    .filter((account) => account.carried.cans.size > 0 || account.carried.powders.size > 0)
     .map((account) => ({
       name: account.name,
       revenue: account.revenue,
       industry: account.industry,
-      coverage: account.fit.coverage,
+      coverage: assortmentCoverage(account.carried),
       accountStatus: null,
     }));
+
   const upsellRows = ranked
-    .filter((account) => account.fit.partial)
-    .map((account) => ({
+    .map((account) => {
+      const fit = channelUpsellFit(channel, account.industry, account.carried);
+      return { account, fit };
+    })
+    .filter((row) => row.fit.qualify)
+    .map(({ account, fit }) => ({
       name: account.name,
       revenue: account.revenue,
       industry: account.industry,
-      coverage: account.fit.coverage,
-      missing: account.fit.missing.slice(0, 8),
+      coverage: fit.coverage,
+      missing: fit.missing.slice(0, 8),
       accountStatus: null,
     }));
+
   return {
     shippers: { total: shipperRows.length, rows: shipperRows.slice(0, UPSELL_CAP) },
     upsells: { total: upsellRows.length, rows: upsellRows.slice(0, UPSELL_CAP) },
   };
+}
+
+function linePairs(value: unknown): { sku: string; title: string }[] {
+  if (typeof value === "string") {
+    try {
+      return linePairs(JSON.parse(value));
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (!item || typeof item !== "object") return null;
+      const row = item as Record<string, unknown>;
+      const sku = text(row.sku);
+      if (!sku) return null;
+      return { sku, title: text(row.title) };
+    })
+    .filter((item): item is { sku: string; title: string } => item != null);
 }
 
 function highVolumeIds(accounts: { name: string; revenue: number; industry: string }[]) {
@@ -458,16 +468,6 @@ function between(column: string, from: string | null, to: string | null, params:
 function bind(params: unknown[], value: unknown) {
   params.push(value);
   return `$${params.length}`;
-}
-
-function skuSet(value: unknown) {
-  if (Array.isArray(value)) return new Set(value.map((item) => text(item)));
-  if (typeof value === "string") {
-    const trimmed = value.replace(/^\{|\}$/g, "");
-    if (!trimmed) return new Set<string>();
-    return new Set(trimmed.split(",").map((item) => item.replace(/^"|"$/g, "")));
-  }
-  return new Set<string>();
 }
 
 function asRows(value: unknown) {
