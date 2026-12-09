@@ -16,21 +16,29 @@ import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import type { DirectOverview } from "@/lib/sources/direct-overview";
+import type { DirectHero, DirectOverview, DirectRest } from "@/lib/sources/direct-overview";
 import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export function DirectView({
   report,
   period,
+  section = "all",
 }: {
   report: Extract<DirectOverview, { state: "ready" }>;
   period: ResolvedPeriod;
+  section?: "all" | "hero" | "rest";
 }) {
-  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
-  const unmapped = report.families.find((family) => family.family === "Unmapped")?.revenue ?? 0;
-  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
-  const accent = channelAccent("direct");
+  if (section === "hero") return <DirectHeroView report={report} period={period} />;
+  if (section === "rest") return <DirectRestView report={report} period={period} />;
+  return (
+    <div className="flex flex-col gap-10">
+      <DirectHeroView report={report} period={period} />
+      <DirectRestView report={report} period={period} />
+    </div>
+  );
+}
 
+export function DirectHeroView({ report, period }: { report: DirectHero; period: ResolvedPeriod }) {
   return (
     <div className="flex flex-col gap-10">
       <SalesChannelSynopsis
@@ -50,11 +58,8 @@ export function DirectView({
             <Link href="/skus" className="font-medium text-up underline">
               master SKU list
             </Link>{" "}
-            when codes match.
-            {unmapped > 0
-              ? ` Unmapped product type is ${money(unmapped)} in this period. Sync HubSpot after line-item scopes so names map to Master SKUs.`
-              : " Unmapped lines often need a master SKU match."}{" "}
-            Sync HubSpot on Data Sources if the split looks wrong.
+            when codes match. Unmapped lines often need a master SKU match. Sync HubSpot on Data Sources if the split
+            looks wrong.
           </>
         }
       />
@@ -86,7 +91,17 @@ export function DirectView({
         />
         <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>
+    </div>
+  );
+}
 
+export function DirectRestView({ report, period }: { report: DirectRest; period: ResolvedPeriod }) {
+  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  const unmapped = report.families.find((family) => family.family === "Unmapped")?.revenue ?? 0;
+  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
+  const accent = channelAccent("direct");
+  return (
+    <div className="flex flex-col gap-10">
       <SalesSection title="Trends" symbol="trends">
         <div className="grid items-stretch gap-4 lg:grid-cols-2">
           <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
@@ -118,7 +133,15 @@ export function DirectView({
         />
       </SalesSection>
 
-      <SalesSection title="Mix" symbol="mix" description="Product and family revenue for the period.">
+      <SalesSection
+        title="Mix"
+        symbol="mix"
+        description={
+          unmapped > 0
+            ? `Product and family revenue for the period. Unmapped product type is ${money(unmapped)}. Sync HubSpot after line-item scopes so names map to Master SKUs.`
+            : "Product and family revenue for the period."
+        }
+      >
         <div className="grid gap-4 lg:grid-cols-2">
           <MixRevenuePanel
             title="By product"

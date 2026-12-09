@@ -38,15 +38,21 @@ export async function distributorFlowForChannel(
   region: RegionKey,
   period: ResolvedPeriod,
 ): Promise<DistributorFlowRow> {
-  const rows = await distributorToThroughRows(sql, organizationId, region, period);
-  return rows.find((row) => row.channel === channel) ?? emptyFlow(channel, period);
-}
-
-function emptyFlow(channel: DistributorChannel, period: ResolvedPeriod): DistributorFlowRow {
+  const [toByMethod, through] = await Promise.all([
+    salesToTotals(sql, organizationId, region, period),
+    channel === "DSD"
+      ? dsdThroughTotals(sql, organizationId, region, period)
+      : keheUnfiThroughTotals(sql, organizationId, channel === "KEHE" ? "kehe" : "unfi", region, period),
+  ]);
+  const to = toByMethod.find((row) => row.method === channel) ?? {
+    revenue: 0,
+    orders: 0,
+    priorRevenue: period.compareFrom ? 0 : null,
+  };
   return {
     channel,
-    salesTo: { revenue: 0, orders: 0, priorRevenue: period.compareFrom ? 0 : null },
-    salesThrough: { revenue: 0, retailers: 0, priorRevenue: period.compareFrom ? 0 : null },
+    salesTo: { revenue: to.revenue, orders: to.orders, priorRevenue: to.priorRevenue },
+    salesThrough: sliceThrough(through, period),
   };
 }
 

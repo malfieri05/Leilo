@@ -3,7 +3,6 @@ import { cacheLife } from "next/cache";
 import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales-overview-chrome";
 import { SalesChannelBody } from "@/components/sales-channel-body";
 import { SalesChannelFrame } from "@/components/sales-channel-frame";
-import { ResultsFade } from "@/components/results-fade";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
 import { parseSalesQuery, type ChannelKey, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
@@ -37,11 +36,9 @@ export function SalesPage({
       >
         <SalesOverviewChromeLive defaultChannel={defaultChannel} />
       </Suspense>
-      <ResultsFade>
-        <Suspense fallback={<ResultsPlaceholder />}>
-          <SalesResults searchParams={searchParams} defaultChannel={defaultChannel} />
-        </Suspense>
-      </ResultsFade>
+      <Suspense fallback={<ResultsPlaceholder />}>
+        <SalesResults searchParams={searchParams} defaultChannel={defaultChannel} />
+      </Suspense>
     </>
   );
 }

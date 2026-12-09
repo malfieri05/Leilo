@@ -15,9 +15,11 @@ import {
   appendPriorOpenClip,
   bucketStamp,
   priorYearFetchFrom,
+  sumTrendSeries,
   trendGrain,
   trendPointsFromMap,
   type SalesTrends,
+  type TrendPoint,
   type TrendSeries,
 } from "@/lib/sources/trend-buckets";
 import { shiftMonths } from "@/lib/sources/cohort-retention";
@@ -62,6 +64,30 @@ export async function loadSalesTrends(
     skus: topSkuSeries(skuRows, skuNames, spine, range.grain, range.to),
     families: familySeries(skuRows, spine, range.grain, range.to),
   };
+}
+
+/** Method-card sparkline. Same channel rows as the trends chart, without account or SKU series. */
+export async function loadOverviewChannelSparkline(
+  sql: Sql,
+  organizationId: string,
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<TrendPoint[]> {
+  const range = trendRange(period, today);
+  const fetchRange: Range = { ...range, from: priorYearFetchFrom(range.from, range.grain) };
+  const channels = await channelRevenue(sql, organizationId, query, fetchRange);
+  const spine = enumerateBuckets(range.from, range.to, range.grain);
+  const series = seriesFromRows(
+    CHANNELS.map((id) => ({ id, label: id })),
+    channels,
+    "channel",
+    "revenue",
+    spine,
+    range.grain,
+    range.to,
+  );
+  return sumTrendSeries(series);
 }
 
 type Range = { from: string; to: string; grain: "week" | "month" };

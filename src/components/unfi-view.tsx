@@ -12,7 +12,7 @@ import { Panel } from "@/components/panel";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import type { UnfiOverview } from "@/lib/sources/unfi-overview";
+import type { UnfiHero, UnfiOverview, UnfiRest } from "@/lib/sources/unfi-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export function UnfiView({
@@ -24,10 +24,23 @@ export function UnfiView({
   period: ResolvedPeriod;
   region: RegionKey;
 }) {
-  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
-  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
-  const accent = channelAccent("unfi");
+  return (
+    <div className="flex flex-col gap-10">
+      <UnfiHeroView report={report} period={period} region={region} />
+      <UnfiRestView report={report} period={period} />
+    </div>
+  );
+}
 
+export function UnfiHeroView({
+  report,
+  period,
+  region,
+}: {
+  report: UnfiHero;
+  period: ResolvedPeriod;
+  region: RegionKey;
+}) {
   return (
     <div className="flex flex-col gap-10">
       <SalesChannelSynopsis
@@ -78,7 +91,16 @@ export function UnfiView({
         />
         <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>
+    </div>
+  );
+}
 
+export function UnfiRestView({ report, period }: { report: UnfiRest; period: ResolvedPeriod }) {
+  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
+  const accent = channelAccent("unfi");
+  return (
+    <div className="flex flex-col gap-10">
       <SalesSection title="Mix" symbol="mix">
         <div className="grid gap-4 lg:grid-cols-2">
           <MixRevenuePanel

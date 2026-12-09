@@ -32,8 +32,8 @@ import {
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { HUBSPOT_ORDER_SOURCE, hubspotOverviewChannelSql, hubspotOverviewToSql } from "@/lib/sources/hubspot-sales-segment";
 import { healthSnapshot, type HealthSnapshot } from "@/lib/sources/channel-trends";
-import { loadSalesTrends } from "@/lib/sources/sales-overview-trends";
-import type { SalesTrends } from "@/lib/sources/trend-buckets";
+import { loadOverviewChannelSparkline, loadSalesTrends } from "@/lib/sources/sales-overview-trends";
+import type { SalesTrends, TrendPoint } from "@/lib/sources/trend-buckets";
 import {
   addDays,
   cityFromAccountAddress,
@@ -134,6 +134,41 @@ export type IndustryRow = {
 
 type SqlRow = Record<string, unknown>;
 
+export type SalesOverviewHero = {
+  total: number;
+  priorTotal: number | null;
+  methods: MethodCard[];
+  distributorNote: string | null;
+  unclassifiedOrders: number;
+  unclassifiedRevenue: number;
+  health: HealthSnapshot;
+  enrichment: Extract<SalesOverview, { state: "ready" }>["enrichment"];
+  sparkline: TrendPoint[];
+};
+
+export type SalesOverviewTrendsBand = {
+  trends: SalesTrends;
+  skus: { sku: string; revenue: number }[];
+  families: { family: ProductFamily; revenue: number }[];
+  lineRevenue: number;
+  orderTotal: number;
+};
+
+export type SalesOverviewBelow = {
+  retention: RetentionSections;
+  cohort: { total: number; names: AccountName[] } | null;
+  tierAccounts: TierAccount[];
+  tierLocations: TierAccount[];
+  industry: IndustryRow[];
+  industryMonthly: { type: string; locations: number; monthly: number }[];
+  distributorFlows: DistributorFlowRow[];
+};
+
+export type SalesOverviewBand<T> =
+  | { state: "no-database" }
+  | { state: "error"; message: string }
+  | ({ state: "ready" } & T);
+
 export async function loadSalesOverview(
   query: SalesQuery,
   period: ResolvedPeriod,
@@ -141,101 +176,147 @@ export async function loadSalesOverview(
 ): Promise<SalesOverview> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    return await cachedSalesOverview(query, period, today);
+    const [hero, trends, below] = await Promise.all([
+      cachedOverviewHero(query, period, today),
+      cachedOverviewTrends(query, period, today),
+      cachedOverviewBelow(query, period, today),
+    ]);
+    return { state: "ready", ...hero, ...trends, ...below };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
 }
 
-async function cachedSalesOverview(
-  query: SalesQuery,
-  period: ResolvedPeriod,
-  today: string,
-): Promise<Extract<SalesOverview, { state: "ready" }>> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("sales-reports");
+export function loadSalesOverviewHero(query: SalesQuery, period: ResolvedPeriod, today: string) {
+  return salesBand(() => cachedOverviewHero(query, period, today));
+}
+
+export function loadSalesOverviewTrends(query: SalesQuery, period: ResolvedPeriod, today: string) {
+  return salesBand(() => cachedOverviewTrends(query, period, today));
+}
+
+export function loadSalesOverviewBelow(query: SalesQuery, period: ResolvedPeriod, today: string) {
+  return salesBand(() => cachedOverviewBelow(query, period, today));
+}
+
+function salesBand<T>(load: () => Promise<T>): Promise<SalesOverviewBand<T>> {
+  if (!hasDatabase() || !getSql()) return Promise.resolve({ state: "no-database" });
+  return load()
+    .then((data) => ({ state: "ready" as const, ...data }))
+    .catch((error: unknown) => ({ state: "error" as const, message: publicError(error) }));
+}
+
+async function salesDb() {
   const sql = getSql();
   if (!sql) throw new Error("The database is not connected.");
   await ensureSchema();
   const organizationId = await leiloOrganizationId(sql);
-    const [
-      methodRows,
-      everRows,
-      skuRows,
-      healthRows,
-      retention,
-      tierRows,
-      tierLocationRows,
-      industryAccounts,
-      industryRevenue,
-      industryMonthly,
-      blank,
-      enrichment,
-      distributorFlows,
-      statusLookup,
-      trends,
-    ] = await Promise.all([
-        methodTotals(sql, organizationId, query, period),
-        everLanded(sql, organizationId),
-        skuTotals(sql, organizationId, query, period),
-      healthTotals(sql, organizationId, query, period, today),
+  return { sql, organizationId };
+}
+
+async function cachedOverviewHero(
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<SalesOverviewHero> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await salesDb();
+  const [methodRows, everRows, healthRows, enrichment, sparkline] = await Promise.all([
+    methodTotals(sql, organizationId, query, period),
+    everLanded(sql, organizationId),
+    healthTotals(sql, organizationId, query, period, today),
+    accountEnrichmentStats(sql, organizationId),
+    loadOverviewChannelSparkline(sql, organizationId, query, period, today),
+  ]);
+  const methods = buildMethods(methodRows, everRows, query, period);
+  const total = methods.reduce((sum, method) => sum + method.revenue, 0);
+  const priorTotal = period.compareFrom ? methods.reduce((sum, method) => sum + (method.priorRevenue ?? 0), 0) : null;
+  for (const method of methods) method.share = total > 0 ? method.revenue / total : null;
+  return {
+    total,
+    priorTotal,
+    methods,
+    distributorNote:
+      query.region === "nationwide"
+        ? null
+        : "KEHE, DSD, and UNFI cards are retailer orders in this region. Invoices to those distributors stay on Nationwide.",
+    unclassifiedOrders: query.region === "nationwide" ? unclassifiedInPeriod(methodRows, period) : 0,
+    unclassifiedRevenue: query.region === "nationwide" ? unclassifiedRevenueInPeriod(methodRows, period) : 0,
+    health: healthRows,
+    enrichment: enrichment.state === "ready" ? enrichment : null,
+    sparkline,
+  };
+}
+
+async function cachedOverviewTrends(
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<SalesOverviewTrendsBand> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await salesDb();
+  const [skuRows, trends, methodRows, everRows] = await Promise.all([
+    skuTotals(sql, organizationId, query, period),
+    loadSalesTrends(sql, organizationId, query, period, today),
+    methodTotals(sql, organizationId, query, period),
+    everLanded(sql, organizationId),
+  ]);
+  const folded = foldLines(skuRows);
+  const methods = buildMethods(methodRows, everRows, query, period);
+  return {
+    trends,
+    skus: folded.skus,
+    families: folded.families,
+    lineRevenue: folded.lineRevenue,
+    orderTotal: methods.reduce((sum, method) => sum + method.revenue, 0),
+  };
+}
+
+async function cachedOverviewBelow(
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<SalesOverviewBelow> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await salesDb();
+  const [retention, tierRows, tierLocationRows, industryAccounts, industryRevenue, industryMonthly, blank, distributorFlows, statusLookup, healthRows] =
+    await Promise.all([
       loadRetentionSections(sql, organizationId, query, today),
-        tierAccounts(sql, organizationId, query, period, today, "account"),
-        tierAccounts(sql, organizationId, query, period, today, "location"),
-        industryAccountCounts(sql, organizationId, query, period),
-        industryRevenueTotals(sql, organizationId, query, period),
-        industryMonthlyAverages(sql, organizationId, query, period),
-        blankIndustry(sql, organizationId, query, period),
-        accountEnrichmentStats(sql, organizationId),
-        distributorToThroughRows(sql, organizationId, query.region, period),
-        loadAccountStatusLookup(organizationId),
-        loadSalesTrends(sql, organizationId, query, period, today),
-      ]);
-
-    const cohort = query.cohort ? await cohortNames(sql, organizationId, query, healthRows) : null;
-    const cohortWithStatus = cohort
-      ? {
-          total: cohort.total,
-          names: cohort.names.map((account) => ({
-            ...account,
-            accountStatus: lookupAccountStatus(statusLookup, account),
-          })),
-        }
-      : null;
-
-    const methods = buildMethods(methodRows, everRows, query, period);
-    const total = methods.reduce((sum, method) => sum + method.revenue, 0);
-    const priorTotal = period.compareFrom ? methods.reduce((sum, method) => sum + (method.priorRevenue ?? 0), 0) : null;
-    for (const method of methods) method.share = total > 0 ? method.revenue / total : null;
-
-    const folded = foldLines(skuRows);
-
-    return {
-      state: "ready",
-      total,
-      priorTotal,
-      methods,
-      distributorNote:
-        query.region === "nationwide"
-          ? null
-          : "KEHE, DSD, and UNFI cards are retailer orders in this region. Invoices to those distributors stay on Nationwide.",
-      unclassifiedOrders: query.region === "nationwide" ? unclassifiedInPeriod(methodRows, period) : 0,
-      unclassifiedRevenue: query.region === "nationwide" ? unclassifiedRevenueInPeriod(methodRows, period) : 0,
-      skus: folded.skus,
-      families: folded.families,
-      lineRevenue: folded.lineRevenue,
-      health: healthRows,
-      retention,
-      trends,
-      cohort: cohortWithStatus,
-      tierAccounts: mapTierRows(tierRows, statusLookup),
-      tierLocations: mapTierRows(tierLocationRows, statusLookup),
-      industry: mergeIndustry(industryAccounts, industryRevenue, blank, statusLookup),
-      industryMonthly: industryMonthlyPerLocation(industryMonthly),
-      enrichment: enrichment.state === "ready" ? enrichment : null,
-      distributorFlows,
-    };
+      tierAccounts(sql, organizationId, query, period, today, "account"),
+      tierAccounts(sql, organizationId, query, period, today, "location"),
+      industryAccountCounts(sql, organizationId, query, period),
+      industryRevenueTotals(sql, organizationId, query, period),
+      industryMonthlyAverages(sql, organizationId, query, period),
+      blankIndustry(sql, organizationId, query, period),
+      distributorToThroughRows(sql, organizationId, query.region, period),
+      loadAccountStatusLookup(organizationId),
+      query.cohort ? healthTotals(sql, organizationId, query, period, today) : Promise.resolve(null),
+    ]);
+  const cohort = query.cohort && healthRows ? await cohortNames(sql, organizationId, query, healthRows) : null;
+  const cohortWithStatus = cohort
+    ? {
+        total: cohort.total,
+        names: cohort.names.map((account) => ({
+          ...account,
+          accountStatus: lookupAccountStatus(statusLookup, account),
+        })),
+      }
+    : null;
+  return {
+    retention,
+    cohort: cohortWithStatus,
+    tierAccounts: mapTierRows(tierRows, statusLookup),
+    tierLocations: mapTierRows(tierLocationRows, statusLookup),
+    industry: mergeIndustry(industryAccounts, industryRevenue, blank, statusLookup),
+    industryMonthly: industryMonthlyPerLocation(industryMonthly),
+    distributorFlows,
+  };
 }
 
 async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {

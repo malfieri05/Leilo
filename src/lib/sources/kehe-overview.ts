@@ -78,6 +78,33 @@ export type KeheOverview =
       distributorFlow: DistributorFlowRow;
     };
 
+type KeheReady = Extract<KeheOverview, { state: "ready" }>;
+
+export type KeheSalesHero = Pick<
+  KeheReady,
+  | "locations"
+  | "accounts"
+  | "revenue"
+  | "priorRevenue"
+  | "skusCarried"
+  | "pods"
+  | "fillRate"
+  | "dollarsOrdered"
+  | "dollarsShipped"
+  | "salesSyncedAt"
+  | "latestShip"
+  | "revenueTrend"
+  | "health"
+  | "distributorFlow"
+>;
+
+export type KeheSalesRest = Pick<
+  KeheReady,
+  "skus" | "topRetailers" | "accountLeaders" | "families" | "industry" | "revenueTrend" | "accountsTrend" | "newAccounts"
+>;
+
+export type KeheSalesBand<T> = { state: "no-database" } | { state: "error"; message: string } | ({ state: "ready" } & T);
+
 export async function loadKeheOverview(
   region: RegionKey,
   period: ResolvedPeriod,
@@ -90,6 +117,98 @@ export async function loadKeheOverview(
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
+}
+
+export function loadKeheSalesHero(region: RegionKey, period: ResolvedPeriod, today: string, storeId: string | null = null) {
+  return keheBand(() => cachedKeheSalesHero(region, period, today, storeId));
+}
+
+export function loadKeheSalesRest(region: RegionKey, period: ResolvedPeriod, today: string) {
+  return keheBand(() => cachedKeheSalesRest(region, period, today));
+}
+
+function keheBand<T>(load: () => Promise<T>): Promise<KeheSalesBand<T>> {
+  if (!hasDatabase() || !getSql()) return Promise.resolve({ state: "no-database" });
+  return load()
+    .then((data) => ({ state: "ready" as const, ...data }))
+    .catch((error: unknown) => ({ state: "error" as const, message: publicError(error) }));
+}
+
+async function keheDb() {
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  await ensureSchema();
+  const organizationId = await leiloOrganizationId(sql);
+  return { sql, organizationId };
+}
+
+async function cachedKeheSalesHero(
+  region: RegionKey,
+  period: ResolvedPeriod,
+  today: string,
+  storeId: string | null,
+): Promise<KeheSalesHero> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await keheDb();
+  const trendScope = keheScope(organizationId, region);
+  const [sales, fill, salesSync, distributorFlow, revenueTrend, health] = await Promise.all([
+    salesTotals(sql, organizationId, "kehe", region, period),
+    loadKeheFill(sql, organizationId, region, period, today, storeId),
+    salesSyncedAt(sql, organizationId, "kehe"),
+    distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
+    revenueTrendBuckets(sql, trendScope, period, today),
+    healthSnapshot(sql, trendScope, period, today),
+  ]);
+  return {
+    locations: sales.locations,
+    accounts: sales.accounts,
+    revenue: sales.revenue,
+    priorRevenue: period.compareFrom ? sales.priorRevenue : null,
+    skusCarried: sales.skus,
+    pods: sales.pods,
+    fillRate: fill.period.fill,
+    dollarsOrdered: fill.period.ordered,
+    dollarsShipped: fill.period.shipped,
+    salesSyncedAt: salesSync,
+    latestShip: sales.latestShip,
+    revenueTrend,
+    health,
+    distributorFlow,
+  };
+}
+
+async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<KeheSalesRest> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await keheDb();
+  const trendScope = keheScope(organizationId, region);
+  const [cuts, industry, growth, skuNames, topRetailers, revenueTrend, accountsTrend] = await Promise.all([
+    skuCuts(sql, organizationId, "kehe", region, period),
+    industryTotals(sql, organizationId, "kehe", region, period),
+    growthSlice(sql, organizationId, region, period),
+    loadSkuDisplayMap(sql, organizationId),
+    topKeheRetailers(sql, organizationId, region, period),
+    revenueTrendBuckets(sql, trendScope, period, today),
+    accountsTrendBuckets(sql, trendScope, period, today),
+  ]);
+  return {
+    skus: cuts.skus.map((row) => ({
+      sku: row.sku,
+      productName: resolveSkuDisplayName(row.sku, row.title, skuNames),
+      revenue: row.revenue,
+      pods: row.pods,
+    })),
+    topRetailers: topRetailers.locations,
+    accountLeaders: topRetailers.accounts,
+    families: cuts.families,
+    industry,
+    revenueTrend,
+    accountsTrend,
+    newAccounts: growth.newAccounts,
+  };
 }
 
 async function cachedKeheOverview(

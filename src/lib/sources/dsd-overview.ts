@@ -68,6 +68,36 @@ export type DsdOverview =
       distributorFlow: DistributorFlowRow;
     };
 
+type DsdReady = Extract<DsdOverview, { state: "ready" }>;
+
+export type DsdHero = Pick<
+  DsdReady,
+  | "revenue"
+  | "priorRevenue"
+  | "locations"
+  | "accounts"
+  | "skusCarried"
+  | "pods"
+  | "revenueTrend"
+  | "health"
+  | "knownPartners"
+  | "distributorFlow"
+>;
+
+export type DsdRest = Pick<
+  DsdReady,
+  | "revenueTrend"
+  | "accountsTrend"
+  | "distributors"
+  | "skus"
+  | "families"
+  | "industry"
+  | "topRetailers"
+  | "accountLeaders"
+>;
+
+export type DsdBand<T> = { state: "no-database" } | { state: "error"; message: string } | ({ state: "ready" } & T);
+
 export async function loadDsdOverview(
   region: RegionKey,
   period: ResolvedPeriod,
@@ -75,65 +105,99 @@ export async function loadDsdOverview(
 ): Promise<DsdOverview> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    return await cachedDsdOverview(region, period, partner);
+    const [hero, rest] = await Promise.all([cachedDsdHero(region, period, partner), cachedDsdRest(region, period, partner)]);
+    return { state: "ready", ...hero, ...rest };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
 }
 
-async function cachedDsdOverview(
-  region: RegionKey,
-  period: ResolvedPeriod,
-  partner: string | null,
-): Promise<Extract<DsdOverview, { state: "ready" }>> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("sales-reports");
+export function loadDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null) {
+  return dsdBand(() => cachedDsdHero(region, period, partner));
+}
+
+export function loadDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null) {
+  return dsdBand(() => cachedDsdRest(region, period, partner));
+}
+
+function dsdBand<T>(load: () => Promise<T>): Promise<DsdBand<T>> {
+  if (!hasDatabase() || !getSql()) return Promise.resolve({ state: "no-database" });
+  return load()
+    .then((data) => ({ state: "ready" as const, ...data }))
+    .catch((error: unknown) => ({ state: "error" as const, message: publicError(error) }));
+}
+
+async function dsdDb() {
   const sql = getSql();
   if (!sql) throw new Error("The database is not connected.");
   await ensureSchema();
   const organizationId = await leiloOrganizationId(sql);
+  return { sql, organizationId };
+}
+
+function knownPartnerList(seen: string[]) {
+  const known = new Map<string, string>(DSD_PARTNERS.map((item) => [item.slug, item.label]));
+  for (const slug of seen) {
+    if (!known.has(slug)) known.set(slug, partnerLabel(slug));
+  }
+  return [...known.entries()].map(([slug, label]) => ({ slug, label }));
+}
+
+async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null): Promise<DsdHero> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await dsdDb();
   const today = new Date().toISOString().slice(0, 10);
-    const scope = dsdScope(organizationId, region, partner);
-    const [sales, cuts, distributors, industry, syncs, seen, distributorFlow, revenueTrend, accountsTrend, leaders, accountLeaders, health] =
-      await Promise.all([
-        salesTotals(sql, organizationId, region, period, partner),
-        skuCuts(sql, organizationId, region, period, partner),
-        distributorTotals(sql, organizationId, region, period, partner),
-        industryTotals(sql, organizationId, region, period, partner),
-        syncTimes(sql, organizationId),
-        seenPartners(sql, organizationId),
-        distributorFlowForChannel(sql, organizationId, "DSD", region, period),
-        revenueTrendBuckets(sql, organizationId, region, period, partner, today),
-        accountsTrendBuckets(sql, organizationId, region, period, partner, today),
-        topAccounts(sql, scope, period, today),
-        topAccountLeaders(sql, scope, period, today),
-        healthSnapshot(sql, scope, period, today),
-      ]);
-    const known = new Map<string, string>(DSD_PARTNERS.map((item) => [item.slug, item.label]));
-    for (const slug of seen) {
-      if (!known.has(slug)) known.set(slug, partnerLabel(slug));
-    }
-    return {
-      state: "ready",
-      revenue: sales.revenue,
-      priorRevenue: period.compareFrom ? sales.priorRevenue : null,
-      locations: sales.locations,
-      accounts: sales.accounts,
-      accountLeaders,
-      skusCarried: sales.skus,
-      pods: sales.pods,
-      revenueTrend,
-      accountsTrend,
-      distributors: distributors.map((row) => ({ ...row, syncedAt: syncs.get(row.slug) ?? null })),
-      skus: cuts.skus,
-      families: cuts.families,
-      industry,
-      topRetailers: leaders,
-      health,
-      knownPartners: [...known.entries()].map(([slug, label]) => ({ slug, label })),
-      distributorFlow,
-    };
+  const scope = dsdScope(organizationId, region, partner);
+  const [sales, seen, distributorFlow, revenueTrend, health] = await Promise.all([
+    salesTotals(sql, organizationId, region, period, partner),
+    seenPartners(sql, organizationId),
+    distributorFlowForChannel(sql, organizationId, "DSD", region, period),
+    revenueTrendBuckets(sql, organizationId, region, period, partner, today),
+    healthSnapshot(sql, scope, period, today),
+  ]);
+  return {
+    revenue: sales.revenue,
+    priorRevenue: period.compareFrom ? sales.priorRevenue : null,
+    locations: sales.locations,
+    accounts: sales.accounts,
+    skusCarried: sales.skus,
+    pods: sales.pods,
+    revenueTrend,
+    health,
+    knownPartners: knownPartnerList(seen),
+    distributorFlow,
+  };
+}
+
+async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null): Promise<DsdRest> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await dsdDb();
+  const today = new Date().toISOString().slice(0, 10);
+  const scope = dsdScope(organizationId, region, partner);
+  const [cuts, distributors, industry, syncs, revenueTrend, accountsTrend, leaders, accountLeaders] = await Promise.all([
+    skuCuts(sql, organizationId, region, period, partner),
+    distributorTotals(sql, organizationId, region, period, partner),
+    industryTotals(sql, organizationId, region, period, partner),
+    syncTimes(sql, organizationId),
+    revenueTrendBuckets(sql, organizationId, region, period, partner, today),
+    accountsTrendBuckets(sql, organizationId, region, period, partner, today),
+    topAccounts(sql, scope, period, today),
+    topAccountLeaders(sql, scope, period, today),
+  ]);
+  return {
+    revenueTrend,
+    accountsTrend,
+    distributors: distributors.map((row) => ({ ...row, syncedAt: syncs.get(row.slug) ?? null })),
+    skus: cuts.skus,
+    families: cuts.families,
+    industry,
+    topRetailers: leaders,
+    accountLeaders,
+  };
 }
 
 function scope(region: RegionKey, partner: string | null, params: unknown[]) {

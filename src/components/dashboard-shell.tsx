@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { AskChat } from "@/components/ask-chat";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
@@ -9,6 +9,7 @@ import { DsdLogo } from "@/components/dsd-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import { PlatformTitle } from "@/components/platform-title";
 import { ProfileMenu } from "@/components/profile-menu";
+import { salesSiblingHrefs, salesTabHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { primaryNav, salesNavGroup, workspaceNav } from "@/lib/nav";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
@@ -205,27 +206,72 @@ function salesChildMark(href: string) {
   };
 }
 
-function SalesNavGroup({
-  pathname,
-  collapsed,
-  open,
-  onToggle,
-  onNavigate,
-}: {
+function SalesNavGroup(props: {
   pathname: string;
   collapsed: boolean;
   open: boolean;
   onToggle: () => void;
   onNavigate: () => void;
 }) {
+  return (
+    <Suspense fallback={<SalesNavLinks {...props} search="" />}>
+      <SalesNavGroupLive {...props} />
+    </Suspense>
+  );
+}
+
+function SalesNavGroupLive(props: {
+  pathname: string;
+  collapsed: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+}) {
+  const search = useSearchParams().toString();
+  return <SalesNavLinks {...props} search={search} />;
+}
+
+function SalesNavLinks({
+  pathname,
+  collapsed,
+  open,
+  onToggle,
+  onNavigate,
+  search,
+}: {
+  pathname: string;
+  collapsed: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+  search: string;
+}) {
   const router = useRouter();
   const parentActive = pathname === salesNavGroup.href;
+  const hrefFor = (channel: ChannelKey) => salesTabHref(pathname, search, channel);
+
+  useEffect(() => {
+    const hrefs = salesSiblingHrefs(pathname, search);
+    if (hrefs.length === 0) return;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      for (const href of hrefs) router.prefetch(href);
+    };
+    const idle = window.requestIdleCallback?.(run);
+    const timer = idle == null ? window.setTimeout(run, 1) : null;
+    return () => {
+      cancelled = true;
+      if (idle != null) window.cancelIdleCallback?.(idle);
+      if (timer != null) window.clearTimeout(timer);
+    };
+  }, [pathname, router, search]);
 
   if (collapsed) {
     return (
       <>
         <NavLink
-          href={salesNavGroup.href}
+          href={hrefFor("all")}
           label={salesNavGroup.label}
           icon={salesNavGroup.icon}
           active={parentActive}
@@ -239,7 +285,7 @@ function SalesNavGroup({
           return (
             <NavLink
               key={item.href}
-              href={item.href}
+              href={hrefFor(salesChildChannel[item.href])}
               label={item.label}
               mark={mark?.symbol}
               markClassName={mark?.className}
@@ -259,9 +305,9 @@ function SalesNavGroup({
     <div>
       <div className={`flex items-center rounded-[10px] ${parentActive ? "bg-white/10" : ""}`}>
         <Link
-          href={salesNavGroup.href}
+          href={hrefFor("all")}
           prefetch={false}
-          onPointerEnter={() => router.prefetch(salesNavGroup.href)}
+          onPointerEnter={() => router.prefetch(hrefFor("all"))}
           onClick={onNavigate}
           aria-current={parentActive ? "page" : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${
@@ -311,7 +357,7 @@ function SalesNavGroup({
               return (
                 <NavLink
                   key={item.href}
-                  href={item.href}
+                  href={hrefFor(salesChildChannel[item.href])}
                   label={item.label}
                   mark={mark?.symbol}
                   markClassName={mark?.className}

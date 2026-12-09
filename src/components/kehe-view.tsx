@@ -13,7 +13,7 @@ import { channelAccent } from "@/lib/sales-channel-theme";
 import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
-import type { KeheOverview } from "@/lib/sources/kehe-overview";
+import type { KeheOverview, KeheSalesHero, KeheSalesRest } from "@/lib/sources/kehe-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import { formatMoney as money } from "@/lib/format/money";
 
@@ -26,10 +26,23 @@ export function KeheView({
   period: ResolvedPeriod;
   region: RegionKey;
 }) {
-  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
-  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
-  const accent = channelAccent("kehe");
+  return (
+    <div className="flex flex-col gap-10">
+      <KeheHeroView report={report} period={period} region={region} />
+      <KeheRestView report={report} period={period} />
+    </div>
+  );
+}
 
+export function KeheHeroView({
+  report,
+  period,
+  region,
+}: {
+  report: KeheSalesHero;
+  period: ResolvedPeriod;
+  region: RegionKey;
+}) {
   return (
     <div className="flex flex-col gap-10">
       <SalesChannelSynopsis
@@ -106,7 +119,16 @@ export function KeheView({
         />
         <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>
+    </div>
+  );
+}
 
+export function KeheRestView({ report, period }: { report: KeheSalesRest; period: ResolvedPeriod }) {
+  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
+  const accent = channelAccent("kehe");
+  return (
+    <div className="flex flex-col gap-10">
       <SalesSection title="Trends" symbol="trends">
         <KeheTrendPanels
           revenueTrend={report.revenueTrend}

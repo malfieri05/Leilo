@@ -19,9 +19,38 @@ export const channelDescriptions: Record<ChannelKey, string> = {
 };
 
 const childChannels = ["direct", "dsd", "kehe", "unfi"] as const;
+const salesTabs = ["all", ...childChannels] as const;
 
 export function salesPath(channel: ChannelKey) {
   return channel === "all" ? "/sales" : `/sales/${channel}`;
+}
+
+export function channelFromSalesPath(pathname: string): ChannelKey | null {
+  if (pathname === "/sales") return "all";
+  for (const channel of childChannels) {
+    const href = `/sales/${channel}`;
+    if (pathname === href || pathname.startsWith(`${href}/`)) return channel;
+  }
+  return null;
+}
+
+/** Sidebar tab target. Keeps region, period, and the other sales filters. Partner stays on DSD only. */
+export function salesTabHref(pathname: string, search: string, target: ChannelKey) {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const input: Record<string, string> = {};
+  params.forEach((value, key) => {
+    input[key] = value;
+  });
+  const current = channelFromSalesPath(pathname) ?? "all";
+  const { query } = parseSalesQuery({ ...input, channel: current });
+  return salesHref(query, { channel: target, partner: target === "dsd" ? query.partner : null });
+}
+
+/** Other Sales Overview tabs, with the same filters, for idle prefetch. */
+export function salesSiblingHrefs(pathname: string, search: string) {
+  const current = channelFromSalesPath(pathname);
+  if (!current) return [];
+  return salesTabs.filter((channel) => channel !== current).map((channel) => salesTabHref(pathname, search, channel));
 }
 
 /** Path encodes the channel. Query string keeps region, period, and the rest. */

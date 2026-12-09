@@ -15,7 +15,15 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { TieredDirectPanel } from "@/components/sales-tier-bands";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { SalesOverviewTrends } from "@/components/sales-overview-trends";
-import type { AccountName, IndustryRow, MethodCard, SalesOverview } from "@/lib/sources/sales-overview";
+import type {
+  AccountName,
+  IndustryRow,
+  MethodCard,
+  SalesOverview,
+  SalesOverviewBelow,
+  SalesOverviewHero,
+  SalesOverviewTrendsBand,
+} from "@/lib/sources/sales-overview";
 import {
   cohortTitle,
   formatShortSpan,
@@ -24,7 +32,7 @@ import {
   type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
 import { healthMetricInfo } from "@/lib/sources/account-status";
-import { sumTrendSeries } from "@/lib/sources/trend-buckets";
+import { sumTrendSeries, type TrendPoint } from "@/lib/sources/trend-buckets";
 
 export function SalesOverviewView({
   query,
@@ -35,9 +43,36 @@ export function SalesOverviewView({
   period: ResolvedPeriod;
   report: Extract<SalesOverview, { state: "ready" }>;
 }) {
-  const orderCount = report.methods.reduce((sum, method) => sum + method.orders, 0);
-  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
-  const contentChrome = channelAccent("all").contentChrome;
+  return (
+    <div className="flex flex-col gap-10">
+      <SalesOverviewHeroView query={query} period={period} hero={report} trend={sumTrendSeries(report.trends.channels)} />
+      <SalesOverviewTrendsView
+        periodLabel={period.label}
+        band={{
+          trends: report.trends,
+          skus: report.skus,
+          families: report.families,
+          lineRevenue: report.lineRevenue,
+          orderTotal: report.total,
+        }}
+      />
+      <SalesOverviewBelowView query={query} period={period} below={report} />
+    </div>
+  );
+}
+
+export function SalesOverviewHeroView({
+  query,
+  period,
+  hero,
+  trend,
+}: {
+  query: SalesQuery;
+  period: ResolvedPeriod;
+  hero: Omit<SalesOverviewHero, "sparkline">;
+  trend: TrendPoint[];
+}) {
+  const orderCount = hero.methods.reduce((sum, method) => sum + method.orders, 0);
   return (
     <div className="flex flex-col gap-10">
       <section aria-label="Revenue" className="flex flex-col gap-4">
@@ -47,15 +82,15 @@ export function SalesOverviewView({
           query={query}
           period={period}
           sectionTitle="Revenue"
-          trend={sumTrendSeries(report.trends.channels)}
+          trend={trend}
           trendEmptyMessage="No method revenue in this period."
           primary={{
             label: "Total revenue",
-            value: money(report.total),
-            delta: totalDelta(report.total, report.priorTotal, orderCount, period),
-            tone: tone(report.total, report.priorTotal),
+            value: money(hero.total),
+            delta: totalDelta(hero.total, hero.priorTotal, orderCount, period),
+            tone: tone(hero.total, hero.priorTotal),
           }}
-          metrics={report.methods.map((method) => ({
+          metrics={hero.methods.map((method) => ({
             label: method.label,
             value: money(method.revenue),
             delta: methodDelta(method),
@@ -64,20 +99,20 @@ export function SalesOverviewView({
           }))}
         />
 
-        {report.distributorNote || report.unclassifiedOrders > 0 || report.enrichment?.shopifyAccounts ? (
+        {hero.distributorNote || hero.unclassifiedOrders > 0 || hero.enrichment?.shopifyAccounts ? (
           <SalesContentAside>
-            {report.distributorNote ? <p>{report.distributorNote}</p> : null}
-            {report.unclassifiedOrders > 0 ? (
-              <p className={report.distributorNote ? "mt-2" : ""}>
-                {report.unclassifiedOrders.toLocaleString()} orders ({money(report.unclassifiedRevenue)}) sit outside
+            {hero.distributorNote ? <p>{hero.distributorNote}</p> : null}
+            {hero.unclassifiedOrders > 0 ? (
+              <p className={hero.distributorNote ? "mt-2" : ""}>
+                {hero.unclassifiedOrders.toLocaleString()} orders ({money(hero.unclassifiedRevenue)}) sit outside
                 these method totals. Sync HubSpot on Data Sources if classification rules changed.
               </p>
             ) : null}
-            {report.enrichment && report.enrichment.shopifyAccounts > 0 ? (
-              <p className={report.distributorNote || report.unclassifiedOrders > 0 ? "mt-2" : ""}>
-                {report.enrichment.shopifyAccounts.toLocaleString()} HubSpot companies in view.{" "}
-                {report.enrichment.withIndustry.toLocaleString()} have industry_type.{" "}
-                {report.enrichment.needsType.toLocaleString()} still need industry type.{" "}
+            {hero.enrichment && hero.enrichment.shopifyAccounts > 0 ? (
+              <p className={hero.distributorNote || hero.unclassifiedOrders > 0 ? "mt-2" : ""}>
+                {hero.enrichment.shopifyAccounts.toLocaleString()} HubSpot companies in view.{" "}
+                {hero.enrichment.withIndustry.toLocaleString()} have industry_type.{" "}
+                {hero.enrichment.needsType.toLocaleString()} still need industry type.{" "}
                 <Link href="/accounts?filter=needs-type" className="font-medium text-heading underline">
                   Review accounts
                 </Link>
@@ -87,15 +122,15 @@ export function SalesOverviewView({
         ) : null}
 
         <CustomerTypeSection
-          lifetime={report.health.lifetime}
-          types={report.health.types}
+          lifetime={hero.health.lifetime}
+          types={hero.health.types}
           periodLabel={period.label}
           title="Health snapshot"
           leading={
             <CohortCard
               query={query}
               id="lifetime"
-              value={count(report.health.lifetime)}
+              value={count(hero.health.lifetime)}
               delta="Ever ordered"
               glyph="∞"
               compact
@@ -103,39 +138,65 @@ export function SalesOverviewView({
           }
         />
       </section>
+    </div>
+  );
+}
 
-      <SalesOverviewTrends
-        trends={report.trends}
-        periodLabel={period.label}
-        mix={{
-          skus: report.skus,
-          families,
-          lineRevenue: report.lineRevenue,
-          orderTotal: report.total,
-        }}
-      />
+export function SalesOverviewTrendsView({
+  periodLabel,
+  band,
+}: {
+  periodLabel: string;
+  band: SalesOverviewTrendsBand;
+}) {
+  const families = band.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  return (
+    <SalesOverviewTrends
+      trends={band.trends}
+      periodLabel={periodLabel}
+      mix={{
+        skus: band.skus,
+        families,
+        lineRevenue: band.lineRevenue,
+        orderTotal: band.orderTotal,
+      }}
+    />
+  );
+}
 
+export function SalesOverviewBelowView({
+  query,
+  period,
+  below,
+}: {
+  query: SalesQuery;
+  period: ResolvedPeriod;
+  below: SalesOverviewBelow;
+}) {
+  const contentChrome = channelAccent("all").contentChrome;
+  return (
+    <div className="flex flex-col gap-10">
       <SalesSection id="accounts" title="Accounts" symbol="accounts">
         <RetentionWinBack
-          winBackCount={report.retention.winBackCount}
-          buyerCount={report.retention.buyerCount}
-          breakout={report.retention.breakout}
-          retailers={report.retention.retailers}
+          winBackCount={below.retention.winBackCount}
+          buyerCount={below.retention.buyerCount}
+          breakout={below.retention.breakout}
+          retailers={below.retention.retailers}
           contentChrome={contentChrome}
         />
 
         <SalesInset className="sales-list-box mt-4" contentChrome={contentChrome}>
-          <RetentionReorderTable years={report.retention.reorderYears} defaultYear={report.retention.defaultYear} />
+          <RetentionReorderTable years={below.retention.reorderYears} defaultYear={below.retention.defaultYear} />
         </SalesInset>
 
-        {query.cohort && report.cohort ? (
+        {query.cohort && below.cohort ? (
           <Panel
             title={cohortTitle(query.cohort)}
-            action={`${report.cohort.total.toLocaleString()} accounts`}
+            action={`${below.cohort.total.toLocaleString()} accounts`}
             variant="refined"
           >
             <ScrollRegion>
-              <AccountList names={report.cohort.names} total={report.cohort.total} />
+              <AccountList names={below.cohort.names} total={below.cohort.total} />
             </ScrollRegion>
           </Panel>
         ) : null}
@@ -149,8 +210,8 @@ export function SalesOverviewView({
         <Panel title="Bands" action={period.label} variant="refined">
           <TieredDirectPanel
             query={query}
-            accounts={report.tierAccounts}
-            locations={report.tierLocations}
+            accounts={below.tierAccounts}
+            locations={below.tierLocations}
             periodLabel={period.label}
           />
         </Panel>
@@ -159,7 +220,7 @@ export function SalesOverviewView({
       <SalesSection title="Industry type" symbol="industry" description="Retailer revenue and account count by HubSpot industry type.">
         <Panel title="Breakdown" action={period.label} variant="refined">
           <IndustryTypeSection
-            rows={report.industry}
+            rows={below.industry}
             countLabel="Accounts"
             emptyMessage="No accounts in this view."
             renderTypeExtras={(row) => industryTypeExtras(row as IndustryRow)}
@@ -173,7 +234,7 @@ export function SalesOverviewView({
         description="Average of what one location spent in each month it ordered. A store that bought $900 across three months counts as $300."
       >
         <Panel title="Per location" action={period.label} variant="refined">
-          <IndustryMonthlyTable rows={report.industryMonthly} />
+          <IndustryMonthlyTable rows={below.industryMonthly} />
         </Panel>
       </SalesSection>
     </div>

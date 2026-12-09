@@ -57,6 +57,31 @@ export type DirectOverview =
       hubspotSyncedAt: string | null;
     };
 
+type DirectReady = Extract<DirectOverview, { state: "ready" }>;
+
+export type DirectHero = Pick<
+  DirectReady,
+  | "revenue"
+  | "priorRevenue"
+  | "pods"
+  | "revenueTrend"
+  | "health"
+  | "active30"
+  | "active60"
+  | "active90"
+  | "account30"
+  | "account60"
+  | "account90"
+  | "hubspotSyncedAt"
+>;
+
+export type DirectRest = Pick<
+  DirectReady,
+  "skus" | "families" | "industry" | "revenueTrend" | "accountsTrend" | "industryTrend" | "topAccounts" | "accountLeaders"
+>;
+
+export type DirectBand<T> = { state: "no-database" } | { state: "error"; message: string } | ({ state: "ready" } & T);
+
 export async function loadDirectOverview(
   region: RegionKey,
   period: ResolvedPeriod,
@@ -64,62 +89,94 @@ export async function loadDirectOverview(
 ): Promise<DirectOverview> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    return await cachedDirectOverview(region, period, today);
+    const [hero, rest] = await Promise.all([
+      cachedDirectHero(region, period, today),
+      cachedDirectRest(region, period, today),
+    ]);
+    return { state: "ready", ...hero, ...rest };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
 }
 
-async function cachedDirectOverview(
-  region: RegionKey,
-  period: ResolvedPeriod,
-  today: string,
-): Promise<Extract<DirectOverview, { state: "ready" }>> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("sales-reports");
+export function loadDirectHero(region: RegionKey, period: ResolvedPeriod, today: string) {
+  return directBand(() => cachedDirectHero(region, period, today));
+}
+
+export function loadDirectRest(region: RegionKey, period: ResolvedPeriod, today: string) {
+  return directBand(() => cachedDirectRest(region, period, today));
+}
+
+function directBand<T>(load: () => Promise<T>): Promise<DirectBand<T>> {
+  if (!hasDatabase() || !getSql()) return Promise.resolve({ state: "no-database" });
+  return load()
+    .then((data) => ({ state: "ready" as const, ...data }))
+    .catch((error: unknown) => ({ state: "error" as const, message: publicError(error) }));
+}
+
+async function directDb() {
   const sql = getSql();
   if (!sql) throw new Error("The database is not connected.");
   await ensureSchema();
   const organizationId = await leiloOrganizationId(sql);
-    const skuNames = await loadSkuDisplayMap(sql, organizationId);
-    const trendScope = directScope(organizationId, region);
-    const [sales, cuts, activity, syncs, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders, health] =
-      await Promise.all([
-      salesTotals(sql, organizationId, region, period),
-      skuCuts(sql, organizationId, region, period, skuNames),
-      activityWindows(sql, organizationId, region, today),
-      syncTimes(sql, organizationId),
-      industryTotals(sql, organizationId, region, period),
-      revenueTrendBuckets(sql, trendScope, period, today),
-      accountsTrendBuckets(sql, trendScope, period, today),
-      industryRevenueTrend(sql, trendScope, period, today),
-      topAccounts(sql, trendScope, period, today),
-      topAccountLeaders(sql, trendScope, period, today),
-      healthSnapshot(sql, trendScope, period, today),
-    ]);
-    return {
-      state: "ready",
-      revenue: sales.revenue,
-      priorRevenue: period.compareFrom ? sales.priorRevenue : null,
-      pods: sales.pods,
-      skus: cuts.skus,
-      families: cuts.families,
-      industry,
-      revenueTrend,
-      accountsTrend,
-      industryTrend,
-      topAccounts: leaders,
-      accountLeaders,
-      health,
-      active30: activity.d30,
-      active60: activity.d60,
-      active90: activity.d90,
-      account30: activity.a30,
-      account60: activity.a60,
-      account90: activity.a90,
-      hubspotSyncedAt: syncs.hubspot,
-    };
+  return { sql, organizationId };
+}
+
+async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectHero> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await directDb();
+  const trendScope = directScope(organizationId, region);
+  const [sales, activity, syncs, revenueTrend, health] = await Promise.all([
+    salesTotals(sql, organizationId, region, period),
+    activityWindows(sql, organizationId, region, today),
+    syncTimes(sql, organizationId),
+    revenueTrendBuckets(sql, trendScope, period, today),
+    healthSnapshot(sql, trendScope, period, today),
+  ]);
+  return {
+    revenue: sales.revenue,
+    priorRevenue: period.compareFrom ? sales.priorRevenue : null,
+    pods: sales.pods,
+    revenueTrend,
+    health,
+    active30: activity.d30,
+    active60: activity.d60,
+    active90: activity.d90,
+    account30: activity.a30,
+    account60: activity.a60,
+    account90: activity.a90,
+    hubspotSyncedAt: syncs.hubspot,
+  };
+}
+
+async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectRest> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await directDb();
+  const trendScope = directScope(organizationId, region);
+  const skuNames = loadSkuDisplayMap(sql, organizationId);
+  const [cuts, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders] = await Promise.all([
+    skuNames.then((names) => skuCuts(sql, organizationId, region, period, names)),
+    industryTotals(sql, organizationId, region, period),
+    revenueTrendBuckets(sql, trendScope, period, today),
+    accountsTrendBuckets(sql, trendScope, period, today),
+    industryRevenueTrend(sql, trendScope, period, today),
+    topAccounts(sql, trendScope, period, today),
+    topAccountLeaders(sql, trendScope, period, today),
+  ]);
+  return {
+    skus: cuts.skus,
+    families: cuts.families,
+    industry,
+    revenueTrend,
+    accountsTrend,
+    industryTrend,
+    topAccounts: leaders,
+    accountLeaders,
+  };
 }
 
 function scope(region: RegionKey, params: unknown[]) {

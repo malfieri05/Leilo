@@ -16,7 +16,7 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
-import type { DsdOverview } from "@/lib/sources/dsd-overview";
+import type { DsdHero, DsdOverview, DsdRest } from "@/lib/sources/dsd-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export function DsdView({
@@ -32,11 +32,27 @@ export function DsdView({
   partner: string | null;
   territory: DsdTerritoryMapBundle;
 }) {
-  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
-  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
-  const hasSales = report.revenue > 0 || report.distributors.length > 0;
-  const accent = channelAccent("dsd");
+  return (
+    <div className="flex flex-col gap-10">
+      <DsdHeroView report={report} period={period} region={region} partner={partner} />
+      <DsdTerritoryBlock territory={territory} />
+      <DsdRestView report={report} period={period} partner={partner} />
+    </div>
+  );
+}
 
+export function DsdHeroView({
+  report,
+  period,
+  region,
+  partner,
+}: {
+  report: DsdHero;
+  period: ResolvedPeriod;
+  region: RegionKey;
+  partner: string | null;
+}) {
+  const hasSales = report.revenue > 0;
   return (
     <div className="flex flex-col gap-10">
       <SalesChannelSynopsis
@@ -97,15 +113,30 @@ export function DsdView({
         />
         <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>
+    </div>
+  );
+}
 
-      {territory.state === "ready" ? (
-        <DsdTerritoryPanel territory={territory} />
-      ) : territory.state === "error" ? (
-        <DsdTerritoryPlaceholder state="error" message={territory.message} />
-      ) : (
-        <DsdTerritoryPlaceholder state="no-database" />
-      )}
+export function DsdTerritoryBlock({ territory }: { territory: DsdTerritoryMapBundle }) {
+  if (territory.state === "ready") return <DsdTerritoryPanel territory={territory} />;
+  if (territory.state === "error") return <DsdTerritoryPlaceholder state="error" message={territory.message} />;
+  return <DsdTerritoryPlaceholder state="no-database" />;
+}
 
+export function DsdRestView({
+  report,
+  period,
+  partner,
+}: {
+  report: DsdRest;
+  period: ResolvedPeriod;
+  partner: string | null;
+}) {
+  const families = report.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
+  const lineTotal = families.reduce((sum, family) => sum + family.revenue, 0);
+  const accent = channelAccent("dsd");
+  return (
+    <div className="flex flex-col gap-10">
       <SalesSection title="Trends" symbol="trends">
         <DsdTrendPanels revenueTrend={report.revenueTrend} accountsTrend={report.accountsTrend} periodLabel={period.label} />
       </SalesSection>

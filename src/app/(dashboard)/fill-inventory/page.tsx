@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { KeheFillInventoryView } from "@/components/kehe-fill-inventory-view";
 import { Panel } from "@/components/panel";
-import { ResultsFade } from "@/components/results-fade";
 import { SalesChannelFrame } from "@/components/sales-channel-frame";
 import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales-overview-chrome";
 import { loadKeheOverview } from "@/lib/sources/kehe-overview";
@@ -48,11 +47,9 @@ export default function FillInventoryPage({
           showChannelFilter={false}
         />
       </Suspense>
-      <ResultsFade>
-        <Suspense fallback={<ResultsPlaceholder />}>
-          <FillInventoryResults searchParams={searchParams} />
-        </Suspense>
-      </ResultsFade>
+      <Suspense fallback={<ResultsPlaceholder />}>
+        <FillInventoryResults searchParams={searchParams} />
+      </Suspense>
     </>
   );
 }
