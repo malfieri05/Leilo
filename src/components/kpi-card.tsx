@@ -17,6 +17,7 @@ export function KpiCard({
   accent,
   shareBarClass,
   labelClassName,
+  revealDeltaOnHover = false,
   className = "",
 }: {
   label: string;
@@ -32,6 +33,8 @@ export function KpiCard({
   shareBarClass?: string;
   /** Replaces the default muted label styles when set. */
   labelClassName?: string;
+  /** Keeps the caption hidden until hover or focus. */
+  revealDeltaOnHover?: boolean;
   className?: string;
 }) {
   const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-muted";
@@ -56,16 +59,8 @@ export function KpiCard({
       ? "text-xs font-medium uppercase tracking-[0.14em] text-muted"
       : "text-xs uppercase tracking-[0.14em] text-muted";
 
-  return (
-    <article
-      className={`${surface} relative ${compact ? "h-auto" : "h-full"} ${
-        hero
-          ? `${heroSkin} p-6 sm:p-7 ${chromeClass || neutralHero}`
-          : compact
-            ? `px-3 py-2.5 ${chromeClass || neutralFlat}`
-            : `p-5 ${chromeClass || neutralFlat}`
-      } ${className}`}
-    >
+  const renderFace = () => (
+    <>
       {glyph ? (
         <span
           className={`pointer-events-none absolute text-heading/20 ${compact ? "right-2.5 top-2 text-sm" : "right-4 top-4 text-lg"}`}
@@ -98,6 +93,45 @@ export function KpiCard({
           </div>
         </div>
       ) : null}
+    </>
+  );
+
+  if (revealDeltaOnHover) {
+    const pad = "px-3 py-2.5";
+    return (
+      <div tabIndex={0} className={`group relative z-0 min-w-0 outline-none hover:z-30 focus-visible:z-30 ${className}`}>
+        <div className={`invisible ${pad}`} aria-hidden>
+          {renderFace()}
+        </div>
+        <div className="absolute left-1/2 top-1/2 z-10 w-full -translate-x-1/2 -translate-y-1/2 transition-[width] duration-200 ease-out group-hover:w-[calc(100%+1.25rem)] group-focus-visible:w-[calc(100%+1.25rem)] motion-reduce:transition-none">
+          <article
+            className={`${surface} kpi-hover-card relative ${pad} ${chromeClass || neutralFlat} transition-[background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none`}
+          >
+            {renderFace()}
+            <p className={`grid grid-rows-[0fr] text-xs leading-snug transition-[grid-template-rows] duration-200 ease-out group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr] motion-reduce:transition-none ${toneClass}`}>
+              <span className="overflow-hidden">
+                <span className="mt-1 block opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">
+                  {delta}
+                </span>
+              </span>
+            </p>
+          </article>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <article
+      className={`${surface} relative ${compact ? "h-auto" : "h-full"} ${
+        hero
+          ? `${heroSkin} p-6 sm:p-7 ${chromeClass || neutralHero}`
+          : compact
+            ? `px-3 py-2.5 ${chromeClass || neutralFlat}`
+            : `p-5 ${chromeClass || neutralFlat}`
+      } ${className}`}
+    >
+      {renderFace()}
       <p
         className={`${share != null && share > 0 ? (compact ? "mt-1.5" : "mt-3") : compact ? "mt-1" : hero ? "mt-3" : "mt-2"} leading-snug ${compact ? "text-xs" : "text-sm"} ${toneClass}`}
       >

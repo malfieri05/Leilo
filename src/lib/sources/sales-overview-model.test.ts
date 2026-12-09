@@ -5,6 +5,8 @@ import {
   addDays,
   assignTiers,
   cityFromAccountAddress,
+  formatShortSpan,
+  headerPeriodLabel,
   parseSalesQuery,
   productFamily,
   regionStates,
@@ -105,6 +107,12 @@ describe("resolvePeriod", () => {
     assert.equal(custom.to, "2026-06-01");
     assert.equal(custom.compareFrom, "2025-03-01");
     assert.equal(custom.compareTo, "2025-06-01");
+  });
+
+  it("writes header dates as month/day/year", () => {
+    const { period } = parseSalesQuery({}, new Date("2026-12-09T16:00:00Z"));
+    assert.equal(formatShortSpan(period.compareFrom!, period.compareTo!), "1/1/25 to 12/9/25");
+    assert.equal(headerPeriodLabel(period), "Year to date");
   });
 
   it("falls back to year to date when a custom range is incomplete", () => {

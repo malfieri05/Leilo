@@ -30,6 +30,22 @@ describe("resolveTooltipPosition", () => {
     assert.equal(pos.left, 200 - 90);
   });
 
+  it("keeps an end-aligned card on the list side of the row", () => {
+    const pos = resolveTooltipPosition({
+      anchorX: 500,
+      anchorY: 300,
+      flipY: 332,
+      tooltipWidth: 240,
+      tooltipHeight: 90,
+      viewportWidth: 900,
+      viewportHeight: 800,
+      align: "end",
+    });
+    assert.equal(pos.placement, "above");
+    assert.equal(pos.left + 240, 500);
+    assert.ok(pos.top + 90 <= 300);
+  });
+
   it("flips below when there is no room above", () => {
     const pos = resolveTooltipPosition({
       anchorX: 200,

@@ -16,7 +16,7 @@ export function IndustryPieChart({
   layout?: "default" | "panel";
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number; flipY: number } | null>(null);
   const donutRef = useRef<HTMLDivElement>(null);
 
   if (slices.length === 0) return <ChartEmpty message="No revenue to chart." />;
@@ -35,10 +35,10 @@ export function IndustryPieChart({
     setHovered(slice.label);
     if (el) {
       const rect = el.getBoundingClientRect();
-      setAnchor({ x: rect.right, y: rect.top + rect.height / 2 });
+      setAnchor({ x: rect.right, y: rect.top, flipY: rect.bottom });
     } else if (donutRef.current) {
       const rect = donutRef.current.getBoundingClientRect();
-      setAnchor({ x: rect.left + rect.width / 2, y: rect.top });
+      setAnchor({ x: rect.left + rect.width / 2, y: rect.top, flipY: rect.bottom });
     }
   }
 
@@ -105,8 +105,10 @@ export function IndustryPieChart({
           total: active ? formatCurrency(active.revenue) : undefined,
           totalComparison: active ? `${percent(active.share)} of mix` : null,
         }}
+        align="end"
         anchorX={anchor?.x ?? null}
         anchorY={anchor?.y ?? null}
+        flipY={anchor?.flipY ?? null}
       />
     </div>
   );

@@ -574,7 +574,7 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main id="main" className="px-4 py-6 md:px-8 md:py-8">
+        <main id="main" className="mx-auto w-full max-w-[var(--app-measure)] px-4 py-6 md:px-8 md:py-8">
           {children}
         </main>
       </div>

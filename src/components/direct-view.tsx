@@ -89,7 +89,7 @@ export function DirectView({
 
       <SalesSection title="Trends" symbol="trends">
         <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
-        <div className="mt-4">
+        <div className="grid items-stretch gap-4 lg:grid-cols-2">
           <TrendTrackPanel
             title="Direct locations over time"
             periodLabel={period.label}
@@ -101,14 +101,14 @@ export function DirectView({
             variant="refined"
             accentColor={CHANNEL_COLORS.direct}
           />
+          <Panel title="Revenue by industry type" action={period.label} variant="refined">
+            <MultiSeriesTrendChart
+              series={report.industryTrend}
+              metric="currency"
+              emptyMessage="No Direct revenue by industry in this period."
+            />
+          </Panel>
         </div>
-        <Panel title="Revenue by industry type" action={period.label} variant="refined" >
-          <MultiSeriesTrendChart
-            series={report.industryTrend}
-            metric="currency"
-            emptyMessage="No Direct revenue by industry in this period."
-          />
-        </Panel>
       </SalesSection>
 
       <SalesSection

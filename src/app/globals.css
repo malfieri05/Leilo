@@ -26,6 +26,7 @@
   --unfi-ink: #5e6b76;
   --link: #0f172a;
   --ticket: #0091ae;
+  --app-measure: 90rem;
 
   /* Older utility names, pointed at the storefront palette. */
   --lagoon: var(--slate);
@@ -530,11 +531,13 @@ h2,
 .chart-analytics-tooltip {
   z-index: 10050;
   isolation: isolate;
-  min-width: 11.5rem;
-  max-width: min(17.5rem, calc(100vw - 1.5rem));
-  padding: 0.7rem 0.85rem 0.75rem;
+  /* 1.35× the previous card so the amount and the comparison are readable. */
+  width: max-content;
+  min-width: 15.525rem;
+  max-width: min(28rem, calc(100vw - 1.5rem));
+  padding: 0.945rem 1.1475rem 1.0125rem;
   border: 1px solid color-mix(in srgb, var(--sky) 32%, var(--line));
-  border-radius: 10px;
+  border-radius: 14px;
   background-color: var(--paper);
   background-image: none;
   opacity: 1;
@@ -661,7 +664,7 @@ h2,
 }
 
 .ark-scroll-panel {
-  max-height: min(17.5rem, 46vh);
+  max-height: 17.5rem;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -669,7 +672,7 @@ h2,
 }
 
 .ark-scroll-panel--tall {
-  max-height: min(22rem, 58vh);
+  max-height: 22rem;
 }
 
 .ark-scroll-panel--compact {
@@ -875,6 +878,20 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
 .ark-surface.sales-content-chrome-unfi:hover,
 .ark-surface-flat.sales-content-chrome-unfi:hover {
   border-color: color-mix(in srgb, var(--silver) 92%, var(--line)) !important;
+}
+
+.sales-channel-frame[data-channel="all"] { --kpi-hover: var(--purple); }
+.sales-channel-frame[data-channel="direct"] { --kpi-hover: var(--sky); }
+.sales-channel-frame[data-channel="kehe"] { --kpi-hover: var(--gold); }
+.sales-channel-frame[data-channel="dsd"] { --kpi-hover: var(--mint); }
+.sales-channel-frame[data-channel="unfi"] { --kpi-hover: var(--silver); }
+
+.sales-channel-frame .group:is(:hover, :focus-visible) .kpi-hover-card {
+  background: color-mix(in srgb, var(--kpi-hover) 28%, var(--paper));
+  border-color: var(--kpi-hover) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--kpi-hover) 55%, transparent),
+    0 8px 22px color-mix(in srgb, var(--kpi-hover) 34%, transparent);
 }
 
 /* Section marks outside a sales tab use the sidebar navy. */

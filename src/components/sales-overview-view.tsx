@@ -18,7 +18,7 @@ import { SalesOverviewTrends } from "@/components/sales-overview-trends";
 import type { AccountName, IndustryRow, MethodCard, SalesOverview } from "@/lib/sources/sales-overview";
 import {
   cohortTitle,
-  formatSpan,
+  formatShortSpan,
   type CohortId,
   type ResolvedPeriod,
   type SalesQuery,
@@ -305,5 +305,5 @@ function count(value: number) {
 
 export function compareLabel(period: ResolvedPeriod) {
   if (!period.compareFrom || !period.compareTo) return null;
-  return formatSpan(period.compareFrom, period.compareTo);
+  return formatShortSpan(period.compareFrom, period.compareTo);
 }

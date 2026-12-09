@@ -310,6 +310,15 @@ export function formatSpan(from: string, to: string) {
   return `${formatDay(from)} – ${formatDay(to)}`;
 }
 
+export function formatShortSpan(from: string, to: string) {
+  return `${formatShortDay(from)} to ${formatShortDay(to)}`;
+}
+
+export function headerPeriodLabel(period: ResolvedPeriod) {
+  if (period.key === "custom" && period.from && period.to) return formatShortSpan(period.from, period.to);
+  return period.label;
+}
+
 function formatDay(iso: string) {
   const [year, month, day] = iso.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", {
@@ -318,6 +327,11 @@ function formatDay(iso: string) {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+function formatShortDay(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return `${month}/${day}/${String(year).slice(-2)}`;
 }
 
 function pad(value: number) {

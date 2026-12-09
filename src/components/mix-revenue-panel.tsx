@@ -29,7 +29,7 @@ export function MixRevenuePanel({
     <Panel
       title={title}
       variant="refined"
-      className={`flex h-full min-h-[17.5rem] flex-col ${className}`.trim()}
+      className={`flex min-h-[17.5rem] flex-col ${className}`.trim()}
       action={
         <span className="flex flex-wrap items-center justify-end gap-2.5">
           <span className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{periodLabel}</span>

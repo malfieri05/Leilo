@@ -2,7 +2,11 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { resolveTooltipPosition, type TooltipPlacement } from "@/components/analytics/chart-tooltip-layout";
+import {
+  resolveTooltipPosition,
+  type TooltipAlign,
+  type TooltipPlacement,
+} from "@/components/analytics/chart-tooltip-layout";
 
 const TOOLTIP_Z = 10050;
 
@@ -27,11 +31,16 @@ export function ChartTooltip({
   model,
   anchorX,
   anchorY,
+  align = "center",
+  flipY = null,
   ariaLive = "polite",
 }: {
   model: ChartTooltipModel;
   anchorX: number | null;
   anchorY: number | null;
+  /** `end` keeps the card on the list when a donut sits to the right of the row. */
+  align?: TooltipAlign;
+  flipY?: number | null;
   ariaLive?: "polite" | "off";
 }) {
   const tooltipId = useId();
@@ -57,21 +66,30 @@ export function ChartTooltip({
       return;
     }
     const card = cardRef.current;
-    const width = card?.offsetWidth ?? 220;
-    const height = card?.offsetHeight ?? 96;
-    const next = resolveTooltipPosition({
-      anchorX,
-      anchorY,
-      tooltipWidth: width,
-      tooltipHeight: height,
-    });
-    setCoords((prev) => {
-      if (prev.ready && prev.left === next.left && prev.top === next.top && prev.placement === next.placement) {
-        return prev;
-      }
-      return { ...next, ready: true };
-    });
-  }, [open, anchorX, anchorY, model.title, model.total, model.totalComparison, model.series]);
+    if (!card) return;
+
+    const place = () => {
+      const next = resolveTooltipPosition({
+        anchorX,
+        anchorY,
+        tooltipWidth: card.offsetWidth,
+        tooltipHeight: card.offsetHeight,
+        align,
+        flipY: flipY ?? undefined,
+      });
+      setCoords((prev) => {
+        if (prev.ready && prev.left === next.left && prev.top === next.top && prev.placement === next.placement) {
+          return prev;
+        }
+        return { ...next, ready: true };
+      });
+    };
+
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [open, anchorX, anchorY, align, flipY, model.title, model.total, model.totalComparison, model.series]);
 
   const liveText =
     open && model.title
@@ -110,24 +128,24 @@ export function ChartTooltip({
           opacity: 1,
         }}
       >
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{model.title}</p>
+        <p className="text-[15px] font-semibold uppercase tracking-[0.08em] text-muted">{model.title}</p>
         {model.total ? (
-          <p className="mt-1 font-display text-lg tabular-nums leading-none text-heading">
+          <p className="mt-[5px] whitespace-nowrap font-display text-[24px] tabular-nums leading-none text-heading">
             {model.total}
             {model.totalComparison ? (
-              <span className={`ml-2 align-middle text-xs font-semibold ${comparisonClass(model.totalComparison)}`}>
+              <span className={`ml-[11px] align-middle text-base font-semibold ${comparisonClass(model.totalComparison)}`}>
                 {model.totalComparison}
               </span>
             ) : null}
           </p>
         ) : null}
         {model.series && model.series.length > 0 ? (
-          <ul className="mt-2.5 space-y-1.5 border-t border-line/80 pt-2">
+          <ul className="mt-[14px] space-y-2 border-t border-line/80 pt-[11px]">
             {model.series.map((row) => (
-              <li key={row.id} className="flex items-baseline justify-between gap-4 text-xs">
-                <span className="flex min-w-0 items-center gap-1.5">
+              <li key={row.id} className="flex items-baseline justify-between gap-[22px] text-base">
+                <span className="flex min-w-0 items-center gap-2">
                   <span
-                    className={`inline-block h-2 w-2 shrink-0 rounded-full ${row.swatchClass ?? ""}`}
+                    className={`inline-block size-[11px] shrink-0 rounded-full ${row.swatchClass ?? ""}`}
                     style={row.color ? { backgroundColor: row.color } : undefined}
                     aria-hidden
                   />
@@ -136,7 +154,7 @@ export function ChartTooltip({
                 <span className="shrink-0 text-right tabular-nums text-heading">
                   {row.value}
                   {row.comparison ? (
-                    <span className={`ml-1.5 text-[10px] font-semibold ${comparisonClass(row.comparison)}`}>{row.comparison}</span>
+                    <span className={`ml-2 text-sm font-semibold ${comparisonClass(row.comparison)}`}>{row.comparison}</span>
                   ) : null}
                 </span>
               </li>

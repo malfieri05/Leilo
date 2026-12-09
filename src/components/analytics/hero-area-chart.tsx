@@ -71,7 +71,7 @@ export function HeroAreaChart({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className={compact ? "h-auto w-full" : "h-auto w-full min-h-[17rem] lg:min-h-[23.8rem]"}
+          className={compact ? "h-auto w-full" : "h-auto w-full max-h-[28rem] min-h-[17rem] lg:min-h-[23.8rem]"}
           role="img"
           aria-labelledby={chartId}
         >
@@ -150,17 +150,32 @@ export function HeroAreaChart({
                   height={innerBottom - layout.plot.top}
                   fill="transparent"
                 />
-                <text
-                  x={item.x}
-                  y={layout.height - 8}
-                  textAnchor="middle"
-                  className={`text-[10px] font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
-                >
-                  {item.xLabel}
-                </text>
+                {item.xLabel ? (
+                  <text
+                    x={item.x}
+                    y={layout.yearRow ? layout.height - 24 : layout.height - 8}
+                    textAnchor="middle"
+                    className={`text-[10px] font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
+                  >
+                    {item.xLabel}
+                  </text>
+                ) : null}
               </g>
             );
           })}
+
+          {layout.yearMarks.map((mark) => (
+            <text
+              key={mark.key}
+              x={mark.x}
+              y={layout.height - 8}
+              textAnchor="middle"
+              className="fill-muted text-[10px] font-medium"
+              pointerEvents="none"
+            >
+              {mark.label}
+            </text>
+          ))}
         </svg>
 
         <ChartTooltip
@@ -200,9 +215,11 @@ function HeroChartKey({ color }: { color: string }) {
 function buildHeroLayout(points: TrendPoint[], metric: ChartMetric, compact = false) {
   const width = 720;
   const height = compact ? 145 : 289;
+  const axis = heroAxisPlan(points.map((point) => point.label));
+  const yearRow = axis.years.length > 0;
   const plot = compact
-    ? { left: 48, right: 12, top: 8, bottom: 24 }
-    : { left: 52, right: 16, top: 16, bottom: 36 };
+    ? { left: 48, right: 12, top: 8, bottom: yearRow ? 40 : 24 }
+    : { left: 52, right: 16, top: 16, bottom: yearRow ? 52 : 36 };
   const innerW = width - plot.left - plot.right;
   const innerH = height - plot.top - plot.bottom;
   const maxValue = Math.max(...points.flatMap((point) => [point.value, point.priorYearValue ?? 0]), 1);
@@ -215,9 +232,10 @@ function buildHeroLayout(points: TrendPoint[], metric: ChartMetric, compact = fa
   });
 
   const slot = innerW / Math.max(points.length, 1);
+  const xAt = (index: number) =>
+    points.length === 1 ? plot.left + innerW / 2 : plot.left + (index / Math.max(points.length - 1, 1)) * innerW;
   const nodes = points.map((point, index) => {
-    const x =
-      points.length === 1 ? plot.left + innerW / 2 : plot.left + (index / Math.max(points.length - 1, 1)) * innerW;
+    const x = xAt(index);
     const y = baseline - (point.value / yMax) * innerH;
     const priorY = baseline - ((point.priorYearValue ?? 0) / yMax) * innerH;
     return {
@@ -227,9 +245,14 @@ function buildHeroLayout(points: TrendPoint[], metric: ChartMetric, compact = fa
       priorY,
       hitX: plot.left + slot * index,
       hitWidth: slot,
-      xLabel: shortBucketLabel(point.label, points),
+      xLabel: axis.text[index] ?? "",
     };
   });
+  const yearMarks = axis.years.map((year) => ({
+    key: `${year.label}-${year.from}`,
+    x: (xAt(year.from) + xAt(year.to)) / 2,
+    label: year.label,
+  }));
 
   const linePath = polyPath(nodes.map((node) => ({ x: node.x, y: node.y })));
   const priorPath = points.some((point) => (point.priorYearValue ?? 0) > 0)
@@ -237,7 +260,7 @@ function buildHeroLayout(points: TrendPoint[], metric: ChartMetric, compact = fa
     : "";
   const areaPath = areaFromLine(nodes, baseline);
 
-  return { width, height, plot, ticks, nodes, linePath, priorPath, areaPath, yMax, baseline };
+  return { width, height, plot, ticks, nodes, yearMarks, yearRow, linePath, priorPath, areaPath, yMax, baseline };
 }
 
 function polyPath(nodes: { x: number; y: number }[]) {
@@ -257,12 +280,54 @@ function areaFromLine(nodes: { x: number; y: number }[], baseline: number) {
   return `M ${first.x} ${baseline} ${line} L ${last.x} ${baseline} Z`;
 }
 
-function shortBucketLabel(label: string, all: TrendPoint[]) {
-  const sameYear = all.every((point) => yearFromLabel(point.label) === yearFromLabel(all[0]?.label ?? ""));
-  const month = label.replace(/\s+\d{4}$/, "").trim();
-  if (sameYear && month.length <= 4) return month;
-  if (label.length <= 6) return label;
-  return month.slice(0, 3);
+const SHORT_MONTHS = new Set([
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+]);
+
+/** A year of months stays intact. Longer ranges step every third month, with the year centered under that year. */
+export function heroAxisPlan(labels: string[]) {
+  const count = labels.length;
+  const text = labels.map(() => "");
+  const years: { from: number; to: number; label: string }[] = [];
+  if (count === 0) return { text, years };
+
+  const months = labels.map(monthFromLabel);
+  const yearOf = labels.map(yearFromLabel);
+  const monthly = months.every((month) => SHORT_MONTHS.has(month));
+  const stride = count > 12 ? (monthly ? 3 : Math.ceil(count / 8)) : 1;
+  const shown: number[] = [];
+  for (let index = 0; index < count; index += stride) shown.push(index);
+
+  for (const index of shown) text[index] = months[index] || labels[index];
+
+  if (new Set(yearOf.filter(Boolean)).size > 1) {
+    let start = 0;
+    for (let n = 1; n <= shown.length; n++) {
+      const year = yearOf[shown[n - 1]] ?? "";
+      const next = n < shown.length ? (yearOf[shown[n]] ?? "") : "";
+      if (n === shown.length || next !== year) {
+        if (year) years.push({ from: shown[start], to: shown[n - 1], label: year });
+        start = n;
+      }
+    }
+  }
+
+  return { text, years };
+}
+
+function monthFromLabel(label: string) {
+  return label.replace(/\s+\d{4}$/, "").trim();
 }
 
 function yearFromLabel(label: string) {

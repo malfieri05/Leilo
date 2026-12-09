@@ -1,14 +1,19 @@
 export type TooltipPlacement = "above" | "below";
+export type TooltipAlign = "center" | "end";
 
 /**
  * Places the tooltip relative to a data-point anchor (not the cursor).
- * Prefers above the point, centered; flips below and clamps to the viewport.
+ * Prefers above the point. Centered on a chart point, or ending at the anchor
+ * when a donut sits to the right of a list row. Flips below and clamps to the viewport.
  */
 export function resolveTooltipPosition(input: {
   anchorX: number;
   anchorY: number;
   tooltipWidth: number;
   tooltipHeight: number;
+  align?: TooltipAlign;
+  /** Y used when the tooltip flips below. Defaults to anchorY. */
+  flipY?: number;
   padding?: number;
   gap?: number;
   viewportWidth?: number;
@@ -25,10 +30,11 @@ export function resolveTooltipPosition(input: {
   let top = input.anchorY - height - gap;
   if (top < padding) {
     placement = "below";
-    top = input.anchorY + gap;
+    top = (input.flipY ?? input.anchorY) + gap;
   }
 
-  let left = input.anchorX - width / 2;
+  const align = input.align ?? "center";
+  let left = align === "end" ? input.anchorX - width : input.anchorX - width / 2;
   left = Math.min(Math.max(padding, left), vw - width - padding);
   top = Math.min(Math.max(padding, top), vh - height - padding);
 

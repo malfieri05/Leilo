@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { SalesFilters } from "@/components/sales-filters";
 import { compareLabel } from "@/components/sales-overview-view";
-import { parseSalesQuery, type SalesQuery } from "@/lib/sources/sales-overview-model";
+import { headerPeriodLabel, parseSalesQuery, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 export function FinanceChromeLive() {
   const search = useSearchParams();
@@ -15,7 +15,7 @@ export function FinanceChromeLive() {
   return (
     <FinanceChrome
       query={parsed.query}
-      periodLabel={parsed.period.label}
+      periodLabel={headerPeriodLabel(parsed.period)}
       compareLabel={compareLabel(parsed.period)}
     />
   );

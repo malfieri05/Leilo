@@ -55,72 +55,72 @@ export function SalesChannelKpiSection({
   const accent = channelAccent(channel);
   const useTree = layout === "revenue-tree" && channel === "all" && metrics.length >= 4;
 
+  const content = useTree ? (
+    <RevenueTree
+      primary={primary}
+      metrics={metrics}
+      channel={channel}
+      query={query}
+      period={period}
+      throughFlows={throughFlows}
+      trend={trend}
+      trendEmptyMessage={trendEmptyMessage}
+    />
+  ) : trend ? (
+    <HeroRevenueCard
+      channel={channel}
+      primary={primary}
+      points={trend}
+      emptyMessage={trendEmptyMessage}
+      metrics={metrics}
+    />
+  ) : (
+    <>
+      <KpiCard
+        variant="hero"
+        flat
+        accent={channel}
+        shareBarClass={accent.bar}
+        label={primary.label}
+        value={primary.value}
+        delta={primary.delta}
+        tone={primary.tone}
+      />
+      {metrics.length > 0 ? (
+        <div className={`mt-4 grid gap-3 sm:grid-cols-2 ${metrics.length > 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+          {metrics.map((metric) => (
+            <KpiCard
+              key={metric.label}
+              flat
+              shareBarClass={accent.bar}
+              label={metric.label}
+              value={metric.value}
+              delta={metric.delta}
+              tone={metric.tone}
+              share={metric.share}
+              glyph={metric.glyph}
+            />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+
+  // Channel tabs already title the section. The chart card is its own box.
+  if (!useTree && trend) return content;
+
   return (
     <div className={`ark-surface ark-surface-flat rounded-2xl p-4 sm:p-5 ${useTree ? "sm:p-6" : ""} ${accent.contentChrome}`}>
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 pb-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <h3 className="font-display text-lg text-heading">{sectionTitle}</h3>
-          {channel === "all" ? (
-            <InfoTip text={channelDescriptions.all} title="How this is counted" ariaLabel={`About ${sectionTitle}`} />
-          ) : null}
-        </div>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${accent.chip}`}>{channelLabel(channel)}</span>
-      </div>
-
       {useTree ? (
-        <RevenueTree
-          primary={primary}
-          metrics={metrics}
-          channel={channel}
-          query={query}
-          period={period}
-          throughFlows={throughFlows}
-          trend={trend}
-          trendEmptyMessage={trendEmptyMessage}
-        />
-      ) : (
-        <>
-          {trend ? (
-            <HeroRevenueCard
-              channel={channel}
-              primary={primary}
-              points={trend}
-              emptyMessage={trendEmptyMessage}
-              metrics={metrics}
-            />
-          ) : (
-            <>
-              <KpiCard
-                variant="hero"
-                flat
-                accent={channel}
-                shareBarClass={accent.bar}
-                label={primary.label}
-                value={primary.value}
-                delta={primary.delta}
-                tone={primary.tone}
-              />
-              {metrics.length > 0 ? (
-                <div className={`mt-4 grid gap-3 sm:grid-cols-2 ${metrics.length > 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
-                  {metrics.map((metric) => (
-                    <KpiCard
-                      key={metric.label}
-                      flat
-                      shareBarClass={accent.bar}
-                      label={metric.label}
-                      value={metric.value}
-                      delta={metric.delta}
-                      tone={metric.tone}
-                      share={metric.share}
-                      glyph={metric.glyph}
-                    />
-                  ))}
-                </div>
-              ) : null}
-            </>
-          )}
-        </>
-      )}
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 pb-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 className="font-display text-lg text-heading">{sectionTitle}</h3>
+            <InfoTip text={channelDescriptions.all} title="How this is counted" ariaLabel={`About ${sectionTitle}`} />
+          </div>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${accent.chip}`}>{channelLabel(channel)}</span>
+        </div>
+      ) : null}
+      {content}
     </div>
   );
 }
@@ -151,8 +151,9 @@ function RevenueTree({
   const throughLeaves = throughFlows?.map(toThroughLeaf);
 
   return (
-    <div className="sales-revenue-tree grid gap-5 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] lg:items-start">
-      <div className="flex min-w-0 flex-col gap-2">
+    <div className="@container">
+    <div className="sales-revenue-tree grid gap-4 @min-[40rem]:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] @min-[40rem]:items-stretch">
+      <section className="flex min-w-0 flex-col gap-4">
         <KpiCard
           variant="hero"
           flat
@@ -163,6 +164,7 @@ function RevenueTree({
           delta={primary.delta}
           tone={primary.tone}
         />
+        <div className="min-w-0">
         {query ? (
           <SalesRevenueTreeLeaves
             query={query}
@@ -200,17 +202,19 @@ function RevenueTree({
             })}
           </ul>
         )}
-      </div>
+        </div>
+      </section>
       {trend ? (
-        <div className="flex min-h-[18.7rem] min-w-0 items-center justify-center self-stretch">
+        <section className="flex min-h-[18.7rem] min-w-0 items-center justify-center rounded-xl border border-line/80 bg-cream/40 p-3">
           <HeroAreaChart
             points={trend}
             color={SALES_OVERVIEW_CHART_COLOR}
             emptyMessage={trendEmptyMessage}
             className="w-full"
           />
-        </div>
+        </section>
       ) : null}
+    </div>
     </div>
   );
 }
@@ -276,27 +280,31 @@ function HeroRevenueCard({
 
   return (
     <article className={`ark-surface ark-surface-flat ${accent.hero} ${accent.contentChrome} border border-line/80 p-5 sm:p-6`}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(14.5rem,18.5rem)_minmax(0,1fr)] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-2 self-start">
-          <div className="px-0.5 pb-4">
+      <div className="grid gap-5 lg:grid-cols-[minmax(14.5rem,18.5rem)_minmax(0,1fr)] lg:items-stretch">
+        <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
+          <div className="shrink-0 px-0.5 pb-4">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">{primary.label}</p>
             <p className="mt-2 font-display text-4xl tabular-nums leading-none text-heading sm:text-[2.75rem]">{primary.value}</p>
             <p className={`mt-3 text-sm leading-snug ${toneClass}`}>{primary.delta}</p>
           </div>
-          {metrics.map((metric) => (
-            <KpiCard
-              key={metric.label}
-              variant="compact"
-              flat
-              shareBarClass={accent.bar}
-              label={metric.label}
-              value={metric.value}
-              delta={metric.delta}
-              tone={metric.tone}
-              share={metric.share}
-              glyph={metric.glyph}
-            />
-          ))}
+          <div className="grid grid-cols-2 content-start items-start gap-2 overflow-visible">
+            {metrics.map((metric) => (
+              <KpiCard
+                key={metric.label}
+                className="min-w-0"
+                variant="compact"
+                flat
+                revealDeltaOnHover
+                shareBarClass={accent.bar}
+                label={metric.label}
+                value={metric.value}
+                delta={metric.delta}
+                tone={metric.tone}
+                share={metric.share}
+                glyph={metric.glyph}
+              />
+            ))}
+          </div>
         </div>
         <div className="flex min-h-[18.7rem] min-w-0 items-center justify-center self-stretch">
           <HeroAreaChart points={points} color={color} emptyMessage={emptyMessage} className="w-[85%]" />

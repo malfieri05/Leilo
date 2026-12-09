@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { SalesFilters } from "@/components/sales-filters";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
 import {
-  formatSpan,
+  formatShortSpan,
+  headerPeriodLabel,
   parseSalesQuery,
   type ChannelKey,
   type ResolvedPeriod,
@@ -27,7 +28,7 @@ export function SalesOverviewChromeLive({ defaultChannel }: { defaultChannel: Ch
   return (
     <SalesOverviewChrome
       query={query}
-      periodLabel={parsed.period.label}
+      periodLabel={headerPeriodLabel(parsed.period)}
       compareLabel={compareText(parsed.period)}
     />
   );
@@ -54,5 +55,5 @@ export function SalesOverviewChrome({
 
 function compareText(period: ResolvedPeriod) {
   if (!period.compareFrom || !period.compareTo) return null;
-  return formatSpan(period.compareFrom, period.compareTo);
+  return formatShortSpan(period.compareFrom, period.compareTo);
 }

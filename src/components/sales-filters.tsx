@@ -99,8 +99,8 @@ export function SalesFilters({
           showChannelFilter ? accent.chromePanel : "border border-line/90"
         }`}
       >
-        <div className="flex items-center gap-x-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2.5">
+        <div className="flex min-w-0 items-center gap-x-3 overflow-x-clip">
+          <div className="flex min-w-0 items-center gap-x-3">
           {showChannelFilter ? (
             <div className="flex shrink-0 items-stretch gap-3 self-stretch">
               <div className="inline-flex items-center gap-2">
@@ -237,10 +237,11 @@ export function SalesFilters({
 
           </div>
           <p
-            className="max-w-[min(24rem,45%)] shrink-0 truncate text-right text-xs leading-snug text-muted"
+            className="ml-auto flex max-h-8 shrink-0 flex-col items-end justify-center text-right text-[10px] leading-[12px] text-muted"
             title={periodDetail}
           >
-            {periodDetail}
+            <span className="whitespace-nowrap">{periodLabel}</span>
+            {compareLabel ? <span className="whitespace-nowrap">compared to {compareLabel}</span> : null}
           </p>
         </div>
       </div>
@@ -258,9 +259,9 @@ function FilterStrip({
   className?: string;
 }) {
   return (
-    <div className={`flex max-w-full shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 overflow-x-auto ${className}`}>
+    <div className={`flex shrink-0 flex-nowrap items-center gap-x-1.5 ${className}`}>
       <span className="shrink-0 text-xs font-medium italic text-muted">{label}</span>
-      <div className="flex max-w-full flex-wrap items-center gap-1.5">{children}</div>
+      <div className="flex flex-nowrap items-center gap-1.5">{children}</div>
     </div>
   );
 }
