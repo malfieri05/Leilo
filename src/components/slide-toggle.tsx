@@ -16,21 +16,25 @@ export function SlideToggle<T extends string>({
   selectedTextClass = "text-heading",
   selectedTextById,
   thumbRingClass = "ring-lime",
+  className = "",
 }: {
   label: string;
   value: T;
   options: { id: T; label: string }[];
   onChange: (id: T) => void;
   onIntent?: (id: T) => void;
-  size?: "default" | "comfortable" | "compact";
+  size?: "default" | "comfortable" | "compact" | "large" | "raised";
   /** Text color class for the active pill when no per-option override is set. */
   selectedTextClass?: string;
   /** Per-option selected text (e.g. method pills tinted by channel). */
   selectedTextById?: Partial<Record<T, string>>;
   /** Ring on the sliding paper thumb. */
   thumbRingClass?: string;
+  className?: string;
 }) {
   const compact = size === "compact";
+  const large = size === "large";
+  const raised = size === "raised";
   const comfortable = size === "comfortable";
   const radius = comfortable ? "rounded-2xl" : "rounded-full";
   const trackRef = useRef<HTMLDivElement>(null);
@@ -60,14 +64,14 @@ export function SlideToggle<T extends string>({
       ref={trackRef}
       role="tablist"
       aria-label={label}
-      className={`relative inline-flex max-w-full items-center bg-heading/[0.06] ${radius} ${
-        compact ? "p-0.5" : comfortable ? "p-[3px]" : "p-1"
-      }`}
+      className={`ark-tabs relative inline-flex max-w-full items-center bg-heading/[0.06] ${radius} ${
+        compact ? "p-0.5" : raised ? "p-[3.6px]" : large || comfortable ? "p-[3px]" : "p-1"
+      } ${className}`}
     >
       <span
         aria-hidden
-        className={`absolute bg-paper shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ${radius} ${thumbRingClass} ${
-          compact ? "top-0.5 bottom-0.5" : comfortable ? "top-[3px] bottom-[3px]" : "top-1 bottom-1"
+        className={`ark-tabs-thumb absolute bg-paper shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ${radius} ${thumbRingClass} ${
+          compact ? "top-0.5 bottom-0.5" : raised ? "top-[3.6px] bottom-[3.6px]" : large || comfortable ? "top-[3px] bottom-[3px]" : "top-1 bottom-1"
         } ${
           thumb.ready
             ? "transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
@@ -96,9 +100,13 @@ export function SlideToggle<T extends string>({
             className={`relative z-10 font-semibold uppercase transition-colors duration-300 motion-reduce:transition-none ${radius} ${
               compact
                 ? "px-2.5 py-1 text-[10px] tracking-[0.06em]"
-                : comfortable
-                  ? "px-3 py-1.5 text-[11px] tracking-[0.07em]"
-                  : "px-3.5 py-1.5 text-[11px] tracking-[0.08em]"
+                : large
+                  ? "px-[15px] py-1.5 text-[15px] tracking-[0.06em]"
+                  : raised
+                    ? "px-3 py-[7.2px] text-[13.2px] tracking-normal"
+                  : comfortable
+                    ? "px-3 py-1.5 text-[11px] tracking-[0.07em]"
+                    : "px-3.5 py-1.5 text-[11px] tracking-[0.08em]"
             } ${selectedText ?? "text-muted hover:text-heading"}`}
           >
             {option.label}

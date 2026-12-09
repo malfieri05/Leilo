@@ -5,6 +5,7 @@ import { Panel } from "@/components/panel";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SlideToggle } from "@/components/slide-toggle";
 import { formatMoney } from "@/lib/format/money";
+import { normalizeStateCode } from "@/lib/dsd/territory-states";
 import type { TopAccountRow } from "@/lib/sources/channel-trends";
 
 type Grain = "location" | "account";
@@ -61,7 +62,7 @@ export function AccountLocationLeaders({
         <p className="text-sm text-muted">{emptyMessage}</p>
       ) : (
         <ScrollRegion tall={tall}>
-          <table className={`sales-table w-full text-left text-sm ${showDetail ? "min-w-[760px]" : "min-w-[640px]"}`}>
+          <table className={`sales-table w-full text-left text-sm ${showDetail ? "min-w-[760px]" : ""}`}>
             <thead>
               <tr>
                 <th className="pb-2">{nameHeader}</th>
@@ -80,7 +81,7 @@ export function AccountLocationLeaders({
                 <tr key={`${active}-${row.name}-${row.city ?? ""}-${row.state ?? ""}-${index}`}>
                   <td className="py-3 font-medium text-heading">{row.name}</td>
                   {active === "location" ? (
-                    <td className="py-3 text-muted">{[row.city, row.state].filter(Boolean).join(", ") || "—"}</td>
+                    <td className="py-3 text-muted">{place(row.city, row.state)}</td>
                   ) : (
                     <td className="py-3 tabular text-ink">{row.locationCount.toLocaleString()}</td>
                   )}
@@ -99,4 +100,9 @@ export function AccountLocationLeaders({
       )}
     </Panel>
   );
+}
+
+function place(city: string | null, state: string | null) {
+  const code = state ? (normalizeStateCode(state) ?? state) : null;
+  return [city, code].filter(Boolean).join(", ") || "—";
 }

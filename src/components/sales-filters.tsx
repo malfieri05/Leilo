@@ -104,33 +104,33 @@ export function SalesFilters({
   return (
     <div className="sticky top-16 z-40 mb-5">
       <div
-        className={`ark-surface ark-surface-flat rounded-2xl px-3.5 py-3 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-4 ${
+        className={`ark-surface ark-surface-flat rounded-[1.2rem] px-[1.05rem] py-[0.9rem] shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-[1.2rem] ${
           showChannelFilter ? accent.chromePanel : "border border-line/90"
         }`}
       >
         <div className="flex min-w-0 items-center gap-x-3 overflow-x-clip">
           <div className="flex min-w-0 items-center gap-x-3">
           {showChannelFilter ? (
-            <div className="flex shrink-0 items-stretch gap-3 self-stretch">
-              <div className="inline-flex items-center gap-2">
+            <div className="flex shrink-0 items-stretch gap-[0.9rem] self-stretch">
+              <div className="inline-flex items-center gap-[0.6rem]">
                 {query.channel === "direct" ? (
-                  <DirectLogo className="h-8 w-8" />
+                  <DirectLogo className="h-[2.4rem] w-[2.4rem]" />
                 ) : query.channel === "kehe" ? (
-                  <KeheLogo className="h-8 w-8" />
+                  <KeheLogo className="h-[2.4rem] w-[2.4rem]" />
                 ) : query.channel === "dsd" ? (
-                  <DsdLogo className="h-8" />
+                  <DsdLogo className="h-[2.4rem]" />
                 ) : query.channel === "unfi" ? (
-                  <UnfiLogo className="h-8 w-8" />
+                  <UnfiLogo className="h-[2.4rem] w-[2.4rem]" />
                 ) : query.channel === "all" ? (
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${salesOverviewMarkClass}`}
+                    className={`flex h-[2.4rem] w-[2.4rem] shrink-0 items-center justify-center rounded-[0.6rem] ${salesOverviewMarkClass}`}
                     aria-hidden
                   >
-                    <NavIcon id="sales" className="h-4 w-4" />
+                    <NavIcon id="sales" className="h-[1.2rem] w-[1.2rem]" />
                   </span>
                 ) : (
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${accent.chip}`}
+                    className={`flex h-[2.4rem] w-[2.4rem] shrink-0 items-center justify-center rounded-[0.6rem] text-[1.05rem] ${accent.chip}`}
                     aria-hidden
                   >
                     {accent.symbol}
@@ -138,20 +138,20 @@ export function SalesFilters({
                 )}
                 <h2
                   id="sales-channel-heading"
-                  className="whitespace-nowrap font-display text-lg font-semibold tracking-tight text-heading"
+                  className="whitespace-nowrap font-display text-[1.35rem] font-semibold tracking-tight text-heading"
                 >
                   {channelTitles[query.channel]}
                 </h2>
                 <InfoTip text={channelDescriptions[query.channel]} title="How this is counted" />
               </div>
-              <span className="-my-3 w-px shrink-0 self-stretch bg-heading/45" aria-hidden />
+              <span className="-my-[0.9rem] w-px shrink-0 self-stretch bg-heading/45" aria-hidden />
             </div>
           ) : null}
 
           {showChannelFilter && showMethodToggle ? (
             <FilterStrip label="Method">
               <SlideToggle
-                size="comfortable"
+                size="raised"
                 label="Ordering method"
                 value={query.channel}
                 options={channelKeys.map((channel) => ({ id: channel, label: channelLabels[channel] }))}
@@ -171,7 +171,7 @@ export function SalesFilters({
 
           <FilterStrip label="Region">
             <SlideToggle
-              size="comfortable"
+              size="raised"
               label="Region"
               value={query.region}
               selectedTextClass={accent.toggleSelected}
@@ -187,7 +187,7 @@ export function SalesFilters({
 
           <FilterStrip label="Period">
             <SlideToggle
-              size="comfortable"
+              size="raised"
               label="Period"
               value={periodValue}
               selectedTextClass={accent.toggleSelected}
@@ -246,7 +246,7 @@ export function SalesFilters({
 
           </div>
           <p
-            className="ml-auto flex max-h-8 shrink-0 flex-col items-end justify-center text-right text-[10px] leading-[12px] text-muted"
+            className="ml-auto flex max-h-[2.4rem] shrink-0 flex-col items-end justify-center text-right text-[12px] leading-[14.4px] text-muted"
             title={periodDetail}
           >
             <span className="whitespace-nowrap">{periodLabel}</span>
@@ -269,7 +269,7 @@ function FilterStrip({
 }) {
   return (
     <div className={`flex shrink-0 flex-nowrap items-center gap-x-1.5 ${className}`}>
-      <span className="shrink-0 text-xs font-medium italic text-muted">{label}</span>
+      <span className="shrink-0 text-[0.9rem] font-medium italic text-muted">{label}</span>
       <div className="flex flex-nowrap items-center gap-1.5">{children}</div>
     </div>
   );

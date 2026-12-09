@@ -11,7 +11,6 @@ import { SalesSection } from "@/components/sales-section";
 import { Panel } from "@/components/panel";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
-import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { UnfiOverview } from "@/lib/sources/unfi-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -60,6 +59,16 @@ export function UnfiView({
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No UNFI through revenue in this period."
+          throughRetailers={{
+            metricLabel: "Locations",
+            channel: "UNFI",
+            region,
+            from: period.from,
+            to: period.to,
+            periodLabel: period.label,
+            count: report.distributorFlow.salesThrough.retailers,
+            throughRevenue: report.distributorFlow.salesThrough.revenue,
+          }}
           metrics={[
             { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat" },
             { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat" },
@@ -67,10 +76,8 @@ export function UnfiView({
             { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
           ]}
         />
-        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} />
+        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>
-
-      <SalesToThroughPanel rows={[report.distributorFlow]} period={period} region={region} channelLabel="UNFI" />
 
       <SalesSection title="Mix" symbol="mix">
         <div className="grid gap-4 lg:grid-cols-2">

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { ScrollRegion } from "@/components/scroll-region";
 import { industryChartSlices } from "@/components/industry-chart-slices";
+import { IndustryChartSwitch } from "@/components/industry-chart-switch";
 import { IndustryPieChart } from "@/components/industry-pie-chart";
+import { ScrollRegion } from "@/components/scroll-region";
 
 export type IndustryTypeRow = {
   type: string;
@@ -15,19 +16,27 @@ export function IndustryTypeSection({
   countLabel,
   emptyMessage,
   renderTypeExtras,
+  trend,
+  periodLabel,
+  panelTitle,
 }: {
   rows: IndustryTypeRow[];
   countLabel: string;
   emptyMessage: string;
   renderTypeExtras?: (row: IndustryTypeRow) => ReactNode;
+  /** Time-series chart. When set, the panel header toggles Pie and Bar. Pie is the default. */
+  trend?: ReactNode;
+  periodLabel?: string;
+  panelTitle?: string;
 }) {
-  if (rows.length === 0) return <p className="text-sm text-muted">{emptyMessage}</p>;
-
-  const slices = industryChartSlices(rows);
-
-  return (
-    <>
-      <IndustryPieChart slices={slices} />
+  const pie =
+    rows.length === 0 ? (
+      <p className="text-sm text-muted">{emptyMessage}</p>
+    ) : (
+      <IndustryPieChart slices={industryChartSlices(rows)} />
+    );
+  const table =
+    rows.length === 0 ? null : (
       <div className="border-t border-line/70 pt-6">
         <ScrollRegion tall>
           <table className="sales-table w-full min-w-[520px] text-left text-sm">
@@ -55,7 +64,21 @@ export function IndustryTypeSection({
           </table>
         </ScrollRegion>
       </div>
-    </>
+    );
+
+  if (!trend) {
+    return (
+      <>
+        {pie}
+        {table}
+      </>
+    );
+  }
+
+  return (
+    <IndustryChartSwitch title={panelTitle ?? "Breakdown"} periodLabel={periodLabel} pie={pie} bar={trend}>
+      {table}
+    </IndustryChartSwitch>
   );
 }
 

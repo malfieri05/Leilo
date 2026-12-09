@@ -34,6 +34,7 @@ export function ChartTooltip({
   align = "center",
   flipY = null,
   ariaLive = "polite",
+  borderColor = null,
 }: {
   model: ChartTooltipModel;
   anchorX: number | null;
@@ -42,6 +43,8 @@ export function ChartTooltip({
   align?: TooltipAlign;
   flipY?: number | null;
   ariaLive?: "polite" | "off";
+  /** Replaces the default border. SKU mix cards pass the hovered slice color. */
+  borderColor?: string | null;
 }) {
   const tooltipId = useId();
   const liveId = `${tooltipId}-live`;
@@ -126,6 +129,7 @@ export function ChartTooltip({
           visibility: coords.ready ? "visible" : "hidden",
           backgroundColor: "var(--paper)",
           opacity: 1,
+          borderColor: borderColor ?? undefined,
         }}
       >
         <p className="text-[15px] font-semibold uppercase tracking-[0.08em] text-muted">{model.title}</p>

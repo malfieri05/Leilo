@@ -7,13 +7,12 @@ import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
-import { CustomerTypeCounts, lifetimeTypeCard } from "@/components/customer-type-counts";
+import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { Panel } from "@/components/panel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
-import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import type { KeheOverview } from "@/lib/sources/kehe-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import { formatMoney as money } from "@/lib/format/money";
@@ -79,6 +78,16 @@ export function KeheView({
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No KEHE through revenue in this period."
+          throughRetailers={{
+            metricLabel: "Locations",
+            channel: "KEHE",
+            region,
+            from: period.from,
+            to: period.to,
+            periodLabel: period.label,
+            count: report.distributorFlow.salesThrough.retailers,
+            throughRevenue: report.distributorFlow.salesThrough.revenue,
+          }}
           metrics={[
             { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat" },
             { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat" },
@@ -95,18 +104,8 @@ export function KeheView({
             },
           ]}
         />
+        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>
-
-      <Panel variant="refined" title="Customer type" action={period.label}>
-        <CustomerTypeCounts leading={lifetimeTypeCard(report.health.lifetime)} types={report.health.types} />
-      </Panel>
-
-      <SalesToThroughPanel
-        rows={[report.distributorFlow]}
-        period={period}
-        region={region}
-        channelLabel="KEHE"
-      />
 
       <SalesSection title="Trends" symbol="trends">
         <KeheTrendPanels
@@ -116,38 +115,43 @@ export function KeheView({
         />
       </SalesSection>
 
-      <SalesSection
-        title="Top KEHE retailers"
-        symbol="top-accounts"
-        description="Stores rolled up to the HubSpot parent."
-      >
-        <AccountLocationLeaders
-          locations={report.topRetailers}
-          accounts={report.accountLeaders}
-          periodLabel={period.label}
-          emptyMessage="No KEHE through revenue in this period."
-          showDetail={false}
-          tall
-          grain="account"
-        />
-      </SalesSection>
-
-      <SalesSection
-        title="Top locations"
-        symbol="top-accounts"
-        description="Each store with through revenue in this period."
-      >
-        <AccountLocationLeaders
-          locations={report.topRetailers}
-          accounts={report.accountLeaders}
-          periodLabel={period.label}
-          emptyMessage="No KEHE through revenue in this period."
-          locationName="Location"
-          showDetail={false}
-          tall
-          grain="location"
-        />
-      </SalesSection>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="min-w-0">
+          <SalesSection
+            title="Top KEHE retailers"
+            symbol="top-accounts"
+            description="Stores rolled up to the HubSpot parent."
+          >
+            <AccountLocationLeaders
+              locations={report.topRetailers}
+              accounts={report.accountLeaders}
+              periodLabel={period.label}
+              emptyMessage="No KEHE through revenue in this period."
+              showDetail={false}
+              tall
+              grain="account"
+            />
+          </SalesSection>
+        </div>
+        <div className="min-w-0">
+          <SalesSection
+            title="Top locations"
+            symbol="top-accounts"
+            description="Each store with through revenue in this period."
+          >
+            <AccountLocationLeaders
+              locations={report.topRetailers}
+              accounts={report.accountLeaders}
+              periodLabel={period.label}
+              emptyMessage="No KEHE through revenue in this period."
+              locationName="Location"
+              showDetail={false}
+              tall
+              grain="location"
+            />
+          </SalesSection>
+        </div>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <MixRevenuePanel

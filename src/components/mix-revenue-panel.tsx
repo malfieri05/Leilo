@@ -6,7 +6,7 @@ import type { IndustryChartSlice } from "@/components/industry-chart-slices";
 import { Panel } from "@/components/panel";
 import { SlideToggle } from "@/components/slide-toggle";
 
-type MixView = "list" | "pie";
+type MixView = "bar" | "pie" | "list";
 
 export function MixRevenuePanel({
   title,
@@ -14,6 +14,7 @@ export function MixRevenuePanel({
   slices,
   chartLabel,
   children,
+  bar,
   className = "",
 }: {
   title: string;
@@ -21,9 +22,11 @@ export function MixRevenuePanel({
   slices: IndustryChartSlice[];
   chartLabel: string;
   children: ReactNode;
+  /** Stacked bar. When set, the toggle is Bar, Pie, List and opens on Bar. */
+  bar?: ReactNode;
   className?: string;
 }) {
-  const [view, setView] = useState<MixView>("pie");
+  const [view, setView] = useState<MixView>(bar ? "bar" : "pie");
 
   return (
     <Panel
@@ -37,18 +40,34 @@ export function MixRevenuePanel({
             label={`${title} view`}
             size="compact"
             value={view}
-            options={[
-              { id: "list", label: "List" },
-              { id: "pie", label: "Pie" },
-            ]}
+            options={
+              bar
+                ? [
+                    { id: "bar", label: "Bar" },
+                    { id: "pie", label: "Pie" },
+                    { id: "list", label: "List" },
+                  ]
+                : [
+                    { id: "list", label: "List" },
+                    { id: "pie", label: "Pie" },
+                  ]
+            }
             onChange={setView}
           />
         </span>
       }
     >
       <div className="flex min-h-0 flex-1 flex-col justify-center">
-        {view === "pie" && slices.length > 0 ? (
-          <IndustryPieChart slices={slices} label={chartLabel} layout="panel" className="h-full" />
+        {view === "bar" && bar ? (
+          bar
+        ) : view === "pie" && slices.length > 0 ? (
+          <IndustryPieChart
+            slices={slices}
+            label={chartLabel}
+            layout="panel"
+            className="h-full"
+            sliceOutline={/sku/i.test(`${title} ${chartLabel}`) || (/product/i.test(title) && !/type/i.test(title))}
+          />
         ) : (
           children
         )}

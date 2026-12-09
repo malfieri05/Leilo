@@ -9,11 +9,14 @@ export function IndustryPieChart({
   label = "Revenue by industry type",
   className,
   layout = "default",
+  sliceOutline = false,
 }: {
   slices: IndustryChartSlice[];
   label?: string;
   className?: string;
   layout?: "default" | "panel";
+  /** Hover card border uses the slice color. SKU mix charts turn this on. */
+  sliceOutline?: boolean;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; flipY: number } | null>(null);
@@ -109,6 +112,7 @@ export function IndustryPieChart({
         anchorX={anchor?.x ?? null}
         anchorY={anchor?.y ?? null}
         flipY={anchor?.flipY ?? null}
+        borderColor={sliceOutline ? (active?.color ?? null) : null}
       />
     </div>
   );

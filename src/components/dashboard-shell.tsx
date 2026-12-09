@@ -377,7 +377,7 @@ export function DashboardShell({
 
   return (
     <div
-      className="h-dvh overflow-hidden bg-foam text-ink"
+      className="h-dvh overflow-hidden bg-canvas text-ink"
       suppressHydrationWarning
       style={{ "--sidebar-width": sidebarWidth } as React.CSSProperties}
     >
@@ -548,7 +548,7 @@ export function DashboardShell({
         </nav>
       </aside>
 
-      <div className="h-full min-h-0 overflow-y-auto overscroll-none bg-foam transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:pl-[var(--sidebar-width)]">
+      <div className="h-full min-h-0 overflow-y-auto overscroll-none bg-canvas transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:pl-[var(--sidebar-width)]">
         <header className="ark-platform-header sticky top-0 z-50 flex h-16 items-center justify-between border-b border-white/10 bg-slate-deep px-4 text-on-chrome md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button

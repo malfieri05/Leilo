@@ -51,20 +51,17 @@ export function SalesOverviewTrends({
           emptyMessage="No ordering accounts in this period."
           variant="refined"
         />
-        <Panel title="Revenue by SKU" action={periodLabel} variant="refined">
-          <MultiSeriesTrendChart series={trends.skus} metric="currency" emptyMessage="No SKU revenue in this period." />
-        </Panel>
-        <Panel title="Revenue by product type" action={periodLabel} variant="refined">
-          <MultiSeriesTrendChart
-            series={trends.families}
-            metric="currency"
-            emptyMessage="No product type revenue in this period."
-          />
-        </Panel>
         <MixRevenuePanel
           title="Revenue by SKU"
           periodLabel={periodLabel}
           chartLabel="Revenue by SKU"
+          bar={
+            <MultiSeriesTrendChart
+              series={trends.skus}
+              metric="currency"
+              emptyMessage="No SKU revenue in this period."
+            />
+          }
           slices={mixChartSlices(
             mix.skus.map((row) => ({ label: row.sku, revenue: row.revenue })),
             mix.lineRevenue,
@@ -86,6 +83,13 @@ export function SalesOverviewTrends({
           title="Revenue by product type"
           periodLabel={periodLabel}
           chartLabel="Revenue by product type"
+          bar={
+            <MultiSeriesTrendChart
+              series={trends.families}
+              metric="currency"
+              emptyMessage="No product type revenue in this period."
+            />
+          }
           slices={mixChartSlices(
             mix.families.map((family) => ({ label: family.family, revenue: family.revenue })),
             mix.lineRevenue,

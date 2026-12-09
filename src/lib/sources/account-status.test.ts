@@ -6,6 +6,7 @@ import {
   customerCountTone,
   customerTypeLabel,
   customerTypeTone,
+  healthMetricInfo,
   isTrackedCustomerType,
   mergeHealthTypes,
 } from "@/lib/sources/account-status";
@@ -76,6 +77,12 @@ test("mergeHealthTypes pins tracked types and keeps other stored labels", () => 
   assert.equal(isTrackedCustomerType("CUSTOMER"), true);
   assert.equal(isTrackedCustomerType("Past Customer"), false);
   assert.equal(mergeHealthTypes([], [{ type: "New Customer", count: 2 }], null)[1]?.priorCount, null);
+});
+
+test("healthMetricInfo covers total, tracked types, and stored Type", () => {
+  assert.match(healthMetricInfo("Total customers"), /Key, New, Mature, and At Risk/);
+  assert.match(healthMetricInfo("Key Customer"), /16 or more/);
+  assert.match(healthMetricInfo("PARTNER"), /Partner/);
 });
 
 test("customerCountDelta names the prior-year count", () => {

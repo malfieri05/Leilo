@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SalesLink } from "@/components/sales-filters";
 import { formatMoney as money } from "@/lib/format/money";
-import { CustomerTypeCounts } from "@/components/customer-type-counts";
+import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
@@ -23,6 +23,7 @@ import {
   type ResolvedPeriod,
   type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
+import { healthMetricInfo } from "@/lib/sources/account-status";
 import { sumTrendSeries } from "@/lib/sources/trend-buckets";
 
 export function SalesOverviewView({
@@ -84,6 +85,23 @@ export function SalesOverviewView({
             ) : null}
           </SalesContentAside>
         ) : null}
+
+        <CustomerTypeSection
+          lifetime={report.health.lifetime}
+          types={report.health.types}
+          periodLabel={period.label}
+          title="Health snapshot"
+          leading={
+            <CohortCard
+              query={query}
+              id="lifetime"
+              value={count(report.health.lifetime)}
+              delta="Ever ordered"
+              glyph="∞"
+              compact
+            />
+          }
+        />
       </section>
 
       <SalesOverviewTrends
@@ -97,40 +115,16 @@ export function SalesOverviewView({
         }}
       />
 
-      <SalesSection
-        id="accounts"
-        title="Accounts"
-        symbol="accounts"
-        description="Total is Key, New, Mature, and At Risk as of the period end, versus last year. Other counts are customer type today (HubSpot company Type). Distributor partner names stay out."
-      >
-        <SalesInset contentChrome={contentChrome}>
-          <p className="mb-4 text-xs font-medium uppercase tracking-[0.12em] text-muted">Health snapshot</p>
-          <CustomerTypeCounts
-            leading={
-              <CohortCard
-                query={query}
-                id="lifetime"
-                value={count(report.health.lifetime)}
-                delta="Ever ordered"
-                glyph="∞"
-                compact
-              />
-            }
-            types={report.health.types}
-          />
-        </SalesInset>
+      <SalesSection id="accounts" title="Accounts" symbol="accounts">
+        <RetentionWinBack
+          winBackCount={report.retention.winBackCount}
+          buyerCount={report.retention.buyerCount}
+          breakout={report.retention.breakout}
+          retailers={report.retention.retailers}
+          contentChrome={contentChrome}
+        />
 
-        <div className="mt-4">
-          <RetentionWinBack
-            winBackCount={report.retention.winBackCount}
-            buyerCount={report.retention.buyerCount}
-            breakout={report.retention.breakout}
-            retailers={report.retention.retailers}
-            contentChrome={contentChrome}
-          />
-        </div>
-
-        <SalesInset className="mt-4" contentChrome={contentChrome}>
+        <SalesInset className="sales-list-box mt-4" contentChrome={contentChrome}>
           <RetentionReorderTable years={report.retention.reorderYears} defaultYear={report.retention.defaultYear} />
         </SalesInset>
 
@@ -219,6 +213,8 @@ function CohortCard({
         glyph={glyph}
         accent="all"
         variant={compact ? "compact" : "default"}
+        hoverHighlight={compact}
+        infoTip={compact ? healthMetricInfo(cohortTitle(id)) : undefined}
       />
     </SalesLink>
   );

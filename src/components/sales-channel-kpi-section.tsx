@@ -1,12 +1,13 @@
 import { CHANNEL_COLORS, HeroAreaChart, SALES_OVERVIEW_CHART_COLOR } from "@/components/analytics";
 import { InfoTip } from "@/components/info-tip";
 import { KpiCard } from "@/components/kpi-card";
+import { ThroughRetailersKpiCard } from "@/components/through-retailers-kpi-card";
 import { SalesRevenueTreeLeaves, type RevenueTreeThroughLeaf } from "@/components/sales-revenue-tree-leaves";
 import { formatMoney } from "@/lib/format/money";
 import { channelDescriptions } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import type { ChannelKey, ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
-import type { DistributorFlowRow } from "@/lib/sources/sales-to-through";
+import type { ChannelKey, RegionKey, ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
+import type { DistributorChannel, DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
 type Metric = {
@@ -38,6 +39,7 @@ export function SalesChannelKpiSection({
   throughFlows,
   trend,
   trendEmptyMessage,
+  throughRetailers,
 }: {
   channel: ChannelKey;
   sectionTitle?: string;
@@ -51,6 +53,17 @@ export function SalesChannelKpiSection({
   throughFlows?: DistributorFlowRow[];
   trend?: TrendPoint[];
   trendEmptyMessage?: string;
+  throughRetailers?: {
+    metricLabel: string;
+    channel: DistributorChannel;
+    region: RegionKey;
+    from: string | null;
+    to: string | null;
+    periodLabel: string;
+    partner?: string | null;
+    count: number;
+    throughRevenue: number;
+  };
 }) {
   const accent = channelAccent(channel);
   const useTree = layout === "revenue-tree" && channel === "all" && metrics.length >= 4;
@@ -73,6 +86,7 @@ export function SalesChannelKpiSection({
       points={trend}
       emptyMessage={trendEmptyMessage}
       metrics={metrics}
+      throughRetailers={throughRetailers}
     />
   ) : (
     <>
@@ -260,12 +274,24 @@ function HeroRevenueCard({
   points,
   emptyMessage,
   metrics,
+  throughRetailers,
 }: {
   channel: ChannelKey;
   primary: Metric;
   points: TrendPoint[];
   emptyMessage?: string;
   metrics: Metric[];
+  throughRetailers?: {
+    metricLabel: string;
+    channel: DistributorChannel;
+    region: RegionKey;
+    from: string | null;
+    to: string | null;
+    periodLabel: string;
+    partner?: string | null;
+    count: number;
+    throughRevenue: number;
+  };
 }) {
   const accent = channelAccent(channel);
   const toneClass = primary.tone === "up" ? "text-up" : primary.tone === "down" ? "text-hibiscus" : "text-muted";
@@ -288,22 +314,39 @@ function HeroRevenueCard({
             <p className={`mt-3 text-sm leading-snug ${toneClass}`}>{primary.delta}</p>
           </div>
           <div className="grid grid-cols-2 content-start items-start gap-2 overflow-visible">
-            {metrics.map((metric) => (
-              <KpiCard
-                key={metric.label}
-                className="min-w-0"
-                variant="compact"
-                flat
-                revealDeltaOnHover
-                shareBarClass={accent.bar}
-                label={metric.label}
-                value={metric.value}
-                delta={metric.delta}
-                tone={metric.tone}
-                share={metric.share}
-                glyph={metric.glyph}
-              />
-            ))}
+            {metrics.map((metric) => {
+              const launcher =
+                throughRetailers && metric.label === throughRetailers.metricLabel ? throughRetailers : null;
+              const shared = {
+                key: metric.label,
+                className: "min-w-0",
+                variant: "compact" as const,
+                flat: true,
+                revealDeltaOnHover: true,
+                shareBarClass: accent.bar,
+                label: metric.label,
+                value: metric.value,
+                delta: metric.delta,
+                tone: metric.tone,
+                share: metric.share,
+                glyph: metric.glyph,
+              };
+              return launcher ? (
+                <ThroughRetailersKpiCard
+                  {...shared}
+                  channel={launcher.channel}
+                  region={launcher.region}
+                  from={launcher.from}
+                  to={launcher.to}
+                  periodLabel={launcher.periodLabel}
+                  partner={launcher.partner}
+                  count={launcher.count}
+                  throughRevenue={launcher.throughRevenue}
+                />
+              ) : (
+                <KpiCard {...shared} />
+              );
+            })}
           </div>
         </div>
         <div className="flex min-h-[18.7rem] min-w-0 items-center justify-center self-stretch">

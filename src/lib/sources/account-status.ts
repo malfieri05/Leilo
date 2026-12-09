@@ -99,6 +99,35 @@ export function customerCountTone(current: number, prior: number | null, invert 
   return up ? "up" : "down";
 }
 
+const TRACKED_TYPE_INFO: Record<TrackedCustomerType, string> = {
+  "Key Customer":
+    "Paid orders in this sales view: 16 or more, with the last paid ship date fewer than 120 days before the period end. The percent compares the same rules at the prior-year comparison date.",
+  "New Customer":
+    "Paid orders in this view: 1 or 2, with the last paid ship date fewer than 120 days before the period end. The percent compares the same rules at the prior-year comparison date.",
+  "Mature Customer":
+    "Paid orders in this view: 3 to 15, with the last paid ship date fewer than 120 days before the period end. The percent compares the same rules at the prior-year comparison date.",
+  "At Risk Customer":
+    "Last paid ship date in this view is 120 to 179 days before the period end. The percent compares the same window at the prior-year comparison date.",
+};
+
+/** Tooltip copy for health snapshot KPI labels. */
+export function healthMetricInfo(label: string) {
+  if (label === "Total customers") {
+    return "Sum of Key, New, Mature, and At Risk accounts in this sales view. ARK classifies those four from paid order count and recency as of the period end, not from the HubSpot Type field. The percent is versus the same total at the prior-year comparison date.";
+  }
+  if (label === "Lifetime" || label === "Lifetime accounts") {
+    return "Distinct accounts in this sales view with at least one shipped order in scope. Each account is counted once.";
+  }
+  if ((TRACKED_CUSTOMER_TYPES as readonly string[]).includes(label)) {
+    return TRACKED_TYPE_INFO[label as TrackedCustomerType];
+  }
+  const name = customerTypeLabel(label);
+  if (name === "No type") {
+    return "Accounts in this view whose HubSpot company Type is blank.";
+  }
+  return `Accounts in this view with HubSpot company Type ${name}. ARK uses the value stored in HubSpot and does not recompute Type from ship dates.`;
+}
+
 export const loadAccountStatusLookup = cache(async function loadAccountStatusLookup(
   organizationId?: string,
 ): Promise<AccountStatusLookup> {

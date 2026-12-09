@@ -72,15 +72,20 @@ export function RevenueTrendChart({
   const showPriorMarker = Boolean(point && priorValue > 0);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)] lg:items-stretch">
-      <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 lg:content-start">
+    <div className="flex flex-col gap-3">
+      <dl className="flex flex-wrap gap-2">
         <Stat label="Period total" value={format(summary.total)} detail={`${points.length} buckets`} />
         <Stat
           label="Best period"
           value={format(summary.peakValue)}
           detail={points[summary.peakIndex]?.label ?? "—"}
         />
-        <Stat label="Latest vs prior year" value={summary.momLabel} detail={summary.momDetail} tone={summary.momTone} />
+        <Stat
+          label="Latest vs prior year"
+          value={summary.momLabel.replace(/ vs prior year$/, "")}
+          detail={summary.momDetail}
+          tone={summary.momTone}
+        />
       </dl>
 
       <ChartFrame
@@ -96,7 +101,7 @@ export function RevenueTrendChart({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="h-auto w-full min-h-[220px] lg:min-h-[300px]"
+          className="h-auto w-full min-h-[240px]"
           role="img"
           aria-labelledby={chartId}
         >
@@ -240,10 +245,10 @@ function Stat({
 }) {
   const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-heading";
   return (
-    <div className="rounded-xl border border-line/80 bg-cream/35 px-3 py-2.5">
-      <dt className="text-xs font-medium text-muted">{label}</dt>
-      <dd className={`mt-1 font-display text-xl tabular-nums sm:text-2xl ${toneClass}`}>{value}</dd>
-      <dd className="mt-0.5 text-xs text-muted">{detail}</dd>
+    <div className="w-fit rounded-xl border border-line/80 bg-cream/35 px-3 py-2.5">
+      <dt className="whitespace-nowrap text-xs font-medium text-muted">{label}</dt>
+      <dd className={`mt-1 whitespace-nowrap font-display text-xl tabular-nums sm:text-2xl ${toneClass}`}>{value}</dd>
+      <dd className="mt-0.5 whitespace-nowrap text-xs text-muted">{detail}</dd>
     </div>
   );
 }

@@ -38,18 +38,23 @@ export function RetentionWinBack({
   }
 
   return (
-    <SalesInset contentChrome={contentChrome}>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted">Win-back</p>
-          <p className="text-sm text-heading">
+    <SalesInset contentChrome={contentChrome} className="sales-list-box">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-display text-lg text-heading">Win-back</h3>
+          <p className="mt-1 text-sm font-medium text-heading">
             {winBackCount.toLocaleString()} retailers · {share(winBackCount, buyerCount)} of{" "}
             {buyerCount.toLocaleString()} that ordered in the past 365 days
+          </p>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
+            One or two paid orders ever, and the last one more than 90 days ago. Direct, KEHE, and DSD only. This ignores
+            the period filter. Pick a row in Industry type or Channel to filter the retailer list.
           </p>
         </div>
         <SlideToggle
           label="Win-back view"
-          size="compact"
+          size="large"
+          className="sales-box-toggle"
           value={view}
           options={[
             { id: "industry", label: "Industry type" },
@@ -59,10 +64,6 @@ export function RetentionWinBack({
           onChange={setView}
         />
       </div>
-      <p className="mb-4 text-sm text-muted">
-        One or two paid orders ever, and the last one more than 90 days ago. Direct, KEHE, and DSD only. This ignores the
-        period filter. Pick a row in Industry type or Channel to filter the retailer list.
-      </p>
       {view === "industry" ? (
         <BreakoutTable rows={industries} column="Industry type" filter={filter} onPick={pick} />
       ) : null}
@@ -70,7 +71,7 @@ export function RetentionWinBack({
       {view === "retailers" ? (
         <>
           <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-            <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+            <p className="text-sm font-semibold text-heading">
               Retailers{filter ? ` · ${filter.group}` : ""}
             </p>
             {filter ? (
@@ -86,8 +87,8 @@ export function RetentionWinBack({
           {shown.length === 0 ? (
             <p className="text-sm text-muted">{filter ? "No retailers in this group." : "No retailers match."}</p>
           ) : (
-            <ScrollRegion tall>
-              <table className="sales-table w-full min-w-[880px] text-left text-sm">
+            <ScrollRegion tall className="sales-list-bleed">
+              <table className="sales-table sales-table-strong w-full min-w-[880px] text-left text-sm">
                 <thead>
                   <tr>
                     <th className="pb-2">Retailer</th>
@@ -142,8 +143,8 @@ function BreakoutTable({
 }) {
   if (rows.length === 0) return <p className="text-sm text-muted">No rows in this view.</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="sales-table w-full min-w-[640px] text-left text-sm">
+    <div className="sales-list-bleed overflow-x-auto">
+      <table className="sales-table sales-table-strong w-full min-w-[640px] text-left text-sm">
         <thead>
           <tr>
             <th className="pb-2">{column}</th>

@@ -19,6 +19,7 @@ export function TrendTrackPanel({
   emptyMessage,
   variant = "default",
   accentColor,
+  className,
 }: {
   title: string;
   periodLabel: string;
@@ -29,11 +30,13 @@ export function TrendTrackPanel({
   emptyMessage?: string;
   variant?: "default" | "refined";
   accentColor?: string;
+  className?: string;
 }) {
   const [mode, setMode] = useState<ViewMode>("chart");
 
   return (
     <Panel
+      className={className}
       variant={variant}
       title={title}
       action={
@@ -53,7 +56,12 @@ export function TrendTrackPanel({
     >
       <p className="mb-4 text-sm leading-relaxed text-muted">{caption}</p>
       {mode === "chart" ? (
-        <RevenueTrendChart points={points} metric={metric} emptyMessage={emptyMessage} accentColor={accentColor} />
+        <RevenueTrendChart
+          points={points}
+          metric={metric}
+          emptyMessage={emptyMessage}
+          accentColor={accentColor}
+        />
       ) : (
         <TrendTable points={points} valueColumn={valueColumn} metric={metric} emptyMessage={emptyMessage} />
       )}

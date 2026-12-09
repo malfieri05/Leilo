@@ -32,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
       </head>
-      <body className="h-full overflow-hidden bg-foam font-sans">
+      <body className="h-full overflow-hidden bg-canvas font-sans">
         <ThemeLock />
         {children}
       </body>

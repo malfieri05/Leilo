@@ -79,7 +79,7 @@ export function PromosFilters({ query }: { query: PromoQuery }) {
   const monthValue: MonthToggleKey = query.month === "all" ? "all" : (String(query.month) as MonthToggleKey);
 
   return (
-    <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-foam px-4 py-3 md:-mx-8 md:px-8">
+    <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-canvas px-4 py-3 md:-mx-8 md:px-8">
       <div className="flex flex-col items-start gap-2.5">
         <div className="max-w-full overflow-x-auto">
           <SlideToggle

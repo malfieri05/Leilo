@@ -1,5 +1,6 @@
 import { DirectLogo } from "@/components/direct-logo";
 import { DsdLogo } from "@/components/dsd-logo";
+import { InfoTip } from "@/components/info-tip";
 import { KeheLogo } from "@/components/kehe-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
@@ -18,7 +19,10 @@ export function KpiCard({
   shareBarClass,
   labelClassName,
   revealDeltaOnHover = false,
+  hoverHighlight = false,
+  infoTip,
   className = "",
+  onClick,
 }: {
   label: string;
   value: string;
@@ -35,7 +39,11 @@ export function KpiCard({
   labelClassName?: string;
   /** Keeps the caption hidden until hover or focus. */
   revealDeltaOnHover?: boolean;
+  /** Expands and highlights the card on hover while keeping the caption visible. */
+  hoverHighlight?: boolean;
+  infoTip?: string;
   className?: string;
+  onClick?: () => void;
 }) {
   const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-muted";
   const surface = flat ? "ark-surface ark-surface-flat" : "ark-surface";
@@ -59,7 +67,7 @@ export function KpiCard({
       ? "text-xs font-medium uppercase tracking-[0.14em] text-muted"
       : "text-xs uppercase tracking-[0.14em] text-muted";
 
-  const renderFace = () => (
+  const renderFace = (withTip: boolean) => (
     <>
       {glyph ? (
         <span
@@ -69,12 +77,26 @@ export function KpiCard({
           {glyph}
         </span>
       ) : null}
-      <p className={`${methodMark ? "flex items-center gap-1.5 " : ""}${labelClassName ?? defaultLabelClass}`}>
+      <p
+        className={`${methodMark || infoTip ? "flex items-start gap-1.5 " : ""}${compact && hoverHighlight ? "min-h-[2.5rem] " : ""}${glyph ? "pr-4 " : ""}${labelClassName ?? defaultLabelClass}`}
+      >
         {directMark ? <DirectLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
         {keheMark ? <KeheLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
         {dsdMark ? <DsdLogo className={compact ? "h-3.5" : "h-4"} /> : null}
         {unfiMark ? <UnfiLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
-        {label}
+        <span className="min-w-0 flex-1 leading-tight line-clamp-2">{label}</span>
+        {infoTip ? (
+          withTip ? (
+            <InfoTip
+              text={infoTip}
+              title="How this is counted"
+              ariaLabel={`How ${label} is counted`}
+              placement="above"
+            />
+          ) : (
+            <span className="h-5 w-5 shrink-0" aria-hidden />
+          )
+        ) : null}
       </p>
       <p
         className={`font-display tabular-nums leading-none text-heading ${
@@ -96,25 +118,56 @@ export function KpiCard({
     </>
   );
 
-  if (revealDeltaOnHover) {
-    const pad = "px-3 py-2.5";
+  if (revealDeltaOnHover || hoverHighlight) {
+    const pad = compact ? "px-3 py-2.5" : hero ? "p-6 sm:p-7" : "p-5";
+    const deltaPad = share != null && share > 0 ? (compact ? "mt-1.5" : "mt-3") : compact ? "mt-1" : hero ? "mt-3" : "mt-2";
+    const deltaSize = compact ? "text-xs" : "text-sm";
+    const deltaLock = compact && hoverHighlight ? "min-h-[2.5rem] line-clamp-2" : "";
+    const showDelta = () => (
+      <p className={`${deltaPad} leading-snug ${deltaSize} ${deltaLock} ${toneClass}`}>{delta}</p>
+    );
+    const hiddenDelta = () => (
+      <p
+        className={`grid grid-rows-[0fr] ${deltaSize} leading-snug transition-[grid-template-rows] duration-200 ease-out group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr] motion-reduce:transition-none ${toneClass}`}
+      >
+        <span className="overflow-hidden">
+          <span className={`${deltaPad} block opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none`}>
+            {delta}
+          </span>
+        </span>
+      </p>
+    );
+    const overlayClass = hoverHighlight
+      ? "absolute inset-0 z-10 transition-[top,right,bottom,left] duration-200 ease-out group-hover:-inset-2.5 group-focus-visible:-inset-2.5 motion-reduce:transition-none"
+      : "absolute left-1/2 top-1/2 z-10 w-full -translate-x-1/2 -translate-y-1/2 transition-[width] duration-200 ease-out group-hover:w-[calc(100%+1.25rem)] group-focus-visible:w-[calc(100%+1.25rem)] motion-reduce:transition-none";
+    const interactive = onClick != null;
     return (
-      <div tabIndex={0} className={`group relative z-0 min-w-0 outline-none hover:z-30 focus-visible:z-30 ${className}`}>
-        <div className={`invisible ${pad}`} aria-hidden>
-          {renderFace()}
+      <div
+        tabIndex={0}
+        role={interactive ? "button" : undefined}
+        onClick={interactive ? onClick : undefined}
+        onKeyDown={
+          interactive
+            ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onClick();
+                }
+              }
+            : undefined
+        }
+        className={`group relative z-0 h-full min-w-0 overflow-visible outline-none hover:z-30 focus-visible:z-30${interactive ? " cursor-pointer" : ""} ${className}`}
+      >
+        <div className={`invisible h-full ${pad}`} aria-hidden>
+          {renderFace(false)}
+          {hoverHighlight ? showDelta() : null}
         </div>
-        <div className="absolute left-1/2 top-1/2 z-10 w-full -translate-x-1/2 -translate-y-1/2 transition-[width] duration-200 ease-out group-hover:w-[calc(100%+1.25rem)] group-focus-visible:w-[calc(100%+1.25rem)] motion-reduce:transition-none">
+        <div className={overlayClass}>
           <article
-            className={`${surface} kpi-hover-card relative ${pad} ${chromeClass || neutralFlat} transition-[background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none`}
+            className={`${surface} kpi-hover-card relative ${hoverHighlight ? "h-full overflow-visible " : ""}${pad} ${chromeClass || neutralFlat} transition-[background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none`}
           >
-            {renderFace()}
-            <p className={`grid grid-rows-[0fr] text-xs leading-snug transition-[grid-template-rows] duration-200 ease-out group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr] motion-reduce:transition-none ${toneClass}`}>
-              <span className="overflow-hidden">
-                <span className="mt-1 block opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">
-                  {delta}
-                </span>
-              </span>
-            </p>
+            {renderFace(true)}
+            {hoverHighlight ? showDelta() : hiddenDelta()}
           </article>
         </div>
       </div>
@@ -131,7 +184,7 @@ export function KpiCard({
             : `p-5 ${chromeClass || neutralFlat}`
       } ${className}`}
     >
-      {renderFace()}
+      {renderFace(true)}
       <p
         className={`${share != null && share > 0 ? (compact ? "mt-1.5" : "mt-3") : compact ? "mt-1" : hero ? "mt-3" : "mt-2"} leading-snug ${compact ? "text-xs" : "text-sm"} ${toneClass}`}
       >

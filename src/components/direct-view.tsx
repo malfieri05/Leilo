@@ -84,12 +84,12 @@ export function DirectView({
             { label: "Accounts 90d", value: count(report.account90), delta: "Parent company", tone: "flat" },
           ]}
         />
-        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} />
+        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>
 
       <SalesSection title="Trends" symbol="trends">
-        <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
         <div className="grid items-stretch gap-4 lg:grid-cols-2">
+          <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
           <TrendTrackPanel
             title="Direct locations over time"
             periodLabel={period.label}
@@ -101,13 +101,6 @@ export function DirectView({
             variant="refined"
             accentColor={CHANNEL_COLORS.direct}
           />
-          <Panel title="Revenue by industry type" action={period.label} variant="refined">
-            <MultiSeriesTrendChart
-              series={report.industryTrend}
-              metric="currency"
-              emptyMessage="No Direct revenue by industry in this period."
-            />
-          </Panel>
         </div>
       </SalesSection>
 
@@ -163,13 +156,20 @@ export function DirectView({
       </SalesSection>
 
       <SalesSection title="Industry type" symbol="industry">
-        <Panel title="Breakdown" action={period.label} variant="refined">
-          <IndustryTypeSection
-            rows={report.industry}
-            countLabel="Accounts"
-            emptyMessage="No Direct wholesale orders in this period."
-          />
-        </Panel>
+        <IndustryTypeSection
+          panelTitle="Breakdown"
+          periodLabel={period.label}
+          rows={report.industry}
+          countLabel="Accounts"
+          emptyMessage="No Direct wholesale orders in this period."
+          trend={
+            <MultiSeriesTrendChart
+              series={report.industryTrend}
+              metric="currency"
+              emptyMessage="No Direct revenue by industry in this period."
+            />
+          }
+        />
         <Panel title="PODs by product" action={period.label} variant="refined">
           {report.skus.length === 0 ? (
             <Empty />

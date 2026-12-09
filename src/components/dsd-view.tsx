@@ -13,7 +13,6 @@ import { Panel } from "@/components/panel";
 import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
-import { SalesToThroughPanel } from "@/components/sales-to-through-panel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
@@ -68,6 +67,17 @@ export function DsdView({
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No DSD through revenue in this period."
+          throughRetailers={{
+            metricLabel: "Locations",
+            channel: "DSD",
+            region,
+            from: period.from,
+            to: period.to,
+            periodLabel: period.label,
+            partner,
+            count: report.distributorFlow.salesThrough.retailers,
+            throughRevenue: report.distributorFlow.salesThrough.revenue,
+          }}
           metrics={[
             {
               label: "Locations",
@@ -85,16 +95,8 @@ export function DsdView({
             { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
           ]}
         />
-        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} />
+        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>
-
-      <SalesToThroughPanel
-        rows={[report.distributorFlow]}
-        period={period}
-        region={region}
-        channelLabel="DSD"
-        partner={partner}
-      />
 
       {territory.state === "ready" ? (
         <DsdTerritoryPanel territory={territory} />

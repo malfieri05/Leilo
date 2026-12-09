@@ -66,48 +66,6 @@ export function ThroughRetailersLauncher({
   );
 }
 
-export function ThroughRetailersButton({
-  channel,
-  region,
-  from,
-  to,
-  periodLabel,
-  partner,
-  count,
-  throughRevenue,
-  className = "",
-}: ThroughRetailersOpenArgs & {
-  className?: string;
-}) {
-  return (
-    <ThroughRetailersLauncher
-      channel={channel}
-      region={region}
-      from={from}
-      to={to}
-      periodLabel={periodLabel}
-      partner={partner}
-      count={count}
-      throughRevenue={throughRevenue}
-    >
-      {({ open, canOpen }) =>
-        canOpen ? (
-          <button
-            type="button"
-            onClick={open}
-            className={`${className} rounded-sm text-sky underline decoration-sky decoration-2 underline-offset-4 hover:text-sky/80`}
-            aria-haspopup="dialog"
-          >
-            {count.toLocaleString()}
-          </button>
-        ) : (
-          <span className={className}>{"—"}</span>
-        )
-      }
-    </ThroughRetailersLauncher>
-  );
-}
-
 function ThroughRetailersDialog({
   channel,
   region,
