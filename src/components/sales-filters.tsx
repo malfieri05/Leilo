@@ -99,7 +99,6 @@ export function SalesFilters({
 
   const periodValue: RangeKey = customOpen ? "custom" : query.range;
   const accent = channelAccent(query.channel);
-  const periodDetail = compareLabel ? `${periodLabel} compared to ${compareLabel}` : periodLabel;
 
   return (
     <div className="sticky top-16 z-40 mb-5">
@@ -245,13 +244,14 @@ export function SalesFilters({
           </FilterStrip>
 
           </div>
-          <p
-            className="ml-auto flex max-h-[2.4rem] shrink-0 flex-col items-end justify-center text-right text-[12px] leading-[14.4px] text-muted"
-            title={periodDetail}
-          >
-            <span className="whitespace-nowrap">{periodLabel}</span>
-            {compareLabel ? <span className="whitespace-nowrap">compared to {compareLabel}</span> : null}
-          </p>
+          <div className="ml-auto flex shrink-0 items-center">
+            <InfoTip
+              title={compareLabel ? periodLabel : undefined}
+              text={compareLabel ? `Same dates last year: ${compareLabel}.` : periodLabel}
+              ariaLabel="Reporting period"
+              placement="below-end"
+            />
+          </div>
         </div>
       </div>
     </div>

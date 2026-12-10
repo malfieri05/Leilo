@@ -80,7 +80,7 @@ async function ChannelHero({
   if (query.channel === "direct") {
     const report = await loadDirectHero(query.region, period, today);
     if (report.state !== "ready") return <DataNotice title="Direct" report={report} />;
-    return <DirectHeroView report={report} period={period} />;
+    return <DirectHeroView report={report} period={period} region={query.region} today={today} />;
   }
   if (query.channel === "kehe") {
     const report = await loadKeheSalesHero(query.region, period, today, storeId);

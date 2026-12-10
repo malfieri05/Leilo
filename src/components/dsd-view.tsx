@@ -94,6 +94,22 @@ export function DsdHeroView({
             count: report.distributorFlow.salesThrough.retailers,
             throughRevenue: report.distributorFlow.salesThrough.revenue,
           }}
+          accountList={{
+            channel: "DSD",
+            region,
+            from: period.from,
+            to: period.to,
+            partner,
+            count: report.accounts,
+          }}
+          skuList={{
+            channel: "DSD",
+            region,
+            from: period.from,
+            to: period.to,
+            partner,
+            count: report.skusCarried,
+          }}
           metrics={[
             {
               label: "Locations",

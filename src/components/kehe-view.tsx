@@ -101,6 +101,20 @@ export function KeheHeroView({
             count: report.distributorFlow.salesThrough.retailers,
             throughRevenue: report.distributorFlow.salesThrough.revenue,
           }}
+          accountList={{
+            channel: "KEHE",
+            region,
+            from: period.from,
+            to: period.to,
+            count: report.accounts,
+          }}
+          skuList={{
+            channel: "KEHE",
+            region,
+            from: period.from,
+            to: period.to,
+            count: report.skusCarried,
+          }}
           metrics={[
             { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat" },
             { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat" },

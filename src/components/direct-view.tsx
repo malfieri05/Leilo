@@ -13,32 +13,47 @@ import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
 import { TrendTrackPanel } from "@/components/trend-track-panel";
 import { AccountLocationLeaders } from "@/components/account-location-leaders";
+import { DirectActivityGrid } from "@/components/direct-activity-grid";
 import { IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DirectHero, DirectOverview, DirectRest } from "@/lib/sources/direct-overview";
-import type { ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export function DirectView({
   report,
   period,
+  region,
+  today,
   section = "all",
 }: {
   report: Extract<DirectOverview, { state: "ready" }>;
   period: ResolvedPeriod;
+  region: RegionKey;
+  today: string;
   section?: "all" | "hero" | "rest";
 }) {
-  if (section === "hero") return <DirectHeroView report={report} period={period} />;
+  if (section === "hero") return <DirectHeroView report={report} period={period} region={region} today={today} />;
   if (section === "rest") return <DirectRestView report={report} period={period} />;
   return (
     <div className="flex flex-col gap-10">
-      <DirectHeroView report={report} period={period} />
+      <DirectHeroView report={report} period={period} region={region} today={today} />
       <DirectRestView report={report} period={period} />
     </div>
   );
 }
 
-export function DirectHeroView({ report, period }: { report: DirectHero; period: ResolvedPeriod }) {
+export function DirectHeroView({
+  report,
+  period,
+  region,
+  today,
+}: {
+  report: DirectHero;
+  period: ResolvedPeriod;
+  region: RegionKey;
+  today: string;
+}) {
   return (
     <div className="flex flex-col gap-10">
       <SalesChannelSynopsis
@@ -79,15 +94,20 @@ export function DirectHeroView({ report, period }: { report: DirectHero; period:
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No Direct revenue in this period."
-          metrics={[
-            { label: "Total PODs", value: count(report.pods), delta: "Location × SKU", tone: "flat", glyph: "×" },
-            { label: "Locations 30d", value: count(report.active30), delta: "As of today", tone: "flat" },
-            { label: "Accounts 30d", value: count(report.account30), delta: "Parent company", tone: "flat" },
-            { label: "Locations 60d", value: count(report.active60), delta: "As of today", tone: "flat" },
-            { label: "Accounts 60d", value: count(report.account60), delta: "Parent company", tone: "flat" },
-            { label: "Locations 90d", value: count(report.active90), delta: "As of today", tone: "flat" },
-            { label: "Accounts 90d", value: count(report.account90), delta: "Parent company", tone: "flat" },
-          ]}
+          metrics={[]}
+          metricsGrid={
+            <DirectActivityGrid
+              region={region}
+              today={today}
+              pods={report.pods}
+              active30={report.active30}
+              active60={report.active60}
+              active90={report.active90}
+              account30={report.account30}
+              account60={report.account60}
+              account90={report.account90}
+            />
+          }
         />
         <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
       </SalesSection>

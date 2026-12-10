@@ -13,7 +13,7 @@ export function InfoTip({
   title?: string;
   ariaLabel?: string;
   onDark?: boolean;
-  placement?: "below" | "above";
+  placement?: "below" | "above" | "below-end";
 }) {
   const tipId = useId();
   const triggerClass = onDark
@@ -22,7 +22,9 @@ export function InfoTip({
   const panelPos =
     placement === "above"
       ? "bottom-[calc(100%+0.7rem)] left-1/2 -translate-x-1/2"
-      : "top-[calc(100%+0.55rem)] left-0";
+      : placement === "below-end"
+        ? "top-[calc(100%+0.55rem)] right-0"
+        : "top-[calc(100%+0.55rem)] left-0";
   return (
     <span className="group/tip relative z-20 inline-flex shrink-0">
       <button

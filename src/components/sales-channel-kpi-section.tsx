@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
 import { CHANNEL_COLORS, HeroAreaChart, SALES_OVERVIEW_CHART_COLOR } from "@/components/analytics";
 import { InfoTip } from "@/components/info-tip";
 import { KpiCard } from "@/components/kpi-card";
+import { ChannelAccountKpiCard } from "@/components/channel-account-kpi-card";
+import { ChannelSkuKpiCard } from "@/components/channel-sku-kpi-card";
 import { ThroughRetailersKpiCard } from "@/components/through-retailers-kpi-card";
 import { SalesRevenueTreeLeaves, type RevenueTreeThroughLeaf } from "@/components/sales-revenue-tree-leaves";
 import { formatMoney } from "@/lib/format/money";
@@ -40,6 +43,9 @@ export function SalesChannelKpiSection({
   trend,
   trendEmptyMessage,
   throughRetailers,
+  accountList,
+  skuList,
+  metricsGrid,
 }: {
   channel: ChannelKey;
   sectionTitle?: string;
@@ -53,6 +59,8 @@ export function SalesChannelKpiSection({
   throughFlows?: DistributorFlowRow[];
   trend?: TrendPoint[];
   trendEmptyMessage?: string;
+  /** Replaces the metric cards. Other channels leave this unset. */
+  metricsGrid?: ReactNode;
   throughRetailers?: {
     metricLabel: string;
     channel: DistributorChannel;
@@ -63,6 +71,24 @@ export function SalesChannelKpiSection({
     partner?: string | null;
     count: number;
     throughRevenue: number;
+  };
+  /** Accounts card opens this list on click. Loaded only after the click. */
+  accountList?: {
+    channel: DistributorChannel;
+    region: RegionKey;
+    from: string | null;
+    to: string | null;
+    partner?: string | null;
+    count: number;
+  };
+  /** SKUs carried card opens this list on click. Loaded only after the click. */
+  skuList?: {
+    channel: DistributorChannel;
+    region: RegionKey;
+    from: string | null;
+    to: string | null;
+    partner?: string | null;
+    count: number;
   };
 }) {
   const accent = channelAccent(channel);
@@ -87,6 +113,9 @@ export function SalesChannelKpiSection({
       emptyMessage={trendEmptyMessage}
       metrics={metrics}
       throughRetailers={throughRetailers}
+      accountList={accountList}
+      skuList={skuList}
+      metricsGrid={metricsGrid}
     />
   ) : (
     <>
@@ -275,12 +304,32 @@ function HeroRevenueCard({
   emptyMessage,
   metrics,
   throughRetailers,
+  accountList,
+  skuList,
+  metricsGrid,
 }: {
   channel: ChannelKey;
   primary: Metric;
   points: TrendPoint[];
   emptyMessage?: string;
   metrics: Metric[];
+  metricsGrid?: ReactNode;
+  accountList?: {
+    channel: DistributorChannel;
+    region: RegionKey;
+    from: string | null;
+    to: string | null;
+    partner?: string | null;
+    count: number;
+  };
+  skuList?: {
+    channel: DistributorChannel;
+    region: RegionKey;
+    from: string | null;
+    to: string | null;
+    partner?: string | null;
+    count: number;
+  };
   throughRetailers?: {
     metricLabel: string;
     channel: DistributorChannel;
@@ -314,11 +363,12 @@ function HeroRevenueCard({
             <p className={`mt-3 text-sm leading-snug ${toneClass}`}>{primary.delta}</p>
           </div>
           <div className="grid grid-cols-2 content-start items-start gap-2 overflow-visible">
-            {metrics.map((metric) => {
+            {metricsGrid ?? metrics.map((metric) => {
               const launcher =
                 throughRetailers && metric.label === throughRetailers.metricLabel ? throughRetailers : null;
+              const accounts = accountList && metric.label === "Accounts" ? accountList : null;
+              const skus = skuList && metric.label === "SKUs carried" ? skuList : null;
               const shared = {
-                key: metric.label,
                 className: "min-w-0",
                 variant: "compact" as const,
                 flat: true,
@@ -333,6 +383,7 @@ function HeroRevenueCard({
               };
               return launcher ? (
                 <ThroughRetailersKpiCard
+                  key={metric.label}
                   {...shared}
                   channel={launcher.channel}
                   region={launcher.region}
@@ -343,8 +394,30 @@ function HeroRevenueCard({
                   count={launcher.count}
                   throughRevenue={launcher.throughRevenue}
                 />
+              ) : accounts ? (
+                <ChannelAccountKpiCard
+                  key={metric.label}
+                  {...shared}
+                  channel={accounts.channel}
+                  region={accounts.region}
+                  from={accounts.from}
+                  to={accounts.to}
+                  partner={accounts.partner}
+                  count={accounts.count}
+                />
+              ) : skus ? (
+                <ChannelSkuKpiCard
+                  key={metric.label}
+                  {...shared}
+                  channel={skus.channel}
+                  region={skus.region}
+                  from={skus.from}
+                  to={skus.to}
+                  partner={skus.partner}
+                  count={skus.count}
+                />
               ) : (
-                <KpiCard {...shared} />
+                <KpiCard key={metric.label} {...shared} />
               );
             })}
           </div>
