@@ -101,9 +101,10 @@ export function SalesFilters({
   const accent = channelAccent(query.channel);
 
   return (
-    <div className="sticky top-16 z-40 mb-5">
+    <div className="sticky top-[4.75rem] z-40 mb-5 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-canvas md:[container-type:inline-size]">
+      {/* 100cqi is a length, so zoom scales the bar to 115% of the column and keeps its shape. */}
       <div
-        className={`ark-surface ark-surface-flat rounded-[1.2rem] px-[1.05rem] py-[0.9rem] shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-[1.2rem] ${
+        className={`ark-surface ark-surface-flat rounded-[1.2rem] px-[1.05rem] py-[0.9rem] shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-[1.2rem] md:[width:100cqi] md:[zoom:1.15] md:[margin-left:calc(100cqi_*_-0.075_/_1.15)] ${
           showChannelFilter ? accent.chromePanel : "border border-line/90"
         }`}
       >

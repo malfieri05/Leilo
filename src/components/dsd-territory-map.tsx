@@ -250,7 +250,7 @@ export function DsdTerritoryMap({
           </ul>
         </aside>
 
-        <section className={`relative order-1 ${panelHeight} overflow-hidden rounded-2xl border border-line bg-paper lg:order-2`}>
+        <section className={`relative isolate z-0 order-1 ${panelHeight} overflow-hidden rounded-2xl border border-line bg-paper lg:order-2`}>
           <div ref={mapElementRef} className="store-map h-full w-full" aria-label="DSD territory coverage map" />
         </section>
       </div>

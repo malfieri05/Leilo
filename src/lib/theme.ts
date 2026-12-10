@@ -5,7 +5,7 @@ export type ThemeMode = "light" | "dark";
 
 export function readThemeChoice(stored: string | null): ThemeChoice {
   if (stored === "light" || stored === "dark") return stored;
-  return "system";
+  return "dark";
 }
 
 export function resolveTheme(choice: ThemeChoice, prefersDark: boolean): ThemeMode {
@@ -28,5 +28,5 @@ export function setTheme(choice: ThemeChoice) {
 
 export function themeBootScript() {
   const key = JSON.stringify(THEME_STORAGE_KEY);
-  return `(function(){try{var s=localStorage.getItem(${key});var d=s==="dark"||(s!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
+  return `(function(){try{var s=localStorage.getItem(${key});var d=s!=="light";var r=document.documentElement;r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
 }
