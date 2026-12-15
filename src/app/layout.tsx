@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${manrope.variable} h-full overflow-hidden antialiased`}
+      className={`${inter.variable} ${manrope.variable} dark h-full overflow-hidden antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />

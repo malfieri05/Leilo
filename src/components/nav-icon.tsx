@@ -22,7 +22,8 @@ export type NavIconId =
   | "business-structure"
   | "ark-brain"
   | "locator"
-  | "skus";
+  | "skus"
+  | "users";
 
 export function NavIcon({ id, className = "h-[18px] w-[18px]" }: { id: NavIconId; className?: string }) {
   return (
@@ -123,6 +124,12 @@ const glyph: Record<NavIconId, ReactNode> = {
       <path {...stroke} d="M5.5 5.5h9v11h-9z" />
       <path {...stroke} d="M8 8.5h4M8 11.5h4M8 14.5h2.5" />
       <path {...stroke} d="M14.5 4.5v2M14.5 8.5v2" />
+    </>
+  ),
+  users: (
+    <>
+      <circle {...stroke} cx="10" cy="7" r="2.25" />
+      <path {...stroke} d="M5.5 15.25c.7-2.2 2.4-3.25 4.5-3.25s3.8 1.05 4.5 3.25" />
     </>
   ),
   skus: (

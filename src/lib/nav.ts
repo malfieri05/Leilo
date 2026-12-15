@@ -50,7 +50,15 @@ export const workspaceNav: NavItem[] = [
   { href: "/skus", label: "SKU info", hint: "Packs, cases, prices", icon: "skus" },
 ];
 
-const allNav = [salesNavGroup, ...salesNavGroup.children, ...primaryNav, ...workspaceNav];
+/** Shown in the sidebar only when the signed-in user is the Neon Auth admin. */
+export const usersNav: NavItem = {
+  href: "/users",
+  label: "Users",
+  hint: "Invite and revoke access",
+  icon: "users",
+};
+
+const allNav = [salesNavGroup, ...salesNavGroup.children, ...primaryNav, ...workspaceNav, usersNav];
 
 export function navIconForPath(pathname: string): NavIconId | null {
   const match = [...allNav]

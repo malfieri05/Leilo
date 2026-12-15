@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { createNeonAuth } from "@neon/auth/next/server";
-import { getGuestSessionUser } from "@/lib/auth/guest";
 import {
   NEON_SESSION_DATA_COOKIE,
   SESSION_DATA_TTL_SECONDS,
@@ -9,6 +8,7 @@ import {
   sessionUserFromAuthUser,
   sessionUserFromSignedCookie,
 } from "@/lib/auth/session-cookie";
+import { isInvitedEmail } from "@/lib/auth/invited";
 import type { SessionUser } from "@/lib/auth/types";
 
 export type { SessionUser } from "@/lib/auth/types";
@@ -32,20 +32,24 @@ export const auth = createNeonAuth({
   },
 });
 
-export async function getSessionUser(): Promise<SessionUser | null> {
-  if (authConfigured()) {
-    const cached = await cachedSessionUser();
-    if (cached) return cached;
-    try {
-      const { data } = await auth.getSession();
-      const user = sessionUserFromAuthUser(data?.user);
-      if (user) return user;
-    } catch (error) {
-      if (!isCookieMutationError(error)) throw error;
-    }
+async function readSessionUser(): Promise<SessionUser | null> {
+  if (!authConfigured()) return null;
+  const cached = await cachedSessionUser();
+  if (cached) return cached;
+  try {
+    const { data } = await auth.getSession();
+    return sessionUserFromAuthUser(data?.user);
+  } catch (error) {
+    if (!isCookieMutationError(error)) throw error;
   }
+  return null;
+}
 
-  return getGuestSessionUser();
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const user = await readSessionUser();
+  if (!user) return null;
+  if (!(await isInvitedEmail(user.email))) return null;
+  return user;
 }
 
 /** Rewrite the session cache while a Server Action may still set cookies. */
@@ -69,3 +73,44 @@ export async function requireSessionUser(): Promise<{ user: SessionUser } | { er
   if (!user) return { error: "Sign in to continue." };
   return { user };
 }
+
+export async function requireAdmin(): Promise<{ user: SessionUser } | { error: string }> {
+  const session = await requireSessionUser();
+  if ("error" in session) return session;
+  if (session.user.role !== "admin") return { error: "Admin only." };
+  return session;
+}
+
+type AuthCall<T> = Promise<{ data: T | null; error: { message: string; code?: string } | null }>;
+
+export type ListedAuthUser = {
+  id: string;
+  email: string;
+  name: string;
+  role?: unknown;
+  banned?: boolean | null;
+};
+
+type AdminCalls = {
+  createUser(body: { email: string; name: string; role: "user" }): AuthCall<{ user: { id: string } }>;
+  listUsers(args: {
+    query: {
+      limit?: number;
+      sortBy?: string;
+      sortDirection?: "asc" | "desc";
+      filterField?: string;
+      filterOperator?: "eq";
+      filterValue?: string;
+    };
+  }): AuthCall<{ users?: ListedAuthUser[] }>;
+  banUser(body: { userId: string; banReason?: string }): AuthCall<unknown>;
+  unbanUser(body: { userId: string }): AuthCall<unknown>;
+};
+
+/** Runtime proxy includes admin and magic link. The published server type drops both. */
+export const adminAuth = auth as typeof auth & {
+  admin: AdminCalls;
+  signIn: typeof auth.signIn & {
+    magicLink(body: { email: string; callbackURL: string }): AuthCall<{ status: boolean }>;
+  };
+};

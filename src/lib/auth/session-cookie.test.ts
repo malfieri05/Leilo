@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { describe, it } from "node:test";
-import { isCookieMutationError, sessionUserFromSignedCookie } from "@/lib/auth/session-cookie";
+import { isCookieMutationError, sessionRole, sessionUserFromSignedCookie } from "@/lib/auth/session-cookie";
 
 const secret = "test-secret-that-is-at-least-32-characters";
 
@@ -22,6 +22,21 @@ describe("session cookie fallback", () => {
     const user = sessionUserFromSignedCookie(token, secret, Date.parse("2026-12-03T18:00:00.000Z"));
     assert.equal(user?.email, "weston@leilo.com");
     assert.equal(user?.name, "Weston");
+    assert.equal(user?.role, "user");
+  });
+
+  it("treats only the two admin emails as admin", () => {
+    assert.equal(sessionRole("weston.porter@drinkleilo.com"), "admin");
+    assert.equal(sessionRole("malfieri05@gmail.com"), "admin");
+    assert.equal(sessionRole("Malfieri05@gmail.com"), "admin");
+    assert.equal(sessionRole("weston@leilo.com"), "user");
+    const token = sign({
+      user: { id: "u1", email: "malfieri05@gmail.com", name: "Michael", role: "user" },
+      session: { expiresAt: "2026-12-04T00:00:00.000Z" },
+    });
+    const user = sessionUserFromSignedCookie(token, secret, Date.parse("2026-12-03T18:00:00.000Z"));
+    assert.equal(user?.role, "admin");
+    assert.equal(user?.id, "u1");
   });
 
   it("rejects a bad signature and an ended session", () => {

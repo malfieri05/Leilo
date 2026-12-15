@@ -5,7 +5,7 @@ import { schemaStatements } from "@/lib/db/schema";
 export type Sql = NeonQueryFunction<false, false>;
 
 /** Bump when schemaStatements change so production reapplies DDL once. */
-const SCHEMA_STAMP = "2026-12-07-state-code";
+const SCHEMA_STAMP = "2026-12-15-access-emails";
 
 let schemaReady: Promise<void> | null = null;
 let pooledSql: Sql | null = null;

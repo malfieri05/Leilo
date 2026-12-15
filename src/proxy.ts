@@ -1,23 +1,71 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isGuestRequest } from "@/lib/auth/guest";
-import { safeNextPath } from "@/lib/auth/redirect";
+import { dropUninvitedUser, isInvitedEmail } from "@/lib/auth/invited";
+import { NEON_SESSION_DATA_COOKIE, sessionUserFromSignedCookie } from "@/lib/auth/session-cookie";
 import { auth } from "@/lib/auth/server";
+
+const AUTH_COOKIES = [
+  "__Secure-neon-auth.session_token",
+  "__Secure-neon-auth.local.session_data",
+  "__Secure-neon-auth.session_challenge",
+];
 
 const handle = auth.middleware({
   loginUrl: "/login",
-  publicRoutes: ["/login", "/api/auth/guest", "/api/webhooks", "/api/cron", "/LeiloW1.png", "/LeiloW2.png"],
+  publicRoutes: ["/login", "/api/webhooks", "/api/cron", "/LeiloW1.png", "/LeiloW2.png"],
 });
 
+function skipsInviteCheck(pathname: string) {
+  return (
+    pathname === "/login" ||
+    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/webhooks") ||
+    pathname.startsWith("/api/cron") ||
+    pathname === "/LeiloW1.png" ||
+    pathname === "/LeiloW2.png"
+  );
+}
+
+function clearAuthCookies(response: NextResponse) {
+  for (const name of AUTH_COOKIES) {
+    response.cookies.set({ name, value: "", path: "/", maxAge: 0, secure: true, httpOnly: true, sameSite: "lax" });
+  }
+}
+
 export async function proxy(request: NextRequest) {
-  if (isGuestRequest(request)) {
-    if (request.nextUrl.pathname === "/login") {
-      const next = safeNextPath(request.nextUrl.searchParams.get("next") ?? undefined);
-      return NextResponse.redirect(new URL(next, request.url));
+  const response = await handle(request);
+
+  if (!skipsInviteCheck(request.nextUrl.pathname)) {
+    const hasToken = request.cookies.has("__Secure-neon-auth.session_token");
+    const secret = process.env.NEON_AUTH_COOKIE_SECRET ?? "";
+    const cached =
+      secret.length >= 32
+        ? sessionUserFromSignedCookie(request.cookies.get(NEON_SESSION_DATA_COOKIE)?.value, secret, Date.now())
+        : null;
+    let email = cached?.email ?? null;
+    if (!email && hasToken) {
+      try {
+        const { data } = await auth.getSession();
+        email = data?.user?.email?.trim().toLowerCase() || null;
+      } catch {
+        email = null;
+      }
     }
-    return NextResponse.next();
+    if ((hasToken || email) && (!email || !(await isInvitedEmail(email)))) {
+      if (email) {
+        try {
+          await dropUninvitedUser(email);
+        } catch {
+          /* Cookie clear still signs them out. */
+        }
+      }
+      const url = new URL("/login", request.url);
+      url.searchParams.set("error", "denied");
+      const redirect = NextResponse.redirect(url);
+      clearAuthCookies(redirect);
+      return redirect;
+    }
   }
 
-  const response = await handle(request);
   const location = response.headers.get("location");
   if (!location || response.status < 300 || response.status >= 400) return response;
 

@@ -11,7 +11,7 @@ import { PlatformTitle } from "@/components/platform-title";
 import { ProfileMenu } from "@/components/profile-menu";
 import { salesSiblingHrefs, salesTabHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import { primaryNav, salesNavGroup, workspaceNav } from "@/lib/nav";
+import { primaryNav, salesNavGroup, usersNav, workspaceNav } from "@/lib/nav";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 import type { SessionUser } from "@/lib/auth/types";
 import { firstNameFromSession } from "@/lib/auth/user-display";
@@ -387,7 +387,8 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [ready, setReady] = useState(false);
-  const workspaceActive = workspaceNav.some((item) => isActive(pathname, item.href));
+  const workspaceItems = user?.role === "admin" ? [...workspaceNav, usersNav] : workspaceNav;
+  const workspaceActive = workspaceItems.some((item) => isActive(pathname, item.href));
   const salesActive = salesSectionActive(pathname);
   const [workspaceOpen, setWorkspaceOpen] = useState(workspaceActive);
   const [salesOpen, setSalesOpen] = useState(salesActive);
@@ -520,7 +521,7 @@ export function DashboardShell({
             <>
               <div className="my-2 h-px w-8 bg-white/25" role="separator" />
               <div className="flex flex-col items-center gap-1">
-                {workspaceNav.map((item) => (
+                {workspaceItems.map((item) => (
                   <NavLink
                     key={item.href}
                     href={item.href}
@@ -574,7 +575,7 @@ export function DashboardShell({
                 >
                   <div className="overflow-hidden">
                     <div className="flex flex-col gap-1 pt-1 pl-2">
-                      {workspaceNav.map((item) => (
+                      {workspaceItems.map((item) => (
                         <NavLink
                           key={item.href}
                           href={item.href}

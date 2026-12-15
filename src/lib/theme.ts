@@ -1,4 +1,4 @@
-export const THEME_STORAGE_KEY = "leilo-theme";
+export const THEME_STORAGE_KEY = "leilo-theme-mode";
 
 export type ThemeChoice = "light" | "dark" | "system";
 export type ThemeMode = "light" | "dark";

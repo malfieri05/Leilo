@@ -449,4 +449,13 @@ export const schemaStatements = [
   `INSERT INTO organizations (name)
    VALUES ('Leilo')
    ON CONFLICT (name) DO NOTHING`,
+  `CREATE TABLE IF NOT EXISTS access_emails (
+    email text PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `INSERT INTO access_emails (email) VALUES
+     ('weston.porter@drinkleilo.com'),
+     ('malfieri05@gmail.com'),
+     ('michaelalfieri05@gmail.com')
+   ON CONFLICT (email) DO NOTHING`,
 ];

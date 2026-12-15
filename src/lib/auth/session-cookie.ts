@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { SessionUser } from "@/lib/auth/types";
+import type { SessionRole, SessionUser } from "@/lib/auth/types";
 
 /** Signed session cache Neon Auth stores beside the session token. */
 export const NEON_SESSION_DATA_COOKIE = "__Secure-neon-auth.local.session_data";
@@ -11,14 +11,25 @@ export function isCookieMutationError(error: unknown) {
   return error instanceof Error && error.message.includes("Cookies can only be modified");
 }
 
-export function sessionUserFromAuthUser(user: { email?: string | null; name?: string | null; image?: unknown } | null | undefined) {
+/** The only emails that may use the Users page. Neon role is set to match. */
+const ADMIN_EMAILS = new Set(["weston.porter@drinkleilo.com", "malfieri05@gmail.com"]);
+
+export function sessionRole(email: string): SessionRole {
+  return ADMIN_EMAILS.has(email.trim().toLowerCase()) ? "admin" : "user";
+}
+
+export function sessionUserFromAuthUser(
+  user: { id?: unknown; email?: string | null; name?: string | null; image?: unknown; role?: unknown } | null | undefined,
+) {
   const email = user?.email?.trim() ?? "";
   if (!email) return null;
   const image = typeof user?.image === "string" ? user.image.trim() : "";
   return {
+    id: typeof user?.id === "string" ? user.id : "",
     name: user?.name?.trim() || email,
     email,
     imageUrl: image || null,
+    role: sessionRole(email),
   } satisfies SessionUser;
 }
 
@@ -36,7 +47,7 @@ export function sessionUserFromSignedCookie(token: string | null | undefined, se
   if (!Number.isFinite(expiresAt) || expiresAt <= now) return null;
   const user = payload.user;
   if (!user || typeof user !== "object") return null;
-  return sessionUserFromAuthUser(user as { email?: string | null; name?: string | null; image?: unknown });
+  return sessionUserFromAuthUser(user as { id?: unknown; email?: string | null; name?: string | null; image?: unknown; role?: unknown });
 }
 
 function verifyHs256(token: string, secret: string): Record<string, unknown> | null {

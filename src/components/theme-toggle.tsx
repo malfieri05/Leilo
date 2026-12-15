@@ -22,7 +22,7 @@ export function ThemeLock() {
 }
 
 function useIsDark() {
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(true);
   useLayoutEffect(() => {
     const read = () => setDark(document.documentElement.classList.contains("dark"));
     read();

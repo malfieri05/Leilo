@@ -145,6 +145,11 @@ const pages: ({ href: string } & PageMeta)[] = [
     description: "Regional revenue, door count, and a coarse velocity flag. Door locations are on the Map tab.",
   },
   {
+    href: "/users",
+    title: "Users",
+    description: "Invite a salesperson with a one-time email link, or revoke access. Only the admin sees this page.",
+  },
+  {
     href: "/team",
     title: "Team",
     description: "Coverage and quota snapshot for the sales org. Names and numbers are invented for layout.",

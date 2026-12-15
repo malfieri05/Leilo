@@ -22,7 +22,7 @@ export default async function LoginPage({
 function errorCopy(code: string | undefined) {
   if (!code) return null;
   if (code === "denied" || code === "access_denied") {
-    return "Google sign-in was cancelled, or this account is not invited.";
+    return "That Google account is not invited. Use the email your admin added.";
   }
   return "Google sign-in did not finish. Try again.";
 }

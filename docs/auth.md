@@ -1,11 +1,18 @@
 # Sign-in
 
-Leilo Sales HQ uses Neon Managed Auth on the `leilo` Neon project (`plain-grass-49295853`), branch `main` (`br-fancy-river-bc7i3ijo`). Users sign in with Google. Public sign-up is off. Email and password sign-in is off.
+Leilo Sales HQ uses Neon Managed Auth on the `leilo` Neon project (`plain-grass-49295853`), branch `main` (`br-fancy-river-bc7i3ijo`). Returning users sign in with Google, and only if that email was invited first. Google will still offer every account on the computer. An email that was never invited gets a session from Google and is signed straight back out. There is no password and no guest login.
+
+## Who is admin
+
+Two accounts are admins: Weston Porter (`weston.porter@drinkleilo.com`) and Michael Alfieri (`malfieri05@gmail.com`). Both have the Neon Auth `admin` role. The app only treats those emails as admin, and it does not promote anyone else.
+
+Everyone else is a salesperson (`user`). They see the same dashboard, including the sidebar group labeled Admin (Sources, ARK Brain, store list, SKUs). Only those two emails see **Users**.
 
 ## App routes
 
-- `/login` is the only sign-in page. It is public.
+- `/login` is the only sign-in page. It is public. Google only.
 - Every other page requires a session. The proxy sends unsigned visitors to `/login?next=...`.
+- `/users` lists people, sends a one-time sign-in link, and revokes access. A non-admin is sent to `/sales`.
 - `/api/auth/*` is the Neon Auth proxy. Leave it public.
 - `/api/webhooks/*` stays public. HeyReach and Symbo still check their own secrets.
 
@@ -22,20 +29,17 @@ Generate the cookie secret with `openssl rand -base64 32`. Do not commit it. Neo
 
 Localhost redirects are allowed on this branch for development. Before a public launch, add the production origin as a trusted domain in Neon Auth and turn localhost off if you do not need it.
 
-Google currently uses Neon’s shared OAuth app, which is for development. For production, create a Google Cloud OAuth client and replace the provider credentials in Neon Auth. Authorized redirect URI comes from the Neon Auth Google setup page for this branch’s auth URL.
+Google currently uses Neon’s shared OAuth app, which is for development. For production, create a Google Cloud OAuth client and replace the provider credentials in Neon Auth. Authorized redirect URI comes from the Neon Auth Google setup page for this branch’s auth URL. Production also needs a custom SMTP provider; shared SMTP (`auth@mail.myneon.app`) is for testing invites.
 
 ## Invite a person
 
-1. Create the user on the branch before they sign in. With the Neon CLI:
+The admin opens **Users**, enters a name and work email, and sends a link. The app creates that email as a `user` with no password, then Neon emails a magic link (one-time, up to 24 hours). Magic link sign-up for unknown emails stays off, so a stranger cannot request their own link.
 
-```bash
-neon neon-auth user create --project-id plain-grass-49295853 --email weston@leilo.com --name "Weston Porter"
-```
+They click the link and land on `/sales`. No password. The link is one-time and expires in 24 hours, and a stranger cannot request one. Later visits use **Continue with Google** on `/login` with that same email. Any other Google account is turned away.
 
-2. They open `/login` and choose Continue with Google, using that same email.
-3. A Google account that was not created first cannot finish sign-in. The login page tells them to ask an admin.
+Sending the link again to an existing email resends it. If that person was revoked, the resend restores access.
 
-To remove access, delete that Neon Auth user. Their next request loses the session.
+Revoke bans the user. Their next request loses the session. It does not delete the account, and it cannot be used on the admin’s own row.
 
 ## Rotate Google OAuth
 
