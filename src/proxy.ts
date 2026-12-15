@@ -34,7 +34,9 @@ function apexToWww(request: NextRequest) {
   url.protocol = "https:";
   url.hostname = "www.leilodashboard.com";
   url.port = "";
-  return NextResponse.redirect(url, 308);
+  const redirect = NextResponse.redirect(url, 308);
+  redirect.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return redirect;
 }
 
 function clearAuthCookies(response: NextResponse) {
@@ -74,6 +76,7 @@ export async function proxy(request: NextRequest) {
       const url = new URL("/login", request.url);
       url.searchParams.set("error", "denied");
       const redirect = NextResponse.redirect(url);
+      redirect.headers.set("Cache-Control", "private, no-store, max-age=0");
       clearAuthCookies(redirect);
       return redirect;
     }
@@ -99,6 +102,7 @@ export async function proxy(request: NextRequest) {
 
   url.searchParams.set("next", next);
   const redirect = NextResponse.redirect(url);
+  redirect.headers.set("Cache-Control", "private, no-store, max-age=0");
   for (const cookie of response.cookies.getAll()) {
     redirect.cookies.set(cookie);
   }

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { LoginForm } from "@/app/(auth)/login/login-form";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { resolveSession } from "@/lib/auth/server";
@@ -10,6 +11,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
+  await connection();
   const params = await searchParams;
   const next = safeNextPath(params.next);
   const session = await resolveSession();
