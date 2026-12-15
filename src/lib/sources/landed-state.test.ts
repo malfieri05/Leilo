@@ -44,9 +44,14 @@ describe("landed state SQL", () => {
     const params: unknown[] = ["org"];
     const sql = overviewLandedSql("southeast", params);
     assert.match(sql, /o\.ship_state_code/);
+    assert.match(sql, /NOT \(lower/);
+    assert.match(sql, /ordering_method = 'KEHE'/);
+    assert.match(sql, /ordering_method = 'DSD'/);
+    assert.match(sql, /ordering_method = 'UNFI'/);
     assert.match(sql, /direction = 'through'/);
     assert.doesNotMatch(sql, /direction = 'to'/);
     assert.doesNotMatch(sql, /ark_state_code/);
+    assert.equal(overviewLandedSql("nationwide", []), "");
     assert.deepEqual(params.slice(1), ["FL", "GA", "SC", "NC", "MS", "TN", "AL"]);
   });
 

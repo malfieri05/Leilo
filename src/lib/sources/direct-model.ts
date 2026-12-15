@@ -84,8 +84,11 @@ export function directOrderPredicate() {
   return `${hubspotOverviewChannelSql("direct")} AND NOT (${distributorIndustryPredicate()})`;
 }
 
-/** Warehouse invoices stay in Nationwide. California and the Southeast drop them. */
+/** Same fold as normalizeHubSpotCompanyName, then hyphens to spaces for Rep Rally. */
+const warehouseNameSql = `lower(regexp_replace(regexp_replace(regexp_replace(btrim(a.name), '[[:space:]]+', ' ', 'g'), '[.,;]+$', ''), '-', ' ', 'g'))`;
+
+/** Warehouse invoices stay in Nationwide. California and the Southeast drop the distributor companies. */
 export function warehouseAccountSql(region: RegionKey) {
   if (region === "nationwide") return "";
-  return `AND a.name !~* '\\m(kehe|unfi|rep[[:space:]]*rally)\\M'`;
+  return `AND ${warehouseNameSql} NOT IN ('kehe distributors, llc', 'kehe distributors llc', 'unfi', 'rep rally', 'reprally')`;
 }

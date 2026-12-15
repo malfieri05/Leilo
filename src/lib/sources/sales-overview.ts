@@ -1,10 +1,12 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import {
+  directOrderPredicate,
   hubspotIndustryCte,
   hubspotIndustryJoin,
   resolvedCustomerSql,
   resolvedIndustrySql,
+  warehouseAccountSql,
 } from "@/lib/sources/direct-model";
 import { directRegionSql, overviewLandedSql } from "@/lib/sources/landed-state";
 import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
@@ -321,7 +323,8 @@ async function cachedOverviewBelow(
 
 async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId, HUBSPOT_ORDER_SOURCE];
-  const region = query.region === "nationwide" ? "" : overviewLandedSql(query.region, params);
+  const regional = query.region !== "nationwide";
+  const region = regional ? overviewLandedSql(query.region, params) : "";
   const nationwide = `AND o.revenue > 0
          AND (
            (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
@@ -330,9 +333,12 @@ async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery,
          )`;
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
+  const industryCte = regional ? `WITH ${hubspotIndustryCte()}` : "";
+  const industryJoin = regional ? hubspotIndustryJoin() : "";
   return rows(
     await sql.query(
-      `SELECT
+      `${industryCte}
+       SELECT
          o.ordering_method,
          o.direction,
          o.exclude_from_direct,
@@ -342,9 +348,10 @@ async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery,
          COUNT(*)::int AS in_view
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
+       ${industryJoin}
        WHERE o.organization_id = $1
          AND o.source = $2
-         ${query.region === "nationwide" ? nationwide : region}
+         ${regional ? region : nationwide}
        GROUP BY o.ordering_method, o.direction, o.exclude_from_direct`,
       params,
     ),
@@ -371,17 +378,22 @@ async function everLanded(sql: Sql, organizationId: string) {
 
 async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
   const params: unknown[] = [organizationId];
-  const scope = query.region === "nationwide" ? `AND ${hubspotOverviewToSql("o")}` : overviewLandedSql(query.region, params);
+  const regional = query.region !== "nationwide";
+  const scope = regional ? overviewLandedSql(query.region, params) : `AND ${hubspotOverviewToSql("o")}`;
   const current = between("o.ship_date", period.from, period.to, params);
+  const industryCte = regional ? `WITH ${hubspotIndustryCte()}` : "";
+  const industryJoin = regional ? hubspotIndustryJoin() : "";
   return rows(
     await sql.query(
-      `SELECT
+      `${industryCte}
+       SELECT
          COALESCE(NULLIF(btrim(l.sku), ''), '') AS sku,
          COALESCE(l.product_type, '') AS title,
          SUM(l.revenue) AS revenue
        FROM order_lines l
        JOIN orders o ON o.id = l.order_id
        LEFT JOIN accounts a ON a.id = o.account_id
+       ${industryJoin}
        WHERE o.organization_id = $1
          ${scope}
          AND ${current}
@@ -425,6 +437,7 @@ async function tierAccounts(
   grain: "account" | "location",
 ) {
   const params: unknown[] = [organizationId];
+  const regional = query.region !== "nationwide";
   const region = directRegionSql(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const yearStart = bind(params, addDays(today, -365));
@@ -432,7 +445,9 @@ async function tierAccounts(
   const day90 = bind(params, addDays(today, -90));
   const rolling12 = `o.ship_date >= ${yearStart}::date AND o.ship_date <= ${yearEnd}::date`;
   const rolling90 = `o.ship_date >= ${day90}::date AND o.ship_date <= ${yearEnd}::date`;
-  const directOrder = `${hubspotOverviewChannelSql("direct")} AND o.ship_date IS NOT NULL`;
+  const directOrder = `${regional ? directOrderPredicate() : hubspotOverviewChannelSql("direct")} AND o.ship_date IS NOT NULL`;
+  const accountFilter = regional ? warehouseAccountSql(query.region) : NOT_DISTRIBUTOR_ACCOUNT;
+  const skuIndustryJoin = regional ? hubspotIndustryJoin() : "";
   const rollup = accountRollupKeySql("a");
   const result = rows(
     await sql.query(
@@ -444,12 +459,13 @@ async function tierAccounts(
          FROM orders o
          JOIN order_lines l ON l.order_id = o.id
          JOIN accounts a ON a.id = o.account_id
+         ${skuIndustryJoin}
          WHERE o.organization_id = $1
            AND ${directOrder}
            AND ${rolling90}
            AND l.revenue > 0
            ${region}
-           ${NOT_DISTRIBUTOR_ACCOUNT}
+           ${accountFilter}
          GROUP BY o.account_id
        )
        SELECT
@@ -471,7 +487,7 @@ async function tierAccounts(
        WHERE o.organization_id = $1
          AND ${directOrder}
          ${region}
-         ${NOT_DISTRIBUTOR_ACCOUNT}
+         ${accountFilter}
        GROUP BY a.id, a.name, a.address, a.region, 5, 6
        HAVING COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) > 0`
         : `WITH ${hubspotIndustryCte()},
@@ -481,12 +497,13 @@ async function tierAccounts(
          FROM orders o
          JOIN order_lines l ON l.order_id = o.id
          JOIN accounts a ON a.id = o.account_id
+         ${skuIndustryJoin}
          WHERE o.organization_id = $1
            AND ${directOrder}
            AND ${rolling90}
            AND l.revenue > 0
            ${region}
-           ${NOT_DISTRIBUTOR_ACCOUNT}
+           ${accountFilter}
          GROUP BY 1
        )
        SELECT
@@ -507,7 +524,7 @@ async function tierAccounts(
        WHERE o.organization_id = $1
          AND ${directOrder}
          ${region}
-         ${NOT_DISTRIBUTOR_ACCOUNT}
+         ${accountFilter}
        GROUP BY ${rollup}
        HAVING COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) > 0`,
       params,
@@ -665,11 +682,15 @@ function rolled(organizationId: string, query: SalesQuery) {
   const params: unknown[] = [];
   const org = bind(params, organizationId);
   const paid = retailerRevenueOrderSql();
+  const regional = query.region !== "nationwide";
   const region = overviewLandedSql(query.region, params);
-  const sql = `WITH rolled AS (
+  const industry = regional ? `${hubspotIndustryCte()},` : "";
+  const industryJoin = regional ? hubspotIndustryJoin() : "";
+  const sql = `WITH ${industry} rolled AS (
     SELECT a.id::text AS id, a.name
     FROM accounts a
     JOIN orders o ON o.account_id = a.id
+    ${industryJoin}
     WHERE a.organization_id = ${org}
       AND o.organization_id = ${org}
       AND o.ship_date IS NOT NULL

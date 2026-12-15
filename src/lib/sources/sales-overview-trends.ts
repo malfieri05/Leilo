@@ -1,7 +1,7 @@
 import type { Sql } from "@/lib/db";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
-import { warehouseAccountSql } from "@/lib/sources/direct-model";
+import { directOrderPredicate, hubspotIndustryCte, hubspotIndustryJoin, warehouseAccountSql } from "@/lib/sources/direct-model";
 import { directRegionSql, overviewLandedSql, storeRegionSql } from "@/lib/sources/landed-state";
 import {
   productFamilies,
@@ -105,9 +105,10 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
   const params: unknown[] = [organizationId, range.from, range.to];
   const scope = trendScope(query, params);
   const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
+  const industry = regionalIndustry(query);
   return asRows(
     await sql.query(
-      `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
+      `${industry.cte}SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
               CASE
                 WHEN o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false THEN 'Direct'
                 WHEN o.ordering_method = 'DSD' AND o.direction IN ('to', 'through') THEN 'DSD'
@@ -118,6 +119,7 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
               COALESCE(SUM(o.revenue) FILTER (WHERE ${clip}), 0) AS revenue_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
+       ${industry.join}
        WHERE o.organization_id = $1
          AND o.ship_date >= $2::date
          AND o.ship_date <= $3::date
@@ -133,13 +135,15 @@ async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery
   const params: unknown[] = [organizationId, range.from, range.to];
   const scope = trendScope(query, params);
   const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
+  const industry = regionalIndustry(query);
   return asRows(
     await sql.query(
-      `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
+      `${industry.cte}SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
               COUNT(DISTINCT o.account_id)::int AS accounts,
               COUNT(DISTINCT o.account_id) FILTER (WHERE ${clip})::int AS accounts_yoy
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
+       ${industry.join}
        WHERE o.organization_id = $1
          AND o.ship_date IS NOT NULL
          AND o.ship_date >= $2::date
@@ -156,9 +160,10 @@ async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, r
   const params: unknown[] = [organizationId, range.from, range.to];
   const scope = trendScope(query, params);
   const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
+  const industry = regionalIndustry(query);
   return asRows(
     await sql.query(
-      `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
+      `${industry.cte}SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
               COALESCE(NULLIF(btrim(l.sku), ''), '') AS sku,
               COALESCE(l.product_type, '') AS title,
               SUM(l.revenue) AS revenue,
@@ -166,6 +171,7 @@ async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, r
        FROM order_lines l
        JOIN orders o ON o.id = l.order_id
        LEFT JOIN accounts a ON a.id = o.account_id
+       ${industry.join}
        WHERE o.organization_id = $1
          AND o.ship_date >= $2::date
          AND o.ship_date <= $3::date
@@ -317,10 +323,15 @@ function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine
   return trendPointsFromMap(spine, byBucket, grain, priorByBucket, rangeTo);
 }
 
+function regionalIndustry(query: SalesQuery) {
+  if (query.region === "nationwide") return { cte: "", join: "" };
+  return { cte: `WITH ${hubspotIndustryCte()} `, join: hubspotIndustryJoin() };
+}
+
 function trendScope(query: SalesQuery, params: unknown[]) {
   if (query.region === "nationwide") return `AND ${hubspotOverviewChannelSql(query.channel)}`;
   if (query.channel === "direct") {
-    return `AND ${hubspotOverviewChannelSql("direct")} ${directRegionSql(query.region, params)} ${warehouseAccountSql(query.region)}`;
+    return `AND ${directOrderPredicate()} ${directRegionSql(query.region, params)} ${warehouseAccountSql(query.region)}`;
   }
   if (query.channel === "kehe" || query.channel === "dsd" || query.channel === "unfi") {
     const label = query.channel.toUpperCase() as "KEHE" | "DSD" | "UNFI";

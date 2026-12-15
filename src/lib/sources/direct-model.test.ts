@@ -40,11 +40,16 @@ describe("Direct industry", () => {
     assert.equal(resolvedCustomerType("", ""), "");
   });
 
-  it("drops warehouse names only outside Nationwide", () => {
+  it("drops the distributor companies only outside Nationwide", () => {
     assert.equal(warehouseAccountSql("nationwide"), "");
-    assert.match(warehouseAccountSql("california"), /kehe/);
-    assert.match(warehouseAccountSql("southeast"), /unfi/);
-    assert.match(warehouseAccountSql("california"), /rep\[\[:space:\]\]\*rally/);
+    const sql = warehouseAccountSql("california");
+    assert.match(sql, /kehe distributors, llc/);
+    assert.match(sql, /kehe distributors llc/);
+    assert.match(sql, /'unfi'/);
+    assert.match(sql, /rep rally/);
+    assert.match(sql, /reprally/);
+    assert.doesNotMatch(sql, /\\m/);
+    assert.equal(warehouseAccountSql("southeast"), sql);
   });
 });
 

@@ -1,4 +1,5 @@
-import { warehouseAccountSql } from "@/lib/sources/direct-model";
+import { directOrderPredicate, warehouseAccountSql } from "@/lib/sources/direct-model";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { regionStates, type RegionKey } from "@/lib/sources/sales-overview-model";
 
 /** Full HubSpot State values we accept, besides a two-letter code. */
@@ -152,15 +153,19 @@ export function companyRegionSql(region: RegionKey, params: unknown[], account =
 
 /**
  * Regional Sales Overview.
- * Direct uses the ship-to state. Distributor cards use retailer through orders.
- * Invoices to KEHE, UNFI, and DSD stay out of a region.
+ * Direct uses the Direct tab predicate and the ship-to state.
+ * KEHE, DSD, and UNFI use sales through and the store company state.
+ * Invoices to those distributors stay out of a region.
  */
 export function overviewLandedSql(region: RegionKey, params: unknown[], order = "o", account = "a") {
   const list = stateList(region, params);
   if (!list) return "";
-  const warehouse = warehouseAccountSql(region).replace(/^AND\s+/, "");
-  return `AND ${order}.source = 'hubspot' AND (
-    (${order}.ordering_method = 'Direct' AND ${order}.direction = 'direct' AND ${order}.exclude_from_direct = false AND COALESCE(${order}.revenue, 0) > 0 AND ${directLandedStateSql(order, account)} IN (${list}) AND ${warehouse})
-    OR (${order}.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND ${order}.direction = 'through' AND COALESCE(${order}.revenue, 0) <> 0 AND ${companyStateSql(account)} IN (${list}))
+  const landed = directLandedStateSql(order, account);
+  const company = companyStateSql(account);
+  return `AND (
+    (${directOrderPredicate()} AND ${landed} IN (${list}) ${warehouseAccountSql(region)})
+    OR (${channelThroughPredicate("KEHE", order)} AND ${company} IN (${list}))
+    OR (${channelThroughPredicate("DSD", order)} AND ${company} IN (${list}))
+    OR (${channelThroughPredicate("UNFI", order)} AND ${company} IN (${list}))
   )`;
 }
