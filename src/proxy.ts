@@ -65,13 +65,11 @@ export async function proxy(request: NextRequest) {
         email = null;
       }
     }
-    if ((hasToken || email) && (!email || !(await isInvitedEmail(email)))) {
-      if (email) {
-        try {
-          await dropUninvitedUser(email);
-        } catch {
-          /* Cookie clear still signs them out. */
-        }
+    if (email && !(await isInvitedEmail(email))) {
+      try {
+        await dropUninvitedUser(email);
+      } catch {
+        /* Cookie clear still signs them out. */
       }
       const url = new URL("/login", request.url);
       url.searchParams.set("error", "denied");

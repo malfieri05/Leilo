@@ -29,8 +29,6 @@ export const auth = createNeonAuth({
   cookies: {
     secret: cookieSecret(),
     sessionDataTtl: SESSION_DATA_TTL_SECONDS,
-    // Production custom domain: share the session across apex and www.
-    domain: process.env.VERCEL_ENV === "production" ? ".leilodashboard.com" : undefined,
   },
 });
 
@@ -53,10 +51,18 @@ async function readSessionUser(): Promise<SessionUser | null> {
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
+  const result = await resolveSession();
+  return result.status === "ok" ? result.user : null;
+}
+
+/** Invited session, Google session that is not invited, or signed out. */
+export async function resolveSession(): Promise<
+  { status: "ok"; user: SessionUser } | { status: "denied" } | { status: "anon" }
+> {
   const user = await readSessionUser();
-  if (!user) return null;
-  if (!(await isInvitedEmail(user.email))) return null;
-  return user;
+  if (!user) return { status: "anon" };
+  if (!(await isInvitedEmail(user.email))) return { status: "denied" };
+  return { status: "ok", user };
 }
 
 /** Rewrite the session cache while a Server Action may still set cookies. */

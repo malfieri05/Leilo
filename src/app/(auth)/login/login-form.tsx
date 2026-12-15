@@ -12,10 +12,11 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
   async function continueWithGoogle() {
     setPending(true);
     setError(null);
+    const origin = window.location.origin;
     const result = await authClient.signIn.social({
       provider: "google",
-      callbackURL: next,
-      errorCallbackURL: `/login?error=denied&next=${encodeURIComponent(next)}`,
+      callbackURL: `${origin}${next}`,
+      errorCallbackURL: `${origin}/login?error=denied&next=${encodeURIComponent(next)}`,
     });
     if (result.error) {
       setError(loginErrorMessage(result.error.message));

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/app/(auth)/login/login-form";
 import { safeNextPath } from "@/lib/auth/redirect";
-import { getSessionUser } from "@/lib/auth/server";
+import { resolveSession } from "@/lib/auth/server";
 
 export const instant = false;
 
@@ -12,11 +12,11 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const next = safeNextPath(params.next);
-  const user = await getSessionUser();
-  if (user) redirect(next);
+  const session = await resolveSession();
+  if (session.status === "ok") redirect(next);
 
   const errorCode = Array.isArray(params.error) ? params.error[0] : params.error;
-  return <LoginForm next={next} initialError={errorCopy(errorCode)} />;
+  return <LoginForm next={next} initialError={errorCopy(session.status === "denied" ? "denied" : errorCode)} />;
 }
 
 function errorCopy(code: string | undefined) {
