@@ -104,14 +104,14 @@ export function SalesFilters({
     <div className="sticky top-[4.75rem] z-40 mb-5 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-canvas md:[container-type:inline-size]">
       {/* 100cqi is a length, so zoom scales the bar to 115% of the column and keeps its shape. */}
       <div
-        className={`ark-surface ark-surface-flat rounded-[1.2rem] px-[1.05rem] py-[0.9rem] shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-[1.2rem] md:[width:100cqi] md:[zoom:1.15] md:[margin-left:calc(100cqi_*_-0.075_/_1.15)] ${
+        className={`ark-surface ark-surface-flat max-md:relative rounded-[1.2rem] px-[1.05rem] py-[0.9rem] shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-[1.2rem] md:[width:100cqi] md:[zoom:1.15] md:[margin-left:calc(100cqi_*_-0.075_/_1.15)] ${
           showChannelFilter ? accent.chromePanel : "border border-line/90"
         }`}
       >
-        <div className="flex min-w-0 items-center gap-x-3 overflow-x-clip">
-          <div className="flex min-w-0 items-center gap-x-3">
+        <div className="flex min-w-0 items-center gap-x-3 overflow-x-clip max-md:flex-col max-md:items-stretch max-md:gap-y-3 max-md:overflow-visible">
+          <div className="flex min-w-0 items-center gap-x-3 max-md:w-full max-md:flex-col max-md:items-stretch max-md:gap-y-3">
           {showChannelFilter ? (
-            <div className="flex shrink-0 items-stretch gap-[0.9rem] self-stretch">
+            <div className="flex shrink-0 items-stretch gap-[0.9rem] self-stretch max-md:pr-8">
               <div className="inline-flex items-center gap-[0.6rem]">
                 {query.channel === "direct" ? (
                   <DirectLogo className="h-[2.4rem] w-[2.4rem]" />
@@ -144,7 +144,7 @@ export function SalesFilters({
                 </h2>
                 <InfoTip text={channelDescriptions[query.channel]} title="How this is counted" />
               </div>
-              <span className="-my-[0.9rem] w-px shrink-0 self-stretch bg-heading/45" aria-hidden />
+              <span className="-my-[0.9rem] w-px shrink-0 self-stretch bg-heading/45 max-md:hidden" aria-hidden />
             </div>
           ) : null}
 
@@ -159,6 +159,7 @@ export function SalesFilters({
                   channelKeys.map((channel) => [channel, channelToggleSelectedText(channel)]),
                 ) as Partial<Record<ChannelKey, string>>}
                 thumbRingClass={accent.toggleThumbRing}
+                className="max-md:w-max max-md:max-w-none!"
                 onIntent={(channel) => intent({ channel, partner: channel === "dsd" ? query.partner : null })}
                 onChange={(channel) => {
                   const patch: Partial<SalesQuery> = { channel };
@@ -176,6 +177,7 @@ export function SalesFilters({
               value={query.region}
               selectedTextClass={accent.toggleSelected}
               thumbRingClass={accent.toggleThumbRing}
+              className="max-md:w-max max-md:max-w-none!"
               options={regionKeys.map((region) => ({
                 id: region,
                 label: regionLabels[region],
@@ -192,6 +194,7 @@ export function SalesFilters({
               value={periodValue}
               selectedTextClass={accent.toggleSelected}
               thumbRingClass={accent.toggleThumbRing}
+              className="max-md:w-max max-md:max-w-none!"
               options={rangeKeys.map((range) => ({
                 id: range,
                 label: rangeLabels[range],
@@ -211,7 +214,7 @@ export function SalesFilters({
             />
             {customOpen ? (
               <form
-                className="flex flex-nowrap items-center gap-2 rounded-lg border border-line/80 bg-cream/40 px-2.5 py-1.5"
+                className="flex flex-nowrap items-center gap-2 rounded-lg border border-line/80 bg-cream/40 px-2.5 py-1.5 max-md:flex-wrap"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (from && to) go({ range: "custom", from, to });
@@ -245,7 +248,7 @@ export function SalesFilters({
           </FilterStrip>
 
           </div>
-          <div className="ml-auto flex shrink-0 items-center">
+          <div className="ml-auto flex shrink-0 items-center max-md:absolute max-md:top-3 max-md:right-3 max-md:ml-0">
             <InfoTip
               title={compareLabel ? periodLabel : undefined}
               text={compareLabel ? `Same dates last year: ${compareLabel}.` : periodLabel}
@@ -269,9 +272,9 @@ function FilterStrip({
   className?: string;
 }) {
   return (
-    <div className={`flex shrink-0 flex-nowrap items-center gap-x-1.5 ${className}`}>
+    <div className={`flex shrink-0 flex-nowrap items-center gap-x-1.5 max-md:w-full max-md:max-w-full max-md:flex-col max-md:items-stretch max-md:gap-y-1 ${className}`}>
       <span className="shrink-0 text-[0.9rem] font-medium italic text-muted">{label}</span>
-      <div className="flex flex-nowrap items-center gap-1.5">{children}</div>
+      <div className="inline-flex min-w-0 flex-nowrap items-center gap-1.5 max-md:max-w-full max-md:overflow-x-auto">{children}</div>
     </div>
   );
 }

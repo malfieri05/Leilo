@@ -1,4 +1,4 @@
-import { primaryNav, salesNavGroup, workspaceNav, type NavItem } from "@/lib/nav";
+import { salesNavGroup, showWipNav, visiblePrimaryNav, wipNav, workspaceNav, type NavItem } from "@/lib/nav";
 import { pageMetaFor } from "@/lib/page-meta";
 
 export type AskTab = {
@@ -8,7 +8,13 @@ export type AskTab = {
 };
 
 export function askNavItems(): NavItem[] {
-  return [salesNavGroup, ...salesNavGroup.children, ...primaryNav, ...workspaceNav];
+  return [
+    salesNavGroup,
+    ...salesNavGroup.children,
+    ...visiblePrimaryNav(),
+    ...(showWipNav() ? wipNav : []),
+    ...workspaceNav,
+  ];
 }
 
 export function askCatalog(): AskTab[] {

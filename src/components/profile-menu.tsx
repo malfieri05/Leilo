@@ -65,6 +65,11 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
 
           <div className="border-b border-white/10 px-4 pt-3 pb-2">
             <p className="text-center text-sm font-medium tracking-tight text-on-chrome/55">Internal dashboard HQ</p>
+            {user ? (
+              <p className="mt-1 text-center text-xs text-on-chrome/45">
+                {user.role === "admin" ? "Admin user" : "Standard user"}
+              </p>
+            ) : null}
           </div>
 
           <div className="border-b border-white/10 px-4 py-3">

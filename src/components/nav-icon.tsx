@@ -10,6 +10,8 @@ const stroke = {
 
 export type NavIconId =
   | "sales"
+  | "fill"
+  | "chain"
   | "spins"
   | "tracking"
   | "customer-service"
@@ -37,6 +39,18 @@ const glyph: Record<NavIconId, ReactNode> = {
   sales: (
     <>
       <path {...stroke} d="M4 16V9.5M10 16V4M16 16v-6" />
+    </>
+  ),
+  fill: (
+    <>
+      <path {...stroke} d="M5.05 15.95A7 7 0 1 1 14.95 15.95" />
+      <path {...stroke} d="M10 11l3.5-3.5" />
+    </>
+  ),
+  chain: (
+    <>
+      <rect {...stroke} x="5.5" y="4.75" width="9" height="10.5" rx="4.5" />
+      <path {...stroke} d="M10 4.75V2.4M10 15.25V17.6" />
     </>
   ),
   spins: (
@@ -95,7 +109,6 @@ const glyph: Record<NavIconId, ReactNode> = {
     <>
       <path {...stroke} d="M4 5.5l4-1.5 4 1.5 4-1.5v11l-4 1.5-4-1.5-4 1.5z" />
       <path {...stroke} d="M8 4v11M12 5.5v11" />
-      <circle {...stroke} cx="10" cy="9" r="1.25" />
     </>
   ),
   sources: (

@@ -9,9 +9,9 @@ import { DsdLogo } from "@/components/dsd-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import { PlatformTitle } from "@/components/platform-title";
 import { ProfileMenu } from "@/components/profile-menu";
-import { salesSiblingHrefs, salesTabHref } from "@/lib/sales-channel";
+import { salesTabHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import { primaryNav, salesNavGroup, usersNav, workspaceNav } from "@/lib/nav";
+import { adminNav, salesNavGroup, showWipNav, visiblePrimaryNav, wipNav } from "@/lib/nav";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 import type { SessionUser } from "@/lib/auth/types";
 import { firstNameFromSession } from "@/lib/auth/user-display";
@@ -148,7 +148,11 @@ function NavLink({
 }) {
   const router = useRouter();
   const warm = warmOnHover
-    ? { prefetch: false as const, onPointerEnter: () => router.prefetch(href) }
+    ? {
+        prefetch: false as const,
+        onPointerEnter: () => router.prefetch(href),
+        onFocus: () => router.prefetch(href),
+      }
     : {};
   const shared = active
     ? (activeClassName ?? "bg-white/10 text-lime")
@@ -250,23 +254,6 @@ function SalesNavLinks({
   const parentActive = pathname === salesNavGroup.href;
   const hrefFor = (channel: ChannelKey) => salesTabHref(pathname, search, channel);
 
-  useEffect(() => {
-    const hrefs = salesSiblingHrefs(pathname, search);
-    if (hrefs.length === 0) return;
-    let cancelled = false;
-    const run = () => {
-      if (cancelled) return;
-      for (const href of hrefs) router.prefetch(href);
-    };
-    const idle = window.requestIdleCallback?.(run);
-    const timer = idle == null ? window.setTimeout(run, 1) : null;
-    return () => {
-      cancelled = true;
-      if (idle != null) window.cancelIdleCallback?.(idle);
-      if (timer != null) window.clearTimeout(timer);
-    };
-  }, [pathname, router, search]);
-
   if (collapsed) {
     return (
       <>
@@ -308,6 +295,7 @@ function SalesNavLinks({
           href={hrefFor("all")}
           prefetch={false}
           onPointerEnter={() => router.prefetch(hrefFor("all"))}
+          onFocus={() => router.prefetch(hrefFor("all"))}
           onClick={onNavigate}
           aria-current={parentActive ? "page" : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-xs font-semibold uppercase leading-snug tracking-[0.06em] transition-colors ${
@@ -387,15 +375,23 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [ready, setReady] = useState(false);
-  const workspaceItems = user?.role === "admin" ? [...workspaceNav, usersNav] : workspaceNav;
+  const isAdmin = user?.role === "admin";
+  const workspaceItems = isAdmin ? adminNav : [];
   const workspaceActive = workspaceItems.some((item) => isActive(pathname, item.href));
   const salesActive = salesSectionActive(pathname);
+  const wipItems = showWipNav() ? wipNav : [];
+  const wipActive = wipItems.some((item) => isActive(pathname, item.href));
   const [workspaceOpen, setWorkspaceOpen] = useState(workspaceActive);
   const [salesOpen, setSalesOpen] = useState(salesActive);
+  const [wipOpen, setWipOpen] = useState(wipActive);
 
   useEffect(() => {
     if (salesActive) setSalesOpen(true);
   }, [salesActive]);
+
+  useEffect(() => {
+    if (wipActive) setWipOpen(true);
+  }, [wipActive]);
 
   useEffect(() => {
     try {
@@ -438,14 +434,14 @@ export function DashboardShell({
       {mobileOpen ? (
         <button
           type="button"
-          className="fixed inset-0 z-30 bg-lagoon-deep/40 md:hidden"
+          className="fixed inset-0 z-[55] bg-lagoon-deep/40 md:hidden"
           aria-label="Close navigation"
           onClick={() => setMobileOpen(false)}
         />
       ) : null}
 
       <aside
-        className={`ark-chrome-nav bg-slate-deep fixed inset-y-0 left-0 z-40 flex w-[var(--sidebar-width)] flex-col overflow-hidden text-on-chrome transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:translate-x-0 ${
+        className={`ark-chrome-nav bg-slate-deep fixed inset-y-0 left-0 z-40 flex w-[var(--sidebar-width)] flex-col overflow-hidden text-on-chrome transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] max-md:z-[60] md:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         aria-label="Main navigation"
@@ -504,7 +500,7 @@ export function DashboardShell({
               onToggle={() => setSalesOpen((current) => !current)}
               onNavigate={() => setMobileOpen(false)}
             />
-            {primaryNav.map((item) => (
+            {visiblePrimaryNav().map((item) => (
               <NavLink
                 key={item.href}
                 href={item.href}
@@ -517,7 +513,76 @@ export function DashboardShell({
             ))}
           </div>
 
-          {desktopCollapsed ? (
+          {wipItems.length > 0 && desktopCollapsed ? (
+            <>
+              <div className="my-2 h-px w-8 bg-white/25" role="separator" />
+              <div className="flex flex-col items-center gap-1">
+                {wipItems.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    href={item.href}
+                    label={item.label}
+                    icon={item.icon}
+                    active={isActive(pathname, item.href)}
+                    collapsed
+                    onNavigate={() => setMobileOpen(false)}
+                  />
+                ))}
+              </div>
+            </>
+          ) : wipItems.length > 0 ? (
+            <div className="mt-1">
+              <button
+                type="button"
+                className={`flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
+                  wipActive ? "text-lime" : "text-on-chrome/70 hover:bg-white/5 hover:text-on-chrome"
+                }`}
+                aria-expanded={wipOpen}
+                aria-controls="wip-nav"
+                onClick={() => setWipOpen((current) => !current)}
+              >
+                Not in V.1
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-out ${wipOpen ? "rotate-180" : ""}`}
+                >
+                  <path
+                    d="M5 8l5 5 5-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <div
+                id="wip-nav"
+                className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+                  wipOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="flex flex-col gap-1 pt-1 pl-2">
+                    {wipItems.map((item) => (
+                      <NavLink
+                        key={item.href}
+                        href={item.href}
+                        label={item.label}
+                        icon={item.icon}
+                        active={isActive(pathname, item.href)}
+                        collapsed={false}
+                        onNavigate={() => setMobileOpen(false)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {isAdmin && desktopCollapsed ? (
             <>
               <div className="my-2 h-px w-8 bg-white/25" role="separator" />
               <div className="flex flex-col items-center gap-1">
@@ -534,7 +599,7 @@ export function DashboardShell({
                 ))}
               </div>
             </>
-          ) : (
+          ) : isAdmin ? (
             <>
               <div className="mx-2 my-3 h-px bg-white/25" role="separator" />
 
@@ -591,7 +656,7 @@ export function DashboardShell({
                 </div>
               </div>
             </>
-          )}
+          ) : null}
         </nav>
       </aside>
 
@@ -613,7 +678,7 @@ export function DashboardShell({
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {user ? (
-              <p className="whitespace-nowrap text-sm text-on-chrome/85">
+              <p className="whitespace-nowrap text-sm text-on-chrome/85 max-md:hidden">
                 Hi, {firstNameFromSession(user.name, user.email)}!
               </p>
             ) : null}
@@ -625,7 +690,7 @@ export function DashboardShell({
           {children}
         </main>
       </div>
-      <AskChat />
+      {showWipNav() ? <AskChat /> : null}
     </div>
   );
 }

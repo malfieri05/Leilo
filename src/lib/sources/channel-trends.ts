@@ -1,4 +1,5 @@
-import type { Sql } from "@/lib/db";
+import { cacheLife, cacheTag } from "next/cache";
+import { getSql, type Sql } from "@/lib/db";
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql, resolvedIndustrySql } from "@/lib/sources/direct-model";
@@ -44,6 +45,15 @@ type Range = { from: string; to: string; grain: "week" | "month" };
 /** Store company state, with a full name or an address tail accepted. */
 export function accountRegionSql(region: RegionKey, params: unknown[]) {
   return storeRegionSql(region, params);
+}
+
+export async function cachedRevenueTrendBuckets(scope: ChannelScope, period: ResolvedPeriod, today: string) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  return revenueTrendBuckets(sql, scope, period, today);
 }
 
 export async function revenueTrendBuckets(sql: Sql, scope: ChannelScope, period: ResolvedPeriod, today: string) {

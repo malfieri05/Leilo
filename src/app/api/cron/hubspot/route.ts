@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
 import { cronAuthorization } from "@/lib/sources/cron-auth";
 import { runHubSpotConnector } from "@/lib/sources/run";
@@ -12,6 +13,7 @@ export async function GET(request: Request) {
   try {
     await ensureSchema();
     const result = await runHubSpotConnector();
+    if (result.ok) revalidateTag("sales-reports", { expire: 0 });
     return Response.json(result, { status: result.ok ? 200 : 500 });
   } catch (error) {
     return Response.json({ ok: false, message: publicError(error) }, { status: 500 });

@@ -25,7 +25,7 @@ import {
   industryRevenueTrend,
   topAccountLeaders,
   topAccounts,
-  revenueTrendBuckets,
+  cachedRevenueTrendBuckets,
   type HealthSnapshot,
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
@@ -132,7 +132,7 @@ async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today
     salesTotals(sql, organizationId, region, period),
     activityWindows(sql, organizationId, region, today),
     syncTimes(sql, organizationId),
-    revenueTrendBuckets(sql, trendScope, period, today),
+    cachedRevenueTrendBuckets(trendScope, period, today),
     healthSnapshot(sql, trendScope, period, today),
   ]);
   return {
@@ -161,7 +161,7 @@ async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today
   const [cuts, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders] = await Promise.all([
     skuNames.then((names) => skuCuts(sql, organizationId, region, period, names)),
     industryTotals(sql, organizationId, region, period),
-    revenueTrendBuckets(sql, trendScope, period, today),
+    cachedRevenueTrendBuckets(trendScope, period, today),
     accountsTrendBuckets(sql, trendScope, period, today),
     industryRevenueTrend(sql, trendScope, period, today),
     topAccounts(sql, trendScope, period, today),
@@ -194,8 +194,11 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
   const where = scope(region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
-  const money = first(
-    await sql.query(
+  const cutParams: unknown[] = [organizationId];
+  const cutWhere = scope(region, cutParams);
+  const cutCurrent = between("o.ship_date", period.from, period.to, cutParams);
+  const [money, cuts] = await Promise.all([
+    sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
@@ -207,12 +210,7 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
          AND ${where}`,
       params,
     ),
-  );
-  const cutParams: unknown[] = [organizationId];
-  const cutWhere = scope(region, cutParams);
-  const cutCurrent = between("o.ship_date", period.from, period.to, cutParams);
-  const cuts = first(
-    await sql.query(
+    sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT
          COUNT(DISTINCT (o.account_id::text || '|' || l.sku)) FILTER (
@@ -227,7 +225,7 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
          AND ${cutCurrent}`,
       cutParams,
     ),
-  );
+  ]).then(([moneyRows, cutRows]) => [first(moneyRows), first(cutRows)] as const);
   return {
     revenue: num(money.revenue),
     priorRevenue: num(money.prior_revenue),

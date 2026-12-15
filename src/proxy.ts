@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { dropUninvitedUser, isInvitedEmail } from "@/lib/auth/invited";
-import { NEON_SESSION_DATA_COOKIE, sessionUserFromSignedCookie } from "@/lib/auth/session-cookie";
+import { NEON_SESSION_DATA_COOKIE, sessionRole, sessionUserFromSignedCookie } from "@/lib/auth/session-cookie";
 import { auth } from "@/lib/auth/server";
+import { isAdminNavPath, isHiddenNavPath, isWipNavPath, showWipNav } from "@/lib/nav";
 
 const AUTH_COOKIES = [
   "__Secure-neon-auth.session_token",
@@ -63,6 +64,15 @@ export async function proxy(request: NextRequest) {
       const redirect = NextResponse.redirect(url);
       clearAuthCookies(redirect);
       return redirect;
+    }
+    if (isHiddenNavPath(request.nextUrl.pathname)) {
+      return NextResponse.redirect(new URL("/sales", request.url));
+    }
+    if (!showWipNav() && isWipNavPath(request.nextUrl.pathname)) {
+      return NextResponse.redirect(new URL("/sales", request.url));
+    }
+    if (email && isAdminNavPath(request.nextUrl.pathname) && sessionRole(email) !== "admin") {
+      return NextResponse.redirect(new URL("/sales", request.url));
     }
   }
 

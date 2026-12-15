@@ -268,6 +268,8 @@ export type SyncResult = {
   message: string;
   /** HubSpot checkpoint still has another slice. */
   continue?: boolean;
+  /** A step persisted rows even when a later step failed. */
+  wrote?: boolean;
 };
 
 /** Last sync note on Sources actions; `null` before the first run. */

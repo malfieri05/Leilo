@@ -20,8 +20,9 @@ export async function readModelsReady(sql: Sql, organizationId: string) {
 }
 
 async function rebuildIndustryLookup(sql: Sql, organizationId: string) {
-  await sql.query(`DELETE FROM hubspot_industry_lookup WHERE organization_id = $1`, [organizationId]);
-  await sql.query(
+  await sql.transaction((txn) => [
+    txn.query(`DELETE FROM hubspot_industry_lookup WHERE organization_id = $1`, [organizationId]),
+    txn.query(
     `INSERT INTO hubspot_industry_lookup (
        organization_id, name_key, hubspot_external_id, industry_type, customer_type, ordering_method
      )
@@ -40,7 +41,8 @@ async function rebuildIndustryLookup(sql: Sql, organizationId: string) {
      ) picked
      WHERE name_key IS NOT NULL AND name_key <> ''`,
     [organizationId],
-  );
+  ),
+  ]);
 }
 
 function paidOrderSql(alias = "o") {
@@ -55,8 +57,9 @@ async function rebuildAccountCommerce(
   d365: string,
 ) {
   const paid = paidOrderSql();
-  await sql.query(`DELETE FROM account_commerce WHERE organization_id = $1`, [organizationId]);
-  await sql.query(
+  await sql.transaction((txn) => [
+    txn.query(`DELETE FROM account_commerce WHERE organization_id = $1`, [organizationId]),
+    txn.query(
     `WITH ${hubspotIndustryCte()},
      last_paid AS (
        SELECT o.account_id,
@@ -98,8 +101,8 @@ async function rebuildAccountCommerce(
        AND (last_paid.last_ship IS NOT NULL OR prospect_accounts.id IS NOT NULL)
        ${excludeDistributorAccountSql("a.name")}`,
     [organizationId, d90, d365],
-  );
-  await sql.query(
+  ),
+    txn.query(
     `WITH line_rev AS (
        SELECT o.account_id,
               COALESCE(NULLIF(btrim(l.sku), ''), 'No SKU') AS sku,
@@ -132,12 +135,14 @@ async function rebuildAccountCommerce(
      FROM packed
      WHERE c.organization_id = $1 AND c.account_id = packed.account_id`,
     [organizationId, HUBSPOT_ORDER_SOURCE, d365, today],
-  );
+  ),
+  ]);
 }
 
 async function rebuildChannelRollups(sql: Sql, organizationId: string, d90: string, d365: string) {
-  await sql.query(`DELETE FROM account_channel_rollups WHERE organization_id = $1`, [organizationId]);
-  await sql.query(
+  await sql.transaction((txn) => [
+    txn.query(`DELETE FROM account_channel_rollups WHERE organization_id = $1`, [organizationId]),
+    txn.query(
     `INSERT INTO account_channel_rollups (
        organization_id, account_id, ordering_method, direction, last_ship, revenue_90, revenue_365, rebuilt_at
      )
@@ -152,5 +157,6 @@ async function rebuildChannelRollups(sql: Sql, organizationId: string, d90: stri
        AND ship_date IS NOT NULL
      GROUP BY organization_id, account_id, ordering_method, direction`,
     [organizationId, d90, d365],
-  );
+  ),
+  ]);
 }

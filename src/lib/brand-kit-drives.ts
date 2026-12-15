@@ -48,14 +48,14 @@ export function brandKitDriveLinks(): BrandKitDriveLink[] {
     {
       id: "sell-sheets",
       title: "Sell sheets / deliverables",
-      description: "Buyer-ready sell sheets, one-pagers, and field deliverables for active accounts.",
+      description: "Sell sheets, one-pagers, and files for active accounts.",
       url: driveFolderUrl(sellSheetsId),
       kind: "folder",
     },
     {
       id: "brand-kit-2026",
       title: "Leilo brand kit",
-      description: "2026 brand kit folder: logos, guidelines, and core artwork for decks and buyer kits.",
+      description: "2026 brand kit with logos, guidelines, and artwork for decks and buyer kits.",
       url: driveFolderUrl(brandKitId),
       kind: "folder",
     },
@@ -64,8 +64,8 @@ export function brandKitDriveLinks(): BrandKitDriveLink[] {
       title: "Marketing materials",
       description:
         marketingId === sellSheetsId
-          ? "Broader marketing templates and collateral. This folder is the same as Sell sheets / deliverables today; split in Drive when ready."
-          : "Broader marketing templates and collateral for campaigns and retail support.",
+          ? "Marketing templates and collateral. This is the same Drive folder as Sell sheets / deliverables until the folders are split."
+          : "Marketing templates and collateral for campaigns and retail support.",
       url: driveFolderUrl(marketingId),
       kind: "folder",
     },
@@ -79,7 +79,7 @@ export function brandKitDriveLinks(): BrandKitDriveLink[] {
     {
       id: "master-product-list",
       title: "Master product list",
-      description: "Canonical SKU, pack, and pricing sheet for sales and operations.",
+      description: "SKU, pack, and pricing sheet for sales and operations.",
       url: sheetEditUrl(masterListId),
       kind: "sheet",
     },
@@ -94,7 +94,8 @@ export function brandKitDriveLinks(): BrandKitDriveLink[] {
     {
       id: "supplement-labels",
       title: "Supplement labels",
-      description: "Label art and regulatory copy for cans and supplement facts. Wire the Drive folder id in GOOGLE_DRIVE_SUPPLEMENT_LABELS_ID.",
+      description:
+        "Label art and regulatory copy for cans and supplement facts. Set GOOGLE_DRIVE_SUPPLEMENT_LABELS_ID to turn this link on.",
       url: supplementLabelsId ? driveFolderUrl(supplementLabelsId) : null,
       kind: "folder",
       disabled: !supplementLabelsId,
@@ -102,7 +103,7 @@ export function brandKitDriveLinks(): BrandKitDriveLink[] {
     {
       id: "canva-folder",
       title: "Canva folder",
-      description: "B2B deck templates and editable layouts in the shared Canva folder.",
+      description: "B2B deck templates in the shared Canva folder.",
       url: canvaFolderUrl,
       kind: "canva",
     },

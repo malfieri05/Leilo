@@ -2,13 +2,14 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { connection } from "next/server";
-import { refreshSessionCache, requireSessionUser } from "@/lib/auth/server";
+import { refreshSessionCache, requireAdmin } from "@/lib/auth/server";
+import { shouldRefreshSalesReports } from "@/lib/sources/sales-reports-refresh";
 import { importSourceFile, runConfiguredSources, runConnector } from "@/lib/sources/run";
 import type { SyncState } from "@/lib/sources/types";
 
 export async function syncSourceAction(_prev: SyncState, formData: FormData): Promise<SyncState> {
   await connection();
-  const session = await requireSessionUser();
+  const session = await requireAdmin();
   if ("error" in session) return { ok: false, message: session.error };
   await refreshSessionCache();
   const source = String(formData.get("source") ?? "");
@@ -24,13 +25,13 @@ export async function syncSourceAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/promos");
   revalidatePath("/locator");
   revalidatePath("/map");
-  if (result.ok) updateTag("sales-reports");
+  if (shouldRefreshSalesReports(result)) updateTag("sales-reports");
   return result;
 }
 
 export async function importFileAction(_prev: SyncState, formData: FormData): Promise<SyncState> {
   await connection();
-  const session = await requireSessionUser();
+  const session = await requireAdmin();
   if ("error" in session) return { ok: false, message: session.error };
   const source = String(formData.get("source") ?? "");
   const partner = String(formData.get("partner") ?? "");
@@ -62,6 +63,6 @@ export async function importFileAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/locator");
   revalidatePath("/map");
   revalidatePath("/tracking");
-  if (result.ok) updateTag("sales-reports");
+  if (shouldRefreshSalesReports(result)) updateTag("sales-reports");
   return result;
 }

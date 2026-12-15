@@ -10,7 +10,6 @@ import {
 } from "@/lib/sources/direct-model";
 import { directRegionSql, overviewLandedSql } from "@/lib/sources/landed-state";
 import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
-import { distributorToThroughRows, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import {
   lookupAccountStatus,
   loadAccountStatusLookup,
@@ -122,7 +121,6 @@ export type SalesOverview =
         withIndustry: number;
         needsType: number;
       } | null;
-      distributorFlows: DistributorFlowRow[];
     };
 
 export type IndustryRow = {
@@ -163,7 +161,6 @@ export type SalesOverviewBelow = {
   tierLocations: TierAccount[];
   industry: IndustryRow[];
   industryMonthly: { type: string; locations: number; monthly: number }[];
-  distributorFlows: DistributorFlowRow[];
 };
 
 export type SalesOverviewBand<T> =
@@ -226,8 +223,8 @@ async function cachedOverviewHero(
   cacheTag("sales-reports");
   const { sql, organizationId } = await salesDb();
   const [methodRows, everRows, healthRows, enrichment, sparkline] = await Promise.all([
-    methodTotals(sql, organizationId, query, period),
-    everLanded(sql, organizationId),
+    cachedMethodTotals(organizationId, query, period),
+    cachedEverLanded(organizationId),
     healthTotals(sql, organizationId, query, period, today),
     accountEnrichmentStats(sql, organizationId),
     loadOverviewChannelSparkline(sql, organizationId, query, period, today),
@@ -264,8 +261,8 @@ async function cachedOverviewTrends(
   const [skuRows, trends, methodRows, everRows] = await Promise.all([
     skuTotals(sql, organizationId, query, period),
     loadSalesTrends(sql, organizationId, query, period, today),
-    methodTotals(sql, organizationId, query, period),
-    everLanded(sql, organizationId),
+    cachedMethodTotals(organizationId, query, period),
+    cachedEverLanded(organizationId),
   ]);
   const folded = foldLines(skuRows);
   const methods = buildMethods(methodRows, everRows, query, period);
@@ -287,7 +284,7 @@ async function cachedOverviewBelow(
   cacheLife("hours");
   cacheTag("sales-reports");
   const { sql, organizationId } = await salesDb();
-  const [retention, tierRows, tierLocationRows, industryAccounts, industryRevenue, industryMonthly, blank, distributorFlows, statusLookup, healthRows] =
+  const [retention, tierRows, tierLocationRows, industryAccounts, industryRevenue, industryMonthly, blank, statusLookup, healthRows] =
     await Promise.all([
       loadRetentionSections(sql, organizationId, query, today),
       tierAccounts(sql, organizationId, query, period, today, "account"),
@@ -296,7 +293,6 @@ async function cachedOverviewBelow(
       industryRevenueTotals(sql, organizationId, query, period),
       industryMonthlyAverages(sql, organizationId, query, period),
       blankIndustry(sql, organizationId, query, period),
-      distributorToThroughRows(sql, organizationId, query.region, period),
       loadAccountStatusLookup(organizationId),
       query.cohort ? healthTotals(sql, organizationId, query, period, today) : Promise.resolve(null),
     ]);
@@ -317,8 +313,25 @@ async function cachedOverviewBelow(
     tierLocations: mapTierRows(tierLocationRows, statusLookup),
     industry: mergeIndustry(industryAccounts, industryRevenue, blank, statusLookup),
     industryMonthly: industryMonthlyPerLocation(industryMonthly),
-    distributorFlows,
   };
+}
+
+async function cachedMethodTotals(organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  return methodTotals(sql, organizationId, query, period);
+}
+
+async function cachedEverLanded(organizationId: string) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  return everLanded(sql, organizationId);
 }
 
 async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {

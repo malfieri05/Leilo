@@ -154,7 +154,7 @@ async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner:
     salesTotals(sql, organizationId, region, period, partner),
     seenPartners(sql, organizationId),
     distributorFlowForChannel(sql, organizationId, "DSD", region, period),
-    revenueTrendBuckets(sql, organizationId, region, period, partner, today),
+    cachedRevenueTrendBuckets(organizationId, region, period, partner, today),
     healthSnapshot(sql, scope, period, today),
   ]);
   return {
@@ -183,7 +183,7 @@ async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner:
     distributorTotals(sql, organizationId, region, period, partner),
     industryTotals(sql, organizationId, region, period, partner),
     syncTimes(sql, organizationId),
-    revenueTrendBuckets(sql, organizationId, region, period, partner, today),
+    cachedRevenueTrendBuckets(organizationId, region, period, partner, today),
     accountsTrendBuckets(sql, organizationId, region, period, partner, today),
     topAccounts(sql, scope, period, today),
     topAccountLeaders(sql, scope, period, today),
@@ -220,8 +220,11 @@ async function salesTotals(
   const where = scope(region, partner, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
-  const money = first(
-    await sql.query(
+  const cutParams: unknown[] = [organizationId];
+  const cutWhere = scope(region, partner, cutParams);
+  const cutCurrent = between("o.ship_date", period.from, period.to, cutParams);
+  const [money, cuts] = await Promise.all([
+    sql.query(
       `SELECT
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue,
@@ -237,12 +240,7 @@ async function salesTotals(
          AND ${where}`,
       params,
     ),
-  );
-  const cutParams: unknown[] = [organizationId];
-  const cutWhere = scope(region, partner, cutParams);
-  const cutCurrent = between("o.ship_date", period.from, period.to, cutParams);
-  const cuts = first(
-    await sql.query(
+    sql.query(
       `SELECT
          COUNT(DISTINCT l.sku) FILTER (WHERE l.sku IS NOT NULL AND btrim(l.sku) <> '')::int AS skus,
          COUNT(DISTINCT (o.account_id::text || '|' || l.sku)) FILTER (
@@ -256,7 +254,7 @@ async function salesTotals(
          AND ${cutCurrent}`,
       cutParams,
     ),
-  );
+  ]).then(([moneyRows, cutRows]) => [first(moneyRows), first(cutRows)] as const);
   return {
     revenue: num(money.revenue),
     priorRevenue: num(money.prior_revenue),
@@ -265,6 +263,21 @@ async function salesTotals(
     skus: num(cuts.skus),
     pods: num(cuts.pods),
   };
+}
+
+async function cachedRevenueTrendBuckets(
+  organizationId: string,
+  region: RegionKey,
+  period: ResolvedPeriod,
+  partner: string | null,
+  today: string,
+) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  return revenueTrendBuckets(sql, organizationId, region, period, partner, today);
 }
 
 async function revenueTrendBuckets(

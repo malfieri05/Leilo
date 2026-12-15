@@ -18,7 +18,7 @@ import {
   accountsTrendBuckets,
   accountRegionSql,
   healthSnapshot,
-  revenueTrendBuckets,
+  cachedRevenueTrendBuckets,
   type HealthSnapshot,
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
@@ -153,12 +153,13 @@ async function cachedKeheSalesHero(
   cacheTag("sales-reports");
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
+  const salesPromise = salesTotals(sql, organizationId, "kehe", region, period);
   const [sales, fill, salesSync, distributorFlow, revenueTrend, health] = await Promise.all([
-    salesTotals(sql, organizationId, "kehe", region, period),
+    salesPromise,
     loadKeheFill(sql, organizationId, region, period, today, storeId),
     salesSyncedAt(sql, organizationId, "kehe"),
-    distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
-    revenueTrendBuckets(sql, trendScope, period, today),
+    distributorFlowForChannel(sql, organizationId, "KEHE", region, period, salesPromise),
+    cachedRevenueTrendBuckets(trendScope, period, today),
     healthSnapshot(sql, trendScope, period, today),
   ]);
   return {
@@ -191,7 +192,7 @@ async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, to
     growthSlice(sql, organizationId, region, period),
     loadSkuDisplayMap(sql, organizationId),
     topKeheRetailers(sql, organizationId, region, period),
-    revenueTrendBuckets(sql, trendScope, period, today),
+    cachedRevenueTrendBuckets(trendScope, period, today),
     accountsTrendBuckets(sql, trendScope, period, today),
   ]);
   return {
@@ -225,9 +226,10 @@ async function cachedKeheOverview(
   await ensureSchema();
   const organizationId = await leiloOrganizationId(sql);
     const trendScope = keheScope(organizationId, region);
+    const salesPromise = salesTotals(sql, organizationId, "kehe", region, period);
     const [sales, cuts, fill, industry, salesSync, stockSync, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, historyRows, health] =
       await Promise.all([
-      salesTotals(sql, organizationId, "kehe", region, period),
+      salesPromise,
       skuCuts(sql, organizationId, "kehe", region, period),
       loadKeheFill(sql, organizationId, region, period, today, storeId),
       industryTotals(sql, organizationId, "kehe", region, period),
@@ -235,10 +237,10 @@ async function cachedKeheOverview(
       stockSyncedAt(sql, organizationId),
       latestStockPair(sql, organizationId),
       growthSlice(sql, organizationId, region, period),
-      distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
+      distributorFlowForChannel(sql, organizationId, "KEHE", region, period, salesPromise),
       loadSkuDisplayMap(sql, organizationId),
       topKeheRetailers(sql, organizationId, region, period),
-      revenueTrendBuckets(sql, trendScope, period, today),
+      cachedRevenueTrendBuckets(trendScope, period, today),
       accountsTrendBuckets(sql, trendScope, period, today),
       stockHistoryRows(sql, organizationId),
       healthSnapshot(sql, trendScope, period, today),

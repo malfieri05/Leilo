@@ -16,6 +16,7 @@ import { ScrollRegion } from "@/components/scroll-region";
 import type { KeheOverview, KeheSalesHero, KeheSalesRest } from "@/lib/sources/kehe-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import { formatMoney as money } from "@/lib/format/money";
+import { showWipNav } from "@/lib/nav";
 
 export function KeheView({
   report,
@@ -67,11 +68,17 @@ export function KeheHeroView({
             <Link href="/skus" className="font-medium text-warm underline">
               master SKU list
             </Link>{" "}
-            when UPC or KEHE codes match. Upload the pricelist on Data Sources if you still see raw codes. Upsell gaps live on{" "}
-            <Link href="/leads" className="font-medium text-warm underline">
-              New Business
-            </Link>
-            .
+            when UPC or KEHE codes match. Upload the pricelist on Data Sources if you still see raw codes.
+            {showWipNav() ? (
+              <>
+                {" "}
+                Upsell gaps live on{" "}
+                <Link href="/leads" className="font-medium text-warm underline">
+                  New Business
+                </Link>
+                .
+              </>
+            ) : null}
           </>
         }
       />

@@ -1,6 +1,6 @@
 import type { Sql } from "@/lib/db";
 import { dsdThroughPredicate, partnerFilterSql } from "@/lib/sources/dsd-model";
-import { salesTotals as keheUnfiThroughTotals } from "@/lib/sources/distributor-through-queries";
+import { salesTotals as keheUnfiThroughTotals, type ThroughSalesTotals } from "@/lib/sources/distributor-through-queries";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { HUBSPOT_ORDER_SOURCE } from "@/lib/sources/hubspot-sales-segment";
 import { storeRegionSql } from "@/lib/sources/landed-state";
@@ -29,20 +29,22 @@ export type ThroughRetailerRow = {
   revenue: number;
 };
 
-const CHANNELS: DistributorChannel[] = ["KEHE", "DSD", "UNFI"];
-
 export async function distributorFlowForChannel(
   sql: Sql,
   organizationId: string,
   channel: DistributorChannel,
   region: RegionKey,
   period: ResolvedPeriod,
+  throughAlready?: Promise<ThroughSalesTotals>,
 ): Promise<DistributorFlowRow> {
-  const [toByMethod, through] = await Promise.all([
-    salesToTotals(sql, organizationId, region, period),
+  const throughQuery =
     channel === "DSD"
       ? dsdThroughTotals(sql, organizationId, region, period)
-      : keheUnfiThroughTotals(sql, organizationId, channel === "KEHE" ? "kehe" : "unfi", region, period),
+      : (throughAlready ??
+        keheUnfiThroughTotals(sql, organizationId, channel === "KEHE" ? "kehe" : "unfi", region, period));
+  const [toByMethod, through] = await Promise.all([
+    salesToTotals(sql, organizationId, region, period),
+    throughQuery,
   ]);
   const to = toByMethod.find((row) => row.method === channel) ?? {
     revenue: 0,
@@ -54,42 +56,6 @@ export async function distributorFlowForChannel(
     salesTo: { revenue: to.revenue, orders: to.orders, priorRevenue: to.priorRevenue },
     salesThrough: sliceThrough(through, period),
   };
-}
-
-/** Leilo invoice to the distributor (HubSpot `#B-`) vs sales through to stores (`#K-` / `#DSD-` / `#U-`). */
-export async function distributorToThroughRows(
-  sql: Sql,
-  organizationId: string,
-  region: RegionKey,
-  period: ResolvedPeriod,
-): Promise<DistributorFlowRow[]> {
-  const [toByMethod, keheThrough, unfiThrough, dsdThrough] = await Promise.all([
-    salesToTotals(sql, organizationId, region, period),
-    keheUnfiThroughTotals(sql, organizationId, "kehe", region, period),
-    keheUnfiThroughTotals(sql, organizationId, "unfi", region, period),
-    dsdThroughTotals(sql, organizationId, region, period),
-  ]);
-
-  const toMap = new Map(toByMethod.map((row) => [row.method, row]));
-  const throughByChannel: Record<DistributorChannel, { revenue: number; retailers: number; priorRevenue: number | null }> =
-    {
-      KEHE: sliceThrough(keheThrough, period),
-      UNFI: sliceThrough(unfiThrough, period),
-      DSD: sliceThrough(dsdThrough, period),
-    };
-
-  return CHANNELS.map((channel) => {
-    const to = toMap.get(channel) ?? { revenue: 0, orders: 0, priorRevenue: period.compareFrom ? 0 : null };
-    return {
-      channel,
-      salesTo: {
-        revenue: to.revenue,
-        orders: to.orders,
-        priorRevenue: to.priorRevenue,
-      },
-      salesThrough: throughByChannel[channel],
-    };
-  });
 }
 
 export async function throughRetailersForChannel(

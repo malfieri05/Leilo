@@ -43,8 +43,11 @@ export async function salesTotals(
   const regionSql = storeRegionSql(region, params);
   const current = dateWindow("o.ship_date", period.from, period.to, params);
   const prior = dateWindow("o.ship_date", period.compareFrom, period.compareTo, params);
-  const money = first(
-    await sql.query(
+  const cutParams: unknown[] = [organizationId];
+  const cutRegion = storeRegionSql(region, cutParams);
+  const cutCurrent = dateWindow("o.ship_date", period.from, period.to, cutParams);
+  const [money, cuts] = await Promise.all([
+    sql.query(
       `SELECT
          COUNT(DISTINCT o.account_id) FILTER (WHERE ${current})::int AS locations,
          COUNT(DISTINCT ${accountRollupKeySql("a")}) FILTER (WHERE ${current} AND o.account_id IS NOT NULL)::int AS accounts,
@@ -59,12 +62,7 @@ export async function salesTotals(
          ${regionSql}`,
       params,
     ),
-  );
-  const cutParams: unknown[] = [organizationId];
-  const cutRegion = storeRegionSql(region, cutParams);
-  const cutCurrent = dateWindow("o.ship_date", period.from, period.to, cutParams);
-  const cuts = first(
-    await sql.query(
+    sql.query(
       `SELECT
          COUNT(DISTINCT l.sku) FILTER (WHERE l.sku IS NOT NULL AND btrim(l.sku) <> '')::int AS skus,
          COUNT(DISTINCT (o.account_id::text || '|' || l.sku)) FILTER (
@@ -79,7 +77,7 @@ export async function salesTotals(
          ${cutRegion}`,
       cutParams,
     ),
-  );
+  ]).then(([moneyRows, cutRows]) => [first(moneyRows), first(cutRows)] as const);
   return {
     locations: num(money.locations),
     accounts: num(money.accounts),

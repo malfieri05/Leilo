@@ -61,7 +61,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/brand",
     title: "Sales Assets",
     description:
-      "The files the sales team hands a buyer. This shelf is for assets, not orders. Each section opens the live Google Drive folder or file the marketing team maintains.",
+      "Files the sales team sends to buyers. Each section opens the Google Drive folder or file the marketing team keeps.",
   },
   {
     href: "/skus",

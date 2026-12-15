@@ -4,9 +4,9 @@
 :root {
   --slate: #0f172a;
   --slate-deep: #0b1220;
-  --cream: #fbfaf7;
+  --cream: #e5e7ec;
   --sand: #f4eeda;
-  --paper: #ffffff;
+  --paper: #f5f6f8;
   --ink: #1f2937;
   --heading: #0f172a;
   --muted: #64748b;
@@ -147,6 +147,12 @@ h2,
 
 .store-map .door-popup-wrapper--wide .leaflet-popup-content {
   width: 536px !important;
+}
+
+@media (max-width: 767px) {
+  .store-map .door-popup-wrapper--wide .leaflet-popup-content {
+    width: min(100vw - 3rem, 536px) !important;
+  }
 }
 
 .store-map .leaflet-popup-content .door-popup svg {

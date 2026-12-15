@@ -91,7 +91,8 @@ async function syncGoogleSheetsBundle(method: string): Promise<SyncResult> {
     parts.push(stock.message ?? "KEHE stock: no message.");
   }
 
-  return { ok, message: parts.join(" ") };
+  const wrote = Boolean(hub.ok || stock?.ok || stock?.wrote);
+  return { ok, message: parts.join(" "), ...(wrote ? { wrote: true } : {}) };
 }
 
 /** Prefer the dated Drive folder; fall back to the single Google Sheet when Drive is empty or unset. */
@@ -122,9 +123,11 @@ async function syncDsdFromDrive(method: string): Promise<SyncResult> {
     }
     const messages: string[] = [];
     let ok = true;
+    let wrote = false;
     for (const job of jobs) {
       const result = await execute("dsd", job.partnerSlug, method, async () => pullDsdDriveFile(job));
       ok = ok && Boolean(result.ok);
+      wrote = wrote || Boolean(result.ok);
       messages.push(result.ok ? (result.message ?? job.partnerSlug) : (result.message ?? `${job.partnerSlug} failed.`));
     }
   const emptyFolders = DSD_PARTNERS.filter(
@@ -134,7 +137,7 @@ async function syncDsdFromDrive(method: string): Promise<SyncResult> {
     emptyFolders.length > 0
       ? ` Synced ${jobs.length} partner file(s). No file yet in: ${emptyFolders.slice(0, 8).join(", ")}${emptyFolders.length > 8 ? "…" : ""}.`
       : ` Synced ${jobs.length} partner folder(s).`;
-    return { ok, message: messages.join(" ") + tail };
+    return { ok, message: messages.join(" ") + tail, ...(wrote ? { wrote: true } : {}) };
   } catch (error) {
     return { ok: false, message: publicError(error) };
   }
@@ -148,10 +151,12 @@ async function syncSpinsFromDrive(method: string): Promise<SyncResult> {
     }
     const messages: string[] = [];
     let ok = true;
+    let wrote = false;
     for (const job of jobs) {
       const partner = spinsPartnerSlug(job.reportKind, job.periodWeeks);
       const result = await execute("spins", partner, method, async () => pullSpinsDriveFile(job));
       ok = ok && Boolean(result.ok);
+      wrote = wrote || Boolean(result.ok);
       messages.push(result.message ?? `${partner}: no message.`);
     }
     const missing = missingSpinsDriveSlots(jobs);
@@ -162,7 +167,7 @@ async function syncSpinsFromDrive(method: string): Promise<SyncResult> {
     const message = `${messages.join(" ")}${tail}`;
     const rowCount = jobs.length;
     await recordSpinsDriveHubRun(method, message, rowCount, ok);
-    return { ok, message };
+    return { ok, message, ...(wrote ? { wrote: true } : {}) };
   } catch (error) {
     return { ok: false, message: publicError(error) };
   }
@@ -190,6 +195,7 @@ export async function runConfiguredSources(): Promise<SyncResult> {
   }
   const messages: string[] = [];
   let ok = true;
+  let wrote = false;
   for (const spec of ready) {
     if (spec.source === "hubspot") {
       messages.push("HubSpot: use the HubSpot row. Each sync continues where the last slice stopped.");
@@ -197,9 +203,10 @@ export async function runConfiguredSources(): Promise<SyncResult> {
     }
     const result = await runConnector(spec.source);
     ok = ok && result.ok;
+    wrote = wrote || Boolean(result.ok || result.wrote);
     messages.push(`${spec.name}: ${result.message}`);
   }
-  return { ok, message: messages.join(" ") };
+  return { ok, message: messages.join(" "), ...(wrote ? { wrote: true } : {}) };
 }
 
 export async function importSourceFile(input: {

@@ -6,13 +6,15 @@ Leilo Sales HQ uses Neon Managed Auth on the `leilo` Neon project (`plain-grass-
 
 Two accounts are admins: Weston Porter (`weston.porter@drinkleilo.com`) and Michael Alfieri (`malfieri05@gmail.com`). Both have the Neon Auth `admin` role. The app only treats those emails as admin, and it does not promote anyone else.
 
-Everyone else is a salesperson (`user`). They see the same dashboard, including the sidebar group labeled Admin (Sources, ARK Brain, store list, SKUs). Only those two emails see **Users**.
+Everyone else is a salesperson (`user`). They do not see the sidebar Admin group (Users, Sources, store list, SKUs). Typing those URLs sends them to `/sales`.
 
 ## App routes
 
 - `/login` is the only sign-in page. It is public. Google only.
 - Every other page requires a session. The proxy sends unsigned visitors to `/login?next=...`.
-- `/users` lists people, sends a one-time sign-in link, and revokes access. A non-admin is sent to `/sales`.
+- `/users`, `/sources`, `/locator`, and `/skus` are admin-only. A standard user is sent to `/sales`.
+- `/reference/ark-brain` stays in the repo. The sidebar never shows it, and that URL always goes to `/sales`.
+- Competition, Tracking, Customer service, New Business, Marketing, Finance, and the Ask ARK chatbot stay in the repo. Production hides them and sends those URLs to `/sales`. Local `next dev` keeps the tabs in a **Not in V.1** folder and still shows the chatbot. Set `NEXT_PUBLIC_WIP_NAV=1` to show them on a Vercel preview.
 - `/api/auth/*` is the Neon Auth proxy. Leave it public.
 - `/api/webhooks/*` stays public. HeyReach and Symbo still check their own secrets.
 

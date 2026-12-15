@@ -97,7 +97,7 @@ export function SlideToggle<T extends string>({
             onMouseEnter={() => onIntent?.(option.id)}
             onFocus={() => onIntent?.(option.id)}
             title={option.label}
-            className={`relative z-10 font-semibold uppercase transition-colors duration-300 motion-reduce:transition-none ${radius} ${
+            className={`relative z-10 font-semibold uppercase max-md:whitespace-nowrap transition-colors duration-300 motion-reduce:transition-none ${radius} ${
               compact
                 ? "px-2.5 py-1 text-[10px] tracking-[0.06em]"
                 : large

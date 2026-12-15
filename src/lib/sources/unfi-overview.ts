@@ -95,10 +95,11 @@ async function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: 
   cacheTag("sales-reports");
   const { sql, organizationId } = await unfiDb();
   const trendScope = unfiScope(organizationId, region);
+  const salesPromise = salesTotals(sql, organizationId, "unfi", region, period);
   const [sales, synced, distributorFlow, revenueTrend, health] = await Promise.all([
-    salesTotals(sql, organizationId, "unfi", region, period),
+    salesPromise,
     salesSyncedAt(sql, organizationId, "unfi"),
-    distributorFlowForChannel(sql, organizationId, "UNFI", region, period),
+    distributorFlowForChannel(sql, organizationId, "UNFI", region, period, salesPromise),
     revenueTrendBuckets(sql, trendScope, period, today),
     healthSnapshot(sql, trendScope, period, today),
   ]);
