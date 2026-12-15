@@ -4,15 +4,19 @@ import { salesHref, salesRollupRedirect } from "@/lib/sales-channel";
 import {
   addDays,
   assignTiers,
+  BLANK_SEGMENT,
   cityFromAccountAddress,
   formatShortSpan,
   headerPeriodLabel,
+  industryFilterOptions,
+  matchesIndustryFilter,
   parseSalesQuery,
   productFamily,
   regionStates,
   resolvePeriod,
   shiftYears,
   type SalesQuery,
+  type TierAccount,
 } from "@/lib/sources/sales-overview-model";
 
 const baseQuery: SalesQuery = {
@@ -154,11 +158,11 @@ describe("cityFromAccountAddress", () => {
 });
 
 describe("assignTiers", () => {
-  it("splits the ranked list by account count, not by dollar share", () => {
+  it("takes the top 15% and top 30% of accounts by period revenue count", () => {
     const accounts = Array.from({ length: 20 }, (_, index) => ({
       id: String(index + 1),
       name: `Account ${String(index + 1).padStart(2, "0")}`,
-      revenue: index === 0 ? 80 : 1,
+      revenue: 20 - index,
       revenue12m: 5,
       revenue90d: 5,
       skuCount90: 1,
@@ -167,12 +171,15 @@ describe("assignTiers", () => {
     }));
     const bands = assignTiers(accounts);
     assert.deepEqual(
-      bands.map((band) => band.accounts.length),
-      [1, 1, 3, 5, 10],
+      bands.map((band) => [band.id, band.label, band.accounts.length]),
+      [
+        ["top15", "Top 15%", 3],
+        ["top30", "Top 30%", 6],
+      ],
     );
     assert.equal(bands[0].accounts[0].name, "Account 01");
-    assert.equal(bands[4].label, "The other half");
-    assert.ok(bands[0].share > 0.5);
+    assert.equal(bands[1].accounts[0].name, "Account 01");
+    assert.ok(bands[0].accounts.every((row, index) => row.id === bands[1].accounts[index].id));
   });
 
   it("still ranks the largest account first", () => {
@@ -181,7 +188,73 @@ describe("assignTiers", () => {
       { id: "b", name: "Small", revenue: 20, revenue12m: 20, revenue90d: 10, skuCount90: 1, city: "Miami", state: "FL" },
     ]);
     assert.equal(bands[0].accounts[0].name, "Big");
-    assert.equal(bands[4].accounts[0].name, "Small");
-    assert.equal(bands[1].accounts.length, 0);
+    assert.equal(bands[0].accounts.length, 1);
+    assert.equal(bands[1].accounts.length, 1);
+  });
+
+  it("drops zero-revenue accounts from the ranked pool", () => {
+    const bands = assignTiers([
+      { id: "a", name: "Live", revenue: 50, revenue12m: 50, revenue90d: 0, skuCount90: 0, city: null, state: null },
+      { id: "b", name: "Past", revenue: 0, revenue12m: 10, revenue90d: 0, skuCount90: 0, city: null, state: null },
+    ]);
+    assert.equal(bands[0].accounts.length, 1);
+    assert.equal(bands[0].accounts[0].name, "Live");
+  });
+});
+
+describe("industry filters", () => {
+  const sample: TierAccount[] = [
+    {
+      id: "1",
+      name: "Kava Works",
+      revenue: 100,
+      revenue12m: 100,
+      revenue90d: 50,
+      skuCount90: 2,
+      city: null,
+      state: null,
+      industryType: "Kava Bars",
+    },
+    {
+      id: "2",
+      name: "Cafe One",
+      revenue: 80,
+      revenue12m: 80,
+      revenue90d: 40,
+      skuCount90: 1,
+      city: null,
+      state: null,
+      industryType: "Cafe",
+    },
+    {
+      id: "3",
+      name: "Blank Co",
+      revenue: 40,
+      revenue12m: 40,
+      revenue90d: 10,
+      skuCount90: 1,
+      city: null,
+      state: null,
+      industryType: null,
+    },
+  ];
+
+  it("treats an empty selection as all industries", () => {
+    assert.equal(matchesIndustryFilter(sample[0], []), true);
+  });
+
+  it("keeps accounts that match any selected industry", () => {
+    const selected = ["Kava Bars", "Cafe"];
+    assert.equal(matchesIndustryFilter(sample[0], selected), true);
+    assert.equal(matchesIndustryFilter(sample[1], selected), true);
+    assert.equal(matchesIndustryFilter(sample[2], selected), false);
+  });
+
+  it("matches blank industry via the blank sentinel", () => {
+    assert.equal(matchesIndustryFilter(sample[2], [BLANK_SEGMENT]), true);
+  });
+
+  it("lists unique industry options including blank", () => {
+    assert.deepEqual(industryFilterOptions(sample), ["Cafe", "Kava Bars", BLANK_SEGMENT]);
   });
 });

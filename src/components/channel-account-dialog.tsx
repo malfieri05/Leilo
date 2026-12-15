@@ -153,13 +153,13 @@ export function ChannelAccountDialog({
             <p className="py-10 text-center text-sm text-muted">No accounts match that filter.</p>
           ) : null}
           {status === "ready" && filtered.length > 0 ? (
-            <table className="sales-table w-full border-separate border-spacing-0 text-left text-sm">
+            <table className="sales-table w-full border-separate border-spacing-0 text-center text-sm">
               <thead className="sticky top-0 z-10 bg-paper">
                 <tr>
                   <th className="bg-paper pb-2 pr-3 pt-3 shadow-[0_1px_0_var(--line)]">Account</th>
                   <th className="bg-paper pb-2 pr-3 pt-3 shadow-[0_1px_0_var(--line)]">Locations</th>
-                  <th className="bg-paper pb-2 pr-3 pt-3 text-right shadow-[0_1px_0_var(--line)]">Revenue</th>
-                  <th className="w-28 bg-paper pb-2 pt-3 text-right shadow-[0_1px_0_var(--line)]">Share</th>
+                  <th className="bg-paper pb-2 pr-3 pt-3 text-center shadow-[0_1px_0_var(--line)]">Revenue</th>
+                  <th className="w-28 bg-paper pb-2 pt-3 text-center shadow-[0_1px_0_var(--line)]">Share</th>
                 </tr>
               </thead>
               <tbody>
@@ -169,8 +169,8 @@ export function ChannelAccountDialog({
                     <tr key={`${row.name}-${index}`}>
                       <td className="py-2.5 pr-3 font-medium text-heading">{row.name}</td>
                       <td className="py-2.5 pr-3 text-muted tabular-nums">{row.locationCount.toLocaleString()}</td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-heading">{formatMoney(row.revenue)}</td>
-                      <td className="py-2.5 text-right">
+                      <td className="py-2.5 pr-3 text-center tabular-nums text-heading">{formatMoney(row.revenue)}</td>
+                      <td className="py-2.5 text-center">
                         <div className="flex flex-col items-end gap-1">
                           <span className="tabular-nums text-heading">{percent(share)}</span>
                           <span className="h-1 w-24 overflow-hidden rounded-full bg-heading/[0.07]">

@@ -9,7 +9,14 @@ import {
   type ThroughSkuRow,
 } from "@/lib/sources/distributor-through-queries";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
-import { accountRegionSql, healthSnapshot, revenueTrendBuckets, type HealthSnapshot } from "@/lib/sources/channel-trends";
+import {
+  accountRegionSql,
+  accountsTrendBuckets,
+  healthSnapshot,
+  revenueTrendBuckets,
+  type HealthSnapshot,
+  type RetailerPresenceTrend,
+} from "@/lib/sources/channel-trends";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import type { ProductFamily, RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
@@ -32,6 +39,7 @@ export type UnfiOverview =
       latestShip: string | null;
       distributorFlow: DistributorFlowRow;
       revenueTrend: TrendPoint[];
+      accountsTrend: RetailerPresenceTrend;
       health: HealthSnapshot;
     };
 
@@ -52,7 +60,7 @@ export type UnfiHero = Pick<
   | "health"
 >;
 
-export type UnfiRest = Pick<UnfiReady, "skus" | "families" | "industry">;
+export type UnfiRest = Pick<UnfiReady, "skus" | "families" | "industry" | "accountsTrend">;
 
 export type UnfiBand<T> = { state: "no-database" } | { state: "error"; message: string } | ({ state: "ready" } & T);
 
@@ -122,11 +130,14 @@ async function cachedUnfiRest(region: RegionKey, period: ResolvedPeriod): Promis
   cacheLife("hours");
   cacheTag("sales-reports");
   const { sql, organizationId } = await unfiDb();
-  const [cuts, industry] = await Promise.all([
+  const today = new Date().toISOString().slice(0, 10);
+  const trendScope = unfiScope(organizationId, region);
+  const [cuts, industry, accountsTrend] = await Promise.all([
     skuCuts(sql, organizationId, "unfi", region, period),
     industryTotals(sql, organizationId, "unfi", region, period),
+    accountsTrendBuckets(sql, trendScope, period, today),
   ]);
-  return { skus: cuts.skus, families: cuts.families, industry };
+  return { skus: cuts.skus, families: cuts.families, industry, accountsTrend };
 }
 
 function unfiScope(organizationId: string, region: RegionKey) {

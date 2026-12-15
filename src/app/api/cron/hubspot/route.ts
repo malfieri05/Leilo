@@ -1,3 +1,4 @@
+import { revalidatePath, updateTag } from "next/cache";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
 import { cronAuthorization } from "@/lib/sources/cron-auth";
 import { runHubSpotConnector } from "@/lib/sources/run";
@@ -12,6 +13,13 @@ export async function GET(request: Request) {
   try {
     await ensureSchema();
     const result = await runHubSpotConnector();
+    if (result.ok) {
+      // Bust Sales Overview health / Active Distributor cards after the daily HubSpot company pull.
+      updateTag("sales-reports");
+      revalidatePath("/sales");
+      revalidatePath("/map");
+      revalidatePath("/accounts");
+    }
     return Response.json(result, { status: result.ok ? 200 : 500 });
   } catch (error) {
     return Response.json({ ok: false, message: publicError(error) }, { status: 500 });

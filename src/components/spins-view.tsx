@@ -108,7 +108,7 @@ export function SpinsView({
       >
         <Panel title="Extracts" action="12 extracts" variant="refined">
           <div className="overflow-x-auto">
-            <table className="sales-table w-full text-left text-sm">
+            <table className="sales-table w-full text-center text-sm">
               <thead>
                 <tr>
                   <th className="pb-2">Report</th>
@@ -181,38 +181,38 @@ function ComparisonTable({ rows }: { rows: SpinsComparisonRow[] }) {
   if (rows.length === 0) return <p className="text-sm text-muted">Upload a report to compare brands.</p>;
   return (
     <ScrollRegion tall>
-      <table className="sales-table w-full min-w-[960px] text-left text-sm">
+      <table className="sales-table w-full min-w-[960px] text-center text-sm">
         <thead>
           <tr>
             <th className="pb-2">Brand</th>
-            <th className="pb-2 text-right">Dollars</th>
-            <th className="pb-2 text-right">Dollars chg</th>
-            <th className="pb-2 text-right">Dollars % chg</th>
-            <th className="pb-2 text-right">Units</th>
-            <th className="pb-2 text-right">TDP % chg</th>
-            <th className="pb-2 text-right">Stores selling</th>
-            <th className="pb-2 text-right">Stores selling chg</th>
-            <th className="pb-2 text-right">Dollars/TDP</th>
-            <th className="pb-2 text-right">$/S/W/Item</th>
-            <th className="pb-2 text-right">U/S/W/Item</th>
+            <th className="pb-2 text-center">Dollars</th>
+            <th className="pb-2 text-center">Dollars chg</th>
+            <th className="pb-2 text-center">Dollars % chg</th>
+            <th className="pb-2 text-center">Units</th>
+            <th className="pb-2 text-center">TDP % chg</th>
+            <th className="pb-2 text-center">Stores selling</th>
+            <th className="pb-2 text-center">Stores selling chg</th>
+            <th className="pb-2 text-center">Dollars/TDP</th>
+            <th className="pb-2 text-center">$/S/W/Item</th>
+            <th className="pb-2 text-center">U/S/W/Item</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.brand} className={row.leilo ? "bg-sky/[0.07]" : undefined}>
               <td className="font-medium text-heading">{row.brand}</td>
-              <td className="tabular text-right text-ink">{money(row.dollars)}</td>
-              <td className={`tabular text-right ${signedClass(row.dollarsChange)}`}>{measureMoney(row.dollarsChange)}</td>
-              <td className={`tabular text-right ${signedClass(row.dollarsPct)}`}>{measurePercent(row.dollarsPct)}</td>
-              <td className="tabular text-right text-heading">{count(row.units)}</td>
-              <td className={`tabular text-right ${signedClass(row.tdpPct)}`}>{measurePercent(row.tdpPct)}</td>
-              <td className="tabular text-right text-heading">{measureCount(row.storesSelling)}</td>
-              <td className={`tabular text-right ${signedClass(row.storesSellingChange)}`}>
+              <td className="tabular text-center text-ink">{money(row.dollars)}</td>
+              <td className={`tabular text-center ${signedClass(row.dollarsChange)}`}>{measureMoney(row.dollarsChange)}</td>
+              <td className={`tabular text-center ${signedClass(row.dollarsPct)}`}>{measurePercent(row.dollarsPct)}</td>
+              <td className="tabular text-center text-heading">{count(row.units)}</td>
+              <td className={`tabular text-center ${signedClass(row.tdpPct)}`}>{measurePercent(row.tdpPct)}</td>
+              <td className="tabular text-center text-heading">{measureCount(row.storesSelling)}</td>
+              <td className={`tabular text-center ${signedClass(row.storesSellingChange)}`}>
                 {measureCount(row.storesSellingChange)}
               </td>
-              <td className="tabular text-right text-heading">{measureMoney(row.dollarsPerTdp)}</td>
-              <td className="tabular text-right text-heading">{measureMoney(row.dollarsPerStoreWeekItem)}</td>
-              <td className="tabular text-right text-muted">{measureCount(row.unitsPerStoreWeekItem)}</td>
+              <td className="tabular text-center text-heading">{measureMoney(row.dollarsPerTdp)}</td>
+              <td className="tabular text-center text-heading">{measureMoney(row.dollarsPerStoreWeekItem)}</td>
+              <td className="tabular text-center text-muted">{measureCount(row.unitsPerStoreWeekItem)}</td>
             </tr>
           ))}
         </tbody>
@@ -225,15 +225,15 @@ function DataTable({ reportKind, rows }: { reportKind: SpinsReportKind; rows: Sp
   if (rows.length === 0) return <p className="text-sm text-muted">Nothing in view for this report, dump, and window.</p>;
   return (
     <ScrollRegion tall>
-      <table className="sales-table w-full text-left text-sm">
+      <table className="sales-table w-full text-center text-sm">
         <thead>
           <tr>
             {reportKind !== "brand-rank" ? <th className="pb-2">Item</th> : null}
             <th className="pb-2">Brand</th>
             {reportKind === "sprouts-matrix" ? <th className="pb-2">Retailer</th> : null}
-            <th className="pb-2 text-right">Dollars</th>
-            <th className="pb-2 text-right">Units</th>
-            <th className="pb-2 text-right">Rank</th>
+            <th className="pb-2 text-center">Dollars</th>
+            <th className="pb-2 text-center">Units</th>
+            <th className="pb-2 text-center">Rank</th>
           </tr>
         </thead>
         <tbody>
@@ -242,9 +242,9 @@ function DataTable({ reportKind, rows }: { reportKind: SpinsReportKind; rows: Sp
               {reportKind !== "brand-rank" ? <td className="text-heading">{row.itemLabel || "—"}</td> : null}
               <td className="font-medium text-heading">{row.brand || "—"}</td>
               {reportKind === "sprouts-matrix" ? <td className="text-muted">{row.retailer || "—"}</td> : null}
-              <td className="tabular text-right text-ink">{money(row.dollars)}</td>
-              <td className="tabular text-right text-muted">{count(row.units)}</td>
-              <td className="tabular text-right text-muted">{row.rank ?? "—"}</td>
+              <td className="tabular text-center text-ink">{money(row.dollars)}</td>
+              <td className="tabular text-center text-muted">{count(row.units)}</td>
+              <td className="tabular text-center text-muted">{row.rank ?? "—"}</td>
             </tr>
           ))}
         </tbody>

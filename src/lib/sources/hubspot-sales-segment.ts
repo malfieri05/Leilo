@@ -175,6 +175,19 @@ export function hubspotRetailerPaidSql(alias = "o") {
     )`;
 }
 
+/**
+ * Account-health order scope: retailer-paid (Direct + through) plus sales-to distributor invoices.
+ * Without sales-to, HubSpot types like Active Distributor stay at 0/1 even when distributors have DSD/KEHE/UNFI invoices.
+ */
+export function hubspotAccountHealthOrderSql(alias = "o") {
+  return `${alias}.source = 'hubspot'
+    AND (
+      (${alias}.ordering_method = 'Direct' AND ${alias}.direction = 'direct' AND ${alias}.exclude_from_direct = false AND COALESCE(${alias}.revenue, 0) > 0)
+      OR (${alias}.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND ${alias}.direction = 'through' AND COALESCE(${alias}.revenue, 0) <> 0)
+      OR (${alias}.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND ${alias}.direction = 'to' AND COALESCE(${alias}.revenue, 0) > 0)
+    )`;
+}
+
 export function hubspotOverviewChannelSql(channel: "all" | "direct" | "kehe" | "dsd" | "unfi", alias = "o") {
   const paid = `COALESCE(${alias}.revenue, 0) > 0`;
   switch (channel) {

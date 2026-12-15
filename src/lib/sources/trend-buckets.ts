@@ -6,7 +6,14 @@ export type TrendSeries = { id: string; label: string; points: TrendPoint[] };
 
 export type SalesTrends = {
   channels: TrendSeries[];
+  /** Distinct HubSpot store companies (locations) ordering in each bucket. */
   accounts: TrendPoint[];
+  /** Distinct HubSpot parent / standalone companies ordering in each bucket. */
+  accountParents: TrendPoint[];
+  /** Distinct locations across the selected period (not sum of buckets). */
+  periodLocations: number;
+  /** Distinct parent/standalone accounts across the selected period. */
+  periodAccounts: number;
   skus: TrendSeries[];
   families: TrendSeries[];
 };

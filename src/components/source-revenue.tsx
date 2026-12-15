@@ -37,7 +37,7 @@ export function SourceRevenue({ report }: { report: RevenueReport }) {
             </p>
           ) : null}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-sm">
+            <table className="w-full min-w-[560px] text-center text-sm">
               <thead className="text-xs uppercase tracking-[0.12em] text-muted">
                 <tr>
                   <th className="pb-3 font-medium">Ordering method</th>

@@ -16,7 +16,6 @@ export function IndustryTypeSection({
   countLabel,
   emptyMessage,
   renderTypeExtras,
-  trend,
   periodLabel,
   panelTitle,
 }: {
@@ -24,8 +23,6 @@ export function IndustryTypeSection({
   countLabel: string;
   emptyMessage: string;
   renderTypeExtras?: (row: IndustryTypeRow) => ReactNode;
-  /** Time-series chart. When set, the panel header toggles Pie and Bar. Pie is the default. */
-  trend?: ReactNode;
   periodLabel?: string;
   panelTitle?: string;
 }) {
@@ -33,70 +30,60 @@ export function IndustryTypeSection({
     rows.length === 0 ? (
       <p className="text-sm text-muted">{emptyMessage}</p>
     ) : (
-      <IndustryPieChart slices={industryChartSlices(rows)} />
+      <IndustryPieChart slices={industryChartSlices(rows)} layout="panel" className="mb-0" />
     );
-  const table =
-    rows.length === 0 ? null : (
-      <div className="border-t border-line/70 pt-6">
-        <ScrollRegion tall>
-          <table className="sales-table w-full min-w-[520px] text-left text-sm">
-            <thead>
-              <tr>
-                <th className="pb-2">Type</th>
-                <th className="pb-2">{countLabel}</th>
-                <th className="pb-2">Revenue</th>
-                <th className="pb-2">Share</th>
+  const list =
+    rows.length === 0 ? (
+      <p className="text-sm text-muted">{emptyMessage}</p>
+    ) : (
+      <ScrollRegion tall>
+        <table className="sales-table w-full min-w-[480px] text-center text-sm">
+          <thead>
+            <tr>
+              <th className="pb-2">Type</th>
+              <th className="pb-2 text-center">{countLabel}</th>
+              <th className="pb-2 text-center">Revenue</th>
+              <th className="pb-2 text-center">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.type || "blank"}>
+                <td className="py-2 font-medium text-heading">
+                  {row.type}
+                  {renderTypeExtras?.(row)}
+                </td>
+                <td className="py-2 text-center tabular">{row.accounts.toLocaleString()}</td>
+                <td className="py-2 text-center tabular">{money(row.revenue)}</td>
+                <td className="py-2 text-center tabular text-muted">{percent(row.share)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.type || "blank"}>
-                  <td className="font-medium text-heading">
-                    {row.type}
-                    {renderTypeExtras?.(row)}
-                  </td>
-                  <td className="tabular">{row.accounts.toLocaleString()}</td>
-                  <td className="tabular">{money(row.revenue)}</td>
-                  <td className="tabular text-muted">{percent(row.share)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollRegion>
-      </div>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
     );
-
-  if (!trend) {
-    return (
-      <>
-        {pie}
-        {table}
-      </>
-    );
-  }
 
   return (
-    <IndustryChartSwitch title={panelTitle ?? "Breakdown"} periodLabel={periodLabel} pie={pie} bar={trend}>
-      {table}
-    </IndustryChartSwitch>
+    <IndustryChartSwitch title={panelTitle ?? "Revenue by Industry Type"} periodLabel={periodLabel} pie={pie} list={list} />
   );
 }
 
 export function IndustryMonthlyTable({
   rows,
 }: {
-  rows: { type: string; locations: number; monthly: number }[];
+  rows: { type: string; locations: number; monthly: number; aov: number }[];
 }) {
   if (rows.length === 0) return <p className="text-sm text-muted">No retailer revenue in this period.</p>;
 
   return (
     <ScrollRegion tall>
-      <table className="sales-table w-full min-w-[520px] text-left text-sm">
+      <table className="sales-table w-full min-w-[560px] text-center text-sm">
         <thead>
           <tr>
             <th className="pb-2">Type</th>
             <th className="pb-2">Locations</th>
             <th className="pb-2">Per month</th>
+            <th className="pb-2">AOV</th>
           </tr>
         </thead>
         <tbody>
@@ -105,6 +92,7 @@ export function IndustryMonthlyTable({
               <td className="font-medium text-heading">{row.type}</td>
               <td className="tabular">{row.locations.toLocaleString()}</td>
               <td className="tabular">{money(row.monthly)}</td>
+              <td className="tabular">{money(row.aov)}</td>
             </tr>
           ))}
         </tbody>

@@ -20,6 +20,7 @@ import {
   healthSnapshot,
   revenueTrendBuckets,
   type HealthSnapshot,
+  type RetailerPresenceTrend,
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
 import { groupStockHistory, type StockHistorySeries } from "@/lib/sources/kehe-stock-history";
@@ -68,7 +69,7 @@ export type KeheOverview =
       stockSyncedAt: string | null;
       latestShip: string | null;
       revenueTrend: TrendPoint[];
-      accountsTrend: TrendPoint[];
+      accountsTrend: RetailerPresenceTrend;
       stockHistory: StockHistorySeries[];
       stock: KeheStockCell[];
       nearMisses: KeheStockCell[];

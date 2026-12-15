@@ -147,12 +147,15 @@ export function mergeIndustry(
 }
 
 /** Mean of each location's revenue divided by the months that location ordered. */
-export function industryMonthlyPerLocation(rows: SqlRow[]): { type: string; locations: number; monthly: number }[] {
+export function industryMonthlyPerLocation(
+  rows: SqlRow[],
+): { type: string; locations: number; monthly: number; aov: number }[] {
   return rows
     .map((row) => ({
       type: text(row.industry) || "Needs a type",
       locations: num(row.locations),
       monthly: num(row.monthly),
+      aov: num(row.aov),
     }))
     .filter((row) => row.monthly > 0 && row.locations > 0 && !isDirectDistributorIndustry(row.type))
     .sort((a, b) => b.monthly - a.monthly || a.type.localeCompare(b.type));

@@ -37,7 +37,7 @@ export function ScaffoldPage({
             ) : null}
             {panel.columns ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
+                <table className="w-full min-w-[640px] text-center text-sm">
                   <thead className="text-xs uppercase tracking-[0.12em] text-muted">
                     <tr>
                       {panel.columns.map((column) => (

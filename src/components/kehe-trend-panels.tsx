@@ -1,7 +1,9 @@
 "use client";
 
 import { CHANNEL_COLORS } from "@/components/analytics";
+import { RetailerPresenceTrendPanel } from "@/components/retailer-presence-trend-panel";
 import { TrendTrackPanel } from "@/components/trend-track-panel";
+import type { RetailerPresenceTrend } from "@/lib/sources/channel-trends";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
 export function KeheTrendPanels({
@@ -10,7 +12,7 @@ export function KeheTrendPanels({
   periodLabel,
 }: {
   revenueTrend: TrendPoint[];
-  accountsTrend: TrendPoint[];
+  accountsTrend: RetailerPresenceTrend;
   periodLabel: string;
 }) {
   return (
@@ -26,16 +28,20 @@ export function KeheTrendPanels({
         variant="refined"
         accentColor={CHANNEL_COLORS.kehe}
       />
-      <TrendTrackPanel
-        title="KEHE locations over time"
+      <RetailerPresenceTrendPanel
+        title="KEHE retailers over time"
+        locations={accountsTrend.locations}
+        accounts={accountsTrend.accounts}
+        periodLocations={accountsTrend.periodLocations}
+        periodAccounts={accountsTrend.periodAccounts}
         periodLabel={periodLabel}
-        points={accountsTrend}
-        metric="count"
-        valueColumn="Locations"
-        caption={`Distinct store locations with KEHE through orders in each bucket (${periodLabel.toLowerCase()}).`}
-        emptyMessage="No KEHE locations in this period."
-        variant="refined"
         accentColor={CHANNEL_COLORS.kehe}
+        captions={{
+          locations:
+            "Distinct HubSpot store companies with a KEHE through (#K-) order in each bucket. Distributor industries and partner companies are excluded.",
+          accounts:
+            "Distinct HubSpot parent companies (or standalones) among those KEHE retailers in each bucket.",
+        }}
       />
     </div>
   );

@@ -22,12 +22,10 @@ import {
   channelKeys,
   rangeKeys,
   regionKeys,
-  segmentLabel,
   type ChannelKey,
   type RangeKey,
   type RegionKey,
   type SalesQuery,
-  type SegmentKey,
 } from "@/lib/sources/sales-overview-model";
 
 const channelLabels: Record<ChannelKey, string> = {
@@ -45,9 +43,8 @@ const regionLabels: Record<RegionKey, string> = {
 };
 
 const rangeLabels: Record<RangeKey, string> = {
-  mtd: "Month to date",
-  ytd: "Year to date",
-  "ytd-vs": "Vs last year",
+  mtd: "MTD",
+  ytd: "YTD",
   custom: "Custom",
   all: "All time",
 };
@@ -97,162 +94,167 @@ export function SalesFilters({
     router.prefetch(hrefFor(patch));
   }
 
-  const periodValue: RangeKey = customOpen ? "custom" : query.range;
   const accent = channelAccent(query.channel);
+  const periodToggleValue: RangeKey = customOpen
+    ? "custom"
+    : query.range === "mtd" || query.range === "all" || query.range === "custom"
+      ? query.range
+      : "ytd";
 
   return (
-    <div className="sticky top-[4.75rem] z-40 mb-5 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-canvas md:[container-type:inline-size]">
-      {/* 100cqi is a length, so zoom scales the bar to 115% of the column and keeps its shape. */}
+    <div className="sticky top-[4.75rem] z-40 mb-5 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-canvas">
       <div
-        className={`ark-surface ark-surface-flat rounded-[1.2rem] px-[1.05rem] py-[0.9rem] shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-[1.2rem] md:[width:100cqi] md:[zoom:1.15] md:[margin-left:calc(100cqi_*_-0.075_/_1.15)] ${
+        className={`ark-surface ark-surface-flat w-full rounded-[1rem] px-4 py-3 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-5 ${
           showChannelFilter ? accent.chromePanel : "border border-line/90"
         }`}
       >
-        <div className="flex min-w-0 items-center gap-x-3 overflow-x-clip">
-          <div className="flex min-w-0 items-center gap-x-3">
-          {showChannelFilter ? (
-            <div className="flex shrink-0 items-stretch gap-[0.9rem] self-stretch">
-              <div className="inline-flex items-center gap-[0.6rem]">
-                {query.channel === "direct" ? (
-                  <DirectLogo className="h-[2.4rem] w-[2.4rem]" />
-                ) : query.channel === "kehe" ? (
-                  <KeheLogo className="h-[2.4rem] w-[2.4rem]" />
-                ) : query.channel === "dsd" ? (
-                  <DsdLogo className="h-[2.4rem]" />
-                ) : query.channel === "unfi" ? (
-                  <UnfiLogo className="h-[2.4rem] w-[2.4rem]" />
-                ) : query.channel === "all" ? (
-                  <span
-                    className={`flex h-[2.4rem] w-[2.4rem] shrink-0 items-center justify-center rounded-[0.6rem] ${salesOverviewMarkClass}`}
-                    aria-hidden
-                  >
-                    <NavIcon id="sales" className="h-[1.2rem] w-[1.2rem]" />
-                  </span>
-                ) : (
-                  <span
-                    className={`flex h-[2.4rem] w-[2.4rem] shrink-0 items-center justify-center rounded-[0.6rem] text-[1.05rem] ${accent.chip}`}
-                    aria-hidden
-                  >
-                    {accent.symbol}
-                  </span>
-                )}
-                <h2
-                  id="sales-channel-heading"
-                  className="whitespace-nowrap font-display text-[1.35rem] font-semibold tracking-tight text-heading"
-                >
-                  {channelTitles[query.channel]}
-                </h2>
-                <InfoTip text={channelDescriptions[query.channel]} title="How this is counted" />
-              </div>
-              <span className="-my-[0.9rem] w-px shrink-0 self-stretch bg-heading/45" aria-hidden />
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <div className="flex min-w-0 items-center gap-x-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex min-w-0 flex-nowrap items-center gap-x-3">
+              {showChannelFilter ? (
+                <div className="flex shrink-0 items-stretch gap-3.5 self-stretch">
+                  <div className="inline-flex items-center gap-2.5">
+                    {query.channel === "direct" ? (
+                      <DirectLogo className="h-10 w-10" />
+                    ) : query.channel === "kehe" ? (
+                      <KeheLogo className="h-10 w-10" />
+                    ) : query.channel === "dsd" ? (
+                      <DsdLogo className="h-10" />
+                    ) : query.channel === "unfi" ? (
+                      <UnfiLogo className="h-10 w-10" />
+                    ) : query.channel === "all" ? (
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${salesOverviewMarkClass}`}
+                        aria-hidden
+                      >
+                        <NavIcon id="sales" className="h-5 w-5" />
+                      </span>
+                    ) : (
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-base ${accent.chip}`}
+                        aria-hidden
+                      >
+                        {accent.symbol}
+                      </span>
+                    )}
+                    <h2
+                      id="sales-channel-heading"
+                      className="whitespace-nowrap font-display text-xl font-semibold tracking-tight text-heading sm:text-2xl"
+                    >
+                      {channelTitles[query.channel]}
+                    </h2>
+                    <InfoTip text={channelDescriptions[query.channel]} title="How this is counted" />
+                  </div>
+                  <span className="-my-3 w-px shrink-0 self-stretch bg-heading/45" aria-hidden />
+                </div>
+              ) : null}
+
+              {showChannelFilter && showMethodToggle ? (
+                <FilterStrip label="Method">
+                  <SlideToggle
+                    size="raised"
+                    label="Ordering method"
+                    value={query.channel}
+                    options={channelKeys.map((channel) => ({ id: channel, label: channelLabels[channel] }))}
+                    selectedTextById={Object.fromEntries(
+                      channelKeys.map((channel) => [channel, channelToggleSelectedText(channel)]),
+                    ) as Partial<Record<ChannelKey, string>>}
+                    thumbRingClass={accent.toggleThumbRing}
+                    onIntent={(channel) => intent({ channel, partner: channel === "dsd" ? query.partner : null })}
+                    onChange={(channel) => {
+                      const patch: Partial<SalesQuery> = { channel };
+                      if (channel !== "dsd") patch.partner = null;
+                      go(patch);
+                    }}
+                  />
+                </FilterStrip>
+              ) : null}
+
+              <FilterStrip label="Region">
+                <SlideToggle
+                  size="raised"
+                  label="Region"
+                  value={query.region}
+                  selectedTextClass={accent.toggleSelected}
+                  thumbRingClass={accent.toggleThumbRing}
+                  options={regionKeys.map((region) => ({
+                    id: region,
+                    label: regionLabels[region],
+                  }))}
+                  onIntent={(region) => intent({ region })}
+                  onChange={(region) => go({ region })}
+                />
+              </FilterStrip>
+
+              <span className="mx-1 hidden h-6 w-px shrink-0 bg-heading/25 sm:block" aria-hidden />
+
+              <FilterStrip label="Period">
+                <SlideToggle
+                  size="raised"
+                  label="Period"
+                  value={periodToggleValue}
+                  selectedTextClass={accent.toggleSelected}
+                  thumbRingClass={accent.toggleThumbRing}
+                  options={rangeKeys.map((range) => ({
+                    id: range,
+                    label: rangeLabels[range],
+                  }))}
+                  onIntent={(range) => {
+                    if (range === "custom") return;
+                    intent({ range, from: null, to: null });
+                  }}
+                  onChange={(range) => {
+                    if (range === "custom") {
+                      setCustomOpen(true);
+                      return;
+                    }
+                    setCustomOpen(false);
+                    go({ range, from: null, to: null });
+                  }}
+                />
+              </FilterStrip>
             </div>
-          ) : null}
-
-          {showChannelFilter && showMethodToggle ? (
-            <FilterStrip label="Method">
-              <SlideToggle
-                size="raised"
-                label="Ordering method"
-                value={query.channel}
-                options={channelKeys.map((channel) => ({ id: channel, label: channelLabels[channel] }))}
-                selectedTextById={Object.fromEntries(
-                  channelKeys.map((channel) => [channel, channelToggleSelectedText(channel)]),
-                ) as Partial<Record<ChannelKey, string>>}
-                thumbRingClass={accent.toggleThumbRing}
-                onIntent={(channel) => intent({ channel, partner: channel === "dsd" ? query.partner : null })}
-                onChange={(channel) => {
-                  const patch: Partial<SalesQuery> = { channel };
-                  if (channel !== "dsd") patch.partner = null;
-                  go(patch);
-                }}
+            <div className="ml-auto flex shrink-0 items-center pl-2">
+              <InfoTip
+                title={compareLabel ? periodLabel : undefined}
+                text={compareLabel ? `Same dates last year: ${compareLabel}.` : periodLabel}
+                ariaLabel="Reporting period"
+                placement="below-end"
               />
-            </FilterStrip>
+            </div>
+          </div>
+
+          {customOpen ? (
+            <form
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-line/80 bg-cream/40 px-2.5 py-1.5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (from && to) go({ range: "custom", from, to });
+              }}
+            >
+              <span className="shrink-0 text-xs font-medium italic text-muted">Custom range</span>
+              <input
+                type="date"
+                aria-label="From date"
+                value={from}
+                onChange={(event) => setFrom(event.target.value)}
+                required
+                className="min-w-[9.5rem] rounded-md border border-line bg-paper px-2 py-1 text-sm text-ink"
+              />
+              <span className="text-xs text-muted">to</span>
+              <input
+                type="date"
+                aria-label="To date"
+                value={to}
+                onChange={(event) => setTo(event.target.value)}
+                required
+                className="min-w-[9.5rem] rounded-md border border-line bg-paper px-2 py-1 text-sm text-ink"
+              />
+              <button type="submit" className="rounded-md bg-heading px-2.5 py-1 text-xs font-semibold text-paper">
+                Apply
+              </button>
+            </form>
           ) : null}
-
-          <FilterStrip label="Region">
-            <SlideToggle
-              size="raised"
-              label="Region"
-              value={query.region}
-              selectedTextClass={accent.toggleSelected}
-              thumbRingClass={accent.toggleThumbRing}
-              options={regionKeys.map((region) => ({
-                id: region,
-                label: regionLabels[region],
-              }))}
-              onIntent={(region) => intent({ region })}
-              onChange={(region) => go({ region })}
-            />
-          </FilterStrip>
-
-          <FilterStrip label="Period">
-            <SlideToggle
-              size="raised"
-              label="Period"
-              value={periodValue}
-              selectedTextClass={accent.toggleSelected}
-              thumbRingClass={accent.toggleThumbRing}
-              options={rangeKeys.map((range) => ({
-                id: range,
-                label: rangeLabels[range],
-              }))}
-              onIntent={(range) => {
-                if (range === "custom") return;
-                intent({ range, from: null, to: null });
-              }}
-              onChange={(range) => {
-                if (range === "custom") {
-                  setCustomOpen(true);
-                  return;
-                }
-                setCustomOpen(false);
-                go({ range, from: null, to: null });
-              }}
-            />
-            {customOpen ? (
-              <form
-                className="flex flex-nowrap items-center gap-2 rounded-lg border border-line/80 bg-cream/40 px-2.5 py-1.5"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (from && to) go({ range: "custom", from, to });
-                }}
-              >
-                <input
-                  type="date"
-                  aria-label="From date"
-                  value={from}
-                  onChange={(event) => setFrom(event.target.value)}
-                  required
-                  className="rounded-md border border-line bg-paper px-2.5 py-1 text-sm text-ink"
-                />
-                <span className="text-xs text-muted">to</span>
-                <input
-                  type="date"
-                  aria-label="To date"
-                  value={to}
-                  onChange={(event) => setTo(event.target.value)}
-                  required
-                  className="rounded-md border border-line bg-paper px-2.5 py-1 text-sm text-ink"
-                />
-                <button
-                  type="submit"
-                  className="rounded-md bg-heading px-2.5 py-1 text-xs font-semibold text-paper"
-                >
-                  Apply
-                </button>
-              </form>
-            ) : null}
-          </FilterStrip>
-
-          </div>
-          <div className="ml-auto flex shrink-0 items-center">
-            <InfoTip
-              title={compareLabel ? periodLabel : undefined}
-              text={compareLabel ? `Same dates last year: ${compareLabel}.` : periodLabel}
-              ariaLabel="Reporting period"
-              placement="below-end"
-            />
-          </div>
         </div>
       </div>
     </div>
@@ -269,8 +271,8 @@ function FilterStrip({
   className?: string;
 }) {
   return (
-    <div className={`flex shrink-0 flex-nowrap items-center gap-x-1.5 ${className}`}>
-      <span className="shrink-0 text-[0.9rem] font-medium italic text-muted">{label}</span>
+    <div className={`flex shrink-0 flex-nowrap items-center gap-x-1 ${className}`}>
+      <span className="shrink-0 text-[0.75rem] font-medium italic text-muted">{label}</span>
       <div className="flex flex-nowrap items-center gap-1.5">{children}</div>
     </div>
   );
@@ -306,49 +308,5 @@ export function SalesLink({
     >
       {children}
     </Link>
-  );
-}
-
-export function SegmentControls({
-  segment,
-  segmentValue,
-  options,
-  onChange,
-}: {
-  segment: SegmentKey;
-  segmentValue: string;
-  options: string[];
-  onChange: (next: { segment: SegmentKey; segmentValue: string }) => void;
-}) {
-  const segments: { id: SegmentKey; label: string }[] = [
-    { id: "industry", label: "Industry Type" },
-    { id: "customer", label: "Customer Type" },
-  ];
-
-  return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <SlideToggle
-        size="comfortable"
-        label="Tier segment"
-        value={segment}
-        options={segments}
-        onChange={(next) => onChange({ segment: next, segmentValue: "" })}
-      />
-      <label className="text-xs text-muted">
-        <span className="sr-only">Segment value</span>
-        <select
-          value={segmentValue}
-          onChange={(event) => onChange({ segment, segmentValue: event.target.value })}
-          className="rounded-lg border border-line bg-paper px-2.5 py-1 text-sm text-ink"
-        >
-          <option value="">All</option>
-          {options.map((option) => (
-            <option key={option} value={option}>
-              {segmentLabel(option)}
-            </option>
-          ))}
-        </select>
-      </label>
-    </div>
   );
 }

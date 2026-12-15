@@ -16,10 +16,12 @@ import {
 import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
 import {
   accountRegionSql,
+  accountsTrendBuckets,
   healthSnapshot,
   topAccountLeaders,
   topAccounts,
   type HealthSnapshot,
+  type RetailerPresenceTrend,
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
@@ -56,7 +58,7 @@ export type DsdOverview =
       skusCarried: number;
       pods: number;
       revenueTrend: TrendPoint[];
-      accountsTrend: TrendPoint[];
+      accountsTrend: RetailerPresenceTrend;
       distributors: DsdPartnerRow[];
       skus: { sku: string; revenue: number; pods: number }[];
       families: { family: ProductFamily; revenue: number }[];
@@ -177,16 +179,21 @@ async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner:
   cacheTag("sales-reports");
   const { sql, organizationId } = await dsdDb();
   const today = new Date().toISOString().slice(0, 10);
-  const scope = dsdScope(organizationId, region, partner);
+  const leadersScope = dsdScope(organizationId, region, partner);
+  const accountsParams: unknown[] = [organizationId];
+  const accountsScope = {
+    params: accountsParams,
+    whereSql: scope(region, partner, accountsParams),
+  };
   const [cuts, distributors, industry, syncs, revenueTrend, accountsTrend, leaders, accountLeaders] = await Promise.all([
     skuCuts(sql, organizationId, region, period, partner),
     distributorTotals(sql, organizationId, region, period, partner),
     industryTotals(sql, organizationId, region, period, partner),
     syncTimes(sql, organizationId),
     revenueTrendBuckets(sql, organizationId, region, period, partner, today),
-    accountsTrendBuckets(sql, organizationId, region, period, partner, today),
-    topAccounts(sql, scope, period, today),
-    topAccountLeaders(sql, scope, period, today),
+    accountsTrendBuckets(sql, accountsScope, period, today),
+    topAccounts(sql, leadersScope, period, today),
+    topAccountLeaders(sql, leadersScope, period, today),
   ]);
   return {
     revenueTrend,
@@ -298,39 +305,6 @@ async function revenueTrendBuckets(
     ),
   );
   return dsdTrendPoints(rows, "revenue", grain, period, period.to ?? today);
-}
-
-async function accountsTrendBuckets(
-  sql: Sql,
-  organizationId: string,
-  region: RegionKey,
-  period: ResolvedPeriod,
-  partner: string | null,
-  today: string,
-) {
-  const params: unknown[] = [organizationId];
-  const where = scope(region, partner, params);
-  const grain = trendGrain(period);
-  const fetchFrom = period.from ? priorYearFetchFrom(period.from, grain) : period.from;
-  const current = between("o.ship_date", fetchFrom, period.to, params);
-  const clip = appendPriorOpenClip(params, "o.ship_date", grain, period.to ?? today);
-  const rows = asRows(
-    await sql.query(
-      `SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
-              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL)::int AS accounts,
-              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL AND ${clip})::int AS accounts_yoy
-       FROM orders o
-       LEFT JOIN accounts a ON a.id = o.account_id
-       WHERE o.organization_id = $1
-         AND o.ship_date IS NOT NULL
-         AND ${where}
-         AND ${current}
-       GROUP BY 1
-       ORDER BY 1`,
-      params,
-    ),
-  );
-  return dsdTrendPoints(rows, "accounts", grain, period, period.to ?? today);
 }
 
 function dsdTrendPoints(

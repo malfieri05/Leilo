@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition, type KeyboardEvent } from "react";
-import { KpiCard } from "@/components/kpi-card";
+import { KpiCard, type KpiCardMeta } from "@/components/kpi-card";
 import { ThroughRetailersLauncher } from "@/components/through-retailers-dialog";
 import { salesHrefLive } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
@@ -20,6 +20,7 @@ type Metric = {
   tone: "up" | "down" | "flat";
   glyph?: string;
   share?: number | null;
+  meta?: KpiCardMeta | null;
 };
 
 export type RevenueTreeThroughLeaf = {
@@ -131,6 +132,7 @@ export function SalesRevenueTreeLeaves({
                 delta={metric.delta}
                 tone={metric.tone}
                 share={metric.share}
+                meta={metric.meta}
                 glyph={metric.glyph}
                 className="h-full"
               />

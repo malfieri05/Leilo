@@ -62,7 +62,7 @@ function LtlTrackingPanel({ lane, sheetSyncedAt }: { lane: LtlLane; sheetSyncedA
       ) : (
         <ScrollRegion tall>
           <div className="overflow-x-auto pr-1">
-            <table className="w-full min-w-[980px] text-left text-sm">
+            <table className="w-full min-w-[980px] text-center text-sm">
               <thead className="text-xs uppercase tracking-[0.12em] text-muted">
                 <tr>
                   <th className="pb-3 font-medium">Order #</th>
@@ -129,7 +129,7 @@ function SampleTrackingPanel({ lane, shopifySyncedAt }: { lane: SampleOrdersLane
       ) : (
         <ScrollRegion tall>
           <div className="overflow-x-auto pr-1">
-            <table className="w-full min-w-[860px] text-left text-sm">
+            <table className="w-full min-w-[860px] text-center text-sm">
               <thead className="text-xs uppercase tracking-[0.12em] text-muted">
                 <tr>
                   <th className="pb-3 font-medium">Order</th>
@@ -223,7 +223,7 @@ function TrackingPanel({
         <p className="text-sm text-muted">{empty}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[720px] text-center text-sm">
             <thead className="text-xs uppercase tracking-[0.12em] text-muted">
               <tr>
                 <th className="pb-3 font-medium">Reference</th>

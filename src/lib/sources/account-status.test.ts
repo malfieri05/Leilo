@@ -68,8 +68,8 @@ test("mergeHealthTypes pins tracked types and keeps other stored labels", () => 
     rows.map((row) => [row.type, row.count, row.priorCount]),
     [
       ["Key Customer", 5, 3],
-      ["New Customer", 0, 0],
       ["Mature Customer", 7, 0],
+      ["New Customer", 0, 0],
       ["At Risk Customer", 0, 0],
       ["Past Customer", 4, null],
     ],
@@ -80,7 +80,7 @@ test("mergeHealthTypes pins tracked types and keeps other stored labels", () => 
 });
 
 test("healthMetricInfo covers total, tracked types, and stored Type", () => {
-  assert.match(healthMetricInfo("Total customers"), /Key, New, Mature, and At Risk/);
+  assert.match(healthMetricInfo("Total customers"), /Key, Mature, New, and At Risk/);
   assert.match(healthMetricInfo("Key Customer"), /16 or more/);
   assert.match(healthMetricInfo("PARTNER"), /Partner/);
 });

@@ -231,14 +231,14 @@ function FillTable({
   storeHref?: (accountId: string) => string;
 }) {
   return (
-    <table className="sales-table w-full min-w-[560px] text-left text-sm">
+    <table className="sales-table w-full min-w-[560px] text-center text-sm">
       <thead>
         <tr>
           <th className="pb-2">{name}</th>
-          <th className="pb-2 text-right">$ Ordered</th>
-          <th className="pb-2 text-right">$ Shipped</th>
-          <th className="pb-2 text-right">Fill rate</th>
-          <th className="pb-2 text-right">0% weeks</th>
+          <th className="pb-2 text-center">$ Ordered</th>
+          <th className="pb-2 text-center">$ Shipped</th>
+          <th className="pb-2 text-center">Fill rate</th>
+          <th className="pb-2 text-center">0% weeks</th>
         </tr>
       </thead>
       <tbody>
@@ -253,10 +253,10 @@ function FillTable({
                 row.label
               )}
             </td>
-            <td className="py-2 text-right tabular-nums">{formatFillMoney(row.ordered)}</td>
-            <td className="py-2 text-right tabular-nums">{formatFillMoney(row.shipped)}</td>
-            <td className="py-2 text-right tabular-nums">{formatFillPercent(row.fill)}</td>
-            <td className="py-2 text-right tabular-nums">{row.zeroWeeks.toLocaleString()}</td>
+            <td className="py-2 text-center tabular-nums">{formatFillMoney(row.ordered)}</td>
+            <td className="py-2 text-center tabular-nums">{formatFillMoney(row.shipped)}</td>
+            <td className="py-2 text-center tabular-nums">{formatFillPercent(row.fill)}</td>
+            <td className="py-2 text-center tabular-nums">{row.zeroWeeks.toLocaleString()}</td>
           </tr>
         ))}
       </tbody>

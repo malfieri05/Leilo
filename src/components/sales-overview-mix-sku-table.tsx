@@ -9,7 +9,7 @@ export function SalesOverviewMixSkuTable({
   total: number;
 }) {
   return (
-    <table className="sales-table w-full text-left text-sm">
+    <table className="sales-table w-full text-center text-sm">
       <thead>
         <tr>
           <th className="pb-2">SKU</th>

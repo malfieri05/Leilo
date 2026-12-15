@@ -58,7 +58,7 @@ export function HeroAreaChart({
   const innerBottom = layout.plot.top + (layout.height - layout.plot.top - layout.plot.bottom);
 
   return (
-    <div className={`flex min-h-0 w-full flex-col gap-2 ${className}`.trim()}>
+    <div className={`flex min-h-0 w-full flex-col gap-1 ${className}`.trim()}>
       {hasPriorYear ? <HeroChartKey color={color} /> : null}
       <div
         ref={focus.containerRef}
@@ -73,7 +73,7 @@ export function HeroAreaChart({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className={compact ? "h-auto w-full" : "h-auto w-full max-h-[28rem] min-h-[17rem] lg:min-h-[23.8rem]"}
+          className={compact ? "h-auto w-full" : "h-auto w-full max-h-[22rem] min-h-[13.5rem] lg:min-h-[17.5rem]"}
           role="img"
           aria-labelledby={chartId}
         >
@@ -237,12 +237,12 @@ function HeroChartKey({ color }: { color: string }) {
 
 function buildHeroLayout(points: TrendPoint[], metric: ChartMetric, compact = false) {
   const width = 720;
-  const height = compact ? 145 : 289;
+  const height = compact ? 132 : 232;
   const axis = heroAxisPlan(points.map((point) => point.label));
   const yearRow = axis.years.length > 0;
   const plot = compact
-    ? { left: 48, right: 12, top: 8, bottom: yearRow ? 40 : 24 }
-    : { left: 52, right: 16, top: 16, bottom: yearRow ? 52 : 36 };
+    ? { left: 48, right: 12, top: 6, bottom: yearRow ? 34 : 20 }
+    : { left: 52, right: 16, top: 8, bottom: yearRow ? 40 : 28 };
   const innerW = width - plot.left - plot.right;
   const innerH = height - plot.top - plot.bottom;
   const maxValue = Math.max(...points.flatMap((point) => [point.value, point.priorYearValue ?? 0]), 1);

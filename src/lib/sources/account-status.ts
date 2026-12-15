@@ -2,7 +2,7 @@ import { cache } from "react";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, type Sql } from "@/lib/db";
 import { daysBetween } from "@/lib/sources/cohort-retention";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql } from "@/lib/sources/direct-model";
-import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
+import { hubspotAccountHealthOrderSql, hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 
 export type AccountStatusLookup = {
   byId: Map<string, string>;
@@ -12,6 +12,11 @@ export type AccountStatusLookup = {
 /** Paid retailer orders that count toward shelf presence (HubSpot Direct + through). */
 export function retailerRevenueOrderSql(alias = "o") {
   return hubspotRetailerPaidSql(alias);
+}
+
+/** Customer-type health cards: retailer-paid plus sales-to so distributor HubSpot types are visible. */
+export function accountHealthOrderSql(alias = "o") {
+  return hubspotAccountHealthOrderSql(alias);
 }
 
 /** HubSpot option value → the Type label shown in HubSpot. `CUSTOMER` is Mature Customer. */
@@ -45,9 +50,32 @@ export function customerTypeTone(value: string): "current" | "at-risk" | "past" 
   return "other";
 }
 
-/** HubSpot Type values that make up the living customer book. */
-export const TRACKED_CUSTOMER_TYPES = ["Key Customer", "New Customer", "Mature Customer", "At Risk Customer"] as const;
+/** HubSpot Type values that make up the living customer book (display order: Key → Mature → New → At Risk). */
+export const TRACKED_CUSTOMER_TYPES = ["Key Customer", "Mature Customer", "New Customer", "At Risk Customer"] as const;
 export type TrackedCustomerType = (typeof TRACKED_CUSTOMER_TYPES)[number];
+
+/** HubSpot stored types shown as fixed health slots after At Risk. */
+export const HEALTH_STORED_SLOTS = ["Past Customer"] as const;
+export type HealthStoredSlot = (typeof HEALTH_STORED_SLOTS)[number];
+
+/** HubSpot types kept out of Health snapshot (shown under Distribution Snapshot or dropped). */
+export const HEALTH_HIDDEN_TYPES = [
+  "No type",
+  "Prospect",
+  "Partner",
+  "Other",
+  "Active Distributor",
+  "Past Distributor",
+] as const;
+
+/** Industry Type slots for HubSpot companies with Type = Active Distributor. */
+export const ACTIVE_DISTRIBUTOR_INDUSTRIES = [
+  "Regional Distributor",
+  "Smoke Shop Cash and Carry/Distributor",
+  "Independent Distributor",
+  "Mainline Distributor",
+] as const;
+export type ActiveDistributorIndustrySlot = (typeof ACTIVE_DISTRIBUTOR_INDUSTRIES)[number];
 
 export type HealthTypeRow = { type: string; count: number; priorCount: number | null };
 
@@ -79,9 +107,17 @@ export function mergeHealthTypes(
     priorCount: prior ? (priorMap.get(type) ?? 0) : null,
   }));
   const rest = stored
-    .filter((row) => !isTrackedCustomerType(row.type))
+    .filter((row) => {
+      const label = customerTypeLabel(row.type);
+      if (isTrackedCustomerType(row.type)) return false;
+      return !(HEALTH_STORED_SLOTS as readonly string[]).includes(label);
+    })
     .map((row) => ({ type: row.type, count: row.count, priorCount: null }));
-  return [...tracked, ...rest];
+  const slots = HEALTH_STORED_SLOTS.map((type) => {
+    const match = stored.find((row) => customerTypeLabel(row.type) === type);
+    return { type, count: match?.count ?? 0, priorCount: null as number | null };
+  });
+  return [...tracked, ...slots, ...rest];
 }
 
 export function customerCountDelta(current: number, prior: number | null) {
@@ -113,7 +149,7 @@ const TRACKED_TYPE_INFO: Record<TrackedCustomerType, string> = {
 /** Tooltip copy for health snapshot KPI labels. */
 export function healthMetricInfo(label: string) {
   if (label === "Total customers") {
-    return "Sum of Key, New, Mature, and At Risk accounts in this sales view. ARK classifies those four from paid order count and recency as of the period end, not from the HubSpot Type field. The percent is versus the same total at the prior-year comparison date.";
+    return "Sum of Key, Mature, New, and At Risk accounts in this sales view. ARK classifies those four from paid order count and recency as of the period end, not from the HubSpot Type field. The percent is versus the same total at the prior-year comparison date.";
   }
   if (label === "Lifetime" || label === "Lifetime accounts") {
     return "Distinct accounts in this sales view with at least one shipped order in scope. Each account is counted once.";
@@ -124,6 +160,12 @@ export function healthMetricInfo(label: string) {
   const name = customerTypeLabel(label);
   if (name === "No type") {
     return "Accounts in this view whose HubSpot company Type is blank.";
+  }
+  if (label === "Active distributors" || name === "Active Distributor") {
+    return "HubSpot companies with company Type Active Distributor. Counts come from the daily HubSpot company sync (one company per name), not from order history.";
+  }
+  if ((ACTIVE_DISTRIBUTOR_INDUSTRIES as readonly string[]).includes(label)) {
+    return `HubSpot companies with Type Active Distributor and Industry Type ${label}. Counts come from the daily HubSpot company sync.`;
   }
   return `Accounts in this view with HubSpot company Type ${name}. ARK uses the value stored in HubSpot and does not recompute Type from ship dates.`;
 }

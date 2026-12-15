@@ -52,7 +52,7 @@ export function LocatorView({
 
       <Panel title="Doors" action={`${report.rows.length.toLocaleString()} locations`}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[720px] text-center text-sm">
             <thead className="text-xs uppercase tracking-[0.12em] text-muted">
               <tr>
                 <th className="pb-2 font-medium">Store</th>

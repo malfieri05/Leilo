@@ -8,7 +8,7 @@ import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { RetentionReorderTable } from "@/components/retention-reorder-table";
 import { RetentionWinBack } from "@/components/retention-winback";
 import { SalesContentAside } from "@/components/sales-content-aside";
-import { SalesInset, SalesSection } from "@/components/sales-section";
+import { SalesSection } from "@/components/sales-section";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { IndustryMonthlyTable, IndustryTypeSection } from "@/components/industry-type-section";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -54,6 +54,8 @@ export function SalesOverviewView({
           families: report.families,
           lineRevenue: report.lineRevenue,
           orderTotal: report.total,
+          industry: report.industry,
+          industryMonthly: report.industryMonthly,
         }}
       />
       <SalesOverviewBelowView query={query} period={period} below={report} />
@@ -89,6 +91,7 @@ export function SalesOverviewHeroView({
             value: money(hero.total),
             delta: totalDelta(hero.total, hero.priorTotal, orderCount, period),
             tone: tone(hero.total, hero.priorTotal),
+            meta: totalMeta(hero.total, hero.priorTotal, orderCount, period),
           }}
           metrics={hero.methods.map((method) => ({
             label: method.label,
@@ -96,6 +99,7 @@ export function SalesOverviewHeroView({
             delta: methodDelta(method),
             tone: method.status === "ready" ? tone(method.revenue, method.priorRevenue) : ("flat" as const),
             share: method.share,
+            meta: methodMeta(method),
           }))}
         />
 
@@ -124,8 +128,9 @@ export function SalesOverviewHeroView({
         <CustomerTypeSection
           lifetime={hero.health.lifetime}
           types={hero.health.types}
+          activeDistributors={hero.health.activeDistributors}
           periodLabel={period.label}
-          title="Health snapshot"
+          title="Location snapshot"
           leading={
             <CohortCard
               query={query}
@@ -151,16 +156,33 @@ export function SalesOverviewTrendsView({
 }) {
   const families = band.families.filter((family) => family.family !== "Unmapped" || family.revenue > 0);
   return (
-    <SalesOverviewTrends
-      trends={band.trends}
-      periodLabel={periodLabel}
-      mix={{
-        skus: band.skus,
-        families,
-        lineRevenue: band.lineRevenue,
-        orderTotal: band.orderTotal,
-      }}
-    />
+    <div className="flex flex-col gap-10">
+      <SalesOverviewTrends
+        trends={band.trends}
+        periodLabel={periodLabel}
+        mix={{
+          skus: band.skus,
+          families,
+          lineRevenue: band.lineRevenue,
+          orderTotal: band.orderTotal,
+        }}
+      />
+      <div className="@container">
+        <div className="grid w-full items-stretch gap-4 @min-[64rem]:grid-cols-2">
+          <IndustryTypeSection
+            panelTitle="Revenue by Industry Type"
+            periodLabel={periodLabel}
+            rows={band.industry}
+            countLabel="Accounts"
+            emptyMessage="No accounts in this view."
+            renderTypeExtras={(row) => industryTypeExtras(row as IndustryRow)}
+          />
+          <Panel title="Monthly revenue by location" action={periodLabel} variant="refined">
+            <IndustryMonthlyTable rows={band.industryMonthly} />
+          </Panel>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -178,16 +200,20 @@ export function SalesOverviewBelowView({
     <div className="flex flex-col gap-10">
       <SalesSection id="accounts" title="Accounts" symbol="accounts">
         <RetentionWinBack
-          winBackCount={below.retention.winBackCount}
-          buyerCount={below.retention.buyerCount}
+          periodRevenue={below.retention.periodRevenue}
+          locationCount={below.retention.locationCount}
           breakout={below.retention.breakout}
-          retailers={below.retention.retailers}
+          locations={below.retention.locations}
+          accounts={below.retention.accounts}
+          periodLabel={period.label}
           contentChrome={contentChrome}
         />
 
-        <SalesInset className="sales-list-box mt-4" contentChrome={contentChrome}>
-          <RetentionReorderTable years={below.retention.reorderYears} defaultYear={below.retention.defaultYear} />
-        </SalesInset>
+        <RetentionReorderTable
+          years={below.retention.reorderYears}
+          defaultYear={below.retention.defaultYear}
+          contentChrome={contentChrome}
+        />
 
         {query.cohort && below.cohort ? (
           <Panel
@@ -205,7 +231,7 @@ export function SalesOverviewBelowView({
       <SalesSection
         title="Tiered Direct"
         symbol="tiers"
-        description="Which accounts and which stores sit in each percentile of Direct revenue. Accounts roll stores to the HubSpot parent. Locations are the company on the order."
+        description="Top 15% and Top 30% of Direct accounts and locations by period revenue. Filter by one or more HubSpot industry types (distributors excluded). Accounts roll stores to the HubSpot parent."
       >
         <Panel title="Bands" action={period.label} variant="refined">
           <TieredDirectPanel
@@ -214,27 +240,6 @@ export function SalesOverviewBelowView({
             locations={below.tierLocations}
             periodLabel={period.label}
           />
-        </Panel>
-      </SalesSection>
-
-      <SalesSection title="Industry type" symbol="industry" description="Retailer revenue and account count by HubSpot industry type.">
-        <Panel title="Breakdown" action={period.label} variant="refined">
-          <IndustryTypeSection
-            rows={below.industry}
-            countLabel="Accounts"
-            emptyMessage="No accounts in this view."
-            renderTypeExtras={(row) => industryTypeExtras(row as IndustryRow)}
-          />
-        </Panel>
-      </SalesSection>
-
-      <SalesSection
-        title="Monthly revenue by industry"
-        symbol="industry"
-        description="Average of what one location spent in each month it ordered. A store that bought $900 across three months counts as $300."
-      >
-        <Panel title="Per location" action={period.label} variant="refined">
-          <IndustryMonthlyTable rows={below.industryMonthly} />
         </Panel>
       </SalesSection>
     </div>
@@ -325,17 +330,52 @@ function methodDelta(method: MethodCard) {
   return `${portion}${orderCountLabel(method.orders)}${priorSuffix(method.revenue, method.priorRevenue)}`;
 }
 
+function methodMeta(method: MethodCard) {
+  if (method.status === "none-landed") return { orders: "No orders landed" };
+  if (method.status === "not-in-region") return { orders: "Not split by retailer state" };
+  if (method.status === "none-in-view") return { orders: "No orders in this view" };
+  if (method.status === "none-in-period") return { orders: "No orders in this period" };
+  const compare = priorCompare(method.revenue, method.priorRevenue);
+  return {
+    shareLabel: method.share == null ? null : `${percent(method.share)} of revenue`,
+    orders: orderCountLabel(method.orders),
+    yoy: compare.yoy,
+    prior: compare.prior,
+  };
+}
+
 function totalDelta(current: number, prior: number | null, orders: number, period: ResolvedPeriod) {
   if (!period.from) return `${orderCountLabel(orders)} · All time`;
   return `${orderCountLabel(orders)}${priorSuffix(current, prior)}`;
 }
 
+function totalMeta(current: number, prior: number | null, orders: number, period: ResolvedPeriod) {
+  if (!period.from) {
+    return { orders: `${orderCountLabel(orders)} · All time` };
+  }
+  const compare = priorCompare(current, prior);
+  return {
+    orders: orderCountLabel(orders),
+    yoy: compare.yoy,
+    prior: compare.prior,
+  };
+}
+
 function priorSuffix(current: number, prior: number | null) {
-  if (prior == null) return "";
-  if (prior === 0) return " · No prior-year revenue";
+  const compare = priorCompare(current, prior);
+  if (!compare.yoy) return "";
+  return compare.prior ? ` · ${compare.yoy} ${compare.prior}` : ` · ${compare.yoy}`;
+}
+
+function priorCompare(current: number, prior: number | null): { yoy: string | null; prior: string | null } {
+  if (prior == null) return { yoy: null, prior: null };
+  if (prior === 0) return { yoy: "No prior-year revenue", prior: null };
   const change = Math.round(((current - prior) / prior) * 100);
   const sign = change > 0 ? "+" : "";
-  return ` · ${sign}${change}% vs last year (${money(prior)})`;
+  return {
+    yoy: `${sign}${change}% vs last year`,
+    prior: `(${money(prior)})`,
+  };
 }
 
 function tone(current: number, prior: number | null): "up" | "down" | "flat" {

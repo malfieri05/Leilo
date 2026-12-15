@@ -10,10 +10,10 @@ export function shiftMonths(iso: string, months: number) {
   return `${y}-${m}-${d}`;
 }
 
-export const REORDER_CHECKPOINTS = [30, 60, 120, 180, 240, 360] as const;
+export const REORDER_CHECKPOINTS = [60, 90, 180, 240, 360] as const;
 export type ReorderCheckpoint = (typeof REORDER_CHECKPOINTS)[number];
 
-export const RETENTION_CHANNELS = ["Direct", "KEHE", "DSD"] as const;
+export const RETENTION_CHANNELS = ["Direct", "KEHE", "DSD", "UNFI"] as const;
 export type RetentionChannel = (typeof RETENTION_CHANNELS)[number];
 
 export const NEEDS_TYPE = "Needs a type";
@@ -81,9 +81,62 @@ export type WinBackAccount = {
 export type RetentionBreakout = {
   group: string;
   kind: "industry" | "channel";
-  winBack: number;
-  buyers: number;
+  /** @deprecated Win-back; prefer revenue / locations */
+  winBack?: number;
+  buyers?: number;
+  revenue: number;
+  share: number;
+  locations: number;
 };
+
+export type AccountDetailAccount = {
+  industry: string;
+  channel: RetentionChannel;
+  revenue: number;
+  /** Store doors under this row (1 for a single location; >1 when rolled to a parent). */
+  locations?: number;
+};
+
+/** Aggregate period revenue and distinct locations by industry and channel. */
+export function accountDetailsBreakout(accounts: AccountDetailAccount[]) {
+  const totalRevenue = accounts.reduce((sum, account) => sum + account.revenue, 0);
+  const industries = new Map<string, { revenue: number; locations: number }>();
+  const channels = new Map<RetentionChannel, { revenue: number; locations: number }>(
+    RETENTION_CHANNELS.map((channel) => [channel, { revenue: 0, locations: 0 }]),
+  );
+  for (const account of accounts) {
+    const doors = Math.max(1, account.locations ?? 1);
+    const industry = industries.get(account.industry) ?? { revenue: 0, locations: 0 };
+    industry.revenue += account.revenue;
+    industry.locations += doors;
+    industries.set(account.industry, industry);
+    const channel = channels.get(account.channel);
+    if (!channel) continue;
+    channel.revenue += account.revenue;
+    channel.locations += doors;
+  }
+  const industryRows: RetentionBreakout[] = [...industries.entries()]
+    .sort((left, right) => right[1].revenue - left[1].revenue || left[0].localeCompare(right[0]))
+    .map(([group, stats]) => ({
+      group,
+      kind: "industry" as const,
+      revenue: stats.revenue,
+      locations: stats.locations,
+      share: totalRevenue > 0 ? stats.revenue / totalRevenue : 0,
+    }));
+  const channelRows: RetentionBreakout[] = RETENTION_CHANNELS.map((group) => {
+    const stats = channels.get(group) ?? { revenue: 0, locations: 0 };
+    return {
+      group,
+      kind: "channel" as const,
+      revenue: stats.revenue,
+      locations: stats.locations,
+      share: totalRevenue > 0 ? stats.revenue / totalRevenue : 0,
+    };
+  });
+  const locations = accounts.reduce((sum, account) => sum + Math.max(1, account.locations ?? 1), 0);
+  return { totalRevenue, locations, rows: [...industryRows, ...channelRows] };
+}
 
 export function winBackBreakout(accounts: WinBackAccount[], today: string) {
   const buyers = accounts.filter((account) => {
@@ -107,13 +160,27 @@ export function winBackBreakout(accounts: WinBackAccount[], today: string) {
   }
   const industryRows: RetentionBreakout[] = [...industries.entries()]
     .sort((left, right) => right[1].buyers - left[1].buyers || left[0].localeCompare(right[0]))
-    .map(([group, stats]) => ({ group, kind: "industry", ...stats }));
-  const channelRows: RetentionBreakout[] = RETENTION_CHANNELS.map((group) => ({
-    group,
-    kind: "channel",
-    winBack: channels.get(group)?.winBack ?? 0,
-    buyers: channels.get(group)?.buyers ?? 0,
-  }));
+    .map(([group, stats]) => ({
+      group,
+      kind: "industry" as const,
+      winBack: stats.winBack,
+      buyers: stats.buyers,
+      revenue: 0,
+      share: 0,
+      locations: stats.buyers,
+    }));
+  const channelRows: RetentionBreakout[] = RETENTION_CHANNELS.map((group) => {
+    const stats = channels.get(group) ?? { winBack: 0, buyers: 0 };
+    return {
+      group,
+      kind: "channel" as const,
+      winBack: stats.winBack,
+      buyers: stats.buyers,
+      revenue: 0,
+      share: 0,
+      locations: stats.buyers,
+    };
+  });
   return { winBack: flagged.length, buyers: buyers.length, rows: [...industryRows, ...channelRows] };
 }
 

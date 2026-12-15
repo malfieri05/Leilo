@@ -1,7 +1,12 @@
 import type { Sql } from "@/lib/db";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
-import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
-import { warehouseAccountSql } from "@/lib/sources/direct-model";
+import { hubspotOverviewChannelSql, hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
+import {
+  distributorIndustryPredicate,
+  hubspotIndustryCte,
+  hubspotIndustryJoin,
+  warehouseAccountSql,
+} from "@/lib/sources/direct-model";
 import { directRegionSql, overviewLandedSql, storeRegionSql } from "@/lib/sources/landed-state";
 import {
   productFamilies,
@@ -10,6 +15,7 @@ import {
   type ResolvedPeriod,
   type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
+import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
   appendPriorOpenClip,
@@ -51,16 +57,19 @@ export async function loadSalesTrends(
 ): Promise<SalesTrends> {
   const range = trendRange(period, today);
   const fetchRange: Range = { ...range, from: priorYearFetchFrom(range.from, range.grain) };
-  const [channels, accounts, skuRows, skuNames] = await Promise.all([
+  const [channels, retailerPresence, skuRows, skuNames] = await Promise.all([
     channelRevenue(sql, organizationId, query, fetchRange),
-    accountCounts(sql, organizationId, query, fetchRange),
+    retailerPresenceCounts(sql, organizationId, query, fetchRange, range),
     skuBuckets(sql, organizationId, query, fetchRange),
     loadSkuDisplayMap(sql, organizationId),
   ]);
   const spine = enumerateBuckets(range.from, range.to, range.grain);
   return {
     channels: seriesFromRows(CHANNELS.map((id) => ({ id, label: id })), channels, "channel", "revenue", spine, range.grain, range.to),
-    accounts: pointsFromRows(accounts, "accounts", spine, range.grain, range.to),
+    accounts: pointsFromRows(retailerPresence.rows, "locations", spine, range.grain, range.to),
+    accountParents: pointsFromRows(retailerPresence.rows, "accounts", spine, range.grain, range.to),
+    periodLocations: retailerPresence.periodLocations,
+    periodAccounts: retailerPresence.periodAccounts,
     skus: topSkuSeries(skuRows, skuNames, spine, range.grain, range.to),
     families: familySeries(skuRows, spine, range.grain, range.to),
   };
@@ -129,27 +138,79 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
   );
 }
 
-async function accountCounts(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {
-  const params: unknown[] = [organizationId, range.from, range.to];
-  const scope = trendScope(query, params);
-  const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
-  return asRows(
+/**
+ * Retailers who ordered: Direct + KEHE/DSD/UNFI through.
+ * Excludes distributor industry types and KEHE/UNFI/DSD partner company names.
+ * Locations = order company; accounts = HubSpot parent (or standalone).
+ */
+async function retailerPresenceCounts(
+  sql: Sql,
+  organizationId: string,
+  query: SalesQuery,
+  fetchRange: Range,
+  periodRange: Range,
+) {
+  const params: unknown[] = [organizationId, fetchRange.from, fetchRange.to];
+  const scope = retailerPresenceScope(query, params);
+  const clip = appendPriorOpenClip(params, "o.ship_date", fetchRange.grain, fetchRange.to);
+  const accountKey = `COALESCE(account_root_id(o.account_id), o.account_id)`;
+  const retailerFilter = `AND NOT (${distributorIndustryPredicate()})
+         ${excludeDistributorAccountSql("a.name")}`;
+  const rows = asRows(
     await sql.query(
-      `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
-              COUNT(DISTINCT o.account_id)::int AS accounts,
-              COUNT(DISTINCT o.account_id) FILTER (WHERE ${clip})::int AS accounts_yoy
+      `WITH ${hubspotIndustryCte()}
+       SELECT date_trunc('${fetchRange.grain}', o.ship_date::timestamp)::date AS bucket,
+              COUNT(DISTINCT o.account_id)::int AS locations,
+              COUNT(DISTINCT o.account_id) FILTER (WHERE ${clip})::int AS locations_yoy,
+              COUNT(DISTINCT ${accountKey})::int AS accounts,
+              COUNT(DISTINCT ${accountKey}) FILTER (WHERE ${clip})::int AS accounts_yoy
        FROM orders o
-       LEFT JOIN accounts a ON a.id = o.account_id
+       JOIN accounts a ON a.id = o.account_id
+       ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
+         AND a.organization_id = $1
          AND o.ship_date IS NOT NULL
          AND o.ship_date >= $2::date
          AND o.ship_date <= $3::date
          ${scope}
+         ${retailerFilter}
        GROUP BY 1
        ORDER BY 1`,
       params,
     ),
   );
+  const periodParams: unknown[] = [organizationId, periodRange.from, periodRange.to];
+  const periodScope = retailerPresenceScope(query, periodParams);
+  const periodRow = asRows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()}
+       SELECT COUNT(DISTINCT o.account_id)::int AS locations,
+              COUNT(DISTINCT ${accountKey})::int AS accounts
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       ${hubspotIndustryJoin()}
+       WHERE o.organization_id = $1
+         AND a.organization_id = $1
+         AND o.ship_date IS NOT NULL
+         AND o.ship_date >= $2::date
+         AND o.ship_date <= $3::date
+         ${periodScope}
+         ${retailerFilter}`,
+      periodParams,
+    ),
+  )[0];
+  const periodLocations = num(periodRow?.locations);
+  const periodAccounts = num(periodRow?.accounts);
+
+  return { rows, periodLocations, periodAccounts };
+}
+
+/** Direct + through KEHE/DSD/UNFI. Region uses overview landed (store state). */
+function retailerPresenceScope(query: SalesQuery, params: unknown[]) {
+  if (query.region === "nationwide") {
+    return `AND ${hubspotRetailerPaidSql("o")}`;
+  }
+  return overviewLandedSql(query.region, params);
 }
 
 async function skuBuckets(sql: Sql, organizationId: string, query: SalesQuery, range: Range) {

@@ -6,6 +6,17 @@ import { UnfiLogo } from "@/components/unfi-logo";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 import { channelAccent } from "@/lib/sales-channel-theme";
 
+export type KpiCardMeta = {
+  /** e.g. "42% of revenue" — shown under the share bar when present */
+  shareLabel?: string | null;
+  /** e.g. "128 orders" */
+  orders?: string | null;
+  /** e.g. "+12% vs last year" */
+  yoy?: string | null;
+  /** e.g. "($1.2M)" — prior period total, own row under yoy */
+  prior?: string | null;
+};
+
 export function KpiCard({
   label,
   value,
@@ -13,6 +24,7 @@ export function KpiCard({
   tone,
   variant = "default",
   share,
+  meta,
   flat = false,
   glyph,
   accent,
@@ -29,8 +41,10 @@ export function KpiCard({
   delta: string;
   tone: "up" | "down" | "flat";
   variant?: "default" | "hero" | "compact";
-  /** 0–1 share of total revenue; draws a bar when set */
+  /** 0–1 share of total revenue; draws a half-width bar when set */
   share?: number | null;
+  /** When set, uses structured value / bar / meta layout */
+  meta?: KpiCardMeta | null;
   flat?: boolean;
   glyph?: string | null;
   accent?: ChannelKey;
@@ -60,6 +74,11 @@ export function KpiCard({
   const methodMark = directMark || keheMark || dsdMark || unfiMark;
   const neutralFlat = flat ? "border border-line/85" : "";
   const neutralHero = "border border-sky/25";
+  const useSplitMeta = meta != null;
+  const showShareBar = share != null && share > 0;
+  const shareLabel =
+    meta?.shareLabel ?? (share != null && share > 0 ? `${Math.round(share * 100)}% of revenue` : null);
+  const sideMeta = useSplitMeta ? sideMetaRows(meta, toneClass) : null;
 
   const defaultLabelClass = compact
     ? "text-[11px] font-medium uppercase tracking-[0.12em] text-muted"
@@ -98,45 +117,102 @@ export function KpiCard({
           )
         ) : null}
       </p>
-      <p
-        className={`font-display tabular-nums leading-none text-heading ${
-          hero ? "mt-2 text-4xl sm:text-[2.75rem] sm:leading-none" : compact ? "mt-1 text-xl" : "mt-3 text-3xl"
-        }`}
-      >
-        {value}
-      </p>
-      {share != null && share > 0 ? (
-        <div className={compact ? "mt-2" : "mt-4"}>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-heading/[0.07]">
-            <div
-              className={`h-full rounded-full ${barClass} transition-[width] duration-500 motion-reduce:transition-none`}
-              style={{ width: `${Math.min(100, Math.round(share * 1000) / 10)}%` }}
-            />
-          </div>
+      {useSplitMeta && hero ? (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <p className="font-display text-[1.85rem] tabular-nums leading-none text-heading sm:text-[2.15rem]">
+            {value}
+          </p>
+          {sideMeta ? (
+            <div className="flex flex-col gap-0.5 text-xs leading-snug sm:text-[13px]">{sideMeta}</div>
+          ) : null}
         </div>
-      ) : null}
+      ) : useSplitMeta ? (
+        <div className={`mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2.5`}>
+          <div className="min-w-0">
+            <p
+              className={`font-display tabular-nums leading-none text-heading ${
+                compact ? "text-lg" : "text-2xl"
+              }`}
+            >
+              {value}
+            </p>
+            {showShareBar && share != null ? (
+              <div className="mt-1.5 w-[55%]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-heading/[0.07]">
+                  <div
+                    className={`h-full rounded-full ${barClass} transition-[width] duration-500 motion-reduce:transition-none`}
+                    style={{ width: `${Math.min(100, Math.round(share * 1000) / 10)}%` }}
+                  />
+                </div>
+                {shareLabel ? (
+                  <p className={`mt-0.5 leading-tight text-muted ${compact ? "text-[11px]" : "text-xs"}`}>
+                    {shareLabel}
+                  </p>
+                ) : null}
+              </div>
+            ) : shareLabel ? (
+              <p className={`mt-1 text-muted ${compact ? "text-[11px]" : "text-xs"}`}>{shareLabel}</p>
+            ) : null}
+          </div>
+          {sideMeta ? (
+            <div
+              className={`flex min-w-0 max-w-[10.5rem] flex-col items-end gap-0.5 text-right leading-tight ${
+                compact ? "text-[13px]" : "text-sm"
+              }`}
+            >
+              {sideMeta}
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <p
+            className={`font-display tabular-nums leading-none text-heading ${
+              hero
+                ? "mt-2 text-[1.85rem] sm:text-[2.15rem]"
+                : compact
+                  ? "mt-1 text-lg"
+                  : "mt-3 text-2xl"
+            }`}
+          >
+            {value}
+          </p>
+          {showShareBar && share != null ? (
+            <div className={compact ? "mt-2 w-1/2" : "mt-4 w-1/2"}>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-heading/[0.07]">
+                <div
+                  className={`h-full rounded-full ${barClass} transition-[width] duration-500 motion-reduce:transition-none`}
+                  style={{ width: `${Math.min(100, Math.round(share * 1000) / 10)}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
     </>
   );
 
   if (revealDeltaOnHover || hoverHighlight) {
-    const pad = compact ? "px-3 py-2.5" : hero ? "p-6 sm:p-7" : "p-5";
-    const deltaPad = share != null && share > 0 ? (compact ? "mt-1.5" : "mt-3") : compact ? "mt-1" : hero ? "mt-3" : "mt-2";
+    const pad = compact ? "px-3 py-2.5" : hero ? "p-5 sm:p-6" : "p-5";
+    const deltaPad = showShareBar || useSplitMeta ? (compact ? "mt-1.5" : "mt-2") : compact ? "mt-1" : hero ? "mt-3" : "mt-2";
     const deltaSize = compact ? "text-xs" : "text-sm";
     const deltaLock = compact && hoverHighlight ? "min-h-[2.5rem] line-clamp-2" : "";
-    const showDelta = () => (
-      <p className={`${deltaPad} leading-snug ${deltaSize} ${deltaLock} ${toneClass}`}>{delta}</p>
-    );
-    const hiddenDelta = () => (
-      <p
-        className={`grid grid-rows-[0fr] ${deltaSize} leading-snug transition-[grid-template-rows] duration-200 ease-out group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr] motion-reduce:transition-none ${toneClass}`}
-      >
-        <span className="overflow-hidden">
-          <span className={`${deltaPad} block opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none`}>
-            {delta}
+    const showDelta = () =>
+      useSplitMeta ? null : <p className={`${deltaPad} leading-snug ${deltaSize} ${deltaLock} ${toneClass}`}>{delta}</p>;
+    const hiddenDelta = () =>
+      useSplitMeta ? null : (
+        <p
+          className={`grid grid-rows-[0fr] ${deltaSize} leading-snug transition-[grid-template-rows] duration-200 ease-out group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr] motion-reduce:transition-none ${toneClass}`}
+        >
+          <span className="overflow-hidden">
+            <span
+              className={`${deltaPad} block opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none`}
+            >
+              {delta}
+            </span>
           </span>
-        </span>
-      </p>
-    );
+        </p>
+      );
     const overlayClass = hoverHighlight
       ? "absolute inset-0 z-10 transition-[top,right,bottom,left] duration-200 ease-out group-hover:-inset-2.5 group-focus-visible:-inset-2.5 motion-reduce:transition-none"
       : "absolute left-1/2 top-1/2 z-10 w-full -translate-x-1/2 -translate-y-1/2 transition-[width] duration-200 ease-out group-hover:w-[calc(100%+1.25rem)] group-focus-visible:w-[calc(100%+1.25rem)] motion-reduce:transition-none";
@@ -178,18 +254,33 @@ export function KpiCard({
     <article
       className={`${surface} relative ${compact ? "h-auto" : "h-full"} ${
         hero
-          ? `${heroSkin} p-6 sm:p-7 ${chromeClass || neutralHero}`
+          ? `${heroSkin} p-5 sm:p-6 ${chromeClass || neutralHero}`
           : compact
-            ? `px-3 py-2.5 ${chromeClass || neutralFlat}`
+            ? `px-3 py-2 ${chromeClass || neutralFlat}`
             : `p-5 ${chromeClass || neutralFlat}`
       } ${className}`}
     >
       {renderFace(true)}
-      <p
-        className={`${share != null && share > 0 ? (compact ? "mt-1.5" : "mt-3") : compact ? "mt-1" : hero ? "mt-3" : "mt-2"} leading-snug ${compact ? "text-xs" : "text-sm"} ${toneClass}`}
-      >
-        {delta}
-      </p>
+      {useSplitMeta ? null : (
+        <p
+          className={`${showShareBar ? (compact ? "mt-1.5" : "mt-3") : compact ? "mt-1" : hero ? "mt-3" : "mt-2"} leading-snug ${compact ? "text-xs" : "text-sm"} ${toneClass}`}
+        >
+          {delta}
+        </p>
+      )}
     </article>
   );
+}
+
+function sideMetaRows(meta: KpiCardMeta, toneClass: string) {
+  const rows: { key: string; text: string; className?: string }[] = [];
+  if (meta.orders) rows.push({ key: "orders", text: meta.orders, className: "text-muted" });
+  if (meta.yoy) rows.push({ key: "yoy", text: meta.yoy, className: toneClass });
+  if (meta.prior) rows.push({ key: "prior", text: meta.prior, className: "text-muted" });
+  if (rows.length === 0) return null;
+  return rows.map((row) => (
+    <span key={row.key} className={row.className}>
+      {row.text}
+    </span>
+  ));
 }

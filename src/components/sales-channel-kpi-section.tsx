@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CHANNEL_COLORS, HeroAreaChart, SALES_OVERVIEW_CHART_COLOR } from "@/components/analytics";
 import { InfoTip } from "@/components/info-tip";
-import { KpiCard } from "@/components/kpi-card";
+import { KpiCard, type KpiCardMeta } from "@/components/kpi-card";
 import { ChannelAccountKpiCard } from "@/components/channel-account-kpi-card";
 import { ChannelSkuKpiCard } from "@/components/channel-sku-kpi-card";
 import { ThroughRetailersKpiCard } from "@/components/through-retailers-kpi-card";
@@ -20,6 +20,7 @@ type Metric = {
   tone: "up" | "down" | "flat";
   glyph?: string;
   share?: number | null;
+  meta?: KpiCardMeta | null;
 };
 
 const REVENUE_TREE_ORDER = ["Direct", "KEHE", "DSD", "UNFI"] as const;
@@ -206,6 +207,7 @@ function RevenueTree({
           value={primary.value}
           delta={primary.delta}
           tone={primary.tone}
+          meta={primary.meta}
         />
         <div className="min-w-0">
         {query ? (
@@ -238,6 +240,7 @@ function RevenueTree({
                     delta={metric.delta}
                     tone={metric.tone}
                     share={metric.share}
+                    meta={metric.meta}
                     glyph={metric.glyph}
                   />
                 </li>
@@ -248,7 +251,7 @@ function RevenueTree({
         </div>
       </section>
       {trend ? (
-        <section className="flex min-h-[18.7rem] min-w-0 items-center justify-center rounded-xl border border-line/80 bg-cream/40 p-3">
+        <section className="flex min-h-[14rem] min-w-0 items-center justify-center rounded-xl border border-line/80 bg-cream/40 p-2 sm:p-3">
           <HeroAreaChart
             points={trend}
             color={SALES_OVERVIEW_CHART_COLOR}
@@ -352,15 +355,26 @@ function HeroRevenueCard({
         : channel === "unfi"
           ? CHANNEL_COLORS.unfi
           : CHANNEL_COLORS.dsd;
+  const primaryMeta = primary.meta;
+  const metaYoy = primaryMeta?.yoy ?? (primaryMeta ? null : primary.delta);
+  const metaOrders = primaryMeta?.orders;
 
   return (
-    <article className={`ark-surface ark-surface-flat ${accent.hero} ${accent.contentChrome} border border-line/80 p-5 sm:p-6`}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(14.5rem,18.5rem)_minmax(0,1fr)] lg:items-stretch">
+    <article className={`ark-surface ark-surface-flat ${accent.hero} ${accent.contentChrome} border border-line/80 p-4 sm:p-5`}>
+      <div className="grid gap-4 lg:grid-cols-[minmax(14.5rem,18.5rem)_minmax(0,1fr)] lg:items-stretch">
         <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
-          <div className="shrink-0 px-0.5 pb-4">
+          <div className="shrink-0 px-0.5 pb-2">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">{primary.label}</p>
-            <p className="mt-2 font-display text-4xl tabular-nums leading-none text-heading sm:text-[2.75rem]">{primary.value}</p>
-            <p className={`mt-3 text-sm leading-snug ${toneClass}`}>{primary.delta}</p>
+            <div className="mt-2 flex flex-col gap-1.5">
+              <p className="font-display text-[1.85rem] tabular-nums leading-none text-heading sm:text-[2.15rem]">
+                {primary.value}
+              </p>
+              <div className="flex flex-col gap-0.5 text-xs leading-snug sm:text-[13px]">
+                {metaOrders ? <span className="text-muted">{metaOrders}</span> : null}
+                {metaYoy ? <span className={toneClass}>{metaYoy}</span> : null}
+                {primaryMeta?.prior ? <span className="text-muted">{primaryMeta.prior}</span> : null}
+              </div>
+            </div>
           </div>
           <div className="grid grid-cols-2 content-start items-start gap-2 overflow-visible">
             {metricsGrid ?? metrics.map((metric) => {
@@ -379,6 +393,7 @@ function HeroRevenueCard({
                 delta: metric.delta,
                 tone: metric.tone,
                 share: metric.share,
+                meta: metric.meta,
                 glyph: metric.glyph,
               };
               return launcher ? (
@@ -422,8 +437,8 @@ function HeroRevenueCard({
             })}
           </div>
         </div>
-        <div className="flex min-h-[18.7rem] min-w-0 items-center justify-center self-stretch">
-          <HeroAreaChart points={points} color={color} emptyMessage={emptyMessage} className="w-[85%]" />
+        <div className="flex min-h-[14rem] min-w-0 items-center justify-center self-stretch">
+          <HeroAreaChart points={points} color={color} emptyMessage={emptyMessage} className="w-full max-w-[96%]" />
         </div>
       </div>
     </article>

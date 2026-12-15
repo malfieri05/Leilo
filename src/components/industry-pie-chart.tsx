@@ -28,11 +28,13 @@ export function IndustryPieChart({
   const described = slices.map((slice) => `${slice.label} ${percent(slice.share)}`).join(", ");
   const panel = layout === "panel";
   const active = hovered ? slices.find((slice) => slice.label === hovered) : null;
-  const chartSize = panel ? "h-36 w-36 @min-[40rem]:h-40 @min-[40rem]:w-40" : "h-32 w-32 sm:h-36 sm:w-36";
+  const chartSize = panel
+    ? "h-44 w-44 @min-[40rem]:h-52 @min-[40rem]:w-52"
+    : "h-32 w-32 sm:h-36 sm:w-36";
   const sideBySide = panel
-    ? "@min-[40rem]:grid @min-[40rem]:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]:items-center @min-[40rem]:gap-x-6 @min-[40rem]:min-h-[11.5rem]"
+    ? "@min-[40rem]:grid @min-[40rem]:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]:items-center @min-[40rem]:gap-x-5 @min-[40rem]:min-h-[14rem]"
     : "sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6";
-  const donutAlign = panel ? "@min-[40rem]:justify-end @min-[40rem]:pl-2" : "sm:justify-end sm:pl-2";
+  const donutAlign = panel ? "@min-[40rem]:justify-end @min-[40rem]:pl-1" : "sm:justify-end sm:pl-2";
 
   function focusSlice(slice: IndustryChartSlice, el: HTMLElement | null) {
     setHovered(slice.label);

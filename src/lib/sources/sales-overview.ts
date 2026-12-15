@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import {
+  distributorIndustryPredicate,
   hubspotIndustryCte,
   hubspotIndustryJoin,
   resolvedCustomerSql,
@@ -10,6 +11,7 @@ import { directRegionSql, overviewLandedSql } from "@/lib/sources/landed-state";
 import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
 import { distributorToThroughRows, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import {
+  ACTIVE_DISTRIBUTOR_INDUSTRIES,
   lookupAccountStatus,
   loadAccountStatusLookup,
   retailerRevenueOrderSql,
@@ -17,20 +19,24 @@ import {
 } from "@/lib/sources/account-status";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import {
+  accountDetailsBreakout,
   defaultRetentionYear,
-  isWinBack,
   reorderCurveRows,
   retentionChannel,
   retentionYearOptions,
-  winBackBreakout,
+  type AccountDetailAccount,
   type ReorderAccount,
   type ReorderRow,
   type RetentionBreakout,
   type RetentionChannel,
-  type WinBackAccount,
 } from "@/lib/sources/cohort-retention";
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
-import { HUBSPOT_ORDER_SOURCE, hubspotOverviewChannelSql, hubspotOverviewToSql } from "@/lib/sources/hubspot-sales-segment";
+import {
+  HUBSPOT_ORDER_SOURCE,
+  hubspotOverviewChannelSql,
+  hubspotOverviewToSql,
+  hubspotRetailerPaidSql,
+} from "@/lib/sources/hubspot-sales-segment";
 import { healthSnapshot, type HealthSnapshot } from "@/lib/sources/channel-trends";
 import { loadOverviewChannelSparkline, loadSalesTrends } from "@/lib/sources/sales-overview-trends";
 import type { SalesTrends, TrendPoint } from "@/lib/sources/trend-buckets";
@@ -56,6 +62,7 @@ import {
 
 /** Kehe and UNFI ship to a warehouse. That account is not a retailer door. */
 const NOT_DISTRIBUTOR_ACCOUNT = `AND a.name !~* '\\m(kehe|unfi|rep[[:space:]]*rally)\\M'`;
+const NOT_DISTRIBUTOR_INDUSTRY = `AND NOT (${distributorIndustryPredicate()})`;
 const NAME_LIMIT = 200;
 
 export type MethodStatus = "ready" | "none-landed" | "none-in-period" | "none-in-view" | "not-in-region";
@@ -71,23 +78,31 @@ export type MethodCard = {
 
 export type AccountName = { id: string; name: string; accountStatus?: string | null };
 
-export type WinBackRetailer = {
+export type AccountDetailRetailer = {
   id: string;
   name: string;
   hubspotUrl: string | null;
   industryType: string;
   channel: RetentionChannel;
   owner: string | null;
-  orders: number;
-  lastOrder: string;
-  lifetimeRevenue: number;
+  revenue: number;
+  share: number;
+  locations: number;
 };
 
+/** @deprecated Prefer AccountDetailRetailer */
+export type WinBackRetailer = AccountDetailRetailer;
+
 export type RetentionSections = {
-  winBackCount: number;
-  buyerCount: number;
+  periodRevenue: number;
+  locationCount: number;
   breakout: RetentionBreakout[];
-  retailers: WinBackRetailer[];
+  /** Store-door rows (Locations grain). */
+  locations: AccountDetailRetailer[];
+  /** Parent / standalone rows (Accounts grain). */
+  accounts: AccountDetailRetailer[];
+  /** @deprecated Prefer accounts */
+  retailers: AccountDetailRetailer[];
   reorderYears: { year: number; rows: ReorderRow[] }[];
   defaultYear: number;
 };
@@ -113,7 +128,7 @@ export type SalesOverview =
       tierAccounts: TierAccount[];
       tierLocations: TierAccount[];
       industry: IndustryRow[];
-      industryMonthly: { type: string; locations: number; monthly: number }[];
+      industryMonthly: { type: string; locations: number; monthly: number; aov: number }[];
       enrichment: {
         shopifyAccounts: number;
         hubspotMatched: number;
@@ -152,6 +167,8 @@ export type SalesOverviewTrendsBand = {
   families: { family: ProductFamily; revenue: number }[];
   lineRevenue: number;
   orderTotal: number;
+  industry: IndustryRow[];
+  industryMonthly: { type: string; locations: number; monthly: number; aov: number }[];
 };
 
 export type SalesOverviewBelow = {
@@ -159,8 +176,6 @@ export type SalesOverviewBelow = {
   cohort: { total: number; names: AccountName[] } | null;
   tierAccounts: TierAccount[];
   tierLocations: TierAccount[];
-  industry: IndustryRow[];
-  industryMonthly: { type: string; locations: number; monthly: number }[];
   distributorFlows: DistributorFlowRow[];
 };
 
@@ -188,7 +203,22 @@ export async function loadSalesOverview(
 }
 
 export function loadSalesOverviewHero(query: SalesQuery, period: ResolvedPeriod, today: string) {
-  return salesBand(() => cachedOverviewHero(query, period, today));
+  return salesBand(async () => {
+    const hero = await cachedOverviewHero(query, period, today);
+    // CRM Active Distributor counts stay outside "use cache" so HubSpot Type cards refresh with the page.
+    const { sql, organizationId } = await salesDb();
+    const activeDistributors = await hubspotActiveDistributorBreakdown(sql, organizationId);
+    const types = hero.health.types.map((row) =>
+      /active\s*distributor/i.test(row.type) ? { ...row, count: activeDistributors.total } : row,
+    );
+    if (!types.some((row) => /active\s*distributor/i.test(row.type))) {
+      types.push({ type: "Active Distributor", count: activeDistributors.total, priorCount: null });
+    }
+    return {
+      ...hero,
+      health: { ...hero.health, types, activeDistributors },
+    };
+  });
 }
 
 export function loadSalesOverviewTrends(query: SalesQuery, period: ResolvedPeriod, today: string) {
@@ -259,12 +289,18 @@ async function cachedOverviewTrends(
   cacheLife("hours");
   cacheTag("sales-reports");
   const { sql, organizationId } = await salesDb();
-  const [skuRows, trends, methodRows, everRows] = await Promise.all([
-    skuTotals(sql, organizationId, query, period),
-    loadSalesTrends(sql, organizationId, query, period, today),
-    methodTotals(sql, organizationId, query, period),
-    everLanded(sql, organizationId),
-  ]);
+  const [skuRows, trends, methodRows, everRows, industryAccounts, industryRevenue, industryMonthly, blank, statusLookup] =
+    await Promise.all([
+      skuTotals(sql, organizationId, query, period),
+      loadSalesTrends(sql, organizationId, query, period, today),
+      methodTotals(sql, organizationId, query, period),
+      everLanded(sql, organizationId),
+      industryAccountCounts(sql, organizationId, query, period),
+      industryRevenueTotals(sql, organizationId, query, period),
+      industryMonthlyAverages(sql, organizationId, query, period),
+      blankIndustry(sql, organizationId, query, period),
+      loadAccountStatusLookup(organizationId),
+    ]);
   const folded = foldLines(skuRows);
   const methods = buildMethods(methodRows, everRows, query, period);
   return {
@@ -273,6 +309,8 @@ async function cachedOverviewTrends(
     families: folded.families,
     lineRevenue: folded.lineRevenue,
     orderTotal: methods.reduce((sum, method) => sum + method.revenue, 0),
+    industry: mergeIndustry(industryAccounts, industryRevenue, blank, statusLookup),
+    industryMonthly: industryMonthlyPerLocation(industryMonthly),
   };
 }
 
@@ -285,19 +323,14 @@ async function cachedOverviewBelow(
   cacheLife("hours");
   cacheTag("sales-reports");
   const { sql, organizationId } = await salesDb();
-  const [retention, tierRows, tierLocationRows, industryAccounts, industryRevenue, industryMonthly, blank, distributorFlows, statusLookup, healthRows] =
-    await Promise.all([
-      loadRetentionSections(sql, organizationId, query, today),
-      tierAccounts(sql, organizationId, query, period, today, "account"),
-      tierAccounts(sql, organizationId, query, period, today, "location"),
-      industryAccountCounts(sql, organizationId, query, period),
-      industryRevenueTotals(sql, organizationId, query, period),
-      industryMonthlyAverages(sql, organizationId, query, period),
-      blankIndustry(sql, organizationId, query, period),
-      distributorToThroughRows(sql, organizationId, query.region, period),
-      loadAccountStatusLookup(organizationId),
-      query.cohort ? healthTotals(sql, organizationId, query, period, today) : Promise.resolve(null),
-    ]);
+  const [retention, tierRows, tierLocationRows, distributorFlows, statusLookup, healthRows] = await Promise.all([
+    loadRetentionSections(sql, organizationId, query, period, today),
+    tierAccounts(sql, organizationId, query, period, today, "account"),
+    tierAccounts(sql, organizationId, query, period, today, "location"),
+    distributorToThroughRows(sql, organizationId, query.region, period),
+    loadAccountStatusLookup(organizationId),
+    query.cohort ? healthTotals(sql, organizationId, query, period, today) : Promise.resolve(null),
+  ]);
   const cohort = query.cohort && healthRows ? await cohortNames(sql, organizationId, query, healthRows) : null;
   const cohortWithStatus = cohort
     ? {
@@ -313,8 +346,6 @@ async function cachedOverviewBelow(
     cohort: cohortWithStatus,
     tierAccounts: mapTierRows(tierRows, statusLookup),
     tierLocations: mapTierRows(tierLocationRows, statusLookup),
-    industry: mergeIndustry(industryAccounts, industryRevenue, blank, statusLookup),
-    industryMonthly: industryMonthlyPerLocation(industryMonthly),
     distributorFlows,
   };
 }
@@ -395,15 +426,86 @@ async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, pe
 async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod, today: string) {
   const params: unknown[] = [organizationId];
   const region = overviewLandedSql(query.region, params);
-  return healthSnapshot(
-    sql,
-    {
-      params,
-      whereSql: `${retailerRevenueOrderSql()} ${region} ${excludeDistributorAccountSql("a.name")}`,
-    },
-    period,
-    today,
+  const whereSql = `${retailerRevenueOrderSql()} ${region} ${excludeDistributorAccountSql("a.name")}`;
+  const snapshot = await healthSnapshot(sql, { params, whereSql }, period, today);
+  const activeDistributors = await hubspotActiveDistributorBreakdown(sql, organizationId);
+  snapshot.activeDistributors = activeDistributors;
+  const byType = new Map(snapshot.types.map((row) => [row.type, row]));
+  const active = byType.get("Active Distributor");
+  if (active) active.count = activeDistributors.total;
+  else snapshot.types.push({ type: "Active Distributor", count: activeDistributors.total, priorCount: null });
+  const past = byType.get("Past Distributor");
+  if (past) past.count = activeDistributors.pastDistributor;
+  else if (activeDistributors.pastDistributor > 0) {
+    snapshot.types.push({ type: "Past Distributor", count: activeDistributors.pastDistributor, priorCount: null });
+  }
+  return snapshot;
+}
+
+/** HubSpot Active / Past Distributor companies, deduped by name — live CRM pull, not order-scoped. */
+async function hubspotActiveDistributorBreakdown(sql: Sql, organizationId: string) {
+  const [typeRows, syncRows] = await Promise.all([
+    rows(
+      await sql.query(
+        `WITH ${hubspotIndustryCte()},
+         companies AS (
+           SELECT DISTINCT ON (lower(btrim(a.name)))
+                  COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type,
+                  COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), '') AS industry_type
+           FROM accounts a
+           ${hubspotIndustryJoin()}
+           WHERE a.organization_id = $1
+             AND a.source = 'hubspot'
+           ORDER BY lower(btrim(a.name)), a.updated_at DESC NULLS LAST
+         )
+         SELECT customer_type, industry_type, COUNT(*)::int AS count
+         FROM companies
+         WHERE lower(btrim(customer_type)) IN ('active distributor', 'past distributor')
+         GROUP BY 1, 2
+         ORDER BY customer_type, count DESC, industry_type`,
+        [organizationId],
+      ),
+    ),
+    sql
+      .query(
+        `SELECT r.finished_at
+         FROM sync_runs r
+         JOIN source_connections c ON c.id = r.connection_id
+         WHERE c.organization_id = $1
+           AND c.source = 'hubspot'
+           AND r.status = 'ok'
+           AND r.finished_at IS NOT NULL
+         ORDER BY r.finished_at DESC
+         LIMIT 1`,
+        [organizationId],
+      )
+      .then((result) => rows(result))
+      .catch(() => [] as Record<string, unknown>[]),
+  ]);
+  const activeRows = typeRows.filter((row) => /active\s*distributor/i.test(String(row.customer_type ?? "")));
+  const byIndustry = new Map(
+    activeRows.map((row) => [String(row.industry_type ?? "").trim(), Number(row.count) || 0]),
   );
+  const industries = ACTIVE_DISTRIBUTOR_INDUSTRIES.map((industry) => ({
+    industry,
+    count: byIndustry.get(industry) ?? 0,
+  }));
+  for (const [industry, count] of byIndustry) {
+    if (!industry || (ACTIVE_DISTRIBUTOR_INDUSTRIES as readonly string[]).includes(industry)) continue;
+    industries.push({ industry, count });
+  }
+  const total = activeRows.reduce((sum, row) => sum + (Number(row.count) || 0), 0);
+  const pastDistributor = typeRows
+    .filter((row) => /past\s*distributor/i.test(String(row.customer_type ?? "")))
+    .reduce((sum, row) => sum + (Number(row.count) || 0), 0);
+  const finished = syncRows[0]?.finished_at;
+  const syncedAt =
+    finished instanceof Date
+      ? finished.toISOString()
+      : typeof finished === "string" && finished
+        ? finished
+        : null;
+  return { total, industries, pastDistributor, syncedAt };
 }
 
 type TierSource = TierAccount & { industryType: string | null; customerType: string | null };
@@ -472,6 +574,7 @@ async function tierAccounts(
          AND ${directOrder}
          ${region}
          ${NOT_DISTRIBUTOR_ACCOUNT}
+         ${NOT_DISTRIBUTOR_INDUSTRY}
        GROUP BY a.id, a.name, a.address, a.region, 5, 6
        HAVING COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) > 0`
         : `WITH ${hubspotIndustryCte()},
@@ -508,6 +611,7 @@ async function tierAccounts(
          AND ${directOrder}
          ${region}
          ${NOT_DISTRIBUTOR_ACCOUNT}
+         ${NOT_DISTRIBUTOR_INDUSTRY}
        GROUP BY ${rollup}
        HAVING COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) > 0`,
       params,
@@ -532,11 +636,18 @@ async function tierAccounts(
   });
 }
 
-/** Same orders as the industry revenue total. Counting every company puts non-buyers in Needs a type at $0. */
+/**
+ * Retailer-paid industry scope: Direct + KEHE/DSD/UNFI through (not distributor TO invoices).
+ * Distributor HubSpot industries are filtered out later in mergeIndustry.
+ */
 function industryOrderScope(query: SalesQuery, period: ResolvedPeriod, params: unknown[]) {
-  const scope = query.region === "nationwide" ? `AND ${hubspotOverviewToSql("o")}` : overviewLandedSql(query.region, params);
+  const scope =
+    query.region === "nationwide"
+      ? `AND ${hubspotRetailerPaidSql("o")}`
+      : overviewLandedSql(query.region, params);
   const current = between("o.ship_date", period.from, period.to, params);
   return `${scope}
+         AND o.ship_date IS NOT NULL
          AND ${current}`;
 }
 
@@ -586,6 +697,7 @@ async function industryMonthlyAverages(sql: Sql, organizationId: string, query: 
          SELECT COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), '') AS industry,
                 a.id,
                 SUM(o.revenue) AS revenue,
+                COUNT(*)::int AS orders,
                 COUNT(DISTINCT date_trunc('month', o.ship_date))::int AS months
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
@@ -594,7 +706,10 @@ async function industryMonthlyAverages(sql: Sql, organizationId: string, query: 
            ${scope}
          GROUP BY 1, a.id
        )
-       SELECT industry, COUNT(*)::int AS locations, AVG(revenue / months) AS monthly
+       SELECT industry,
+              COUNT(*)::int AS locations,
+              AVG(revenue / months) AS monthly,
+              CASE WHEN SUM(orders) > 0 THEN SUM(revenue) / SUM(orders) ELSE 0 END AS aov
        FROM loc
        WHERE revenue > 0 AND months > 0
        GROUP BY 1`,
@@ -681,17 +796,10 @@ function rolled(organizationId: string, query: SalesQuery) {
   return { sql, params };
 }
 
-const RETAILER_PAID = `o.source = 'hubspot'
-  AND o.ship_date IS NOT NULL
-  AND COALESCE(o.revenue, 0) > 0
-  AND (
-    (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
-    OR (o.ordering_method IN ('KEHE', 'DSD') AND o.direction = 'through')
-  )`;
-
 const RETAILER_CHANNEL = `CASE
   WHEN o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false THEN 'Direct'
   WHEN o.ordering_method = 'KEHE' AND o.direction = 'through' THEN 'KEHE'
+  WHEN o.ordering_method = 'UNFI' AND o.direction = 'through' THEN 'UNFI'
   ELSE 'DSD'
 END`;
 
@@ -699,36 +807,26 @@ async function loadRetentionSections(
   sql: Sql,
   organizationId: string,
   query: SalesQuery,
+  period: ResolvedPeriod,
   today: string,
 ): Promise<RetentionSections> {
-  const [winBackRows, reorderRows] = await Promise.all([
-    loadWinBackAccounts(sql, organizationId, query),
+  const [locationRows, accountRows, reorderRows] = await Promise.all([
+    loadAccountDetailGrain(sql, organizationId, query, period, "location"),
+    loadAccountDetailGrain(sql, organizationId, query, period, "account"),
     loadReorderAccounts(sql, organizationId, query, today),
   ]);
-  const accounts: WinBackAccount[] = [];
-  const retailers: WinBackRetailer[] = [];
-  for (const row of winBackRows) {
-    const channel = retentionChannel(text(row.channel));
-    const lastOrder = text(row.last_order).slice(0, 10);
-    const lifetimeOrders = num(row.lifetime_orders);
-    if (!channel || !lastOrder) continue;
-    const industry = text(row.industry) || "Needs a type";
-    accounts.push({ industry, channel, lifetimeOrders, lastOrder });
-    if (!isWinBack(lifetimeOrders, lastOrder, today)) continue;
-    retailers.push({
-      id: text(row.id),
-      name: text(row.name),
-      hubspotUrl: hubspotCompanyUrl(blank(row.hubspot_id)),
-      industryType: industry,
-      channel,
-      owner: blank(row.owner_name),
-      orders: lifetimeOrders,
-      lastOrder,
-      lifetimeRevenue: num(row.lifetime_revenue),
+  const breakoutAccounts: AccountDetailAccount[] = [];
+  const locations = mapAccountDetailRows(locationRows);
+  const accounts = mapAccountDetailRows(accountRows);
+  for (const row of locations) {
+    breakoutAccounts.push({
+      industry: row.industryType,
+      channel: row.channel,
+      revenue: row.revenue,
+      locations: 1,
     });
   }
-  retailers.sort((left, right) => right.lifetimeRevenue - left.lifetimeRevenue || left.name.localeCompare(right.name));
-  const summary = winBackBreakout(accounts, today);
+  const summary = accountDetailsBreakout(breakoutAccounts);
   const years = retentionYearOptions(today);
   const grouped = new Map<number, ReorderAccount[]>(years.map((year) => [year, []]));
   for (const row of reorderRows) {
@@ -744,10 +842,12 @@ async function loadRetentionSections(
     });
   }
   return {
-    winBackCount: summary.winBack,
-    buyerCount: summary.buyers,
+    periodRevenue: summary.totalRevenue,
+    locationCount: summary.locations,
     breakout: summary.rows,
-    retailers,
+    locations,
+    accounts,
+    retailers: accounts,
     reorderYears: years.map((year) => ({
       year,
       rows: reorderCurveRows(grouped.get(year) ?? [], today),
@@ -756,49 +856,149 @@ async function loadRetentionSections(
   };
 }
 
-async function loadWinBackAccounts(sql: Sql, organizationId: string, query: SalesQuery) {
+function mapAccountDetailRows(detailRows: Record<string, unknown>[]): AccountDetailRetailer[] {
+  const mapped: AccountDetailRetailer[] = [];
+  let totalRevenue = 0;
+  for (const row of detailRows) {
+    const channel = retentionChannel(text(row.channel));
+    if (!channel) continue;
+    const revenue = num(row.period_revenue);
+    if (revenue === 0) continue;
+    totalRevenue += revenue;
+    mapped.push({
+      id: text(row.id),
+      name: text(row.name),
+      hubspotUrl: hubspotCompanyUrl(blank(row.hubspot_id)),
+      industryType: text(row.industry) || "Needs a type",
+      channel,
+      owner: blank(row.owner_name),
+      revenue,
+      share: 0,
+      locations: Math.max(1, num(row.locations)),
+    });
+  }
+  for (const row of mapped) {
+    row.share = totalRevenue > 0 ? row.revenue / totalRevenue : 0;
+  }
+  mapped.sort((left, right) => right.revenue - left.revenue || left.name.localeCompare(right.name));
+  return mapped;
+}
+
+async function loadAccountDetailGrain(
+  sql: Sql,
+  organizationId: string,
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  grain: "location" | "account",
+) {
   const params: unknown[] = [organizationId];
   const region = overviewLandedSql(query.region, params);
+  const periodSql = between("o.ship_date", period.from, period.to, params);
+  if (grain === "location") {
+    return rows(
+      await sql.query(
+        `WITH ${hubspotIndustryCte()},
+         paid AS (
+           SELECT
+             a.id,
+             a.name,
+             CASE WHEN a.source = 'hubspot' THEN a.external_id ELSE h.hubspot_external_id END AS hubspot_id,
+             COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), 'Needs a type') AS industry,
+             NULLIF(btrim(a.owner_name), '') AS owner_name,
+             o.ship_date,
+             o.revenue,
+             ${RETAILER_CHANNEL} AS channel
+           FROM orders o
+           JOIN accounts a ON a.id = o.account_id
+           ${hubspotIndustryJoin()}
+           WHERE o.organization_id = $1
+             AND a.organization_id = $1
+             AND o.ship_date IS NOT NULL
+             AND ${hubspotRetailerPaidSql("o")}
+             AND ${periodSql}
+             ${region}
+             ${excludeDistributorAccountSql("a.name")}
+         ),
+         primary_channel AS (
+           SELECT DISTINCT ON (id) id, channel
+           FROM paid
+           ORDER BY id, revenue DESC, ship_date DESC, channel
+         )
+         SELECT
+           p.id::text AS id,
+           p.name,
+           MAX(p.hubspot_id) AS hubspot_id,
+           MAX(p.industry) AS industry,
+           MAX(p.owner_name) AS owner_name,
+           SUM(p.revenue) AS period_revenue,
+           1::int AS locations,
+           c.channel
+         FROM paid p
+         JOIN primary_channel c ON c.id = p.id
+         GROUP BY p.id, p.name, c.channel
+         HAVING SUM(p.revenue) <> 0`,
+        params,
+      ),
+    );
+  }
+  const rollup = accountRollupKeySql("a");
   return rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
        paid AS (
          SELECT
-           a.id,
-           a.name,
-           CASE WHEN a.source = 'hubspot' THEN a.external_id ELSE h.hubspot_external_id END AS hubspot_id,
-           COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), 'Needs a type') AS industry,
-           NULLIF(btrim(a.owner_name), '') AS owner_name,
+           ${rollup} AS rollup_key,
+           a.id AS location_id,
+           COALESCE(NULLIF(btrim(parent.name), ''), NULLIF(btrim(a.chain_name), ''), a.name) AS name,
+           CASE
+             WHEN parent.id IS NOT NULL AND parent.source = 'hubspot' THEN parent.external_id
+             WHEN a.source = 'hubspot' THEN a.external_id
+             ELSE h.hubspot_external_id
+           END AS hubspot_id,
+           COALESCE(
+             NULLIF(btrim(parent.industry_type), ''),
+             NULLIF(btrim(${resolvedIndustrySql()}), ''),
+             'Needs a type'
+           ) AS industry,
+           COALESCE(NULLIF(btrim(parent.owner_name), ''), NULLIF(btrim(a.owner_name), '')) AS owner_name,
            o.ship_date,
            o.revenue,
            ${RETAILER_CHANNEL} AS channel
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
+         ${accountRootJoinSql("a")}
          ${hubspotIndustryJoin()}
          WHERE o.organization_id = $1
            AND a.organization_id = $1
-           AND ${RETAILER_PAID}
+           AND o.ship_date IS NOT NULL
+           AND ${hubspotRetailerPaidSql("o")}
+           AND ${periodSql}
            ${region}
            ${excludeDistributorAccountSql("a.name")}
        ),
-       latest AS (
-         SELECT DISTINCT ON (id) id, channel
+       channel_totals AS (
+         SELECT rollup_key, channel, SUM(revenue) AS channel_revenue
          FROM paid
-         ORDER BY id, ship_date DESC, revenue DESC, channel
+         GROUP BY rollup_key, channel
+       ),
+       primary_channel AS (
+         SELECT DISTINCT ON (rollup_key) rollup_key, channel
+         FROM channel_totals
+         ORDER BY rollup_key, channel_revenue DESC, channel
        )
        SELECT
-         p.id::text AS id,
-         p.name,
+         p.rollup_key AS id,
+         MAX(p.name) AS name,
          MAX(p.hubspot_id) AS hubspot_id,
          MAX(p.industry) AS industry,
          MAX(p.owner_name) AS owner_name,
-         COUNT(*)::int AS lifetime_orders,
-         MAX(p.ship_date)::text AS last_order,
-         SUM(p.revenue) AS lifetime_revenue,
-         l.channel
+         SUM(p.revenue) AS period_revenue,
+         COUNT(DISTINCT p.location_id)::int AS locations,
+         c.channel
        FROM paid p
-       JOIN latest l ON l.id = p.id
-       GROUP BY p.id, p.name, l.channel`,
+       JOIN primary_channel c ON c.rollup_key = p.rollup_key
+       GROUP BY p.rollup_key, c.channel
+       HAVING SUM(p.revenue) <> 0`,
       params,
     ),
   );
@@ -825,7 +1025,8 @@ async function loadReorderAccounts(sql: Sql, organizationId: string, query: Sale
          ${hubspotIndustryJoin()}
          WHERE o.organization_id = $1
            AND a.organization_id = $1
-           AND ${RETAILER_PAID}
+           AND o.ship_date IS NOT NULL
+           AND ${hubspotRetailerPaidSql("o")}
            ${region}
            ${excludeDistributorAccountSql("a.name")}
        ),

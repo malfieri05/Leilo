@@ -1,9 +1,16 @@
 import type { Sql } from "@/lib/db";
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
-import { hubspotIndustryCte, hubspotIndustryJoin, resolvedCustomerSql, resolvedIndustrySql } from "@/lib/sources/direct-model";
+import {
+  distributorIndustryPredicate,
+  hubspotIndustryCte,
+  hubspotIndustryJoin,
+  resolvedCustomerSql,
+  resolvedIndustrySql,
+} from "@/lib/sources/direct-model";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { shiftMonths } from "@/lib/sources/cohort-retention";
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
 import {
@@ -34,9 +41,25 @@ export type TopAccountRow = {
   postalCode: string | null;
 };
 
+export type ActiveDistributorIndustry = {
+  industry: string;
+  count: number;
+};
+
+export type ActiveDistributorBreakdown = {
+  total: number;
+  industries: ActiveDistributorIndustry[];
+  /** HubSpot companies with Type = Past Distributor (CRM, one per name). */
+  pastDistributor: number;
+  /** Last successful HubSpot sync_runs finish time (ISO), when available. */
+  syncedAt: string | null;
+};
+
 export type HealthSnapshot = {
   lifetime: number;
   types: HealthTypeRow[];
+  /** HubSpot companies with Type = Active Distributor, by Industry Type (CRM, not order-scoped). */
+  activeDistributors?: ActiveDistributorBreakdown;
 };
 
 type Range = { from: string; to: string; grain: "week" | "month" };
@@ -74,32 +97,81 @@ export async function revenueTrendBuckets(sql: Sql, scope: ChannelScope, period:
   return alignPoints(rows, "revenue", range);
 }
 
-export async function accountsTrendBuckets(sql: Sql, scope: ChannelScope, period: ResolvedPeriod, today: string) {
+export type RetailerPresenceTrend = {
+  locations: TrendPoint[];
+  accounts: TrendPoint[];
+  /** Distinct locations across the selected period (not the sum of monthly buckets). */
+  periodLocations: number;
+  /** Distinct parent/standalone accounts across the selected period. */
+  periodAccounts: number;
+};
+
+export async function accountsTrendBuckets(
+  sql: Sql,
+  scope: ChannelScope,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<RetailerPresenceTrend> {
   const range = trendRange(period, today);
   const params = [...scope.params, queryFrom(range), range.to];
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
   const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
+  const accountKey = `COALESCE(account_root_id(o.account_id), o.account_id)`;
+  const retailerFilter = `AND NOT (${distributorIndustryPredicate()})
+         ${excludeDistributorAccountSql("a.name")}`;
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()}
        SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
-              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL)::int AS accounts,
-              COUNT(DISTINCT o.account_id) FILTER (WHERE o.account_id IS NOT NULL AND ${clip})::int AS accounts_yoy
+              COUNT(DISTINCT o.account_id)::int AS locations,
+              COUNT(DISTINCT o.account_id) FILTER (WHERE ${clip})::int AS locations_yoy,
+              COUNT(DISTINCT ${accountKey})::int AS accounts,
+              COUNT(DISTINCT ${accountKey}) FILTER (WHERE ${clip})::int AS accounts_yoy
        FROM orders o
-       LEFT JOIN accounts a ON a.id = o.account_id
+       JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
        WHERE o.organization_id = $1
+         AND a.organization_id = $1
          AND o.ship_date IS NOT NULL
          AND o.ship_date >= ${fromSlot}::date
          AND o.ship_date <= ${toSlot}::date
          AND ${scope.whereSql}
+         ${retailerFilter}
        GROUP BY 1
        ORDER BY 1`,
       params,
     ),
   );
-  return alignPoints(rows, "accounts", range);
+  const periodParams = [...scope.params, range.from, range.to];
+  const periodFrom = `$${periodParams.length - 1}`;
+  const periodTo = `$${periodParams.length}`;
+  const periodRow = asRows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()}
+       SELECT COUNT(DISTINCT o.account_id)::int AS locations,
+              COUNT(DISTINCT ${accountKey})::int AS accounts
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       ${hubspotIndustryJoin()}
+       WHERE o.organization_id = $1
+         AND a.organization_id = $1
+         AND o.ship_date IS NOT NULL
+         AND o.ship_date >= ${periodFrom}::date
+         AND o.ship_date <= ${periodTo}::date
+         AND ${scope.whereSql}
+         ${retailerFilter}`,
+      periodParams,
+    ),
+  )[0];
+  const periodLocations = num(periodRow?.locations);
+  const periodAccounts = num(periodRow?.accounts);
+  return {
+    locations: alignPoints(rows, "locations", range),
+    accounts: alignPoints(rows, "accounts", range),
+    periodLocations,
+    periodAccounts,
+  };
 }
 
 export async function healthSnapshot(

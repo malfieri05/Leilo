@@ -220,21 +220,21 @@ function ChannelTable({
   if (cohort.total === 0) return <EmptyChannel channel={channel} />;
   return (
     <ScrollRegion rows={5}>
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-center text-sm">
         <thead className="text-xs uppercase tracking-[0.14em] text-muted">
           <tr>
             {showRank ? <th className="w-8 py-2 pr-1 font-medium">#</th> : null}
             <th className="py-2 font-medium">Company</th>
             <th className="py-2 font-medium">Industry</th>
             <th className="py-2 font-medium">Last order</th>
-            <th className="py-2 pr-4 text-right font-medium">{revenueHeader}</th>
-            <th className="py-2 text-right font-medium">All channels</th>
+            <th className="py-2 pr-4 text-center font-medium">{revenueHeader}</th>
+            <th className="py-2 text-center font-medium">All channels</th>
           </tr>
         </thead>
         <tbody>
           {cohort.rows.map((row, index) => (
             <tr key={row.name} className="border-t border-line">
-              {showRank ? <td className="py-2 pr-1 text-right tabular-nums text-muted">{index + 1}</td> : null}
+              {showRank ? <td className="py-2 pr-1 text-center tabular-nums text-muted">{index + 1}</td> : null}
               <td className="py-2 pr-3 text-heading">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{row.companyName}</span>
@@ -243,7 +243,7 @@ function ChannelTable({
               </td>
               <td className="py-2 pr-3 text-muted">{row.industry}</td>
               <td className="py-2 pr-4 text-muted">{row.lastShip ?? "—"}</td>
-              <td className="py-2 pr-4 text-right tabular-nums text-heading">
+              <td className="py-2 pr-4 text-center tabular-nums text-heading">
                 {money(row.revenueChannel)}
                 {showPeriodRevenue && row.revenueInPeriod != null && periodLabel ? (
                   <span className="mt-0.5 block text-xs font-normal text-muted">
@@ -251,7 +251,7 @@ function ChannelTable({
                   </span>
                 ) : null}
               </td>
-              <td className="py-2 text-right tabular-nums text-muted">{money(row.revenueAllChannels)}</td>
+              <td className="py-2 text-center tabular-nums text-muted">{money(row.revenueAllChannels)}</td>
             </tr>
           ))}
         </tbody>
@@ -360,7 +360,7 @@ function CompetitorDoorFilter({
         doors.length === 0 ? (
           <p className="text-sm text-muted">No unmatched doors for that filter. A scrape has not loaded this brand yet.</p>
         ) : (
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-center text-sm">
             <thead className="text-xs uppercase tracking-[0.14em] text-muted">
               <tr>
                 <th className="py-2 font-medium">Company</th>
@@ -403,7 +403,7 @@ function ProspectTable({ prospects }: { prospects: AccountList }) {
     <>
       <p className="mb-3 text-xs uppercase tracking-[0.14em] text-muted">{shown(prospects.rows.length, prospects.total)}</p>
       <ScrollRegion tall>
-        <table className="w-full min-w-[28rem] text-left text-sm">
+        <table className="w-full min-w-[28rem] text-center text-sm">
           <thead className="text-xs uppercase tracking-[0.14em] text-muted">
             <tr>
               <th className="py-2 font-medium">Company</th>

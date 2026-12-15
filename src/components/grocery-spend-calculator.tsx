@@ -96,15 +96,15 @@ export function GrocerySpendCalculator({
       </dl>
 
       <ScrollRegion className="mt-4">
-        <table className="w-full min-w-[720px] text-left text-xs">
+        <table className="w-full min-w-[720px] text-center text-xs">
           <thead className="uppercase tracking-[0.1em] text-muted">
             <tr>
               <th className="py-2 pr-2 font-medium">Week</th>
               <th className="py-2 pr-2 font-medium">Cans</th>
-              <th className="py-2 pr-2 font-medium text-right">Gross rev.</th>
-              <th className="py-2 pr-2 font-medium text-right">Net sales</th>
-              <th className="py-2 pr-2 font-medium text-right">Gross profit</th>
-              <th className="py-2 font-medium text-right">Net profit</th>
+              <th className="py-2 pr-2 font-medium text-center">Gross rev.</th>
+              <th className="py-2 pr-2 font-medium text-center">Net sales</th>
+              <th className="py-2 pr-2 font-medium text-center">Gross profit</th>
+              <th className="py-2 font-medium text-center">Net profit</th>
             </tr>
           </thead>
           <tbody>
@@ -112,10 +112,10 @@ export function GrocerySpendCalculator({
               <tr key={row.week} className="border-t border-line">
                 <td className="py-2 pr-2 font-medium">{row.week}</td>
                 <td className="py-2 pr-2 tabular-nums">{Math.round(row.cans).toLocaleString()}</td>
-                <td className="py-2 pr-2 text-right tabular-nums">{money(row.grossRevenue)}</td>
-                <td className="py-2 pr-2 text-right tabular-nums">{money(row.netSales)}</td>
-                <td className="py-2 pr-2 text-right tabular-nums">{money(row.grossProfit)}</td>
-                <td className="py-2 text-right tabular-nums">{money(row.netProfit)}</td>
+                <td className="py-2 pr-2 text-center tabular-nums">{money(row.grossRevenue)}</td>
+                <td className="py-2 pr-2 text-center tabular-nums">{money(row.netSales)}</td>
+                <td className="py-2 pr-2 text-center tabular-nums">{money(row.grossProfit)}</td>
+                <td className="py-2 text-center tabular-nums">{money(row.netProfit)}</td>
               </tr>
             ))}
           </tbody>

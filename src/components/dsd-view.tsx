@@ -80,6 +80,7 @@ export function DsdHeroView({
             value: money(report.revenue),
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
+            meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No DSD through revenue in this period."
@@ -160,25 +161,14 @@ export function DsdRestView({
       <SalesSection
         title="Top accounts"
         symbol="top-accounts"
-        description="Stores rolled up to the HubSpot parent."
+        description="Locations are each store. Accounts roll stores up to the HubSpot parent."
       >
         <AccountLocationLeaders
           locations={report.topRetailers}
           accounts={report.accountLeaders}
           periodLabel={period.label}
           emptyMessage="No DSD through revenue in this period."
-          grain="account"
-        />
-      </SalesSection>
-
-      <SalesSection title="Top locations" symbol="top-accounts" description="Each store with through revenue in this period.">
-        <AccountLocationLeaders
-          locations={report.topRetailers}
-          accounts={report.accountLeaders}
-          periodLabel={period.label}
-          emptyMessage="No DSD through revenue in this period."
           locationName="Location"
-          grain="location"
         />
       </SalesSection>
 
@@ -266,15 +256,19 @@ export function DsdRestView({
       </SalesSection>
 
       <SalesSection title="Industry type" symbol="industry">
-        <Panel title="Breakdown" action={period.label} variant="refined">
-          <IndustryTypeSection rows={report.industry} countLabel="Accounts" emptyMessage="No DSD revenue in this period." />
-        </Panel>
+        <IndustryTypeSection
+          panelTitle="Revenue by Industry Type"
+          periodLabel={period.label}
+          rows={report.industry}
+          countLabel="Accounts"
+          emptyMessage="No DSD revenue in this period."
+        />
       </SalesSection>
 
       <SalesSection title="Intake" symbol="intake" description="How each partner file arrives.">
         <Panel title="Partner intake" action="Data Sources" variant="refined">
           <ScrollRegion tall>
-            <table className="sales-table w-full min-w-[640px] text-left text-sm">
+            <table className="sales-table w-full min-w-[640px] text-center text-sm">
               <thead>
                 <tr>
                   <th className="pb-2">Partner</th>
@@ -317,7 +311,7 @@ export function DsdRestView({
 
 function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number; pods: number }[]; pods?: boolean }) {
   return (
-    <table className="sales-table w-full text-left text-sm">
+    <table className="sales-table w-full text-center text-sm">
       <thead>
         <tr>
           <th className="pb-2">SKU</th>

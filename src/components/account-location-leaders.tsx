@@ -44,12 +44,12 @@ export function AccountLocationLeaders({
         <div className="flex flex-wrap items-center justify-end gap-3">
           {lockedGrain ? null : (
             <SlideToggle
-              label="Rank by"
+              label="Leaders grain"
               size="compact"
               value={grain}
               options={[
-                { id: "account", label: "By account" },
-                { id: "location", label: "By location" },
+                { id: "location", label: "Locations" },
+                { id: "account", label: "Accounts" },
               ]}
               onChange={setGrain}
             />
@@ -62,7 +62,7 @@ export function AccountLocationLeaders({
         <p className="text-sm text-muted">{emptyMessage}</p>
       ) : (
         <ScrollRegion tall={tall}>
-          <table className={`sales-table w-full text-left text-sm ${showDetail ? "min-w-[760px]" : ""}`}>
+          <table className={`sales-table w-full text-center text-sm ${showDetail ? "min-w-[760px]" : ""}`}>
             <thead>
               <tr>
                 <th className="pb-2">{nameHeader}</th>

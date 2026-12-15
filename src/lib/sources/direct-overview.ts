@@ -27,6 +27,7 @@ import {
   topAccounts,
   revenueTrendBuckets,
   type HealthSnapshot,
+  type RetailerPresenceTrend,
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
@@ -41,7 +42,7 @@ export type DirectOverview =
       pods: number;
       skus: { sku: string; productName: string; revenue: number; pods: number }[];
       revenueTrend: TrendPoint[];
-      accountsTrend: TrendPoint[];
+      accountsTrend: RetailerPresenceTrend;
       industryTrend: TrendSeries[];
       topAccounts: TopAccountRow[];
       accountLeaders: TopAccountRow[];

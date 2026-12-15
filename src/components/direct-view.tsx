@@ -2,7 +2,6 @@ import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { CHANNEL_COLORS } from "@/components/analytics";
 import { DirectRevenueTrack } from "@/components/direct-revenue-track";
-import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { Panel } from "@/components/panel";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
@@ -11,7 +10,7 @@ import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
-import { TrendTrackPanel } from "@/components/trend-track-panel";
+import { RetailerPresenceTrendPanel } from "@/components/retailer-presence-trend-panel";
 import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { DirectActivityGrid } from "@/components/direct-activity-grid";
 import { IndustryTypeSection } from "@/components/industry-type-section";
@@ -91,6 +90,7 @@ export function DirectHeroView({
             value: money(report.revenue),
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
+            meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No Direct revenue in this period."
@@ -125,16 +125,20 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
       <SalesSection title="Trends" symbol="trends">
         <div className="grid items-stretch gap-4 lg:grid-cols-2">
           <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
-          <TrendTrackPanel
-            title="Direct locations over time"
+          <RetailerPresenceTrendPanel
+            title="Direct retailers over time"
+            locations={report.accountsTrend.locations}
+            accounts={report.accountsTrend.accounts}
+            periodLocations={report.accountsTrend.periodLocations}
+            periodAccounts={report.accountsTrend.periodAccounts}
             periodLabel={period.label}
-            points={report.accountsTrend}
-            metric="count"
-            valueColumn="Locations"
-            caption="Distinct store locations with a Direct order in each bucket."
-            emptyMessage="No Direct locations in this period."
-            variant="refined"
             accentColor={CHANNEL_COLORS.direct}
+            captions={{
+              locations:
+                "Distinct HubSpot store companies with a Direct order in each bucket. Distributor industries and KEHE/UNFI/DSD partner companies are excluded.",
+              accounts:
+                "Distinct HubSpot parent companies (or standalones) among those Direct retailers in each bucket.",
+            }}
           />
         </div>
       </SalesSection>
@@ -142,7 +146,7 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
       <SalesSection
         title="Top accounts"
         symbol="top-accounts"
-        description="By location is each store. By account rolls stores up to the chain parent."
+        description="Locations are each store. Accounts roll stores up to the HubSpot parent."
       >
         <AccountLocationLeaders
           locations={report.topAccounts}
@@ -200,18 +204,11 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
 
       <SalesSection title="Industry type" symbol="industry">
         <IndustryTypeSection
-          panelTitle="Breakdown"
+          panelTitle="Revenue by Industry Type"
           periodLabel={period.label}
           rows={report.industry}
           countLabel="Accounts"
           emptyMessage="No Direct wholesale orders in this period."
-          trend={
-            <MultiSeriesTrendChart
-              series={report.industryTrend}
-              metric="currency"
-              emptyMessage="No Direct revenue by industry in this period."
-            />
-          }
         />
         <Panel title="PODs by product" action={period.label} variant="refined">
           {report.skus.length === 0 ? (
@@ -235,7 +232,7 @@ function SkuTable({
   pods?: boolean;
 }) {
   return (
-    <table className="sales-table w-full text-left text-sm">
+    <table className="sales-table w-full text-center text-sm">
       <thead>
         <tr>
           <th className="pb-2">Product</th>

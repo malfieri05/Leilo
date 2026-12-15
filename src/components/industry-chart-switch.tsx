@@ -8,16 +8,14 @@ export function IndustryChartSwitch({
   title,
   periodLabel,
   pie,
-  bar,
-  children,
+  list,
 }: {
   title: string;
   periodLabel?: string;
   pie: ReactNode;
-  bar: ReactNode;
-  children?: ReactNode;
+  list: ReactNode;
 }) {
-  const [view, setView] = useState<"pie" | "bar">("pie");
+  const [view, setView] = useState<"pie" | "list">("pie");
 
   return (
     <Panel
@@ -29,20 +27,19 @@ export function IndustryChartSwitch({
             <span className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{periodLabel}</span>
           ) : null}
           <SlideToggle
-            label="Industry type chart"
+            label="Industry type view"
             size="compact"
             value={view}
             options={[
               { id: "pie", label: "Pie" },
-              { id: "bar", label: "Bar" },
+              { id: "list", label: "List" },
             ]}
             onChange={setView}
           />
         </span>
       }
     >
-      {view === "bar" ? bar : pie}
-      {children}
+      {view === "list" ? list : pie}
     </Panel>
   );
 }

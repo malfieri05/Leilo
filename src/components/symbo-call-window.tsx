@@ -23,14 +23,14 @@ export function SymboCallWindow({ counts }: { counts: Record<SymboWindow, SymboC
           <thead className="text-xs uppercase tracking-[0.12em] text-muted">
             <tr>
               <th className="py-2 font-medium">Rep</th>
-              <th className="py-2 text-right font-medium">Calls</th>
+              <th className="py-2 text-center font-medium">Calls</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.userId} className="border-t border-line">
                 <td className="py-2 text-heading">{row.label}</td>
-                <td className="py-2 text-right tabular-nums text-heading">{row.calls}</td>
+                <td className="py-2 text-center tabular-nums text-heading">{row.calls}</td>
               </tr>
             ))}
           </tbody>

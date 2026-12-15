@@ -42,7 +42,7 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
             <p className="text-sm text-muted">Upload the promotion calendar on Sources.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-max border-separate border-spacing-0 text-left text-xs">
+              <table className="min-w-max border-separate border-spacing-0 text-center text-xs">
                 <thead className="text-[10px] uppercase tracking-[0.12em] text-muted">
                   <tr>
                     <th className="sticky left-0 bg-paper px-2 py-2 font-medium">Account</th>
@@ -84,7 +84,7 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
             <p className="text-sm text-muted">No promotions in this month and channel. Try All months, or upload the calendar on Sources.</p>
           ) : (
             <ScrollRegion tall>
-              <table className="w-full min-w-[48rem] text-left text-sm">
+              <table className="w-full min-w-[48rem] text-center text-sm">
                 <thead className="text-xs uppercase tracking-[0.14em] text-muted">
                   <tr>
                     <th className="py-2 font-medium">Account</th>

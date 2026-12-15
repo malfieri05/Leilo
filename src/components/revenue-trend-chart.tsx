@@ -23,11 +23,14 @@ export type TrendChartMetric = ChartMetric;
 
 export function RevenueTrendChart({
   points,
+  periodTotal,
   metric = "currency",
   emptyMessage = "No data in this period to chart.",
   accentColor = SINGLE_SERIES_COLOR,
 }: {
   points: TrendPoint[];
+  /** When set, Period total shows this instead of summing bucket values (e.g. unique locations). */
+  periodTotal?: number;
   metric?: TrendChartMetric;
   emptyMessage?: string;
   accentColor?: string;
@@ -37,7 +40,7 @@ export function RevenueTrendChart({
   const focus = useChartFocus(points.length);
   const format = (value: number) => formatMetricValue(value, metric);
 
-  const summary = useMemo(() => summarize(points), [points]);
+  const summary = useMemo(() => summarize(points, periodTotal), [periodTotal, points]);
   const layout = useMemo(() => buildLayout(points, metric), [metric, points]);
   const accessibleTitle = useMemo(
     () => `Trends by period: ${points.map((point) => `${point.label} ${format(point.value)}`).join(", ")}`,
@@ -101,7 +104,7 @@ export function RevenueTrendChart({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="h-auto w-full min-h-[240px]"
+          className="h-auto w-full min-h-[180px]"
           role="img"
           aria-labelledby={chartId}
         >
@@ -253,8 +256,8 @@ function Stat({
   );
 }
 
-function summarize(points: TrendPoint[]) {
-  const total = points.reduce((sum, point) => sum + point.value, 0);
+function summarize(points: TrendPoint[], periodTotal?: number) {
+  const total = periodTotal ?? points.reduce((sum, point) => sum + point.value, 0);
   let peakIndex = 0;
   let peakValue = 0;
   points.forEach((point, index) => {
@@ -299,8 +302,8 @@ export function bucketChangeLabel(current: number, prior: number) {
 
 function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
   const width = 720;
-  const height = 280;
-  const plot = { left: 44, right: 8, top: 12, bottom: 32 };
+  const height = 220;
+  const plot = { left: 44, right: 8, top: 8, bottom: 26 };
   const innerW = width - plot.left - plot.right;
   const innerH = height - plot.top - plot.bottom;
   const maxValue = Math.max(...points.flatMap((point) => [point.value, point.priorYearValue ?? 0]), 1);
@@ -473,7 +476,7 @@ export function MultiSeriesTrendChart({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="h-auto w-full max-h-[280px] min-h-[200px]"
+          className="h-auto w-full max-h-[240px] min-h-[160px]"
           role="img"
           aria-labelledby={chartId}
         >
@@ -591,8 +594,8 @@ function toggleSeries(setHiddenIds: Dispatch<SetStateAction<Set<string>>>) {
 
 function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
   const width = 720;
-  const height = 240;
-  const plot = { left: 52, right: 12, top: 16, bottom: 36 };
+  const height = 200;
+  const plot = { left: 52, right: 12, top: 10, bottom: 28 };
   const labels = series[0]?.points.map((point) => point.label) ?? [];
   const titles = series[0]?.points.map((point) => point.tooltipLabel ?? point.label) ?? [];
   const totals = labels.map((_, index) => series.reduce((sum, item) => sum + (item.points[index]?.value ?? 0), 0));

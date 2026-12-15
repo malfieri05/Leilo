@@ -5,7 +5,7 @@ import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { SalesOverviewMixSkuTable } from "@/components/sales-overview-mix-sku-table";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
-import { TrendTrackPanel } from "@/components/trend-track-panel";
+import { RetailerPresenceTrendPanel } from "@/components/retailer-presence-trend-panel";
 import { Panel } from "@/components/panel";
 import { SalesSection } from "@/components/sales-section";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -30,7 +30,7 @@ export function SalesOverviewTrends({
     <SalesSection
       title="Trends"
       symbol="trends"
-      description={`Channel revenue, accounts, SKU, and product type for ${periodLabel.toLowerCase()}, using the same rules as the method cards. Period totals sit under each SKU and product type trend.`}
+      description={`Channel revenue, retailer presence, SKU, and product type for ${periodLabel.toLowerCase()}. Channel revenue matches the method cards. Retailers use Direct plus KEHE/DSD/UNFI through.`}
     >
       <div className="@container">
       <div className="grid items-stretch gap-4 @min-[64rem]:grid-cols-2">
@@ -41,15 +41,12 @@ export function SalesOverviewTrends({
             emptyMessage="No method revenue in this period."
           />
         </Panel>
-        <TrendTrackPanel
-          title="Total accounts over time"
+        <RetailerPresenceTrendPanel
+          locations={trends.accounts}
+          accounts={trends.accountParents}
+          periodLocations={trends.periodLocations}
+          periodAccounts={trends.periodAccounts}
           periodLabel={periodLabel}
-          points={trends.accounts}
-          metric="count"
-          valueColumn="Accounts"
-          caption="Distinct retailers with a qualifying HubSpot invoice in each bucket."
-          emptyMessage="No ordering accounts in this period."
-          variant="refined"
         />
         <MixRevenuePanel
           title="Revenue by SKU"

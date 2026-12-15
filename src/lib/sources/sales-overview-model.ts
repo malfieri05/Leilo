@@ -6,13 +6,15 @@ export type ChannelKey = (typeof channelKeys)[number];
 export const regionKeys = ["nationwide", "california", "southeast"] as const;
 export type RegionKey = (typeof regionKeys)[number];
 
-export const rangeKeys = ["mtd", "ytd", "ytd-vs", "all", "custom"] as const;
+export const rangeKeys = ["mtd", "ytd", "all", "custom"] as const;
 export type RangeKey = (typeof rangeKeys)[number];
+/** Legacy URL value; parseSalesQuery maps it to ytd (still has YoY compare dates). */
+const LEGACY_RANGE_KEYS = ["ytd-vs"] as const;
 
 export const segmentKeys = ["industry", "customer"] as const;
 export type SegmentKey = (typeof segmentKeys)[number];
 
-export const tierBandIds = ["top5", "next5", "to25", "to50", "rest"] as const;
+export const tierBandIds = ["top15", "top30"] as const;
 export type TierBandId = (typeof tierBandIds)[number];
 
 export const cohortIds = [
@@ -74,19 +76,17 @@ export type TierAccount = {
 };
 
 export type TierBand = {
-  id: "top5" | "next5" | "to25" | "to50" | "rest";
+  id: TierBandId;
   label: string;
   accounts: TierAccount[];
   revenue: number;
   share: number;
 };
 
-const BANDS: { id: TierBand["id"]; label: string; maxStart: number }[] = [
-  { id: "top5", label: "Top 0–5%", maxStart: 0.05 },
-  { id: "next5", label: "5–10%", maxStart: 0.1 },
-  { id: "to25", label: "10–25%", maxStart: 0.25 },
-  { id: "to50", label: "25–50%", maxStart: 0.5 },
-  { id: "rest", label: "The other half", maxStart: Number.POSITIVE_INFINITY },
+/** Cumulative tops of the period-ranked list (Top 30% includes Top 15%). */
+const BANDS: { id: TierBandId; label: string; fraction: number }[] = [
+  { id: "top15", label: "Top 15%", fraction: 0.15 },
+  { id: "top30", label: "Top 30%", fraction: 0.3 },
 ];
 
 export function todayIso(now = new Date(), timeZone = "America/Los_Angeles") {
@@ -148,15 +148,10 @@ export function assignTiers(accounts: TierAccount[]): TierBand[] {
     .filter((account) => account.revenue > 0)
     .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
   const total = ranked.reduce((sum, account) => sum + account.revenue, 0);
-  const grouped = new Map<TierBand["id"], TierAccount[]>(BANDS.map((band) => [band.id, []]));
   const n = ranked.length;
-  ranked.forEach((account, index) => {
-    const start = n === 0 ? 0 : index / n;
-    const band = BANDS.find((item) => start < item.maxStart) ?? BANDS[BANDS.length - 1];
-    grouped.get(band.id)?.push(account);
-  });
   return BANDS.map((band) => {
-    const rows = grouped.get(band.id) ?? [];
+    const take = n === 0 ? 0 : Math.min(n, Math.ceil(n * band.fraction));
+    const rows = ranked.slice(0, take);
     const revenue = rows.reduce((sum, account) => sum + account.revenue, 0);
     return {
       id: band.id,
@@ -168,13 +163,33 @@ export function assignTiers(accounts: TierAccount[]): TierBand[] {
   });
 }
 
+/** Multi-select industry filter. Empty selection = all industries (distributors already excluded upstream). */
+export function matchesIndustryFilter(account: TierAccount, selected: string[]) {
+  if (selected.length === 0) return true;
+  const value = account.industryType?.trim() || "";
+  if (!value) return selected.includes(BLANK_SEGMENT);
+  return selected.includes(value);
+}
+
+export function industryFilterOptions(accounts: TierAccount[]) {
+  const values = new Set<string>();
+  for (const account of accounts) {
+    const value = account.industryType?.trim() || "";
+    values.add(value || BLANK_SEGMENT);
+  }
+  return [...values].sort((a, b) => segmentLabel(a).localeCompare(segmentLabel(b)));
+}
+
 export function parseSalesQuery(
   input: Record<string, string | string[] | undefined>,
   now = new Date(),
 ): { query: SalesQuery; period: ResolvedPeriod; today: string } {
   const today = todayIso(now);
   const region = oneOf(one(input.region), regionKeys, "nationwide");
-  const requested = oneOf(one(input.range), rangeKeys, "ytd");
+  const rawRange = one(input.range).trim().toLowerCase();
+  const requested = LEGACY_RANGE_KEYS.includes(rawRange as (typeof LEGACY_RANGE_KEYS)[number])
+    ? "ytd"
+    : oneOf(rawRange, rangeKeys, "ytd");
   const from = validIso(one(input.from));
   const to = validIso(one(input.to));
   const range: RangeKey = requested === "custom" && from && to ? "custom" : requested === "custom" ? "ytd" : requested;
@@ -217,11 +232,10 @@ export function resolvePeriod(query: SalesQuery, today: string): ResolvedPeriod 
   }
   const [year, month] = today.split("-");
   const from = query.range === "mtd" ? `${year}-${month}-01` : `${year}-01-01`;
-  const label =
-    query.range === "mtd" ? "Month to date" : query.range === "ytd-vs" ? "YTD vs last year" : "Year to date";
+  const key: RangeKey = query.range === "mtd" ? "mtd" : "ytd";
   return {
-    key: query.range === "mtd" ? "mtd" : query.range === "ytd-vs" ? "ytd-vs" : "ytd",
-    label,
+    key,
+    label: key === "mtd" ? "MTD" : "YTD",
     from,
     to: today,
     compareFrom: shiftYears(from, -1),

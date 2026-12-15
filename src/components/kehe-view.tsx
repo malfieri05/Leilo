@@ -88,6 +88,7 @@ export function KeheHeroView({
             value: money(report.revenue),
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
+            meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No KEHE through revenue in this period."
@@ -151,43 +152,21 @@ export function KeheRestView({ report, period }: { report: KeheSalesRest; period
         />
       </SalesSection>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="min-w-0">
-          <SalesSection
-            title="Top KEHE retailers"
-            symbol="top-accounts"
-            description="Stores rolled up to the HubSpot parent."
-          >
-            <AccountLocationLeaders
-              locations={report.topRetailers}
-              accounts={report.accountLeaders}
-              periodLabel={period.label}
-              emptyMessage="No KEHE through revenue in this period."
-              showDetail={false}
-              tall
-              grain="account"
-            />
-          </SalesSection>
-        </div>
-        <div className="min-w-0">
-          <SalesSection
-            title="Top locations"
-            symbol="top-accounts"
-            description="Each store with through revenue in this period."
-          >
-            <AccountLocationLeaders
-              locations={report.topRetailers}
-              accounts={report.accountLeaders}
-              periodLabel={period.label}
-              emptyMessage="No KEHE through revenue in this period."
-              locationName="Location"
-              showDetail={false}
-              tall
-              grain="location"
-            />
-          </SalesSection>
-        </div>
-      </div>
+      <SalesSection
+        title="Top accounts"
+        symbol="top-accounts"
+        description="Locations are each store. Accounts roll stores up to the HubSpot parent."
+      >
+        <AccountLocationLeaders
+          locations={report.topRetailers}
+          accounts={report.accountLeaders}
+          periodLabel={period.label}
+          emptyMessage="No KEHE through revenue in this period."
+          locationName="Location"
+          showDetail={false}
+          tall
+        />
+      </SalesSection>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <MixRevenuePanel
@@ -234,13 +213,13 @@ export function KeheRestView({ report, period }: { report: KeheSalesRest; period
         )}
       </Panel>
 
-      <Panel variant="refined" title="KEHE Revenue by Industry Type" action={period.label}>
-        <IndustryTypeSection
-          rows={report.industry}
-          countLabel="Locations"
-          emptyMessage="No KEHE revenue in this period."
-        />
-      </Panel>
+      <IndustryTypeSection
+        panelTitle="KEHE Revenue by Industry Type"
+        periodLabel={period.label}
+        rows={report.industry}
+        countLabel="Accounts"
+        emptyMessage="No KEHE revenue in this period."
+      />
 
       <Panel variant="refined" title="New KEHE retailers" action={period.label}>
         {report.newAccounts.length === 0 ? (
@@ -261,7 +240,7 @@ function SkuTable({
   pods?: boolean;
 }) {
   return (
-    <table className="sales-table w-full text-left text-sm">
+    <table className="sales-table w-full text-center text-sm">
       <thead>
         <tr>
           <th className="pb-2">Product</th>

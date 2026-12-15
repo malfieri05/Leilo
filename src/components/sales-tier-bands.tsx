@@ -1,19 +1,18 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { resolveSalesContentBorder, useSalesContentChrome } from "@/components/sales-channel-context";
 import Link from "next/link";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { ScrollRegion } from "@/components/scroll-region";
-import { SegmentControls } from "@/components/sales-filters";
 import { salesHref } from "@/lib/sales-channel";
+import { isDirectDistributorIndustry } from "@/lib/sources/direct-model";
 import {
   assignTiers,
-  matchesSegment,
+  industryFilterOptions,
+  matchesIndustryFilter,
   segmentLabel,
-  segmentOptions,
   type SalesQuery,
-  type SegmentKey,
   type TierAccount,
   type TierBand,
 } from "@/lib/sources/sales-overview-model";
@@ -31,56 +30,134 @@ export function TieredDirectPanel({
   locations: TierAccount[];
   periodLabel: string;
 }) {
-  const [segment, setSegment] = useState<SegmentKey>(query.segment);
-  const [segmentValue, setSegmentValue] = useState(query.segmentValue);
+  const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
 
   useEffect(() => {
-    setSegment(query.segment);
-    setSegmentValue(query.segmentValue);
-  }, [query.segment, query.segmentValue, query.region, query.range, query.from, query.to, query.channel]);
+    setSelectedIndustries([]);
+  }, [query.region, query.range, query.from, query.to, query.channel]);
 
-  function update(next: { segment: SegmentKey; segmentValue: string }) {
-    setSegment(next.segment);
-    setSegmentValue(next.segmentValue);
-    const href = salesHref(query, next);
-    window.history.replaceState(window.history.state, "", href);
+  const eligibleAccounts = useMemo(
+    () =>
+      accounts.filter(
+        (account) => account.revenue > 0 && !isDirectDistributorIndustry(account.industryType),
+      ),
+    [accounts],
+  );
+  const eligibleLocations = useMemo(
+    () =>
+      locations.filter(
+        (account) => account.revenue > 0 && !isDirectDistributorIndustry(account.industryType),
+      ),
+    [locations],
+  );
+  const industryOptions = useMemo(
+    () => industryFilterOptions([...eligibleAccounts, ...eligibleLocations]),
+    [eligibleAccounts, eligibleLocations],
+  );
+
+  const filteredAccounts = useMemo(
+    () => eligibleAccounts.filter((account) => matchesIndustryFilter(account, selectedIndustries)),
+    [eligibleAccounts, selectedIndustries],
+  );
+  const filteredLocations = useMemo(
+    () => eligibleLocations.filter((account) => matchesIndustryFilter(account, selectedIndustries)),
+    [eligibleLocations, selectedIndustries],
+  );
+
+  const accountBands = assignTiers(filteredAccounts);
+  const locationBands = assignTiers(filteredLocations);
+
+  function toggleIndustry(value: string) {
+    setSelectedIndustries((prev) => {
+      if (prev.includes(value)) return prev.filter((item) => item !== value);
+      return [...prev, value];
+    });
   }
-
-  const viewQuery = { ...query, segment, segmentValue };
-  const accountBands = assignTiers(accounts.filter((account) => matchesSegment(account, viewQuery)));
-  const locationBands = assignTiers(locations.filter((account) => matchesSegment(account, viewQuery)));
 
   return (
     <>
-      {segmentValue ? <p className="mb-4 text-sm text-muted">Filtered to {segmentLabel(segmentValue)}.</p> : null}
-      <SegmentControls
-        segment={segment}
-        segmentValue={segmentValue}
-        options={segmentOptions([...accounts, ...locations], segment)}
-        onChange={update}
+      <IndustryFilterToggles
+        options={industryOptions}
+        selected={selectedIndustries}
+        onToggle={toggleIndustry}
+        onClear={() => setSelectedIndustries([])}
       />
+      {selectedIndustries.length > 0 ? (
+        <p className="mb-4 text-sm text-muted">
+          Showing {selectedIndustries.map((value) => segmentLabel(value)).join(", ")}.
+        </p>
+      ) : null}
       <div className="mt-4 flex flex-col gap-8">
         <TierList
           title="Accounts"
-          note="Parent companies ranked by Direct revenue, then split by percentile of that list."
+          note="Parent companies ranked by Direct revenue in this period. Top 15% and Top 30% are the highest-revenue accounts by count (Top 30% includes Top 15%)."
           empty="No Direct account revenue in this period."
           grain="account"
-          query={viewQuery}
+          query={query}
           bands={accountBands}
           periodLabel={periodLabel}
         />
         <TierList
           title="Locations"
-          note="Stores ranked by Direct revenue, then split by percentile of that list."
+          note="Stores ranked by Direct revenue in this period. Top 15% and Top 30% are the highest-revenue locations by count (Top 30% includes Top 15%)."
           empty="No Direct location revenue in this period."
           grain="location"
-          query={viewQuery}
+          query={query}
           bands={locationBands}
           periodLabel={periodLabel}
         />
       </div>
     </>
   );
+}
+
+function IndustryFilterToggles({
+  options,
+  selected,
+  onToggle,
+  onClear,
+}: {
+  options: string[];
+  selected: string[];
+  onToggle: (value: string) => void;
+  onClear: () => void;
+}) {
+  const allActive = selected.length === 0;
+  return (
+    <div className="mb-4">
+      <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted">Industry type</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by industry type">
+        <button
+          type="button"
+          aria-pressed={allActive}
+          onClick={onClear}
+          className={industryChipClass(allActive)}
+        >
+          All
+        </button>
+        {options.map((value) => {
+          const active = selected.includes(value);
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onToggle(value)}
+              className={industryChipClass(active)}
+            >
+              {segmentLabel(value)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function industryChipClass(active: boolean) {
+  return active
+    ? "rounded-lg border border-heading/25 bg-heading/[0.1] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-heading"
+    : "rounded-lg border border-transparent bg-heading/[0.04] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted hover:bg-heading/[0.07]";
 }
 
 function TierList({
@@ -185,12 +262,11 @@ function TierBandDetails({
       <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3 marker:text-muted">
         <span className="font-medium text-heading">{band.label}</span>
         <span className="text-sm text-muted">
-          {accountLabel} · {money(band.revenue)} · {share(band.share)}
+          {accountLabel} · {money(band.revenue)} · {share(band.share)} of period Direct
         </span>
       </summary>
       <p className="mt-2 text-xs leading-relaxed text-muted">
-        Ranked by Direct revenue in {periodLabel}. Bands are percentiles of this list. SKU count and 90 day revenue
-        roll from today.{" "}
+        Ranked by Direct revenue in {periodLabel}. SKU count and 90-day revenue roll from today.{" "}
         <Link href={href} className="font-medium text-heading underline">
           {query.tier === band.id ? "Clear bookmark" : "Bookmark band"}
         </Link>
@@ -199,11 +275,12 @@ function TierBandDetails({
         <p className="mt-3 text-sm text-muted">None in this band.</p>
       ) : (
         <ScrollRegion className="mt-3">
-          <table className="sales-table w-full min-w-[880px] text-left text-sm">
+          <table className="sales-table w-full min-w-[880px] text-center text-sm">
             <thead>
               <tr>
                 <th className="pb-2">{grain === "account" ? "Account" : "Location"}</th>
                 <th className="pb-2">{grain === "account" ? "Locations" : "City, state"}</th>
+                <th className="pb-2">Period revenue</th>
                 <th className="pb-2">SKUs 90d</th>
                 <th className="pb-2">Revenue 90d</th>
                 <th className="pb-2">Industry type</th>
@@ -234,6 +311,7 @@ function TierRow({ account, grain }: { account: TierAccount; grain: TierGrain })
       <td className="py-2.5 text-muted">
         {grain === "account" ? (account.locationCount ?? 0).toLocaleString() : place}
       </td>
+      <td className="py-2.5 tabular-nums font-medium">{money(account.revenue)}</td>
       <td className="py-2.5 tabular-nums">{account.skuCount90.toLocaleString()}</td>
       <td className="py-2.5 tabular-nums">{money(account.revenue90d)}</td>
       <td className="py-2.5 text-muted">{account.industryType || "Needs a type"}</td>

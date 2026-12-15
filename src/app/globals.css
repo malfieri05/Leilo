@@ -464,12 +464,10 @@ h2,
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  padding-right: 1rem;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  text-align: center;
   white-space: nowrap;
-}
-
-.sales-table thead th:last-child {
-  padding-right: 0;
 }
 
 .sales-table.sales-table-strong thead th {
@@ -493,6 +491,12 @@ h2,
   margin-left: -1rem;
   margin-right: -1rem;
   width: calc(100% + 2rem);
+}
+
+.sales-list-box .sales-list-bleed thead th,
+.sales-list-box .sales-list-bleed tbody td {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
 }
 
 .sales-list-box .sales-list-bleed thead th:first-child,
@@ -534,12 +538,10 @@ h2,
 .sales-table tbody td {
   padding-top: 0.65rem;
   padding-bottom: 0.65rem;
-  padding-right: 1rem;
-  vertical-align: top;
-}
-
-.sales-table tbody td:last-child {
-  padding-right: 0;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  text-align: center;
+  vertical-align: middle;
 }
 
 .sales-table .tabular {

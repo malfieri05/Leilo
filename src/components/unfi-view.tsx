@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
-import { ChartEmpty } from "@/components/analytics";
+import { CHANNEL_COLORS, ChartEmpty } from "@/components/analytics";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
+import { RetailerPresenceTrendPanel } from "@/components/retailer-presence-trend-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
 import { Panel } from "@/components/panel";
@@ -69,6 +70,7 @@ export function UnfiHeroView({
             value: money(report.revenue),
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
+            meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No UNFI through revenue in this period."
@@ -115,6 +117,24 @@ export function UnfiRestView({ report, period }: { report: UnfiRest; period: Res
   const accent = channelAccent("unfi");
   return (
     <div className="flex flex-col gap-10">
+      <SalesSection title="Trends" symbol="trends">
+        <RetailerPresenceTrendPanel
+          title="UNFI retailers over time"
+          locations={report.accountsTrend.locations}
+          accounts={report.accountsTrend.accounts}
+          periodLocations={report.accountsTrend.periodLocations}
+          periodAccounts={report.accountsTrend.periodAccounts}
+          periodLabel={period.label}
+          accentColor={CHANNEL_COLORS.unfi}
+          captions={{
+            locations:
+              "Distinct HubSpot store companies with a UNFI through (#U-) order in each bucket. Distributor industries and partner companies are excluded.",
+            accounts:
+              "Distinct HubSpot parent companies (or standalones) among those UNFI retailers in each bucket.",
+          }}
+        />
+      </SalesSection>
+
       <SalesSection title="Mix" symbol="mix">
         <div className="grid gap-4 lg:grid-cols-2">
           <MixRevenuePanel
@@ -162,13 +182,13 @@ export function UnfiRestView({ report, period }: { report: UnfiRest; period: Res
       </SalesSection>
 
       <SalesSection title="Industry type" symbol="industry">
-        <Panel title="Breakdown" action={period.label} variant="refined">
-          <IndustryTypeSection
-            rows={report.industry}
-            countLabel="Locations"
-            emptyMessage="No UNFI revenue in this period."
-          />
-        </Panel>
+        <IndustryTypeSection
+          panelTitle="Revenue by Industry Type"
+          periodLabel={period.label}
+          rows={report.industry}
+          countLabel="Accounts"
+          emptyMessage="No UNFI revenue in this period."
+        />
       </SalesSection>
     </div>
   );
@@ -176,7 +196,7 @@ export function UnfiRestView({ report, period }: { report: UnfiRest; period: Res
 
 function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number; pods: number }[]; pods?: boolean }) {
   return (
-    <table className="sales-table w-full text-left text-sm">
+    <table className="sales-table w-full text-center text-sm">
       <thead>
         <tr>
           <th className="pb-2">SKU</th>

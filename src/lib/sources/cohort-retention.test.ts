@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { addDays } from "@/lib/sources/sales-overview-model";
 import {
+  accountDetailsBreakout,
   daysBetween,
   isWinBack,
   reorderCheckpointRates,
@@ -46,8 +47,37 @@ describe("win-back", () => {
         ["Direct", 1, 1],
         ["KEHE", 0, 1],
         ["DSD", 1, 1],
+        ["UNFI", 0, 0],
       ],
     );
+  });
+});
+
+describe("account details breakout", () => {
+  it("rolls period revenue and locations by industry and channel", () => {
+    const report = accountDetailsBreakout([
+      { industry: "Kava Bars", channel: "Direct", revenue: 100 },
+      { industry: "Kava Bars", channel: "KEHE", revenue: 50 },
+      { industry: "Independent Grocery", channel: "UNFI", revenue: 50 },
+    ]);
+    assert.equal(report.totalRevenue, 200);
+    assert.equal(report.locations, 3);
+    assert.deepEqual(
+      report.rows.filter((row) => row.kind === "industry").map((row) => [row.group, row.revenue, row.locations, row.share]),
+      [
+        ["Kava Bars", 150, 2, 0.75],
+        ["Independent Grocery", 50, 1, 0.25],
+      ],
+    );
+  });
+
+  it("sums door counts when rows are already rolled to a parent", () => {
+    const report = accountDetailsBreakout([
+      { industry: "Natural Chain Grocery", channel: "KEHE", revenue: 500, locations: 400 },
+      { industry: "Kava Bars", channel: "Direct", revenue: 100, locations: 1 },
+    ]);
+    assert.equal(report.locations, 401);
+    assert.equal(report.rows.find((row) => row.group === "Natural Chain Grocery")?.locations, 400);
   });
 });
 
@@ -63,8 +93,10 @@ describe("reorder checkpoints", () => {
     );
     const byDay = Object.fromEntries(rates.map((rate) => [rate.days, rate]));
     assert.equal(daysBetween("2026-01-01", "2026-02-15"), 45);
-    assert.deepEqual([byDay[30].eligible, byDay[30].reordered], [2, 0]);
     assert.deepEqual([byDay[60].eligible, byDay[60].reordered, byDay[60].rate], [2, 1, 0.5]);
+    assert.deepEqual([byDay[90].eligible, byDay[90].reordered, byDay[90].rate], [2, 1, 0.5]);
+    assert.deepEqual([byDay[180].eligible, byDay[180].reordered, byDay[180].rate], [2, 1, 0.5]);
+    assert.deepEqual([byDay[240].eligible, byDay[240].reordered, byDay[240].rate], [2, 1, 0.5]);
     assert.deepEqual([byDay[360].eligible, byDay[360].reordered, byDay[360].rate], [2, 1, 0.5]);
   });
 
@@ -82,9 +114,9 @@ describe("reorder checkpoints", () => {
     assert.equal(daysBetween("2026-01-01", today) >= 240, true);
     assert.equal(daysBetween("2026-08-01", today) < 180, true);
     assert.equal(byDay[360].rate, null);
-    assert.deepEqual([byDay[30].eligible, byDay[30].reordered], [2, 0]);
+    assert.equal(byDay[180].rate, 0.5);
     assert.equal(byDay[60].rate, 0.5);
-    assert.equal(byDay[120].rate, 0.5);
+    assert.equal(byDay[90].rate, 0.5);
     assert.equal(byDay[240].rate, 0.5);
     let previous = 0;
     for (const rate of rates) {

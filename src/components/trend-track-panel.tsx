@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Panel } from "@/components/panel";
 import { ChartEmpty, formatMetricValue } from "@/components/analytics";
 import { RevenueTrendChart, type TrendChartMetric } from "@/components/revenue-trend-chart";
@@ -13,6 +13,7 @@ export function TrendTrackPanel({
   title,
   periodLabel,
   points,
+  periodTotal,
   metric,
   valueColumn,
   caption,
@@ -20,10 +21,13 @@ export function TrendTrackPanel({
   variant = "default",
   accentColor,
   className,
+  actionExtra,
 }: {
   title: string;
   periodLabel: string;
   points: TrendPoint[];
+  /** When set, Period total shows this instead of summing bucket values. */
+  periodTotal?: number;
   metric: TrendChartMetric;
   valueColumn: string;
   caption: string;
@@ -31,6 +35,8 @@ export function TrendTrackPanel({
   variant?: "default" | "refined";
   accentColor?: string;
   className?: string;
+  /** Extra controls before Chart/Table (e.g. Locations | Accounts). */
+  actionExtra?: ReactNode;
 }) {
   const [mode, setMode] = useState<ViewMode>("chart");
 
@@ -40,8 +46,9 @@ export function TrendTrackPanel({
       variant={variant}
       title={title}
       action={
-        <span className="flex flex-wrap items-center justify-end gap-3">
+        <span className="flex flex-wrap items-center justify-end gap-2.5">
           <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{periodLabel}</span>
+          {actionExtra}
           <SlideToggle
             label={`${title} view`}
             value={mode}
@@ -58,6 +65,7 @@ export function TrendTrackPanel({
       {mode === "chart" ? (
         <RevenueTrendChart
           points={points}
+          periodTotal={periodTotal}
           metric={metric}
           emptyMessage={emptyMessage}
           accentColor={accentColor}
@@ -84,7 +92,7 @@ function TrendTable({
     return <ChartEmpty message={emptyMessage ?? "No data in this period."} />;
   }
   return (
-    <table className="sales-table w-full text-left text-sm">
+    <table className="sales-table w-full text-center text-sm">
       <thead>
         <tr>
           <th className="pb-2">Period</th>

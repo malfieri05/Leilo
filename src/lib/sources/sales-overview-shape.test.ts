@@ -51,16 +51,16 @@ describe("sales overview industry mix", () => {
 
   it("averages monthly revenue per location and drops distributors", () => {
     const rows = industryMonthlyPerLocation([
-      { industry: "Liquor Store", locations: 10, monthly: 300 },
-      { industry: "Mainline Distributor", locations: 2, monthly: 9000 },
-      { industry: "", locations: 3, monthly: 50 },
-      { industry: "Cafe/Coffee Shop", locations: 4, monthly: 0 },
+      { industry: "Liquor Store", locations: 10, monthly: 300, aov: 120 },
+      { industry: "Mainline Distributor", locations: 2, monthly: 9000, aov: 4000 },
+      { industry: "", locations: 3, monthly: 50, aov: 25 },
+      { industry: "Cafe/Coffee Shop", locations: 4, monthly: 0, aov: 10 },
     ]);
     assert.deepEqual(
-      rows.map((row) => [row.type, row.monthly]),
+      rows.map((row) => [row.type, row.monthly, row.aov]),
       [
-        ["Liquor Store", 300],
-        ["Needs a type", 50],
+        ["Liquor Store", 300, 120],
+        ["Needs a type", 50, 25],
       ],
     );
   });
