@@ -29,6 +29,8 @@ export const auth = createNeonAuth({
   cookies: {
     secret: cookieSecret(),
     sessionDataTtl: SESSION_DATA_TTL_SECONDS,
+    // Production custom domain: share the session across apex and www.
+    domain: process.env.VERCEL_ENV === "production" ? ".leilodashboard.com" : undefined,
   },
 });
 
@@ -42,7 +44,12 @@ async function readSessionUser(): Promise<SessionUser | null> {
   } catch (error) {
     if (!isCookieMutationError(error)) throw error;
   }
-  return null;
+  try {
+    const { data } = await auth.getSession({ query: { disableCookieCache: "true" } });
+    return sessionUserFromAuthUser(data?.user);
+  } catch {
+    return null;
+  }
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {

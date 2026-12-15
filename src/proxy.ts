@@ -18,12 +18,23 @@ const handle = auth.middleware({
 function skipsInviteCheck(pathname: string) {
   return (
     pathname === "/login" ||
+    pathname === "/auth/callback" ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/webhooks") ||
     pathname.startsWith("/api/cron") ||
     pathname === "/LeiloW1.png" ||
     pathname === "/LeiloW2.png"
   );
+}
+
+function apexToWww(request: NextRequest) {
+  const host = request.headers.get("host")?.split(":")[0];
+  if (host !== "leilodashboard.com") return null;
+  const url = request.nextUrl.clone();
+  url.protocol = "https:";
+  url.hostname = "www.leilodashboard.com";
+  url.port = "";
+  return NextResponse.redirect(url, 308);
 }
 
 function clearAuthCookies(response: NextResponse) {
@@ -33,6 +44,9 @@ function clearAuthCookies(response: NextResponse) {
 }
 
 export async function proxy(request: NextRequest) {
+  const canonical = apexToWww(request);
+  if (canonical) return canonical;
+
   const response = await handle(request);
 
   if (!skipsInviteCheck(request.nextUrl.pathname)) {
