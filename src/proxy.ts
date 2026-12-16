@@ -35,8 +35,14 @@ function apexToWww(request: NextRequest) {
   url.hostname = "www.leilodashboard.com";
   url.port = "";
   const redirect = NextResponse.redirect(url, 308);
-  redirect.headers.set("Cache-Control", "private, no-store, max-age=0");
+  noStore(redirect);
   return redirect;
+}
+
+function noStore(response: NextResponse) {
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  response.headers.set("CDN-Cache-Control", "private, no-store, max-age=0");
+  response.headers.set("Vercel-CDN-Cache-Control", "private, no-store, max-age=0");
 }
 
 function clearAuthCookies(response: NextResponse) {
@@ -50,6 +56,7 @@ export async function proxy(request: NextRequest) {
   if (canonical) return canonical;
 
   const response = await handle(request);
+  noStore(response);
 
   if (!skipsInviteCheck(request.nextUrl.pathname)) {
     const hasToken = request.cookies.has("__Secure-neon-auth.session_token");
@@ -76,7 +83,7 @@ export async function proxy(request: NextRequest) {
       const url = new URL("/login", request.url);
       url.searchParams.set("error", "denied");
       const redirect = NextResponse.redirect(url);
-      redirect.headers.set("Cache-Control", "private, no-store, max-age=0");
+      noStore(redirect);
       clearAuthCookies(redirect);
       return redirect;
     }
@@ -102,7 +109,7 @@ export async function proxy(request: NextRequest) {
 
   url.searchParams.set("next", next);
   const redirect = NextResponse.redirect(url);
-  redirect.headers.set("Cache-Control", "private, no-store, max-age=0");
+  noStore(redirect);
   for (const cookie of response.cookies.getAll()) {
     redirect.cookies.set(cookie);
   }

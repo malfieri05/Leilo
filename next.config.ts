@@ -4,18 +4,17 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
 ];
 
-const noStore = { key: "Cache-Control", value: "private, no-store, max-age=0" };
+const noStore = [
+  { key: "Cache-Control", value: "private, no-store, max-age=0" },
+  { key: "CDN-Cache-Control", value: "private, no-store, max-age=0" },
+  { key: "Vercel-CDN-Cache-Control", value: "private, no-store, max-age=0" },
+];
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   poweredByHeader: false,
   async headers() {
-    return [
-      { source: "/login", headers: [...securityHeaders, noStore] },
-      { source: "/auth/callback", headers: [...securityHeaders, noStore] },
-      { source: "/api/auth/:path*", headers: [...securityHeaders, noStore] },
-      { source: "/:path*", headers: securityHeaders },
-    ];
+    return [{ source: "/:path*", headers: [...securityHeaders, ...noStore] }];
   },
   outputFileTracingIncludes: {
     "*": ["./fixtures/hubspot-sku-map/**/*"],
