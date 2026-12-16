@@ -17,7 +17,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
     const result = await authClient.signIn.social({
       provider: "google",
       callbackURL: `${origin}${dest}`,
-      errorCallbackURL: `${origin}/login?error=denied&next=${encodeURIComponent(dest)}`,
+      errorCallbackURL: `${origin}/login?error=oauth&next=${encodeURIComponent(dest)}`,
     });
     if (result.error) {
       setError(loginErrorMessage(result.error.message));

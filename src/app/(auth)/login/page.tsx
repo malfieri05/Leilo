@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { LoginForm } from "@/app/(auth)/login/login-form";
@@ -6,7 +7,19 @@ import { resolveSession } from "@/lib/auth/server";
 
 export const instant = false;
 
-export default async function LoginPage({
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
+}) {
+  return (
+    <Suspense fallback={<LoginForm next="/sales" initialError={null} />}>
+      <LoginGate searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function LoginGate({
   searchParams,
 }: {
   searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
@@ -23,8 +36,6 @@ export default async function LoginPage({
 
 function errorCopy(code: string | undefined) {
   if (!code) return null;
-  if (code === "denied" || code === "access_denied") {
-    return "That Google account is not invited. Use the email your admin added.";
-  }
+  if (code === "denied") return "That Google account is not invited. Use the email your admin added.";
   return "Google sign-in did not finish. Try again.";
 }

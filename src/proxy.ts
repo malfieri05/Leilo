@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { dropUninvitedUser, isInvitedEmail } from "@/lib/auth/invited";
+import { safeNextPath } from "@/lib/auth/redirect";
 import { NEON_SESSION_DATA_COOKIE, sessionRole, sessionUserFromSignedCookie } from "@/lib/auth/session-cookie";
+import { authCookieFromSetCookie, authCookieSameSite } from "@/lib/auth/set-cookie";
 import { auth } from "@/lib/auth/server";
 import { isAdminNavPath, isHiddenNavPath, isWipNavPath, showWipNav } from "@/lib/nav";
 
@@ -46,8 +48,44 @@ function noStore(response: NextResponse) {
 }
 
 function clearAuthCookies(response: NextResponse) {
+  const sameSite = authCookieSameSite();
   for (const name of AUTH_COOKIES) {
-    response.cookies.set({ name, value: "", path: "/", maxAge: 0, secure: true, httpOnly: true, sameSite: "lax" });
+    response.cookies.set({
+      name,
+      value: "",
+      path: "/",
+      expires: new Date(0),
+      maxAge: 0,
+      secure: true,
+      httpOnly: true,
+      sameSite,
+    });
+  }
+}
+
+/** Proxy drops raw Set-Cookie on a redirect. response.cookies.set is what the browser receives. */
+function stickAuthCookies(response: NextResponse) {
+  const sameSite = authCookieSameSite();
+  for (const header of response.headers.getSetCookie()) {
+    const cookie = authCookieFromSetCookie(header, sameSite);
+    if (!cookie) continue;
+    response.cookies.set(cookie.maxAge === 0 ? { ...cookie, expires: new Date(0) } : cookie);
+  }
+}
+
+async function sessionEmail(request: NextRequest) {
+  const secret = process.env.NEON_AUTH_COOKIE_SECRET ?? "";
+  const cached =
+    secret.length >= 32
+      ? sessionUserFromSignedCookie(request.cookies.get(NEON_SESSION_DATA_COOKIE)?.value, secret, Date.now())
+      : null;
+  if (cached?.email) return cached.email;
+  if (!request.cookies.has("__Secure-neon-auth.session_token")) return null;
+  try {
+    const { data } = await auth.getSession();
+    return data?.user?.email?.trim().toLowerCase() || null;
+  } catch {
+    return null;
   }
 }
 
@@ -67,25 +105,23 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
+  if (request.nextUrl.pathname === "/login") {
+    const email = await sessionEmail(request);
+    if (email && (await isInvitedEmail(email))) {
+      const redirect = NextResponse.redirect(
+        new URL(safeNextPath(request.nextUrl.searchParams.get("next") ?? undefined), request.url),
+      );
+      noStore(redirect);
+      return redirect;
+    }
+  }
+
   const response = await handle(request);
   noStore(response);
+  stickAuthCookies(response);
 
   if (!skipsInviteCheck(request.nextUrl.pathname)) {
-    const hasToken = request.cookies.has("__Secure-neon-auth.session_token");
-    const secret = process.env.NEON_AUTH_COOKIE_SECRET ?? "";
-    const cached =
-      secret.length >= 32
-        ? sessionUserFromSignedCookie(request.cookies.get(NEON_SESSION_DATA_COOKIE)?.value, secret, Date.now())
-        : null;
-    let email = cached?.email ?? null;
-    if (!email && hasToken) {
-      try {
-        const { data } = await auth.getSession();
-        email = data?.user?.email?.trim().toLowerCase() || null;
-      } catch {
-        email = null;
-      }
-    }
+    const email = await sessionEmail(request);
     if (email && !(await isInvitedEmail(email))) {
       try {
         await dropUninvitedUser(email);
