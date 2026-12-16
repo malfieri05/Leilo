@@ -29,6 +29,8 @@ export const auth = createNeonAuth({
   cookies: {
     secret: cookieSecret(),
     sessionDataTtl: SESSION_DATA_TTL_SECONDS,
+    // Live OAuth returns from neonauth.* (cross-site). Lax cookies never come back; localhost does not hit that hop.
+    sameSite: process.env.VERCEL_ENV === "production" ? "none" : "lax",
   },
 });
 

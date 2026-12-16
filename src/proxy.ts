@@ -55,6 +55,18 @@ export async function proxy(request: NextRequest) {
   const canonical = apexToWww(request);
   if (canonical) return canonical;
 
+  // Neon middleware skips OAuth cookie exchange on /login. Send the verifier to /sales.
+  if (
+    request.nextUrl.pathname === "/login" &&
+    request.nextUrl.searchParams.has("neon_auth_session_verifier")
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/sales";
+    const redirect = NextResponse.redirect(url);
+    noStore(redirect);
+    return redirect;
+  }
+
   const response = await handle(request);
   noStore(response);
 

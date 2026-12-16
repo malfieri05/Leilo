@@ -13,10 +13,11 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
     setPending(true);
     setError(null);
     const origin = window.location.origin;
+    const dest = next === "/" ? "/sales" : next;
     const result = await authClient.signIn.social({
       provider: "google",
-      callbackURL: `${origin}${next}`,
-      errorCallbackURL: `${origin}/login?error=denied&next=${encodeURIComponent(next)}`,
+      callbackURL: `${origin}${dest}`,
+      errorCallbackURL: `${origin}/login?error=denied&next=${encodeURIComponent(dest)}`,
     });
     if (result.error) {
       setError(loginErrorMessage(result.error.message));
