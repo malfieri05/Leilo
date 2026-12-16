@@ -1,10 +1,23 @@
+import { handleAuthProxyRequest } from "@neon/auth/server";
 import { NextResponse, type NextRequest } from "next/server";
 import { dropUninvitedUser, isInvitedEmail } from "@/lib/auth/invited";
 import { safeNextPath } from "@/lib/auth/redirect";
-import { NEON_SESSION_DATA_COOKIE, sessionRole, sessionUserFromSignedCookie } from "@/lib/auth/session-cookie";
-import { authCookieFromSetCookie, authCookieSameSite } from "@/lib/auth/set-cookie";
+import {
+  NEON_SESSION_DATA_COOKIE,
+  SESSION_DATA_TTL_SECONDS,
+  sessionRole,
+  sessionUserFromSignedCookie,
+} from "@/lib/auth/session-cookie";
+import {
+  authCookieFromSetCookie,
+  authCookieSameSite,
+  cookieHeaderForVerifierExchange,
+  withParentDomainClears,
+} from "@/lib/auth/set-cookie";
 import { auth } from "@/lib/auth/server";
 import { isAdminNavPath, isHiddenNavPath, isWipNavPath, showWipNav } from "@/lib/nav";
+
+const VERIFIER = "neon_auth_session_verifier";
 
 const AUTH_COOKIES = [
   "__Secure-neon-auth.session_token",
@@ -47,7 +60,7 @@ function noStore(response: NextResponse) {
   response.headers.set("Vercel-CDN-Cache-Control", "private, no-store, max-age=0");
 }
 
-function clearAuthCookies(response: NextResponse) {
+function clearAuthCookies(response: NextResponse, host: string | null) {
   const sameSite = authCookieSameSite();
   for (const name of AUTH_COOKIES) {
     response.cookies.set({
@@ -61,6 +74,12 @@ function clearAuthCookies(response: NextResponse) {
       sameSite,
     });
   }
+  expireParentDomain(response, host);
+}
+
+function expireParentDomain(response: NextResponse, host: string | null) {
+  const joined = withParentDomainClears(response.headers.get("x-middleware-set-cookie"), host);
+  if (joined) response.headers.set("x-middleware-set-cookie", joined);
 }
 
 /** Proxy drops raw Set-Cookie on a redirect. response.cookies.set is what the browser receives. */
@@ -89,21 +108,82 @@ async function sessionEmail(request: NextRequest) {
   }
 }
 
+function copySetCookies(from: Response, to: NextResponse) {
+  const sameSite = authCookieSameSite();
+  for (const header of from.headers.getSetCookie()) {
+    const cookie = authCookieFromSetCookie(header, sameSite);
+    if (!cookie) continue;
+    to.cookies.set(cookie.maxAge === 0 ? { ...cookie, expires: new Date(0) } : cookie);
+  }
+}
+
+function verifierRequest(request: NextRequest) {
+  const url = new URL(request.url);
+  const verifier = url.searchParams.get(VERIFIER) ?? "";
+  url.search = "";
+  url.searchParams.set(VERIFIER, verifier);
+  const headers = new Headers(request.headers);
+  headers.set("cookie", cookieHeaderForVerifierExchange(headers.get("cookie")));
+  return new Request(url, { method: "GET", headers });
+}
+
+/** Neon skips exchange on /login, and a second hop drops the challenge cookie. Exchange this request. */
+async function exchangeVerifier(request: NextRequest) {
+  if (!request.nextUrl.searchParams.has(VERIFIER)) return null;
+  const host = request.headers.get("host");
+  const fail = () => {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.searchParams.delete(VERIFIER);
+    url.searchParams.set("error", "oauth");
+    const redirect = NextResponse.redirect(url);
+    noStore(redirect);
+    expireParentDomain(redirect, host);
+    return redirect;
+  };
+  const baseUrl = process.env.NEON_AUTH_BASE_URL?.trim() ?? "";
+  const secret = process.env.NEON_AUTH_COOKIE_SECRET ?? "";
+  if (!baseUrl || secret.length < 32) return fail();
+  let upstream: Response;
+  try {
+    upstream = await handleAuthProxyRequest({
+      request: verifierRequest(request),
+      path: "get-session",
+      baseUrl,
+      cookieSecret: secret,
+      sessionDataTtl: SESSION_DATA_TTL_SECONDS,
+      sameSite: authCookieSameSite(),
+    });
+  } catch {
+    return fail();
+  }
+  const sameSite = authCookieSameSite();
+  const token = upstream.headers
+    .getSetCookie()
+    .map((header) => authCookieFromSetCookie(header, sameSite))
+    .find((cookie) => cookie?.name === "__Secure-neon-auth.session_token");
+  if (!upstream.ok || !token || token.maxAge === 0) return fail();
+  const dest = request.nextUrl.clone();
+  dest.searchParams.delete(VERIFIER);
+  if (dest.pathname === "/login") {
+    const next = dest.searchParams.get("next");
+    dest.pathname = safeNextPath(next ?? undefined);
+    dest.searchParams.delete("next");
+    dest.searchParams.delete("error");
+  }
+  const redirect = NextResponse.redirect(dest);
+  noStore(redirect);
+  copySetCookies(upstream, redirect);
+  expireParentDomain(redirect, host);
+  return redirect;
+}
+
 export async function proxy(request: NextRequest) {
   const canonical = apexToWww(request);
   if (canonical) return canonical;
 
-  // Neon middleware skips OAuth cookie exchange on /login. Send the verifier to /sales.
-  if (
-    request.nextUrl.pathname === "/login" &&
-    request.nextUrl.searchParams.has("neon_auth_session_verifier")
-  ) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/sales";
-    const redirect = NextResponse.redirect(url);
-    noStore(redirect);
-    return redirect;
-  }
+  const exchanged = await exchangeVerifier(request);
+  if (exchanged) return exchanged;
 
   if (request.nextUrl.pathname === "/login") {
     const email = await sessionEmail(request);
@@ -132,7 +212,7 @@ export async function proxy(request: NextRequest) {
       url.searchParams.set("error", "denied");
       const redirect = NextResponse.redirect(url);
       noStore(redirect);
-      clearAuthCookies(redirect);
+      clearAuthCookies(redirect, request.headers.get("host"));
       return redirect;
     }
     if (isHiddenNavPath(request.nextUrl.pathname)) {
