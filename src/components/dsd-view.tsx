@@ -59,11 +59,11 @@ export function DsdHeroView({
         channel="dsd"
         meta={
           <>
-            {hasSales ? "HubSpot #DSD- orders in this period." : "No HubSpot #DSD- orders in this period."}{" "}
+            {hasSales ? "Sales to DSD is #B- invoices in this period." : "No sales-to DSD invoices in this period."}{" "}
             <Link href="/sources" className="font-medium text-hibiscus underline">
               Sync HubSpot on Data Sources
             </Link>
-            . Industry type is the HubSpot company industry_type. Partner comes from dsd_distributor.
+            . Sales through is #DSD- orders. Partner comes from the order DSD partner property, then the company DSD Partner.
           </>
         }
       />
@@ -71,7 +71,7 @@ export function DsdHeroView({
       <SalesSection
         title="DSD revenue"
         channel="dsd"
-        description="HubSpot #DSD- sales through to retailers. Not counted in Sales Overview topline."
+        description="Total revenue is #B- invoices to Regional, Independent, or Smoke Shop Cash and Carry/Distributor companies. Sales through is #DSD- orders to retailers."
       >
         <SalesChannelKpiSection
           channel="dsd"
@@ -82,8 +82,15 @@ export function DsdHeroView({
             tone: tone(report.revenue, report.priorRevenue),
             meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
           }}
+          secondary={{
+            label: "Sales through DSD to retailers",
+            value: money(report.throughRevenue),
+            delta: priorDelta(report.throughRevenue, report.throughPriorRevenue),
+            tone: tone(report.throughRevenue, report.throughPriorRevenue),
+            meta: { yoy: priorDelta(report.throughRevenue, report.throughPriorRevenue) },
+          }}
           trend={report.revenueTrend}
-          trendEmptyMessage="No DSD through revenue in this period."
+          trendEmptyMessage="No sales-to DSD revenue in this period."
           throughRetailers={{
             metricLabel: "Locations",
             channel: "DSD",

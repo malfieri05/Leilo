@@ -23,6 +23,8 @@ export const ORDER_OPTIONAL_PROPERTIES = [
   "fulfilled_date",
   "hs_external_created_date",
   "hs_source_store",
+  "dsd_partner",
+  "dsd_distributor",
   "hs_pipeline_stage",
   "kehe_order_key",
   "dsd_order_key",
@@ -189,16 +191,20 @@ export function retailerLabelFromOrderKey(orderKey: string | null | undefined) {
 }
 
 export function dsdPartnerFromHubSpotOrder(input: {
+  orderPartner?: string | null;
   sourceStore?: string | null;
   dsdOrderKey?: string | null;
   companyPartner?: string | null;
 }) {
+  const fromOrder = (input.orderPartner ?? "").trim();
+  if (fromOrder) return normalizePartnerName(fromOrder);
+  const fromCompany = (input.companyPartner ?? "").trim();
+  if (fromCompany) return normalizePartnerName(fromCompany);
   const fromStore = partnerFromSourceStore(input.sourceStore);
   if (fromStore) return fromStore;
   const fromKey = partnerFromDsdOrderKey(input.dsdOrderKey);
   if (fromKey) return fromKey;
-  const fromCompany = (input.companyPartner ?? "").trim();
-  return fromCompany ? normalizePartnerName(fromCompany) : "";
+  return "";
 }
 
 export function pickHubSpotRetailerCompany(

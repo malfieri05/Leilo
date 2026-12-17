@@ -1,12 +1,8 @@
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import type { Sql } from "@/lib/db";
-import {
-  directOrderPredicate,
-  hubspotIndustryCte,
-  hubspotIndustryJoin,
-  warehouseAccountSql,
-} from "@/lib/sources/direct-model";
-import { directRegionSql } from "@/lib/sources/landed-state";
+import { hubspotIndustryCte, hubspotIndustryJoin } from "@/lib/sources/direct-model";
+import { hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
+import { shipStateRegionSql } from "@/lib/sources/landed-state";
 import { addDays, cityFromAccountAddress, type RegionKey } from "@/lib/sources/sales-overview-model";
 
 export type DirectActivityKind = "locations" | "accounts";
@@ -29,7 +25,7 @@ export function directActivityStatement(
   days: DirectActivityDays,
 ) {
   const params: unknown[] = [organizationId, addDays(today, -days)];
-  const where = `${directOrderPredicate()} ${directRegionSql(region, params)} ${warehouseAccountSql(region)}`;
+  const where = `o.source = 'hubspot' AND COALESCE(o.revenue, 0) > 0 AND ${hubspotSalesToChannelSql()} = 'Direct' ${shipStateRegionSql(region, params)}`;
   const window = "o.ship_date IS NOT NULL AND o.ship_date >= $2::date AND o.account_id IS NOT NULL";
   const text =
     kind === "locations"

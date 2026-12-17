@@ -1,15 +1,10 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
-import {
-  directOrderPredicate,
-  hubspotIndustryCte,
-  hubspotIndustryJoin,
-  resolvedIndustrySql,
-  warehouseAccountSql,
-} from "@/lib/sources/direct-model";
+import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
+import { hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
 import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
-import { directRegionSql } from "@/lib/sources/landed-state";
+import { shipStateRegionSql } from "@/lib/sources/landed-state";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
   addDays,
@@ -181,7 +176,7 @@ async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today
 }
 
 function scope(region: RegionKey, params: unknown[]) {
-  return `${directOrderPredicate()} ${directRegionSql(region, params)} ${warehouseAccountSql(region)}`;
+  return `o.source = 'hubspot' AND COALESCE(o.revenue, 0) > 0 AND ${hubspotSalesToChannelSql()} = 'Direct' ${shipStateRegionSql(region, params)}`;
 }
 
 function directScope(organizationId: string, region: RegionKey) {

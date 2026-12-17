@@ -36,6 +36,7 @@ export function SalesChannelKpiSection({
   channel,
   sectionTitle = "Summary",
   primary,
+  secondary,
   metrics,
   layout = "stacked",
   query,
@@ -51,6 +52,8 @@ export function SalesChannelKpiSection({
   channel: ChannelKey;
   sectionTitle?: string;
   primary: Metric;
+  /** Card directly under the headline total. DSD and KEHE use this for sales through. */
+  secondary?: Metric;
   metrics: Metric[];
   /** All-channels revenue: total and four methods on the left, trend chart on the right. */
   layout?: "stacked" | "revenue-tree";
@@ -110,6 +113,7 @@ export function SalesChannelKpiSection({
     <HeroRevenueCard
       channel={channel}
       primary={primary}
+      secondary={secondary}
       points={trend}
       emptyMessage={trendEmptyMessage}
       metrics={metrics}
@@ -303,6 +307,7 @@ function throughTone(current: number, prior: number | null): "up" | "down" | "fl
 function HeroRevenueCard({
   channel,
   primary,
+  secondary,
   points,
   emptyMessage,
   metrics,
@@ -313,6 +318,7 @@ function HeroRevenueCard({
 }: {
   channel: ChannelKey;
   primary: Metric;
+  secondary?: Metric;
   points: TrendPoint[];
   emptyMessage?: string;
   metrics: Metric[];
@@ -377,6 +383,22 @@ function HeroRevenueCard({
             </div>
           </div>
           <div className="grid grid-cols-2 content-start items-start gap-2 overflow-visible">
+            {secondary ? (
+              <div className="col-span-2">
+                <KpiCard
+                  className="min-w-0"
+                  variant="compact"
+                  flat
+                  revealDeltaOnHover
+                  shareBarClass={accent.bar}
+                  label={secondary.label}
+                  value={secondary.value}
+                  delta={secondary.delta}
+                  tone={secondary.tone}
+                  meta={secondary.meta}
+                />
+              </div>
+            ) : null}
             {metricsGrid ?? metrics.map((metric) => {
               const launcher =
                 throughRetailers && metric.label === throughRetailers.metricLabel ? throughRetailers : null;

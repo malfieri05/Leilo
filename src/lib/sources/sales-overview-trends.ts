@@ -1,13 +1,11 @@
 import type { Sql } from "@/lib/db";
-import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
-import { hubspotOverviewChannelSql, hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
+import { hubspotRetailerPaidSql, hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import {
   distributorIndustryPredicate,
   hubspotIndustryCte,
   hubspotIndustryJoin,
-  warehouseAccountSql,
 } from "@/lib/sources/direct-model";
-import { directRegionSql, overviewLandedSql, storeRegionSql } from "@/lib/sources/landed-state";
+import { overviewLandedSql, shipStateRegionSql } from "@/lib/sources/landed-state";
 import {
   productFamilies,
   productFamily,
@@ -25,6 +23,7 @@ import {
   trendGrain,
   trendPointsFromMap,
   type SalesTrends,
+  type TrendGrain,
   type TrendPoint,
   type TrendSeries,
 } from "@/lib/sources/trend-buckets";
@@ -34,15 +33,15 @@ export type { SalesTrends, TrendSeries };
 
 const CHANNELS = ["Direct", "DSD", "KEHE", "UNFI"] as const;
 
-/** Bucket starts from `from` through `to`, matching Postgres date_trunc week (Monday) or month. */
-export function enumerateBuckets(from: string, to: string, grain: "week" | "month") {
+/** Bucket starts from `from` through `to`, matching Postgres date_trunc day, week (Monday), or month. */
+export function enumerateBuckets(from: string, to: string, grain: TrendGrain) {
   const buckets: string[] = [];
-  let cursor = grain === "month" ? `${from.slice(0, 7)}-01` : mondayOf(from);
-  const end = grain === "month" ? `${to.slice(0, 7)}-01` : mondayOf(to);
+  let cursor = grain === "month" ? `${from.slice(0, 7)}-01` : grain === "week" ? mondayOf(from) : from;
+  const end = grain === "month" ? `${to.slice(0, 7)}-01` : grain === "week" ? mondayOf(to) : to;
   let guard = 0;
   while (cursor <= end && guard < 400) {
     buckets.push(cursor);
-    cursor = grain === "month" ? shiftMonths(cursor, 1) : addDays(cursor, 7);
+    cursor = grain === "month" ? shiftMonths(cursor, 1) : grain === "week" ? addDays(cursor, 7) : addDays(cursor, 1);
     guard += 1;
   }
   return buckets;
@@ -88,7 +87,7 @@ export async function loadOverviewChannelSparkline(
   const channels = await channelRevenue(sql, organizationId, query, fetchRange);
   const spine = enumerateBuckets(range.from, range.to, range.grain);
   const series = seriesFromRows(
-    CHANNELS.map((id) => ({ id, label: id })),
+    [...CHANNELS, "Unclassified"].map((id) => ({ id, label: id })),
     channels,
     "channel",
     "revenue",
@@ -99,7 +98,7 @@ export async function loadOverviewChannelSparkline(
   return sumTrendSeries(series);
 }
 
-type Range = { from: string; to: string; grain: "week" | "month" };
+type Range = { from: string; to: string; grain: TrendGrain };
 
 function trendRange(period: ResolvedPeriod, today: string): Range {
   if (period.from && period.to) {
@@ -114,15 +113,11 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
   const params: unknown[] = [organizationId, range.from, range.to];
   const scope = trendScope(query, params);
   const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
+  const channel = hubspotSalesToChannelSql();
   return asRows(
     await sql.query(
       `SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
-              CASE
-                WHEN o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false THEN 'Direct'
-                WHEN o.ordering_method = 'DSD' AND o.direction IN ('to', 'through') THEN 'DSD'
-                WHEN o.ordering_method = 'KEHE' AND o.direction IN ('to', 'through') THEN 'KEHE'
-                WHEN o.ordering_method = 'UNFI' AND o.direction IN ('to', 'through') THEN 'UNFI'
-              END AS channel,
+              ${channel} AS channel,
               COALESCE(SUM(o.revenue), 0) AS revenue,
               COALESCE(SUM(o.revenue) FILTER (WHERE ${clip}), 0) AS revenue_yoy
        FROM orders o
@@ -130,6 +125,7 @@ async function channelRevenue(sql: Sql, organizationId: string, query: SalesQuer
        WHERE o.organization_id = $1
          AND o.ship_date >= $2::date
          AND o.ship_date <= $3::date
+         AND COALESCE(o.revenue, 0) > 0
          ${scope}
        GROUP BY 1, 2
        ORDER BY 1`,
@@ -242,7 +238,7 @@ function topSkuSeries(
   rows: Record<string, unknown>[],
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
   spine: string[],
-  grain: "week" | "month",
+  grain: TrendGrain,
   rangeTo: string,
 ): TrendSeries[] {
   const totals = new Map<string, { label: string; revenue: number }>();
@@ -308,7 +304,7 @@ function topSkuSeries(
   return series.filter((item) => item.points.some((point) => point.value > 0));
 }
 
-function familySeries(rows: Record<string, unknown>[], spine: string[], grain: "week" | "month", rangeTo: string): TrendSeries[] {
+function familySeries(rows: Record<string, unknown>[], spine: string[], grain: TrendGrain, rangeTo: string): TrendSeries[] {
   const byFamily = new Map<ProductFamily, Map<string, number>>(productFamilies.map((family) => [family, new Map()]));
   const priorByFamily = new Map<ProductFamily, Map<string, number>>(productFamilies.map((family) => [family, new Map()]));
   for (const row of rows) {
@@ -337,7 +333,7 @@ function seriesFromRows(
   idKey: string,
   valueKey: string,
   spine: string[],
-  grain: "week" | "month",
+  grain: TrendGrain,
   rangeTo: string,
 ): TrendSeries[] {
   const byId = new Map<string, Map<string, number>>();
@@ -366,7 +362,7 @@ function seriesFromRows(
     }));
 }
 
-function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine: string[], grain: "week" | "month", rangeTo: string) {
+function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine: string[], grain: TrendGrain, rangeTo: string) {
   const byBucket = new Map<string, number>();
   const priorByBucket = new Map<string, number>();
   for (const row of rows) {
@@ -379,15 +375,11 @@ function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine
 }
 
 function trendScope(query: SalesQuery, params: unknown[]) {
-  if (query.region === "nationwide") return `AND ${hubspotOverviewChannelSql(query.channel)}`;
-  if (query.channel === "direct") {
-    return `AND ${hubspotOverviewChannelSql("direct")} ${directRegionSql(query.region, params)} ${warehouseAccountSql(query.region)}`;
-  }
-  if (query.channel === "kehe" || query.channel === "dsd" || query.channel === "unfi") {
-    const label = query.channel.toUpperCase() as "KEHE" | "DSD" | "UNFI";
-    return `AND ${channelThroughPredicate(label)} ${storeRegionSql(query.region, params)}`;
-  }
-  return overviewLandedSql(query.region, params);
+  const region = shipStateRegionSql(query.region, params);
+  const channel = hubspotSalesToChannelSql();
+  if (query.channel === "all") return `AND ${channel} <> 'Other' ${region}`;
+  const label = query.channel === "direct" ? "Direct" : query.channel.toUpperCase();
+  return `AND ${channel} = '${label}' ${region}`;
 }
 
 function mondayOf(iso: string) {

@@ -8,6 +8,7 @@ import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { storeRegionSql } from "@/lib/sources/landed-state";
+import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoice-channel";
 import {
   cityFromAccountAddress,
   type ProductFamily,
@@ -54,6 +55,8 @@ export type KeheOverview =
       accounts: number;
       revenue: number;
       priorRevenue: number | null;
+      throughRevenue: number;
+      throughPriorRevenue: number | null;
       skusCarried: number;
       pods: number;
       fillRate: number | null;
@@ -87,6 +90,8 @@ export type KeheSalesHero = Pick<
   | "accounts"
   | "revenue"
   | "priorRevenue"
+  | "throughRevenue"
+  | "throughPriorRevenue"
   | "skusCarried"
   | "pods"
   | "fillRate"
@@ -154,19 +159,23 @@ async function cachedKeheSalesHero(
   cacheTag("sales-reports");
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
-  const [sales, fill, salesSync, distributorFlow, revenueTrend, health] = await Promise.all([
+  const salesToScope = keheSalesToScope(organizationId, region);
+  const [sales, salesTo, fill, salesSync, distributorFlow, revenueTrend, health] = await Promise.all([
     salesTotals(sql, organizationId, "kehe", region, period),
+    invoiceChannelRevenue(sql, organizationId, "KEHE", region, period),
     loadKeheFill(sql, organizationId, region, period, today, storeId),
     salesSyncedAt(sql, organizationId, "kehe"),
     distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
-    revenueTrendBuckets(sql, trendScope, period, today),
+    revenueTrendBuckets(sql, salesToScope, period, today),
     healthSnapshot(sql, trendScope, period, today),
   ]);
   return {
     locations: sales.locations,
     accounts: sales.accounts,
-    revenue: sales.revenue,
-    priorRevenue: period.compareFrom ? sales.priorRevenue : null,
+    revenue: salesTo.revenue,
+    priorRevenue: period.compareFrom ? salesTo.priorRevenue : null,
+    throughRevenue: sales.revenue,
+    throughPriorRevenue: period.compareFrom ? sales.priorRevenue : null,
     skusCarried: sales.skus,
     pods: sales.pods,
     fillRate: fill.period.fill,
@@ -252,6 +261,8 @@ async function cachedKeheOverview(
       accounts: sales.accounts,
       revenue: sales.revenue,
       priorRevenue: period.compareFrom ? sales.priorRevenue : null,
+      throughRevenue: sales.revenue,
+      throughPriorRevenue: period.compareFrom ? sales.priorRevenue : null,
       skusCarried: sales.skus,
       pods: sales.pods,
       fillRate: fill.period.fill,
@@ -289,6 +300,11 @@ async function cachedKeheOverview(
 }
 
 export { keheFillOrderSql } from "@/lib/sources/kehe-fill";
+
+function keheSalesToScope(organizationId: string, region: RegionKey) {
+  const params: unknown[] = [organizationId];
+  return { params, whereSql: invoiceChannelWhere("KEHE", region, params) };
+}
 
 function keheScope(organizationId: string, region: RegionKey) {
   const params: unknown[] = [organizationId];

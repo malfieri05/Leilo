@@ -7,7 +7,7 @@ import {
   resolvedCustomerSql,
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
-import { directRegionSql, overviewLandedSql } from "@/lib/sources/landed-state";
+import { directRegionSql, overviewLandedSql, shipStateRegionSql } from "@/lib/sources/landed-state";
 import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
 import { distributorToThroughRows, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import {
@@ -34,6 +34,7 @@ import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-h
 import {
   HUBSPOT_ORDER_SOURCE,
   hubspotOverviewChannelSql,
+  hubspotSalesToChannelSql,
   hubspotOverviewToSql,
   hubspotRetailerPaidSql,
 } from "@/lib/sources/hubspot-sales-segment";
@@ -55,6 +56,7 @@ import {
   industryMonthlyPerLocation,
   mergeIndustry,
   unclassifiedInPeriod,
+  unclassifiedPriorRevenue,
   unclassifiedRevenueInPeriod,
   accountName,
 } from "@/lib/sources/sales-overview-shape";
@@ -118,6 +120,7 @@ export type SalesOverview =
       distributorNote: string | null;
       unclassifiedOrders: number;
       unclassifiedRevenue: number;
+      unfulfilledRevenue: number;
       skus: { sku: string; revenue: number }[];
       families: { family: ProductFamily; revenue: number }[];
       lineRevenue: number;
@@ -156,6 +159,7 @@ export type SalesOverviewHero = {
   distributorNote: string | null;
   unclassifiedOrders: number;
   unclassifiedRevenue: number;
+  unfulfilledRevenue: number;
   health: HealthSnapshot;
   enrichment: Extract<SalesOverview, { state: "ready" }>["enrichment"];
   sparkline: TrendPoint[];
@@ -253,27 +257,30 @@ async function cachedOverviewHero(
   cacheLife("hours");
   cacheTag("sales-reports");
   const { sql, organizationId } = await salesDb();
-  const [methodRows, everRows, healthRows, enrichment, sparkline] = await Promise.all([
+  const [methodRows, everRows, healthRows, enrichment, sparkline, unfulfilledRevenue] = await Promise.all([
     methodTotals(sql, organizationId, query, period),
     everLanded(sql, organizationId),
     healthTotals(sql, organizationId, query, period, today),
     accountEnrichmentStats(sql, organizationId),
     loadOverviewChannelSparkline(sql, organizationId, query, period, today),
+    unfulfilledPeriodRevenue(sql, organizationId, query, period),
   ]);
   const methods = buildMethods(methodRows, everRows, query, period);
-  const total = methods.reduce((sum, method) => sum + method.revenue, 0);
-  const priorTotal = period.compareFrom ? methods.reduce((sum, method) => sum + (method.priorRevenue ?? 0), 0) : null;
+  const unclassifiedRevenue = unclassifiedRevenueInPeriod(methodRows, period);
+  const unclassifiedPrior = unclassifiedPriorRevenue(methodRows, period);
+  const total = methods.reduce((sum, method) => sum + method.revenue, 0) + unclassifiedRevenue;
+  const priorTotal = period.compareFrom
+    ? methods.reduce((sum, method) => sum + (method.priorRevenue ?? 0), 0) + unclassifiedPrior
+    : null;
   for (const method of methods) method.share = total > 0 ? method.revenue / total : null;
   return {
     total,
     priorTotal,
     methods,
-    distributorNote:
-      query.region === "nationwide"
-        ? null
-        : "KEHE, DSD, and UNFI cards are retailer orders in this region. Invoices to those distributors stay on Nationwide.",
-    unclassifiedOrders: query.region === "nationwide" ? unclassifiedInPeriod(methodRows, period) : 0,
-    unclassifiedRevenue: query.region === "nationwide" ? unclassifiedRevenueInPeriod(methodRows, period) : 0,
+    distributorNote: null,
+    unclassifiedOrders: unclassifiedInPeriod(methodRows, period),
+    unclassifiedRevenue,
+    unfulfilledRevenue,
     health: healthRows,
     enrichment: enrichment.state === "ready" ? enrichment : null,
     sparkline,
@@ -350,23 +357,64 @@ async function cachedOverviewBelow(
   };
 }
 
+/** Overview orders in the period whose HubSpot fulfilled date is blank. */
+async function unfulfilledPeriodRevenue(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
+  const params: unknown[] = [organizationId];
+  const region = shipStateRegionSql(query.region, params);
+  const channel = hubspotSalesToChannelSql();
+  const current = between("o.ship_date", period.from, period.to, params);
+  const result = rows(
+    await sql.query(
+      `WITH latest_sale AS (
+         SELECT DISTINCT ON (external_id)
+           external_id,
+           NULLIF(btrim(payload->'properties'->>'hs_external_order_id'), '') AS shop_id,
+           NULLIF(btrim(payload->'properties'->>'fulfilled_date'), '') AS fulfilled_date
+         FROM raw_payloads
+         WHERE organization_id = $1
+           AND source = 'hubspot'
+           AND kind = 'sale'
+         ORDER BY external_id, received_at DESC
+       )
+       SELECT COALESCE(SUM(o.revenue), 0) AS revenue
+       FROM orders o
+       LEFT JOIN accounts a ON a.id = o.account_id
+       WHERE o.organization_id = $1
+         AND o.source = 'hubspot'
+         AND COALESCE(o.revenue, 0) > 0
+         AND ${channel} <> 'Other'
+         AND ${current}
+         ${region}
+         AND EXISTS (
+           SELECT 1
+           FROM latest_sale p
+           WHERE (p.external_id = o.external_id OR p.shop_id = o.external_id)
+             AND p.fulfilled_date IS NULL
+         )
+         AND NOT EXISTS (
+           SELECT 1
+           FROM latest_sale p
+           WHERE (p.external_id = o.external_id OR p.shop_id = o.external_id)
+             AND p.fulfilled_date IS NOT NULL
+         )`,
+      params,
+    ),
+  );
+  return num(result[0]?.revenue);
+}
+
 async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
-  const params: unknown[] = [organizationId, HUBSPOT_ORDER_SOURCE];
-  const region = query.region === "nationwide" ? "" : overviewLandedSql(query.region, params);
-  const nationwide = `AND o.revenue > 0
-         AND (
-           (o.ordering_method = 'Direct' AND o.direction = 'direct' AND o.exclude_from_direct = false)
-           OR (o.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND o.direction = 'to')
-           OR o.ordering_method = 'Unclassified'
-         )`;
+  const params: unknown[] = [organizationId];
+  const region = shipStateRegionSql(query.region, params);
+  const channel = hubspotSalesToChannelSql();
   const current = between("o.ship_date", period.from, period.to, params);
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
   return rows(
     await sql.query(
       `SELECT
-         o.ordering_method,
-         o.direction,
-         o.exclude_from_direct,
+         ${channel} AS ordering_method,
+         CASE WHEN ${channel} = 'Direct' THEN 'direct' ELSE 'to' END AS direction,
+         false AS exclude_from_direct,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COUNT(*) FILTER (WHERE ${current})::int AS orders,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue,
@@ -374,9 +422,11 @@ async function methodTotals(sql: Sql, organizationId: string, query: SalesQuery,
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
-         AND o.source = $2
-         ${query.region === "nationwide" ? nationwide : region}
-       GROUP BY o.ordering_method, o.direction, o.exclude_from_direct`,
+         AND o.source = 'hubspot'
+         AND COALESCE(o.revenue, 0) > 0
+         AND ${channel} <> 'Other'
+         ${region}
+       GROUP BY 1, 2, 3`,
       params,
     ),
   );

@@ -53,7 +53,7 @@ export function KeheHeroView({
             <Link href="/sources" className="font-medium text-warm underline">
               Data Sources
             </Link>
-            . KEHE through is HubSpot #K- orders. Fill rate and DC stock live on{" "}
+            . Total revenue is #B- invoices to KEHE. Sales through is #K- orders. Fill rate and DC stock live on{" "}
             <Link href="/fill-inventory" className="font-medium text-warm underline">
               Fill Rate
             </Link>
@@ -79,7 +79,7 @@ export function KeheHeroView({
       <SalesSection
         title="KEHE revenue"
         channel="kehe"
-        description="HubSpot #K- sales through to retailers. Not counted in Sales Overview topline."
+        description="Total revenue is #B- invoices to KEHE Distributors, LLC. Sales through is #K- orders to retailers."
       >
         <SalesChannelKpiSection
           channel="kehe"
@@ -90,8 +90,15 @@ export function KeheHeroView({
             tone: tone(report.revenue, report.priorRevenue),
             meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
           }}
+          secondary={{
+            label: "Sales through KEHE to retailers",
+            value: money(report.throughRevenue),
+            delta: priorDelta(report.throughRevenue, report.throughPriorRevenue),
+            tone: tone(report.throughRevenue, report.throughPriorRevenue),
+            meta: { yoy: priorDelta(report.throughRevenue, report.throughPriorRevenue) },
+          }}
           trend={report.revenueTrend}
-          trendEmptyMessage="No KEHE through revenue in this period."
+          trendEmptyMessage="No sales-to KEHE revenue in this period."
           throughRetailers={{
             metricLabel: "Locations",
             channel: "KEHE",

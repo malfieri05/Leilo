@@ -1,13 +1,12 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import {
-  directOrderPredicate,
   hubspotIndustryCte,
   hubspotIndustryJoin,
   resolvedCustomerSql,
   resolvedIndustrySql,
   resolvedIndustryType,
-  warehouseAccountSql,
 } from "@/lib/sources/direct-model";
+import { hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import { dsdThroughPredicate } from "@/lib/sources/dsd-model";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
@@ -22,7 +21,7 @@ import { SPINS_COMPETITOR_BRANDS } from "@/lib/sources/spins-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import { loadAccountStatusLookup, lookupAccountStatus } from "@/lib/sources/account-status";
 import { shiftMonths } from "@/lib/sources/cohort-retention";
-import { directRegionSql, storeRegionSql } from "@/lib/sources/landed-state";
+import { shipStateRegionSql, storeRegionSql } from "@/lib/sources/landed-state";
 import { type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 
 export type LeadChannel = "KEHE" | "Direct" | "DSD";
@@ -376,7 +375,7 @@ function channelWhere(channel: LeadChannel, region: RegionKey, params: unknown[]
     return `${channelThroughPredicate("KEHE")} ${storeRegionSql(region, params)}`;
   }
   if (channel === "DSD") return `${dsdThroughPredicate()} ${storeRegionSql(region, params)}`;
-  return `${directOrderPredicate()} ${directRegionSql(region, params)} ${warehouseAccountSql(region)}`;
+  return `o.source = 'hubspot' AND COALESCE(o.revenue, 0) > 0 AND ${hubspotSalesToChannelSql()} = 'Direct' ${shipStateRegionSql(region, params)}`;
 }
 
 const STARTER_COMPETITORS = ["Kaviva", "Melo", "Kava Haven", "Recess"];

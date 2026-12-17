@@ -331,6 +331,11 @@ export function heroAxisPlan(labels: string[]) {
   const stride = count > 12 ? (monthly ? 3 : Math.ceil(count / 8)) : 1;
   const shown: number[] = [];
   for (let index = 0; index < count; index += stride) shown.push(index);
+  if (!monthly && shown.length > 0 && shown[shown.length - 1] !== count - 1) {
+    const previous = shown[shown.length - 1];
+    if (count - 1 - previous <= 1) shown[shown.length - 1] = count - 1;
+    else shown.push(count - 1);
+  }
 
   for (const index of shown) text[index] = months[index] || labels[index];
 

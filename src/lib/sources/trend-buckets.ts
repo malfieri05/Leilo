@@ -18,22 +18,25 @@ export type SalesTrends = {
   families: TrendSeries[];
 };
 
-export function trendGrain(period: ResolvedPeriod): "week" | "month" {
+export type TrendGrain = "day" | "week" | "month";
+
+export function trendGrain(period: ResolvedPeriod): TrendGrain {
+  if (period.key === "mtd" && period.from && period.to) return "day";
   if (period.from && period.to && period.from.slice(0, 7) === period.to.slice(0, 7)) return "week";
   return "month";
 }
 
-/** Same month last year, or 52 weeks earlier for weekly grain. */
-export function priorYearBucket(iso: string, grain: "week" | "month") {
-  return grain === "month" ? shiftYears(iso, -1) : addDays(iso, -364);
+/** Same calendar day or month last year. Weeks step back 52 weeks so weekdays still line up. */
+export function priorYearBucket(iso: string, grain: TrendGrain) {
+  return grain === "week" ? addDays(iso, -364) : shiftYears(iso, -1);
 }
 
-export function priorYearFetchFrom(from: string, grain: "week" | "month") {
+export function priorYearFetchFrom(from: string, grain: TrendGrain) {
   return priorYearBucket(from, grain);
 }
 
 /** Same-day cutoff inside the prior-year bucket that pairs with the range end. */
-export function clipPriorOpenBucketSql(dateExpr: string, grain: "week" | "month", priorEndSlot: string) {
+export function clipPriorOpenBucketSql(dateExpr: string, grain: TrendGrain, priorEndSlot: string) {
   return `(date_trunc('${grain}', ${dateExpr}::timestamp)::date <> date_trunc('${grain}', ${priorEndSlot}::date)::date
     OR ${dateExpr} <= ${priorEndSlot}::date)`;
 }
@@ -41,7 +44,7 @@ export function clipPriorOpenBucketSql(dateExpr: string, grain: "week" | "month"
 export function appendPriorOpenClip(
   params: unknown[],
   dateExpr: string,
-  grain: "week" | "month",
+  grain: TrendGrain,
   rangeTo: string,
 ) {
   params.push(priorYearBucket(rangeTo, grain));
@@ -49,13 +52,14 @@ export function appendPriorOpenClip(
 }
 
 /** JS twin of {@link clipPriorOpenBucketSql}. */
-export function priorOpenBucketIncludes(shipDate: string, rangeTo: string, grain: "week" | "month") {
+export function priorOpenBucketIncludes(shipDate: string, rangeTo: string, grain: TrendGrain) {
   const priorEnd = priorYearBucket(rangeTo, grain);
   if (bucketStart(shipDate, grain) !== bucketStart(priorEnd, grain)) return true;
   return shipDate <= priorEnd;
 }
 
-function bucketStart(iso: string, grain: "week" | "month") {
+function bucketStart(iso: string, grain: TrendGrain) {
+  if (grain === "day") return iso;
   if (grain === "month") return `${iso.slice(0, 7)}-01`;
   const [year, month, day] = iso.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -78,7 +82,7 @@ export function bucketValueMap(rows: Record<string, unknown>[], valueKey: string
 export function trendPointsFromMap(
   spine: string[],
   byBucket: Map<string, number>,
-  grain: "week" | "month",
+  grain: TrendGrain,
   priorByBucket: Map<string, number> = byBucket,
   rangeTo?: string,
 ): TrendPoint[] {
@@ -95,7 +99,8 @@ export function trendPointsFromMap(
 }
 
 /** Day the open bucket runs through. Closed buckets keep the month or week label. */
-function openThroughLabel(bucket: string, rangeTo: string, grain: "week" | "month") {
+function openThroughLabel(bucket: string, rangeTo: string, grain: TrendGrain) {
+  if (grain === "day") return null;
   if (grain === "month") {
     if (rangeTo.slice(0, 7) !== bucket.slice(0, 7)) return null;
     const [year, month, day] = rangeTo.split("-").map(Number);
@@ -122,7 +127,7 @@ export function sumTrendSeries(series: TrendSeries[]): TrendPoint[] {
   }));
 }
 
-export function formatTrendBucket(iso: string | null, grain: "week" | "month") {
+export function formatTrendBucket(iso: string | null, grain: TrendGrain) {
   if (!iso) return "—";
   const date = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(date.getTime())) return iso;
@@ -140,7 +145,7 @@ export function bucketStamp(value: unknown) {
 
 export function mapTrendRows(
   rows: Record<string, unknown>[],
-  grain: "week" | "month",
+  grain: TrendGrain,
   valueKey: string,
 ): TrendPoint[] {
   return rows.map((row) => ({

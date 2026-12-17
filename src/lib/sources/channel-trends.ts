@@ -19,6 +19,7 @@ import {
   priorYearFetchFrom,
   trendGrain,
   trendPointsFromMap,
+  type TrendGrain,
   type TrendPoint,
   type TrendSeries,
 } from "@/lib/sources/trend-buckets";
@@ -62,7 +63,7 @@ export type HealthSnapshot = {
   activeDistributors?: ActiveDistributorBreakdown;
 };
 
-type Range = { from: string; to: string; grain: "week" | "month" };
+type Range = { from: string; to: string; grain: TrendGrain };
 
 /** Store company state, with a full name or an address tail accepted. */
 export function accountRegionSql(region: RegionKey, params: unknown[]) {

@@ -31,10 +31,12 @@ import {
   priorYearFetchFrom,
   trendGrain,
   trendPointsFromMap,
+  type TrendGrain,
   type TrendPoint,
 } from "@/lib/sources/trend-buckets";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
 import { storeRegionSql } from "@/lib/sources/landed-state";
+import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoice-channel";
 
 export type DsdPartnerRow = {
   slug: string;
@@ -53,6 +55,8 @@ export type DsdOverview =
       state: "ready";
       revenue: number;
       priorRevenue: number | null;
+      throughRevenue: number;
+      throughPriorRevenue: number | null;
       locations: number;
       accounts: number;
       skusCarried: number;
@@ -76,6 +80,8 @@ export type DsdHero = Pick<
   DsdReady,
   | "revenue"
   | "priorRevenue"
+  | "throughRevenue"
+  | "throughPriorRevenue"
   | "locations"
   | "accounts"
   | "skusCarried"
@@ -152,16 +158,19 @@ async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner:
   const { sql, organizationId } = await dsdDb();
   const today = new Date().toISOString().slice(0, 10);
   const scope = dsdScope(organizationId, region, partner);
-  const [sales, seen, distributorFlow, revenueTrend, health] = await Promise.all([
+  const [sales, salesTo, seen, distributorFlow, revenueTrend, health] = await Promise.all([
     salesTotals(sql, organizationId, region, period, partner),
+    invoiceChannelRevenue(sql, organizationId, "DSD", region, period),
     seenPartners(sql, organizationId),
     distributorFlowForChannel(sql, organizationId, "DSD", region, period),
-    revenueTrendBuckets(sql, organizationId, region, period, partner, today),
+    revenueTrendBuckets(sql, organizationId, region, period, partner, today, "to"),
     healthSnapshot(sql, scope, period, today),
   ]);
   return {
-    revenue: sales.revenue,
-    priorRevenue: period.compareFrom ? sales.priorRevenue : null,
+    revenue: salesTo.revenue,
+    priorRevenue: period.compareFrom ? salesTo.priorRevenue : null,
+    throughRevenue: sales.revenue,
+    throughPriorRevenue: period.compareFrom ? sales.priorRevenue : null,
     locations: sales.locations,
     accounts: sales.accounts,
     skusCarried: sales.skus,
@@ -281,9 +290,11 @@ async function revenueTrendBuckets(
   period: ResolvedPeriod,
   partner: string | null,
   today: string,
+  mode: "through" | "to" = "through",
 ) {
   const params: unknown[] = [organizationId];
-  const where = scope(region, partner, params);
+  const where =
+    mode === "to" ? invoiceChannelWhere("DSD", region, params) : scope(region, partner, params);
   const grain = trendGrain(period);
   const fetchFrom = period.from ? priorYearFetchFrom(period.from, grain) : period.from;
   const current = between("o.ship_date", fetchFrom, period.to, params);
@@ -310,7 +321,7 @@ async function revenueTrendBuckets(
 function dsdTrendPoints(
   rows: Record<string, unknown>[],
   valueKey: string,
-  grain: "week" | "month",
+  grain: TrendGrain,
   period: ResolvedPeriod,
   through: string,
 ) {

@@ -91,7 +91,7 @@ export function SalesOverviewHeroView({
             value: money(hero.total),
             delta: totalDelta(hero.total, hero.priorTotal, orderCount, period),
             tone: tone(hero.total, hero.priorTotal),
-            meta: totalMeta(hero.total, hero.priorTotal, orderCount, period),
+            meta: totalMeta(hero.total, hero.priorTotal, orderCount, period, hero.unfulfilledRevenue),
           }}
           metrics={hero.methods.map((method) => ({
             label: method.label,
@@ -108,8 +108,8 @@ export function SalesOverviewHeroView({
             {hero.distributorNote ? <p>{hero.distributorNote}</p> : null}
             {hero.unclassifiedOrders > 0 ? (
               <p className={hero.distributorNote ? "mt-2" : ""}>
-                {hero.unclassifiedOrders.toLocaleString()} orders ({money(hero.unclassifiedRevenue)}) sit outside
-                these method totals. Sync HubSpot on Data Sources if classification rules changed.
+                {hero.unclassifiedOrders.toLocaleString()} unclassified orders ({money(hero.unclassifiedRevenue)}) are
+                included in total revenue and left off the Direct, KEHE, DSD, and UNFI cards.
               </p>
             ) : null}
             {hero.enrichment && hero.enrichment.shopifyAccounts > 0 ? (
@@ -349,15 +349,23 @@ function totalDelta(current: number, prior: number | null, orders: number, perio
   return `${orderCountLabel(orders)}${priorSuffix(current, prior)}`;
 }
 
-function totalMeta(current: number, prior: number | null, orders: number, period: ResolvedPeriod) {
+function totalMeta(
+  current: number,
+  prior: number | null,
+  orders: number,
+  period: ResolvedPeriod,
+  unfulfilledRevenue: number,
+) {
+  const corner = `Unfulfilled Revenue: ${money(unfulfilledRevenue)}`;
   if (!period.from) {
-    return { orders: `${orderCountLabel(orders)} · All time` };
+    return { orders: `${orderCountLabel(orders)} · All time`, corner };
   }
   const compare = priorCompare(current, prior);
   return {
     orders: orderCountLabel(orders),
     yoy: compare.yoy,
     prior: compare.prior,
+    corner,
   };
 }
 

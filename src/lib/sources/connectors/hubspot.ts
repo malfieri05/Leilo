@@ -55,6 +55,7 @@ const COMPANY_PROPERTIES = [
   "state",
   "territory",
   "distributor_territory",
+  "dsd_partner",
   "dsd_distributor",
   "hubspot_owner_id",
   ...HUBSPOT_COMPANY_HIERARCHY_PROPERTIES,
@@ -62,6 +63,7 @@ const COMPANY_PROPERTIES = [
 
 const OPTIONAL_COMPANY_PROPERTIES = [
   ...HUBSPOT_COMPANY_HIERARCHY_PROPERTIES,
+  "dsd_partner",
   "dsd_distributor",
   "territory",
   "distributor_territory",
@@ -167,14 +169,7 @@ export async function pullHubSpot(): Promise<PullResult> {
         tags: properties.hs_tags,
       });
       if (classified.segment === "ignore") continue;
-      const partnerName =
-        classified.orderingMethod === "DSD" && classified.direction === "through"
-          ? dsdPartnerFromHubSpotOrder({
-              sourceStore: properties.hs_source_store,
-              dsdOrderKey: properties.dsd_order_key,
-              companyPartner: profile?.dsdPartner ?? null,
-            })
-          : "";
+      const partnerName = hubspotThroughPartner(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction);
       const orderName = properties.hs_order_name ?? "";
       const amounts = hubspotDraftAmounts(properties, orderName, lineItems.get(order.id), classified.orderingMethod, classified.direction);
       const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
@@ -765,6 +760,21 @@ function hubspotDraftAmounts(
   return { revenue: money.revenue, shippingCost: money.shippingCost, lines };
 }
 
+function hubspotThroughPartner(
+  properties: Record<string, string | null | undefined>,
+  companyPartner: string | null | undefined,
+  orderingMethod: string,
+  direction: string,
+) {
+  if (direction !== "through" || (orderingMethod !== "DSD" && orderingMethod !== "KEHE")) return "";
+  return dsdPartnerFromHubSpotOrder({
+    orderPartner: blankToNull(properties.dsd_partner) ?? blankToNull(properties.dsd_distributor),
+    sourceStore: properties.hs_source_store,
+    dsdOrderKey: properties.dsd_order_key,
+    companyPartner,
+  });
+}
+
 function accountFromCompany(
   company: HubSpotObjectRow,
   owners: Map<string, string>,
@@ -783,7 +793,7 @@ function accountFromCompany(
     customerType: blankToNull(properties.type) ?? blankToNull(properties.customer_type),
     orderingMethod: blankToNull(properties.ordering_method),
     distributorTerritory: blankToNull(properties.territory) ?? blankToNull(properties.distributor_territory),
-    dsdPartner: blankToNull(properties.dsd_distributor),
+    dsdPartner: blankToNull(properties.dsd_partner) ?? blankToNull(properties.dsd_distributor),
     ownerName: ownerId ? (owners.get(ownerId) ?? null) : null,
     ...hubspotCompanyHierarchy(company.id, properties, requested),
   };
@@ -822,14 +832,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       tags: properties.hs_tags,
     });
     if (classified.segment === "ignore") continue;
-    const partnerName =
-      classified.orderingMethod === "DSD" && classified.direction === "through"
-        ? dsdPartnerFromHubSpotOrder({
-            sourceStore: properties.hs_source_store,
-            dsdOrderKey: properties.dsd_order_key,
-            companyPartner: profile?.dsdPartner ?? null,
-          })
-        : "";
+    const partnerName = hubspotThroughPartner(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction);
     const orderName = properties.hs_order_name ?? "";
     const amounts = hubspotDraftAmounts(properties, orderName, lineItems.get(order.id), classified.orderingMethod, classified.direction);
     const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);

@@ -27,4 +27,13 @@ describe("sales overview trends", () => {
       "2026-03-16",
     ]);
   });
+
+  it("lists each day for a daily range", () => {
+    assert.deepEqual(enumerateBuckets("2026-12-01", "2026-12-04", "day"), [
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+    ]);
+  });
 });

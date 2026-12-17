@@ -1,12 +1,10 @@
 import type { OrderingMethod, SalesDirection } from "@/lib/sources/types";
 
-/** DSD sales-to industries on a `#B-` order. Mainline stays out of this set. */
+/** DSD sales-to industries on a `#B-` order. Mainline stays out. Smoke/Head Shop is a retailer. */
 export const HUBSPOT_DSD_INDUSTRIES = [
   "Regional Distributor",
   "Independent Distributor",
   "Smoke Shop Cash and Carry/Distributor",
-  "Smoke Shop",
-  "Cash and Carry/Distributor",
 ] as const;
 
 export const HUBSPOT_MAINLINE_INDUSTRY = "Mainline Distributor";
@@ -69,9 +67,42 @@ export function isHubSpotKeheCompany(name: string | null | undefined) {
   return key === "kehe distributors, llc" || key === "kehe distributors llc";
 }
 
+/** Exact `UNFI`, or UNFI as a word anywhere in the company name (`UNFI Accounts Payable`). */
 export function isHubSpotUnfiCompany(name: string | null | undefined) {
   const key = normalizeHubSpotCompanyName(name);
-  return key === "unfi";
+  if (!key) return false;
+  return /\bunfi\b/.test(key);
+}
+
+/**
+ * Channel for a `#B-`, RepRally, or Faire order from the linked company.
+ * `#K-`, `#DSD-`, and `#U-` stay `Other` so sales-through is not mixed into these cards.
+ */
+export function hubspotSalesToChannelSql(account = "a", order = "o") {
+  const name = `regexp_replace(lower(btrim(${account}.name)), '[.,;]+$', '')`;
+  const industry = `lower(btrim(${account}.industry_type))`;
+  const industries = HUBSPOT_DSD_INDUSTRIES.map((value) => `'${value.toLowerCase().replace(/'/g, "''")}'`).join(", ");
+  const orderName = `split_part(${order}.tags, ' | ', 1)`;
+  const inUniverse = `(
+    ${orderName} ~* '^#?[[:space:]]*b-'
+    OR ${order}.tags ~* '\\m(reprally|faire)\\M'
+    OR (
+      ${order}.direction IN ('direct', 'to')
+      AND ${order}.ordering_method IN ('Direct', 'KEHE', 'DSD', 'UNFI', 'Unclassified')
+      AND ${orderName} !~* '^#?[[:space:]]*(k|dsd|u)-'
+    )
+  )`;
+  return `CASE
+    WHEN NOT ${inUniverse} THEN 'Other'
+    WHEN replace(${name}, '-', ' ') IN ('rep rally', 'reprally') THEN 'Unclassified'
+    WHEN ${name} = 'faire' THEN 'Unclassified'
+    WHEN COALESCE(${name}, '') = '' AND COALESCE(${industry}, '') = '' THEN 'Unclassified'
+    WHEN ${name} IN ('kehe distributors, llc', 'kehe distributors llc') THEN 'KEHE'
+    WHEN ${name} ~ '\\munfi\\M' THEN 'UNFI'
+    WHEN ${industry} IN (${industries}) THEN 'DSD'
+    WHEN ${industry} = 'mainline distributor' THEN 'Unclassified'
+    ELSE 'Direct'
+  END`;
 }
 
 /** Platform company or contact on Rep Rally Shopify orders. Never the landed store. */

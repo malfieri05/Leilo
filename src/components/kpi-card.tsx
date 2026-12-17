@@ -15,6 +15,8 @@ export type KpiCardMeta = {
   yoy?: string | null;
   /** e.g. "($1.2M)" — prior period total, own row under yoy */
   prior?: string | null;
+  /** Bottom-right line on the hero total, same size as the order count. */
+  corner?: string | null;
 };
 
 export function KpiCard({
@@ -79,6 +81,7 @@ export function KpiCard({
   const shareLabel =
     meta?.shareLabel ?? (share != null && share > 0 ? `${Math.round(share * 100)}% of revenue` : null);
   const sideMeta = useSplitMeta ? sideMetaRows(meta, toneClass) : null;
+  const pinHeroMeta = hero && useSplitMeta && Boolean(meta?.corner);
 
   const defaultLabelClass = compact
     ? "text-[11px] font-medium uppercase tracking-[0.12em] text-muted"
@@ -96,7 +99,7 @@ export function KpiCard({
           {glyph}
         </span>
       ) : null}
-      <p
+      {pinHeroMeta ? null : <p
         className={`${methodMark || infoTip ? "flex items-start gap-1.5 " : ""}${compact && hoverHighlight ? "min-h-[2.5rem] " : ""}${glyph ? "pr-4 " : ""}${labelClassName ?? defaultLabelClass}`}
       >
         {directMark ? <DirectLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
@@ -116,8 +119,29 @@ export function KpiCard({
             <span className="h-5 w-5 shrink-0" aria-hidden />
           )
         ) : null}
-      </p>
-      {useSplitMeta && hero ? (
+      </p>}
+      {pinHeroMeta ? (
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className={labelClassName ?? defaultLabelClass}>
+                <span className="leading-tight">{label}</span>
+              </p>
+              <p className="mt-2 font-display text-[1.85rem] tabular-nums leading-none tracking-tight text-heading sm:text-[2.15rem]">
+                {value}
+              </p>
+            </div>
+            {sideMeta ? (
+              <div className="flex shrink-0 flex-col items-end gap-0.5 text-right text-xs leading-snug sm:text-[13px]">
+                {sideMeta}
+              </div>
+            ) : null}
+          </div>
+          {meta?.corner ? (
+            <p className="mt-2 text-right text-[11px] leading-tight text-muted">{meta.corner}</p>
+          ) : null}
+        </div>
+      ) : useSplitMeta && hero ? (
         <div className="mt-2 flex flex-col gap-1.5">
           <p className="font-display text-[1.85rem] tabular-nums leading-none text-heading sm:text-[2.15rem]">
             {value}

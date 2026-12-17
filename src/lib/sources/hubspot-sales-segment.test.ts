@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { classifyHubSpotOverviewOrder, hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
+import { classifyHubSpotOverviewOrder, hubspotRetailerPaidSql, hubspotSalesToChannelSql, HUBSPOT_DSD_INDUSTRIES } from "@/lib/sources/hubspot-sales-segment";
 
 describe("classifyHubSpotOverviewOrder", () => {
   it("maps through prefixes without a company", () => {
@@ -39,7 +39,23 @@ describe("classifyHubSpotOverviewOrder", () => {
       classifyHubSpotOverviewOrder({
         orderName: "#B-301",
         companyName: "Smoke Shop Co",
-        companyIndustryType: "Smoke Shop",
+        companyIndustryType: "Smoke/Head Shop",
+      }).segment,
+      "direct",
+    );
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "#B-302",
+        companyName: "UNFI Accounts Payable",
+        companyIndustryType: "Mainline Distributor",
+      }).segment,
+      "to-unfi",
+    );
+    assert.equal(
+      classifyHubSpotOverviewOrder({
+        orderName: "#B-303",
+        companyName: "Cash House",
+        companyIndustryType: "Smoke Shop Cash and Carry/Distributor",
       }).segment,
       "to-dsd",
     );
@@ -171,6 +187,13 @@ describe("classifyHubSpotOverviewOrder", () => {
       classifyHubSpotOverviewOrder({ orderName: "#DSD-R-00074", companyName: "Store", companyIndustryType: null }).segment,
       "through-dsd",
     );
+  });
+
+  it("keeps Smoke/Head Shop out of sales-to DSD and matches UNFI inside a company name", () => {
+    assert.equal(HUBSPOT_DSD_INDUSTRIES.includes("Smoke Shop" as never), false);
+    assert.match(hubspotSalesToChannelSql(), /smoke shop cash and carry\/distributor/);
+    assert.match(hubspotSalesToChannelSql(), /\\munfi\\M/);
+    assert.doesNotMatch(hubspotSalesToChannelSql(), /'smoke shop'/);
   });
 
   it("counts HubSpot Direct plus through, not sales TO", () => {

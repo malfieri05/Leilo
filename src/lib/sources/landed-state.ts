@@ -138,6 +138,13 @@ export function directRegionSql(region: RegionKey, params: unknown[], order = "o
   return `AND ${directLandedStateSql(order, account)} IN (${list})`;
 }
 
+/** Shipping-address state only. A blank ship state stays out of the region. */
+export function shipStateRegionSql(region: RegionKey, params: unknown[], order = "o") {
+  const list = stateList(region, params);
+  if (!list) return "";
+  return `AND NULLIF(${order}.ship_state_code, '') IN (${list})`;
+}
+
 /** KEHE, DSD, and UNFI stores: company state, then the company address. */
 export function storeRegionSql(region: RegionKey, params: unknown[], account = "a") {
   const list = stateList(region, params);

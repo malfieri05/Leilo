@@ -90,6 +90,21 @@ describe("hubspotKeheFill", () => {
 });
 
 describe("dsdPartnerFromHubSpotOrder", () => {
+  it("prefers the order DSD partner, then the company DSD Partner", () => {
+    assert.equal(
+      dsdPartnerFromHubSpotOrder({
+        orderPartner: "Briggs Distributing",
+        companyPartner: "Elite Brands",
+        sourceStore: "DSD – LAD",
+      }),
+      "briggs",
+    );
+    assert.equal(
+      dsdPartnerFromHubSpotOrder({ companyPartner: "Elite Brands", sourceStore: "DSD – LAD" }),
+      "elite-brands",
+    );
+  });
+
   it("parses Source Store and dsd_order_key, mapping INFD/SMNR together", () => {
     assert.equal(
       dsdPartnerFromHubSpotOrder({ sourceStore: "DSD – Briggs Distributing" }),

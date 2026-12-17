@@ -10,11 +10,11 @@ export const channelTitles: Record<ChannelKey, string> = {
 };
 
 export const channelDescriptions: Record<ChannelKey, string> = {
-  all: "HubSpot #B- orders. Includes Direct plus invoices to KEHE, UNFI, and DSD. That is topline revenue. Does not include sales through KEHE, DSD, or UNFI. Those are #K-, #DSD-, and #U- orders on their own tabs, so they are not counted twice. A region filter shows store through on the KEHE, DSD, and UNFI cards instead of the warehouse invoice.",
+  all: "HubSpot #B- orders, plus orders tagged RepRally or Faire. Total revenue includes unclassified orders. Direct, KEHE, DSD, and UNFI split those invoices by company. California and the Southeast use the shipping address. Sales through (#K-, #DSD-, #U-) stays on the channel tabs.",
   direct:
-    "HubSpot #B- retailer orders, plus Rep Rally. Excludes invoices to KEHE and UNFI, DSD distributors, and sample, POS, and merch. Industry type is the HubSpot company industry_type.",
-  kehe: "HubSpot #K- orders. Sales through KEHE to retailers. Not Leilo's invoice to KEHE. Those #B- invoices stay on Sales Overview and are not added here. Fill rate and DC stock status live on Fill Rate.",
-  dsd: "HubSpot #DSD- orders. Sales through DSD partners to retailers. Not Leilo's invoice to a distributor. Those #B- invoices stay on Sales Overview and are not added here.",
+    "HubSpot #B- retailer orders, plus RepRally and Faire tags. Excludes invoices to KEHE and UNFI, and companies whose industry is Regional Distributor, Independent Distributor, Smoke Shop Cash and Carry/Distributor, or Mainline Distributor. A region uses the shipping address.",
+  kehe: "Total revenue is HubSpot #B- invoices to KEHE Distributors, LLC. Sales through KEHE to retailers is #K- orders, by the retailer company state. Fill rate and DC stock status live on Fill Rate.",
+  dsd: "Total revenue is HubSpot #B- invoices whose company industry is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor. Sales through DSD to retailers is #DSD- orders, by the retailer company state.",
   unfi: "HubSpot #U- orders. Sales through UNFI to retailers. Not Leilo's invoice to UNFI. Those #B- invoices stay on Sales Overview and are not added here.",
 };
 

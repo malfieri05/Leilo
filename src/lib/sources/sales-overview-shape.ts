@@ -31,12 +31,11 @@ export function buildMethods(methodRows: SqlRow[], everRows: SqlRow[], query: Sa
   });
 }
 
-function matchesMethod(row: SqlRow, label: MethodCard["label"], region: SalesQuery["region"]) {
+function matchesMethod(row: SqlRow, label: MethodCard["label"], _region: SalesQuery["region"]) {
   if (label === "Direct") {
     return text(row.ordering_method) === "Direct" && text(row.direction) === "direct" && !row.exclude_from_direct;
   }
-  const direction = region === "nationwide" ? "to" : "through";
-  return text(row.ordering_method) === label && text(row.direction) === direction;
+  return text(row.ordering_method) === label && text(row.direction) === "to";
 }
 
 function methodStatus(
@@ -68,12 +67,17 @@ export function unclassifiedInPeriod(methodRows: SqlRow[], period: ResolvedPerio
     .reduce((sum, row) => sum + num(row.orders), 0);
 }
 
-export function unclassifiedRevenueInPeriod(methodRows: SqlRow[], period: ResolvedPeriod) {
-  const filtered = methodRows.filter((row) => text(row.ordering_method) === "Unclassified");
-  if (!period.from) {
-    return filtered.reduce((sum, row) => sum + num(row.revenue), 0);
-  }
-  return filtered.reduce((sum, row) => sum + num(row.revenue), 0);
+export function unclassifiedRevenueInPeriod(methodRows: SqlRow[], _period: ResolvedPeriod) {
+  return methodRows
+    .filter((row) => text(row.ordering_method) === "Unclassified")
+    .reduce((sum, row) => sum + num(row.revenue), 0);
+}
+
+export function unclassifiedPriorRevenue(methodRows: SqlRow[], period: ResolvedPeriod) {
+  if (!period.compareFrom) return 0;
+  return methodRows
+    .filter((row) => text(row.ordering_method) === "Unclassified")
+    .reduce((sum, row) => sum + num(row.prior_revenue), 0);
 }
 
 export function foldLines(skuRows: SqlRow[]) {

@@ -17,6 +17,7 @@ import {
   type ChartLegendItem,
   type ChartMetric,
 } from "@/components/analytics";
+import { heroAxisPlan } from "@/components/analytics/hero-area-chart";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
 export type TrendChartMetric = ChartMetric;
@@ -336,7 +337,7 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
       centerX,
       hitX: plot.left + slot * index,
       hitWidth: slot,
-      xLabel: shortBucketLabel(point.label, points),
+      xLabel: bucketAxisLabel(points, index),
     };
   });
 
@@ -350,6 +351,13 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
     : "";
 
   return { width, height, plot, ticks, bars, trendPath, priorPath, yMax, baseline };
+}
+
+function bucketAxisLabel(points: TrendPoint[], index: number) {
+  const labels = points.map((point) => shortBucketLabel(point.label, points));
+  const daily = labels.length > 10 && labels.every((label) => /^[A-Za-z]{3} \d{1,2}$/.test(label));
+  if (!daily) return labels[index] ?? "";
+  return heroAxisPlan(labels).text[index] ?? "";
 }
 
 function shortBucketLabel(label: string, all: TrendPoint[]) {
@@ -629,7 +637,7 @@ function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
       topY: topSegment?.y ?? baseline,
       hitX: plot.left + slot * index,
       hitWidth: slot,
-      xLabel: shortBucketLabel(label, series[0]?.points ?? []),
+      xLabel: bucketAxisLabel(series[0]?.points ?? [], index),
       segments: segments.map((segment) => ({ ...segment, isTop: segment === topSegment })),
     };
   });
