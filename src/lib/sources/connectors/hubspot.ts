@@ -32,6 +32,7 @@ import {
   hubspotKeheFill,
   hubspotOrderMoney,
   hubspotOrderShipDate,
+  hubspotPropertyDate,
   isHubSpotDsdReturn,
   pickHubSpotRetailerCompany,
   type HubSpotLinkedCompany,
@@ -860,6 +861,8 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
 function orderFillFields(properties: Record<string, string | null>) {
   const fill = hubspotKeheFill(properties);
   return {
+    fulfilledDate: hubspotPropertyDate(properties.fulfilled_date),
+    fulfillmentRead: true,
     productOrdered: fill.productOrdered,
     productShipped: fill.productShipped,
     reportWeek: fill.reportWeek,

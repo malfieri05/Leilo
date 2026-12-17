@@ -126,6 +126,8 @@ export const schemaStatements = [
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS pipeline_id text`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS pipeline_stage text`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_cost numeric(14, 2)`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS fulfilled_date date`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS fulfillment_read boolean NOT NULL DEFAULT false`,
   `CREATE INDEX IF NOT EXISTS orders_method_idx
     ON orders (organization_id, ordering_method, direction)`,
   `CREATE INDEX IF NOT EXISTS orders_org_ship_date_idx

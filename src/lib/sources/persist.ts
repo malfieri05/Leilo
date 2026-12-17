@@ -229,7 +229,7 @@ async function upsertOrders(
   for (const group of chunk(orders, 80)) {
     const params: unknown[] = [];
     const values = group.map((order, index) => {
-      const base = index * 21;
+      const base = index * 23;
       params.push(
         organizationId,
         source,
@@ -252,16 +252,18 @@ async function upsertOrders(
         order.reportWeek ?? null,
         order.pipelineId ?? null,
         order.pipelineStage ?? null,
+        order.fulfilledDate ?? null,
+        order.fulfillmentRead === true,
       );
       const slot = (offset: number) => `$${base + offset}`;
       const shipState = orderShipStateCodeExpression(slot(16));
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)}, ${shipState}, ${slot(17)}, ${slot(18)}, ${slot(19)}, ${slot(20)}, ${slot(21)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)}, ${shipState}, ${slot(17)}, ${slot(18)}, ${slot(19)}, ${slot(20)}, ${slot(21)}, ${slot(22)}, ${slot(23)})`;
     });
     const rows = (await sql.query(
       `INSERT INTO orders (
         organization_id, source, external_id, account_id, ordering_method, direction,
         ship_date, revenue, shipping_cost, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region, ship_state_code,
-        product_ordered, product_shipped, report_week, pipeline_id, pipeline_stage
+        product_ordered, product_shipped, report_week, pipeline_id, pipeline_stage, fulfilled_date, fulfillment_read
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
       DO UPDATE SET
@@ -284,6 +286,8 @@ async function upsertOrders(
         report_week = COALESCE(EXCLUDED.report_week, orders.report_week),
         pipeline_id = COALESCE(EXCLUDED.pipeline_id, orders.pipeline_id),
         pipeline_stage = COALESCE(EXCLUDED.pipeline_stage, orders.pipeline_stage),
+        fulfilled_date = EXCLUDED.fulfilled_date,
+        fulfillment_read = orders.fulfillment_read OR EXCLUDED.fulfillment_read,
         updated_at = now()
       RETURNING id, external_id`,
       params,

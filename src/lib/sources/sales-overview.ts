@@ -263,7 +263,7 @@ async function cachedOverviewHero(
     healthTotals(sql, organizationId, query, period, today),
     accountEnrichmentStats(sql, organizationId),
     loadOverviewChannelSparkline(sql, organizationId, query, period, today),
-    unfulfilledPeriodRevenue(sql, organizationId, query, period),
+    unfulfilledPeriodRevenue(sql, organizationId, query, period, today),
   ]);
   const methods = buildMethods(methodRows, everRows, query, period);
   const unclassifiedRevenue = unclassifiedRevenueInPeriod(methodRows, period);
@@ -357,26 +357,17 @@ async function cachedOverviewBelow(
   };
 }
 
-/** Overview orders in the period whose HubSpot fulfilled date is blank. */
-async function unfulfilledPeriodRevenue(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
+/** Overview orders in the period with no fulfill date, or a fulfill date still ahead of today. */
+async function unfulfilledPeriodRevenue(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod, today: string) {
   const params: unknown[] = [organizationId];
   const region = shipStateRegionSql(query.region, params);
   const channel = hubspotSalesToChannelSql();
   const current = between("o.ship_date", period.from, period.to, params);
+  params.push(today);
+  const todaySlot = `$${params.length}`;
   const result = rows(
     await sql.query(
-      `WITH latest_sale AS (
-         SELECT DISTINCT ON (external_id)
-           external_id,
-           NULLIF(btrim(payload->'properties'->>'hs_external_order_id'), '') AS shop_id,
-           NULLIF(btrim(payload->'properties'->>'fulfilled_date'), '') AS fulfilled_date
-         FROM raw_payloads
-         WHERE organization_id = $1
-           AND source = 'hubspot'
-           AND kind = 'sale'
-         ORDER BY external_id, received_at DESC
-       )
-       SELECT COALESCE(SUM(o.revenue), 0) AS revenue
+      `SELECT COALESCE(SUM(o.revenue), 0) AS revenue
        FROM orders o
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE o.organization_id = $1
@@ -385,18 +376,8 @@ async function unfulfilledPeriodRevenue(sql: Sql, organizationId: string, query:
          AND ${channel} <> 'Other'
          AND ${current}
          ${region}
-         AND EXISTS (
-           SELECT 1
-           FROM latest_sale p
-           WHERE (p.external_id = o.external_id OR p.shop_id = o.external_id)
-             AND p.fulfilled_date IS NULL
-         )
-         AND NOT EXISTS (
-           SELECT 1
-           FROM latest_sale p
-           WHERE (p.external_id = o.external_id OR p.shop_id = o.external_id)
-             AND p.fulfilled_date IS NOT NULL
-         )`,
+         AND o.fulfillment_read
+         AND (o.fulfilled_date IS NULL OR o.fulfilled_date > ${todaySlot}::date)`,
       params,
     ),
   );

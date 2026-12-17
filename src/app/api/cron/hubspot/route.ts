@@ -1,4 +1,4 @@
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
 import { cronAuthorization } from "@/lib/sources/cron-auth";
 import { runHubSpotConnector } from "@/lib/sources/run";
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     const result = await runHubSpotConnector();
     if (result.ok) {
       // Bust Sales Overview health / Active Distributor cards after the daily HubSpot company pull.
-      updateTag("sales-reports");
+      revalidateTag("sales-reports", { expire: 0 });
       revalidatePath("/sales");
       revalidatePath("/map");
       revalidatePath("/accounts");

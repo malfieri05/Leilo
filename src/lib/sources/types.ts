@@ -91,6 +91,10 @@ export type OrderDraft = {
   orderingMethod: OrderingMethod;
   direction: SalesDirection;
   shipDate: string | null;
+  /** HubSpot `fulfilled_date`. Null means the order is not fulfilled yet. */
+  fulfilledDate?: string | null;
+  /** True once this sync read `fulfilled_date`, including when HubSpot left it blank. */
+  fulfillmentRead?: boolean;
   revenue: number | null;
   /** HubSpot `hs_shipping_cost`. Topline revenue still includes it. */
   shippingCost?: number | null;
