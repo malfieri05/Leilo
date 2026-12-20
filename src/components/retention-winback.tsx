@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { InfoTip } from "@/components/info-tip";
 import { SalesInset } from "@/components/sales-section";
+import { OVERVIEW_ACCOUNT_DETAILS_TIP } from "@/lib/sales-card-info";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SlideToggle } from "@/components/slide-toggle";
 import { formatMoney } from "@/lib/format/money";
@@ -43,7 +45,10 @@ export function RetentionWinBack({
     <SalesInset contentChrome={contentChrome} className="sales-list-box">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-display text-lg text-heading">Account Details</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="font-display text-lg text-heading">Account Details</h3>
+            <InfoTip text={OVERVIEW_ACCOUNT_DETAILS_TIP} title="How this is counted" ariaLabel="How account details is counted" />
+          </div>
           <p className="mt-1 text-sm font-medium text-heading">
             {formatMoney(periodRevenue)} · {locationCount.toLocaleString()}{" "}
             {locationCount === 1 ? "location" : "locations"} · {periodLabel}

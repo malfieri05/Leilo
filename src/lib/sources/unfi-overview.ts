@@ -12,14 +12,20 @@ import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import {
   accountRegionSql,
   accountsTrendBuckets,
-  healthSnapshot,
+  channelCustomerTypeTrend,
+  channelOrderingHealth,
   revenueTrendBuckets,
+  topAccountLeaders,
+  topAccounts,
   type HealthSnapshot,
   type RetailerPresenceTrend,
+  type TopAccountRow,
 } from "@/lib/sources/channel-trends";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
+import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoice-channel";
+import { salesToDcTrends } from "@/lib/sources/sales-to-dc-trends";
 import type { ProductFamily, RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
-import type { TrendPoint } from "@/lib/sources/trend-buckets";
+import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
 export type UnfiOverview =
   | { state: "no-database" }
@@ -30,6 +36,8 @@ export type UnfiOverview =
       accounts: number;
       revenue: number;
       priorRevenue: number | null;
+      throughRevenue: number;
+      throughPriorRevenue: number | null;
       skusCarried: number;
       pods: number;
       skus: ThroughSkuRow[];
@@ -40,7 +48,11 @@ export type UnfiOverview =
       distributorFlow: DistributorFlowRow;
       revenueTrend: TrendPoint[];
       accountsTrend: RetailerPresenceTrend;
+      salesToByDc: TrendSeries[];
+      topRetailers: TopAccountRow[];
+      accountLeaders: TopAccountRow[];
       health: HealthSnapshot;
+      customerTypes: TrendSeries[];
     };
 
 type UnfiReady = Extract<UnfiOverview, { state: "ready" }>;
@@ -51,6 +63,8 @@ export type UnfiHero = Pick<
   | "accounts"
   | "revenue"
   | "priorRevenue"
+  | "throughRevenue"
+  | "throughPriorRevenue"
   | "skusCarried"
   | "pods"
   | "salesSyncedAt"
@@ -60,7 +74,18 @@ export type UnfiHero = Pick<
   | "health"
 >;
 
-export type UnfiRest = Pick<UnfiReady, "skus" | "families" | "industry" | "accountsTrend">;
+export type UnfiRest = Pick<
+  UnfiReady,
+  | "skus"
+  | "families"
+  | "industry"
+  | "revenueTrend"
+  | "accountsTrend"
+  | "salesToByDc"
+  | "topRetailers"
+  | "accountLeaders"
+  | "customerTypes"
+>;
 
 export type UnfiBand<T> = { state: "no-database" } | { state: "error"; message: string } | ({ state: "ready" } & T);
 
@@ -103,18 +128,22 @@ async function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: 
   cacheTag("sales-reports");
   const { sql, organizationId } = await unfiDb();
   const trendScope = unfiScope(organizationId, region);
-  const [sales, synced, distributorFlow, revenueTrend, health] = await Promise.all([
+  const salesToScope = unfiSalesToScope(organizationId, region);
+  const [sales, salesTo, synced, distributorFlow, revenueTrend, health] = await Promise.all([
     salesTotals(sql, organizationId, "unfi", region, period),
+    invoiceChannelRevenue(sql, organizationId, "UNFI", region, period),
     salesSyncedAt(sql, organizationId, "unfi"),
     distributorFlowForChannel(sql, organizationId, "UNFI", region, period),
-    revenueTrendBuckets(sql, trendScope, period, today),
-    healthSnapshot(sql, trendScope, period, today),
+    revenueTrendBuckets(sql, salesToScope, period, today),
+    channelOrderingHealth(sql, trendScope, period, today, region, "UNFI"),
   ]);
   return {
     locations: sales.locations,
     accounts: sales.accounts,
-    revenue: sales.revenue,
-    priorRevenue: period.compareFrom ? sales.priorRevenue : null,
+    revenue: salesTo.revenue,
+    priorRevenue: period.compareFrom ? salesTo.priorRevenue : null,
+    throughRevenue: sales.revenue,
+    throughPriorRevenue: period.compareFrom ? sales.priorRevenue : null,
     skusCarried: sales.skus,
     pods: sales.pods,
     salesSyncedAt: synced,
@@ -132,16 +161,37 @@ async function cachedUnfiRest(region: RegionKey, period: ResolvedPeriod): Promis
   const { sql, organizationId } = await unfiDb();
   const today = new Date().toISOString().slice(0, 10);
   const trendScope = unfiScope(organizationId, region);
-  const [cuts, industry, accountsTrend] = await Promise.all([
-    skuCuts(sql, organizationId, "unfi", region, period),
-    industryTotals(sql, organizationId, "unfi", region, period),
-    accountsTrendBuckets(sql, trendScope, period, today),
-  ]);
-  return { skus: cuts.skus, families: cuts.families, industry, accountsTrend };
+  const [cuts, industry, revenueTrend, accountsTrend, salesToByDc, topRetailers, accountLeaders, customerTypes] =
+    await Promise.all([
+      skuCuts(sql, organizationId, "unfi", region, period),
+      industryTotals(sql, organizationId, "unfi", region, period),
+      revenueTrendBuckets(sql, trendScope, period, today),
+      accountsTrendBuckets(sql, trendScope, period, today),
+      salesToDcTrends(sql, organizationId, "UNFI", region, period, today),
+      topAccounts(sql, trendScope, period, today),
+      topAccountLeaders(sql, trendScope, period, today),
+      channelCustomerTypeTrend(sql, organizationId, region, "UNFI", period, today),
+    ]);
+  return {
+    skus: cuts.skus,
+    families: cuts.families,
+    industry,
+    revenueTrend,
+    accountsTrend,
+    salesToByDc,
+    topRetailers,
+    accountLeaders,
+    customerTypes,
+  };
 }
 
 function unfiScope(organizationId: string, region: RegionKey) {
   const params: unknown[] = [organizationId];
   const regionSql = accountRegionSql(region, params);
   return { params, whereSql: `${channelThroughPredicate("UNFI")} ${regionSql}` };
+}
+
+function unfiSalesToScope(organizationId: string, region: RegionKey) {
+  const params: unknown[] = [organizationId];
+  return { params, whereSql: invoiceChannelWhere("UNFI", region, params) };
 }

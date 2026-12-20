@@ -1,5 +1,6 @@
 import { accountRollupKey } from "@/lib/sources/account-hierarchy";
 import { fillRate, industryBucket } from "@/lib/sources/kehe-model";
+import { normalizeStateCode, stateDisplayName } from "@/lib/sources/landed-state";
 
 /** One store, one KEHE report week. Dollars already summed if two orders share that week. */
 export type KeheStoreWeek = {
@@ -124,13 +125,10 @@ export function buildKeheFill(
       return { key: label, label };
     }),
     owners: breakdown(periodRows, (row) => {
-      const label = row.ownerName?.trim() || "Unassigned";
+      const label = salesTerritory(row.ownerName);
       return { key: label, label };
     }),
-    states: breakdown(periodRows, (row) => {
-      const label = row.state?.trim() || "Unknown";
-      return { key: label, label };
-    }),
+    states: breakdown(periodRows, (row) => fillState(row.state), "fill"),
     lowest: stores
       .filter((row) => row.ordered >= 100 && row.fill != null)
       .sort((a, b) => (a.fill ?? 1) - (b.fill ?? 1) || b.ordered - a.ordered || a.name.localeCompare(b.name))
@@ -185,6 +183,7 @@ function weekPoints(rows: KeheStoreWeek[]): FillWeekPoint[] {
 function breakdown(
   rows: KeheStoreWeek[],
   keyOf: (row: KeheStoreWeek) => { key: string; label: string },
+  sort: "ordered" | "fill" = "ordered",
 ): FillBreakdownRow[] {
   const groups = new Map<string, { label: string; rows: KeheStoreWeek[] }>();
   for (const row of rows) {
@@ -200,7 +199,30 @@ function breakdown(
       ...sumFill(group.rows),
       zeroWeeks: group.rows.filter((row) => isZeroFill(row.ordered, row.shipped)).length,
     }))
-    .sort((a, b) => b.ordered - a.ordered || a.label.localeCompare(b.label));
+    .sort((a, b) =>
+      sort === "fill"
+        ? (a.fill ?? 2) - (b.fill ?? 2) || b.ordered - a.ordered || a.label.localeCompare(b.label)
+        : b.ordered - a.ordered || a.label.localeCompare(b.label),
+    );
+}
+
+/** One row per state. "TX" and "Texas" are the same state. */
+function fillState(state: string | null | undefined) {
+  const raw = state?.trim() || "";
+  if (!raw) return { key: "Unknown", label: "Unknown" };
+  const code = normalizeStateCode(raw);
+  if (!code) return { key: raw, label: raw };
+  return { key: code, label: stateDisplayName(raw) };
+}
+
+/** Documented sales territories. The card shows the territory, not the rep. */
+export function salesTerritory(ownerName: string | null | undefined) {
+  const owner = ownerName?.trim() || "";
+  if (!owner) return "Unassigned";
+  if (owner === "James Boyce") return "California";
+  if (owner === "Zak Burke") return "Southeast";
+  if (owner === "Weston Porter") return "All other states";
+  return owner;
 }
 
 function storeRow(list: KeheStoreWeek[]): FillStoreRow {

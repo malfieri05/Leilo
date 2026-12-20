@@ -73,7 +73,7 @@ function stockNote(input: {
       : "True stockout. Nothing on hand and nothing on PO.";
   }
   if (input.reportingGap) {
-    return "Reporting gap. Zero weeks reported despite units on hand or on PO. Unverified, not a stockout.";
+    return "No projected movement. Zero weeks reported with units on hand or on PO.";
   }
   if (input.combinedWeeks > 0) return "Genuine low stock. Weeks are real and thin.";
   return "Low combined weeks.";

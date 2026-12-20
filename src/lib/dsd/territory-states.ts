@@ -220,7 +220,7 @@ export function parseDistributorTerritory(territory: string | null | undefined):
   for (const sentence of text.split(/[.;\n]+/)) {
     if (/\bgreat(?:er)?\s+.+\s+area\b/i.test(sentence)) continue;
     const mentioned = statesInClause(sentence);
-    if (!mentioned.length) continue;
+    if (!mentioned.length && !/\ball\s+hawaiian\b/i.test(sentence)) continue;
     const statewide =
       /\bstatewide\b/i.test(sentence) ||
       /\ball\s+counties\b/i.test(sentence) ||
@@ -228,7 +228,8 @@ export function parseDistributorTerritory(territory: string | null | undefined):
       /\bstate of\b/i.test(sentence) ||
       /\ball of\b/i.test(sentence);
     if (statewide || bareStateSentence(sentence)) {
-      for (const code of mentioned) states.add(code);
+      const codes = mentioned.length ? mentioned : /\ball\s+hawaiian\b/i.test(sentence) ? ["HI"] : [];
+      for (const code of codes) states.add(code);
       continue;
     }
     const names = countyNamesIn(sentence);

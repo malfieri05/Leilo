@@ -48,6 +48,7 @@ export const workspaceNav: NavItem[] = [
   { href: "/reference/ark-brain", label: "ARK Brain", hint: "Live company knowledge doc", icon: "ark-brain" },
   { href: "/locator", label: "Store list", hint: "Leilo locations sheet", icon: "locator" },
   { href: "/skus", label: "SKU info", hint: "Packs, cases, prices", icon: "skus" },
+  { href: "/admin/data-issues", label: "Data issues", hint: "Admin: HubSpot and order checks", icon: "sources" },
 ];
 
 const allNav = [salesNavGroup, ...salesNavGroup.children, ...primaryNav, ...workspaceNav];

@@ -1,20 +1,38 @@
 import Link from "next/link";
 import { formatFillMoney, formatFillPercent } from "@/components/kehe-fill-section";
 import { KeheTrendPanels } from "@/components/kehe-trend-panels";
+import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
 import { SalesSection } from "@/components/sales-section";
+import { ChannelCustomerTypeTrend } from "@/components/channel-customer-type-trend";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { Panel } from "@/components/panel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
+import { SkuRevenueValue } from "@/components/sku-revenue-value";
 import { ScrollRegion } from "@/components/scroll-region";
 import type { KeheOverview, KeheSalesHero, KeheSalesRest } from "@/lib/sources/kehe-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
+import {
+  KEHE_ACCOUNTS_TIP,
+  KEHE_FILL_CARD_TIP,
+  KEHE_INDUSTRY_TIP,
+  KEHE_LEADERS_TIP,
+  KEHE_LOCATIONS_TIP,
+  KEHE_PODS_BY_SKU_TIP,
+  KEHE_SALES_TO_TREND_TIP,
+  KEHE_PODS_TIP,
+  KEHE_PRODUCT_TYPE_TIP,
+  KEHE_SKU_TIP,
+  KEHE_SKUS_TIP,
+  KEHE_THROUGH_TIP,
+  KEHE_TOTAL_TIP,
+} from "@/lib/sales-card-info";
 import { formatMoney as money } from "@/lib/format/money";
 
 export function KeheView({
@@ -86,16 +104,20 @@ export function KeheHeroView({
           primary={{
             label: "Total revenue",
             value: money(report.revenue),
+            amount: report.revenue,
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
             meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
+            infoTip: KEHE_TOTAL_TIP,
           }}
           secondary={{
             label: "Sales through KEHE to retailers",
             value: money(report.throughRevenue),
+            amount: report.throughRevenue,
             delta: priorDelta(report.throughRevenue, report.throughPriorRevenue),
             tone: tone(report.throughRevenue, report.throughPriorRevenue),
             meta: { yoy: priorDelta(report.throughRevenue, report.throughPriorRevenue) },
+            infoTip: KEHE_THROUGH_TIP,
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No sales-to KEHE revenue in this period."
@@ -124,12 +146,13 @@ export function KeheHeroView({
             count: report.skusCarried,
           }}
           metrics={[
-            { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat" },
-            { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat" },
-            { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat" },
-            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
+            { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat", infoTip: KEHE_LOCATIONS_TIP },
+            { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat", infoTip: KEHE_ACCOUNTS_TIP },
+            { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat", infoTip: KEHE_SKUS_TIP },
+            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×", infoTip: KEHE_PODS_TIP },
             {
               label: "Fill rate",
+              infoTip: KEHE_FILL_CARD_TIP,
               value: formatFillPercent(report.fillRate),
               delta:
                 report.dollarsOrdered > 0
@@ -139,7 +162,12 @@ export function KeheHeroView({
             },
           ]}
         />
-        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
+        <CustomerTypeSection
+          lifetime={report.health.lifetime}
+          types={report.health.types}
+          periodLabel={period.label}
+          orderingMethod="KEHE"
+        />
       </SalesSection>
     </div>
   );
@@ -159,11 +187,15 @@ export function KeheRestView({ report, period }: { report: KeheSalesRest; period
         />
       </SalesSection>
 
-      <SalesSection
-        title="Top accounts"
-        symbol="top-accounts"
-        description="Locations are each store. Accounts roll stores up to the HubSpot parent."
-      >
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Sales to KEHE" action={period.label} variant="refined" className="h-full" infoTip={KEHE_SALES_TO_TREND_TIP}>
+          <MultiSeriesTrendChart
+            series={report.salesToByDc}
+            metric="currency"
+            emptyMessage="No sales to KEHE in this period."
+            hideZeroOnHover
+          />
+        </Panel>
         <AccountLocationLeaders
           locations={report.topRetailers}
           accounts={report.accountLeaders}
@@ -172,69 +204,70 @@ export function KeheRestView({ report, period }: { report: KeheSalesRest; period
           locationName="Location"
           showDetail={false}
           tall
+          className="h-full"
+          infoTip={KEHE_LEADERS_TIP}
         />
-      </SalesSection>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <MixRevenuePanel
-          title="KEHE Revenue by SKU"
-          periodLabel={period.label}
-          chartLabel="KEHE revenue by SKU"
-          slices={mixChartSlices(
-            report.skus.map((row) => ({ label: row.sku, revenue: row.revenue })),
-            lineTotal,
-          )}
-        >
-          {report.skus.length === 0 ? (
-            <EmptySales />
-          ) : (
-            <ScrollRegion>
-              <SkuTable rows={report.skus} />
-            </ScrollRegion>
-          )}
-        </MixRevenuePanel>
-        <MixRevenuePanel
-          title="KEHE Revenue by Product Type"
-          periodLabel={period.label}
-          chartLabel="KEHE revenue by product type"
-          slices={mixChartSlices(
-            families.map((family) => ({ label: family.family, revenue: family.revenue })),
-            lineTotal,
-          )}
-        >
-          {families.every((family) => family.revenue === 0) ? (
-            <EmptySales />
-          ) : (
-            <SalesProductTypeList families={families} total={lineTotal} barClassName={accent.bar} />
-          )}
-        </MixRevenuePanel>
       </div>
 
-      <Panel variant="refined" title="KEHE PODs by SKU" action={period.label}>
-        {report.skus.length === 0 ? (
-          <EmptySales />
-        ) : (
-          <ScrollRegion>
-            <SkuTable rows={report.skus} pods />
-          </ScrollRegion>
-        )}
-      </Panel>
+      <SalesSection title="Mix" symbol="mix">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <MixRevenuePanel
+            title="KEHE Revenue by SKU"
+            infoTip={KEHE_SKU_TIP}
+            periodLabel={period.label}
+            chartLabel="KEHE revenue by SKU"
+            slices={mixChartSlices(
+              report.skus.map((row) => ({ label: row.sku, revenue: row.revenue })),
+              lineTotal,
+            )}
+          >
+            {report.skus.length === 0 ? (
+              <EmptySales />
+            ) : (
+              <ScrollRegion>
+                <SkuTable rows={report.skus} />
+              </ScrollRegion>
+            )}
+          </MixRevenuePanel>
+          <MixRevenuePanel
+            title="KEHE Revenue by Product Type"
+            infoTip={KEHE_PRODUCT_TYPE_TIP}
+            periodLabel={period.label}
+            chartLabel="KEHE revenue by product type"
+            slices={mixChartSlices(
+              families.map((family) => ({ label: family.family, revenue: family.revenue })),
+              lineTotal,
+            )}
+          >
+            {families.every((family) => family.revenue === 0) ? (
+              <EmptySales />
+            ) : (
+              <SalesProductTypeList families={families} total={lineTotal} barClassName={accent.bar} />
+            )}
+          </MixRevenuePanel>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel variant="refined" title="KEHE PODs by SKU" action={period.label} infoTip={KEHE_PODS_BY_SKU_TIP}>
+            {report.skus.length === 0 ? (
+              <EmptySales />
+            ) : (
+              <ScrollRegion>
+                <SkuTable rows={report.skus} pods />
+              </ScrollRegion>
+            )}
+          </Panel>
+          <IndustryTypeSection
+            panelTitle="KEHE Revenue by Industry Type"
+            periodLabel={period.label}
+            rows={report.industry}
+            countLabel="Accounts"
+            emptyMessage="No KEHE revenue in this period."
+            infoTip={KEHE_INDUSTRY_TIP}
+          />
+        </div>
+      </SalesSection>
 
-      <IndustryTypeSection
-        panelTitle="KEHE Revenue by Industry Type"
-        periodLabel={period.label}
-        rows={report.industry}
-        countLabel="Accounts"
-        emptyMessage="No KEHE revenue in this period."
-      />
-
-      <Panel variant="refined" title="New KEHE retailers" action={period.label}>
-        {report.newAccounts.length === 0 ? (
-          <p className="text-sm text-muted">No first-time KEHE retailers in this period.</p>
-        ) : (
-          <NameList names={report.newAccounts.map((account) => account.name)} />
-        )}
-      </Panel>
+      <ChannelCustomerTypeTrend series={report.customerTypes} periodLabel={period.label} method="KEHE" />
     </div>
   );
 }
@@ -264,24 +297,16 @@ function SkuTable({
                 <span className="mt-0.5 block text-xs text-muted">{row.sku}</span>
               ) : null}
             </td>
-            <td className="py-2">{pods ? count(row.pods) : money(row.revenue)}</td>
-            {pods ? <td className="py-2 text-muted">{money(row.revenue)}</td> : null}
+            <td className="py-2">{pods ? count(row.pods) : <SkuRevenueValue sku={row.sku} revenue={row.revenue} />}</td>
+            {pods ? (
+              <td className="py-2 text-muted">
+                <SkuRevenueValue sku={row.sku} revenue={row.revenue} />
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>
     </table>
-  );
-}
-
-function NameList({ names }: { names: string[] }) {
-  return (
-    <ul className="max-h-64 divide-y divide-line overflow-y-auto text-sm">
-      {names.map((name) => (
-        <li key={name} className="py-2">
-          {name}
-        </li>
-      ))}
-    </ul>
   );
 }
 

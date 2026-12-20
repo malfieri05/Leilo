@@ -15,6 +15,14 @@ import type {
   UpsellAccount,
 } from "@/lib/sources/leads-overview";
 import type { ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
+import {
+  LEADS_AT_RISK_TIP,
+  LEADS_COMPETITOR_TIP,
+  LEADS_NEW_TIP,
+  LEADS_PAST_TIP,
+  LEADS_SHIPPER_TIP,
+  LEADS_UPSELL_TIP,
+} from "@/lib/sales-card-info";
 
 const CHANNELS: LeadChannel[] = ["KEHE", "Direct", "DSD"];
 
@@ -48,6 +56,7 @@ export async function LeadsView({
         cohorts={report.atRisk}
         revenueHeader={`Revenue (${period.label})`}
         showRank
+        infoTip={LEADS_AT_RISK_TIP}
       />
       <CohortSection
         title="Past customers"
@@ -57,6 +66,7 @@ export async function LeadsView({
         showRank
         showPeriodRevenue={period.from != null}
         periodLabel={period.label}
+        infoTip={LEADS_PAST_TIP}
       />
 
       <AssortmentSection
@@ -68,6 +78,7 @@ export async function LeadsView({
           rows: report.shippers[channel].rows,
           total: report.shippers[channel].total,
         }))}
+        infoTip={LEADS_SHIPPER_TIP}
       />
 
       <AssortmentSection
@@ -80,9 +91,10 @@ export async function LeadsView({
           total: report.upsells[channel].total,
           showMissing: true,
         }))}
+        infoTip={LEADS_UPSELL_TIP}
       />
 
-      <Panel title="New leads" action="Coming soon">
+      <Panel title="New leads" action="Coming soon" infoTip={LEADS_NEW_TIP}>
         <p className="text-sm text-muted">
           Parameterized lead lists, such as liquor stores in Colorado that Leilo does not sell to, are not built yet.
           Synced HubSpot and ZoomInfo prospects stay available as a preview.
@@ -95,7 +107,7 @@ export async function LeadsView({
         </details>
       </Panel>
 
-      <Panel title="Competitor names" action="SPINS list">
+      <Panel title="Competitor names" action="SPINS list" infoTip={LEADS_COMPETITOR_TIP}>
         <p className="mb-3 text-sm text-muted">
           The SPINS comparison brands are the default scrape targets. Add a name only when it is not already on that
           list. Automated store-locator scrapes are not running yet.
@@ -126,6 +138,7 @@ function CohortSection({
   showRank,
   showPeriodRevenue = false,
   periodLabel,
+  infoTip,
 }: {
   title: string;
   note: string;
@@ -134,6 +147,7 @@ function CohortSection({
   showRank?: boolean;
   showPeriodRevenue?: boolean;
   periodLabel?: string;
+  infoTip?: string;
 }) {
   return (
     <section className="flex flex-col gap-3">
@@ -150,6 +164,7 @@ function CohortSection({
             variant="refined"
             title={channel}
             action={shown(cohorts[channel].rows.length, cohorts[channel].total)}
+            infoTip={infoTip}
           >
             <ChannelTable
               channel={channel}
@@ -171,6 +186,7 @@ function AssortmentSection({
   action,
   note,
   channels,
+  infoTip,
 }: {
   title: string;
   action: string;
@@ -181,6 +197,7 @@ function AssortmentSection({
     total: number;
     showMissing?: boolean;
   }[];
+  infoTip?: string;
 }) {
   return (
     <section className="flex flex-col gap-3">
@@ -193,7 +210,7 @@ function AssortmentSection({
       </div>
       <div className="flex flex-col gap-4">
         {channels.map(({ channel, rows, total, showMissing }) => (
-          <Panel key={channel} variant="refined" title={channel} action={shown(rows.length, total)}>
+          <Panel key={channel} variant="refined" title={channel} action={shown(rows.length, total)} infoTip={infoTip}>
             <AssortmentList channel={channel} rows={rows} total={total} showMissing={showMissing} />
           </Panel>
         ))}

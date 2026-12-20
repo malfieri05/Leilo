@@ -9,11 +9,13 @@ export function IndustryChartSwitch({
   periodLabel,
   pie,
   list,
+  infoTip,
 }: {
   title: string;
   periodLabel?: string;
   pie: ReactNode;
   list: ReactNode;
+  infoTip?: string;
 }) {
   const [view, setView] = useState<"pie" | "list">("pie");
 
@@ -21,6 +23,7 @@ export function IndustryChartSwitch({
     <Panel
       title={title}
       variant="refined"
+      infoTip={infoTip}
       action={
         <span className="flex flex-wrap items-center justify-end gap-2.5">
           {periodLabel ? (

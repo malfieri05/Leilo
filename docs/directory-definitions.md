@@ -1,0 +1,47 @@
+# Accounts, locations, distributors
+
+The directory pages (`/accounts`, `/locations/[id]`, `/distributors`) reuse the definitions the dashboard already uses. Nothing here redefines them.
+
+The app is read-only toward HubSpot companies, contacts, deals, and orders. Problems found in HubSpot data are reported on the Data issues page (`docs/data-issues.md`), not fixed by the app.
+
+## Definitions
+
+- **Location**: the HubSpot company an order is attached to (`orders.account_id`). One store company per order.
+- **Account**: the chain root of a location. Found by following `hs_parent_company_id` (`account_root_id()`). A store with no parent is its own account and its own location. A parent company that also orders counts as one of its own locations, everywhere (directory, Chain Accounts, and the dashboard).
+- **Distributor**: a HubSpot company whose Type is Active, Past, or Prospect Distributor. Sales *to* a distributor are invoices to that company. Sales *through* a distributor are retailer orders that went through KEHE, UNFI, or a DSD partner.
+- **No parent record**: a store HubSpot knows only by a chain name (the KEHE or UNFI internal company name), with no parent company and no child companies of its own. It shows a "No parent record" badge. It is not routed to a chain yet. The 24 chain-name-only companies are in `docs/chain-name-only-companies.csv`.
+
+Every count in the UI says Accounts or Locations.
+
+## Status
+
+- **Location status** is computed: Key (16+ paid orders, last order under 120 days), Mature (3-15), New (1-2), At Risk (120-179 days), Past Customer (stored HubSpot Type and no tracked status). Same rules as the dashboard Location snapshot. Each location is counted once.
+- **Account status** is the best status among its locations, in this order: Key, Mature, New, At Risk, Past Customer. It does not use the HubSpot Type on the account company. Accounts whose Type disagrees with the calculated status appear on the Data issues page.
+
+## Order scope
+
+Directory revenue uses the same orders as the dashboard Location snapshot: retailer paid orders (Direct plus through KEHE, UNFI, DSD), landed in the selected region, with distributor-named companies excluded. Account revenue is the sum of its locations, so nothing is counted twice.
+
+## Industry
+
+Always the custom HubSpot property `industry_type`, never the standard Industry. It is looked up by HubSpot company ID (table `hubspot_company_lookup`, rebuilt after each sync). A company name only matches a HubSpot company for rows that have no HubSpot ID, and only when the name is unique.
+
+## Distributors
+
+- **First order date**: the date of the first paid order Leilo sold to the distributor.
+- **Fill rate**: only KEHE reports it. Everyone else shows "Not tracked".
+- **No sales through data provided**: shown for a DSD or other partner when no retailer orders are attributed to it. Partners in the DSD table are listed under `dsd_no_through` on the Data issues page.
+- **DSD matching**: by HubSpot company ID through the fixed table in `src/config/dsd-partners.ts`, never by name. An order is credited using its `dsd_partner` label or its `hs_source_store`, falling back to the other when one is blank. The company-level `dsd_distributor` dropdown uses the same table. Orders with an unknown label go to `dsd_unknown_partner`. Edit the table to add a partner. SMNR's own record rolls up into INFD (remove `childCompanyIds` to undo).
+
+## Map pins
+
+Street addresses of locations are geocoded with the US Census batch geocoder and stored in `location_geocodes` (see `docs/data-issues.md`). Store-level coordinates are not shown on the directory pages yet.
+
+## Data layer
+
+`src/lib/directory/`: `getAccounts`, `getAccount`, `getLocations`, `getLocation`, `getDistributors`, `getDistributor`. Each returns a `Loaded<T>` (`no-database`, `error`, `not-found`, `redirect`, or `ready`).
+
+## Not available yet
+
+- HubSpot emails: need the read token to have the email read scope. Notes, calls, meetings and tasks sync (last 12 months, read-only).
+- Authorized-SKU lists. "Not carried" means sold elsewhere in the company in the last 12 months but not here.

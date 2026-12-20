@@ -31,34 +31,38 @@ export function resolvedCustomerType(shopifyType: string | null | undefined, hub
   return shopifyType?.trim() ?? "";
 }
 
-/** One HubSpot company per name. Queries bind the organization as `$1`. */
+/**
+ * Industry Type, Type, and ordering method looked up from HubSpot by company ID.
+ *
+ * - A HubSpot company row (`a.source = 'hubspot'`) is looked up by its own HubSpot id (`id:<external_id>`), so two
+ *   companies that share a name never borrow each other's values.
+ * - Rows from other systems (KEHE, DSD sheet, Shopify) carry no HubSpot id, so they can only be matched by name,
+ *   and only when exactly one HubSpot company has that name (`name:<lower name>`). Ambiguous names stay unmatched.
+ *
+ * Queries bind the organization as `$1`.
+ */
 export function hubspotIndustryCte() {
   return `hubspot_industry AS (
-    SELECT name_key, hubspot_external_id, industry_type, customer_type, ordering_method
-    FROM hubspot_industry_lookup
+    SELECT lookup_key, hubspot_external_id, industry_type, customer_type, ordering_method
+    FROM hubspot_company_lookup
     WHERE organization_id = $1
     UNION ALL
-    SELECT * FROM (
-      SELECT DISTINCT ON (lower(btrim(name)))
-        lower(btrim(name)) AS name_key,
-        external_id AS hubspot_external_id,
-        NULLIF(btrim(industry_type), '') AS industry_type,
-        NULLIF(btrim(customer_type), '') AS customer_type,
-        NULLIF(btrim(ordering_method), '') AS ordering_method
-      FROM accounts
-      WHERE organization_id = $1
-        AND source = 'hubspot'
-        AND NOT EXISTS (
-          SELECT 1 FROM hubspot_industry_lookup existing
-          WHERE existing.organization_id = $1
-        )
-      ORDER BY lower(btrim(name)), (NULLIF(btrim(industry_type), '') IS NULL), updated_at DESC
-    ) live
+    SELECT 'id:' || external_id, external_id,
+           NULLIF(btrim(industry_type), ''), NULLIF(btrim(customer_type), ''), NULLIF(btrim(ordering_method), '')
+    FROM accounts
+    WHERE organization_id = $1
+      AND source = 'hubspot'
+      AND NOT EXISTS (SELECT 1 FROM hubspot_company_lookup existing WHERE existing.organization_id = $1)
   )`;
 }
 
+/** Lookup key for an `accounts` row. See {@link hubspotIndustryCte}. */
+export function hubspotLookupKeySql(alias = "a") {
+  return `CASE WHEN ${alias}.source = 'hubspot' THEN 'id:' || ${alias}.external_id ELSE 'name:' || lower(btrim(${alias}.name)) END`;
+}
+
 export function hubspotIndustryJoin() {
-  return `LEFT JOIN hubspot_industry h ON h.name_key = lower(btrim(a.name))`;
+  return `LEFT JOIN hubspot_industry h ON h.lookup_key = ${hubspotLookupKeySql("a")}`;
 }
 
 export function resolvedIndustrySql() {
@@ -72,6 +76,15 @@ export function resolvedCustomerSql() {
 /** CRM ordering method; revenue method stays on each Shopify order row. */
 export function resolvedOrderingMethodSql() {
   return `COALESCE(NULLIF(btrim(a.ordering_method), ''), NULLIF(btrim(h.ordering_method), ''), '')`;
+}
+
+/** HubSpot checkbox values are stored with semicolons. Match one selected option, not a partial word. */
+export function companyOrderingMethodSql(methodSlot: string) {
+  return `EXISTS (
+    SELECT 1
+    FROM unnest(string_to_array(COALESCE(${resolvedOrderingMethodSql()}, ''), ';')) AS ordering_part
+    WHERE lower(btrim(ordering_part)) = lower(${methodSlot})
+  )`;
 }
 
 export function distributorIndustryPredicate() {

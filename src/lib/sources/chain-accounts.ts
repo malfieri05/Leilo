@@ -17,6 +17,7 @@ export type ChainAccountCard = {
   /** Total revenue ÷ months since first order ÷ location count. */
   avgMonthlyRevPerLocation: number | null;
   customerType: string | null;
+  industryType: string;
   fillRatePrior30d: number | null;
   yoyRevenuePct: number | null;
 };
@@ -64,7 +65,25 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
     asRows(
       await sql.query(
         `WITH parents AS (
-           SELECT p.id, p.name, p.external_id, NULLIF(btrim(p.customer_type), '') AS customer_type
+           SELECT
+             p.id,
+             p.name,
+             p.external_id,
+             NULLIF(btrim(p.customer_type), '') AS customer_type,
+             COALESCE(
+               NULLIF(btrim(p.industry_type), ''),
+               (
+                 SELECT NULLIF(btrim(c.industry_type), '')
+                 FROM accounts c
+                 WHERE c.organization_id = p.organization_id
+                   AND c.parent_account_id = p.id
+                   AND NULLIF(btrim(c.industry_type), '') IS NOT NULL
+                 GROUP BY 1
+                 ORDER BY COUNT(*) DESC, 1
+                 LIMIT 1
+               ),
+               ''
+             ) AS industry_type
            FROM accounts p
            WHERE p.organization_id = $1
              AND p.source = 'hubspot'
@@ -93,7 +112,8 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
              COALESCE(SUM(o.revenue) FILTER (WHERE o.ship_date >= $2::date AND o.ship_date <= $3::date), 0) AS revenue_ytd,
              COALESCE(SUM(o.revenue) FILTER (WHERE o.ship_date >= $4::date AND o.ship_date <= $5::date), 0) AS revenue_ytd_prior,
              COALESCE(SUM(o.revenue) FILTER (WHERE o.ship_date >= $6::date AND o.ship_date <= $3::date), 0) AS revenue_prior_90d,
-             MIN(o.ship_date)::text AS first_order_date
+             MIN(o.ship_date)::text AS first_order_date,
+             BOOL_OR(a.id = p.id) AS parent_orders
            FROM parents p
            JOIN accounts a
              ON a.organization_id = $1
@@ -107,7 +127,9 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
            p.external_id,
            p.name,
            p.customer_type,
-           COALESCE(l.location_count, 0)::int AS location_count,
+           p.industry_type,
+           -- A parent that orders is also one of its own locations.
+           (COALESCE(l.location_count, 0) + CASE WHEN COALESCE(s.parent_orders, false) THEN 1 ELSE 0 END)::int AS location_count,
            COALESCE(s.revenue_all_time, 0)::float8 AS revenue_all_time,
            COALESCE(s.revenue_ytd, 0)::float8 AS revenue_ytd,
            COALESCE(s.revenue_ytd_prior, 0)::float8 AS revenue_ytd_prior,
@@ -165,6 +187,7 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
       locationCount,
       avgMonthlyRevPerLocation: avgMonthlyRevPerLocation(revenueAllTime, firstOrderDate, today, locationCount),
       customerType: text(row.customer_type) || null,
+      industryType: text(row.industry_type) || "Needs a type",
       fillRatePrior30d: fillByParent.get(text(row.account_id)) ?? null,
       yoyRevenuePct: revenueYtdPrior > 0 ? (revenueYtd - revenueYtdPrior) / revenueYtdPrior : null,
     };

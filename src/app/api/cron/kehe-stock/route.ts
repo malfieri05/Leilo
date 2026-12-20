@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
 import { cronAuthorization } from "@/lib/sources/cron-auth";
 import { syncKeheStockStatus } from "@/lib/sources/run";
@@ -12,6 +13,10 @@ export async function GET(request: Request) {
   try {
     await ensureSchema();
     const result = await syncKeheStockStatus();
+    if (result?.ok) {
+      revalidateTag("sales-reports", { expire: 0 });
+      revalidatePath("/fill-inventory");
+    }
     if (!result) {
       return Response.json(
         {

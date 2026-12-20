@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { KeheFillChart } from "@/components/kehe-fill-chart";
 import { KpiCard } from "@/components/kpi-card";
@@ -5,6 +6,17 @@ import { Panel } from "@/components/panel";
 import { SalesSection } from "@/components/sales-section";
 import { ScrollRegion } from "@/components/scroll-region";
 import { formatMoney } from "@/lib/format/money";
+import {
+  FILL_CHAIN_TIP,
+  FILL_INDUSTRY_TIP,
+  FILL_LOWEST_TIP,
+  FILL_REP_TIP,
+  FILL_STATE_TIP,
+  FILL_STORE_TIP,
+  FILL_STREAK_TIP,
+  FILL_WEEKLY_TIP,
+  fillHeadlineTip,
+} from "@/lib/sales-card-info";
 import { fillInventoryHref, salesHref } from "@/lib/sales-channel";
 import type { FillBreakdownRow, FillHeadline, FillStoreRow, KeheFillReport } from "@/lib/sources/kehe-fill-model";
 import type { ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
@@ -17,12 +29,14 @@ export function KeheFillSection({
   period,
   syncedAt,
   pathMode = "sales",
+  afterWeeklyFill,
 }: {
   fill: KeheFillReport;
   query: SalesQuery;
   period: ResolvedPeriod;
   syncedAt: string | null;
   pathMode?: "sales" | "fill-inventory";
+  afterWeeklyFill?: ReactNode;
 }) {
   return (
     <SalesSection
@@ -64,14 +78,15 @@ export function KeheFillSection({
           pathMode={pathMode}
         />
       </div>
-      <Panel variant="refined" title="Weekly fill" action={period.label}>
+      <Panel variant="refined" title="Weekly fill" action={period.label} infoTip={FILL_WEEKLY_TIP}>
         <KeheFillChart weeks={fill.weeks} />
       </Panel>
+      {afterWeeklyFill}
       <div className="grid gap-4 lg:grid-cols-2">
-        <FillPanel title="By chain" action={period.label} name="Chain" rows={fill.chains} />
-        <FillPanel title="By industry type" action={period.label} name="Industry type" rows={fill.industries} />
-        <FillPanel title="By sales rep" action={period.label} name="Sales rep" rows={fill.owners} />
-        <FillPanel title="By state" action={period.label} name="State" rows={fill.states} />
+        <FillPanel title="By chain" action={period.label} name="Chain" rows={fill.chains} infoTip={FILL_CHAIN_TIP} />
+        <FillPanel title="By industry type" action={period.label} name="Industry type" rows={fill.industries} infoTip={FILL_INDUSTRY_TIP} />
+        <FillPanel title="By sales territory" action={period.label} name="Sales territory" rows={fill.owners} infoTip={FILL_REP_TIP} />
+        <FillPanel title="By state" action={period.label} name="State" rows={fill.states} infoTip={FILL_STATE_TIP} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <StorePanel
@@ -81,6 +96,7 @@ export function KeheFillSection({
           rows={fill.lowest}
           empty="No store ordered $100 or more in this period."
           pathMode={pathMode}
+          infoTip={FILL_LOWEST_TIP}
         />
         <StorePanel
           title="0% fill in a row"
@@ -89,6 +105,7 @@ export function KeheFillSection({
           rows={fill.streaks}
           empty="No store shipped $0 for two weeks in a row."
           pathMode={pathMode}
+          infoTip={FILL_STREAK_TIP}
         />
       </div>
       <StoreHistory fill={fill} query={query} period={period} pathMode={pathMode} />
@@ -122,6 +139,7 @@ function HeadlineCard({
         delta={moneyLine(headline.ordered, headline.shipped)}
         tone="flat"
         flat
+        infoTip={fillHeadlineTip(label)}
       />
     </Link>
   );
@@ -132,14 +150,16 @@ function FillPanel({
   action,
   name,
   rows,
+  infoTip,
 }: {
   title: string;
   action: string;
   name: string;
   rows: FillBreakdownRow[];
+  infoTip?: string;
 }) {
   return (
-    <Panel variant="refined" title={title} action={action}>
+    <Panel variant="refined" title={title} action={action} infoTip={infoTip}>
       {rows.length === 0 ? (
         <p className="text-sm text-muted">No KEHE orders in this period.</p>
       ) : (
@@ -158,6 +178,7 @@ function StorePanel({
   rows,
   empty,
   pathMode,
+  infoTip,
 }: {
   title: string;
   action: string;
@@ -165,9 +186,10 @@ function StorePanel({
   rows: FillStoreRow[];
   empty: string;
   pathMode: "sales" | "fill-inventory";
+  infoTip?: string;
 }) {
   return (
-    <Panel variant="refined" title={title} action={action}>
+    <Panel variant="refined" title={title} action={action} infoTip={infoTip}>
       {rows.length === 0 ? (
         <p className="text-sm text-muted">{empty}</p>
       ) : (
@@ -199,7 +221,7 @@ function StoreHistory({
   const hubspot = store.externalId ? `${HUBSPOT_COMPANY}/${store.externalId}` : null;
   const closeHref = pathMode === "fill-inventory" ? fillInventoryHref(query) : salesHref(query);
   return (
-    <Panel variant="refined" title={store.name} action={period.label}>
+    <Panel variant="refined" title={store.name} action={period.label} infoTip={FILL_STORE_TIP}>
       <div id="kehe-fill-store" className="mb-3 flex flex-wrap items-baseline gap-3 text-sm">
         {hubspot ? (
           <a href={hubspot} className="font-medium text-warm underline" target="_blank" rel="noreferrer">

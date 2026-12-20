@@ -4,7 +4,10 @@ import {
   distributorIndustryPredicate,
   hubspotIndustryCte,
   hubspotIndustryJoin,
+  resolvedCustomerSql,
 } from "@/lib/sources/direct-model";
+import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
+import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
 import { overviewLandedSql, shipStateRegionSql } from "@/lib/sources/landed-state";
 import {
   productFamilies,
@@ -56,11 +59,13 @@ export async function loadSalesTrends(
 ): Promise<SalesTrends> {
   const range = trendRange(period, today);
   const fetchRange: Range = { ...range, from: priorYearFetchFrom(range.from, range.grain) };
-  const [channels, retailerPresence, skuRows, skuNames] = await Promise.all([
+  const monthSpine = enumerateBuckets(range.from, range.to, "month");
+  const [channels, retailerPresence, skuRows, skuNames, customerRows] = await Promise.all([
     channelRevenue(sql, organizationId, query, fetchRange),
     retailerPresenceCounts(sql, organizationId, query, fetchRange, range),
     skuBuckets(sql, organizationId, query, fetchRange),
     loadSkuDisplayMap(sql, organizationId),
+    customerTypeMonths(sql, organizationId, query, monthAsOfDates(range.from, range.to)),
   ]);
   const spine = enumerateBuckets(range.from, range.to, range.grain);
   return {
@@ -71,7 +76,106 @@ export async function loadSalesTrends(
     periodAccounts: retailerPresence.periodAccounts,
     skus: topSkuSeries(skuRows, skuNames, spine, range.grain, range.to),
     families: familySeries(skuRows, spine, range.grain, range.to),
+    customerTypes: customerTypeSeries(customerRows, monthSpine, range.to),
   };
+}
+
+const CUSTOMER_TYPE_SERIES = [
+  { id: "lifetime", label: "Lifetime accounts", key: "lifetime" },
+  { id: "total", label: "Total customers", key: "total" },
+  { id: "key", label: "Key customers", key: "key" },
+  { id: "mature", label: "Mature customers", key: "mature" },
+  { id: "new", label: "New customers", key: "new" },
+  { id: "at-risk", label: "At-risk customers", key: "at_risk" },
+  { id: "past", label: "Past customers", key: "past" },
+] as const;
+
+/** Last day of each month in range, clipped to the period end. */
+export function monthAsOfDates(from: string, to: string) {
+  return enumerateBuckets(from, to, "month").map((start) => {
+    const [year, month] = start.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const monthEnd = `${start.slice(0, 7)}-${String(lastDay).padStart(2, "0")}`;
+    return monthEnd < to ? monthEnd : to;
+  });
+}
+
+async function customerTypeMonths(sql: Sql, organizationId: string, query: SalesQuery, asOfDates: string[]) {
+  if (asOfDates.length === 0) return [];
+  const params: unknown[] = [organizationId, asOfDates];
+  const region = overviewLandedSql(query.region, params);
+  const scope = `${retailerRevenueOrderSql("o")} ${region} ${excludeDistributorAccountSql("a.name")}`;
+  const customerType = `lower(btrim(${resolvedCustomerSql()}))`;
+  return asRows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()},
+       months AS (
+         SELECT unnest($2::date[]) AS as_of
+       ),
+       scoped AS (
+         SELECT o.account_id AS id,
+                o.ship_date,
+                ${customerType} AS customer_type
+         FROM orders o
+         JOIN accounts a ON a.id = o.account_id
+         ${hubspotIndustryJoin()}
+         WHERE o.organization_id = $1
+           AND o.account_id IS NOT NULL
+           AND o.ship_date IS NOT NULL
+           AND ${scope}
+       ),
+       rolled AS (
+         SELECT m.as_of,
+                s.id,
+                COUNT(*)::int AS orders,
+                MAX(s.ship_date) AS last_ship,
+                MIN(s.customer_type) AS customer_type
+         FROM months m
+         JOIN scoped s ON s.ship_date <= m.as_of
+         GROUP BY m.as_of, s.id
+       )
+       SELECT as_of,
+              COUNT(*)::int AS lifetime,
+              COUNT(*) FILTER (WHERE tracked IS NOT NULL)::int AS total,
+              COUNT(*) FILTER (WHERE tracked = 'Key Customer')::int AS key,
+              COUNT(*) FILTER (WHERE tracked = 'Mature Customer')::int AS mature,
+              COUNT(*) FILTER (WHERE tracked = 'New Customer')::int AS new,
+              COUNT(*) FILTER (WHERE tracked = 'At Risk Customer')::int AS at_risk,
+              COUNT(*) FILTER (WHERE customer_type = 'past customer' AND tracked IS NULL)::int AS past
+       FROM (
+         SELECT rolled.*,
+                CASE
+                  WHEN last_ship IS NULL OR orders < 1 THEN NULL
+                  WHEN (as_of - last_ship) >= 180 THEN NULL
+                  WHEN (as_of - last_ship) >= 120 THEN 'At Risk Customer'
+                  WHEN orders >= 16 THEN 'Key Customer'
+                  WHEN orders >= 3 THEN 'Mature Customer'
+                  ELSE 'New Customer'
+                END AS tracked
+         FROM rolled
+       ) classified
+       GROUP BY as_of
+       ORDER BY as_of`,
+      params,
+    ),
+  );
+}
+
+export function customerTypeSeries(rows: Record<string, unknown>[], spine: string[], rangeTo: string): TrendSeries[] {
+  const byKey = new Map<string, Map<string, number>>(CUSTOMER_TYPE_SERIES.map((item) => [item.key, new Map()]));
+  for (const row of rows) {
+    const asOf = bucketStamp(row.as_of);
+    if (!asOf) continue;
+    const bucket = `${asOf.slice(0, 7)}-01`;
+    for (const item of CUSTOMER_TYPE_SERIES) {
+      byKey.get(item.key)?.set(bucket, num(row[item.key]));
+    }
+  }
+  return CUSTOMER_TYPE_SERIES.map((item) => ({
+    id: item.id,
+    label: item.label,
+    points: trendPointsFromMap(spine, byKey.get(item.key) ?? new Map(), "month", new Map(), rangeTo),
+  }));
 }
 
 /** Method-card sparkline. Same channel rows as the trends chart, without account or SKU series. */
@@ -149,7 +253,7 @@ async function retailerPresenceCounts(
   const params: unknown[] = [organizationId, fetchRange.from, fetchRange.to];
   const scope = retailerPresenceScope(query, params);
   const clip = appendPriorOpenClip(params, "o.ship_date", fetchRange.grain, fetchRange.to);
-  const accountKey = `COALESCE(account_root_id(o.account_id), o.account_id)`;
+  const accountKey = accountRollupKeySql("a");
   const retailerFilter = `AND NOT (${distributorIndustryPredicate()})
          ${excludeDistributorAccountSql("a.name")}`;
   const rows = asRows(
@@ -377,9 +481,9 @@ function pointsFromRows(rows: Record<string, unknown>[], valueKey: string, spine
 function trendScope(query: SalesQuery, params: unknown[]) {
   const region = shipStateRegionSql(query.region, params);
   const channel = hubspotSalesToChannelSql();
-  if (query.channel === "all") return `AND ${channel} <> 'Other' ${region}`;
+  if (query.channel === "all") return `AND o.source = 'hubspot' AND ${channel} <> 'Other' ${region}`;
   const label = query.channel === "direct" ? "Direct" : query.channel.toUpperCase();
-  return `AND ${channel} = '${label}' ${region}`;
+  return `AND o.source = 'hubspot' AND ${channel} = '${label}' ${region}`;
 }
 
 function mondayOf(iso: string) {

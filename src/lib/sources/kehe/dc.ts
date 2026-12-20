@@ -1,3 +1,5 @@
+import { stockDcLabel } from "@/lib/kehe-stock-labels";
+
 /** KEHE DC codes from Weston's stock-status prompt. */
 export const KEHE_DCS: { code: string; name: string }[] = [
   { code: "01", name: "St. Augustine" },
@@ -11,6 +13,8 @@ export const KEHE_DCS: { code: string; name: string }[] = [
   { code: "31", name: "Miami" },
   { code: "33", name: "Stockton" },
   { code: "41", name: "Chino" },
+  { code: "45", name: "Ontario" },
+  { code: "46", name: "Tualatin" },
   { code: "55", name: "Douglasville" },
 ];
 
@@ -32,6 +36,45 @@ const cityToCode = new Map<string, string>([
   ["chino a", "41"],
   ["douglasville", "55"],
 ]);
+
+const cityToDc = new Map<string, string>([
+  ["chino", "41"],
+  ["dallas", "19"],
+  ["stockton", "33"],
+  ["north east", "27"],
+  ["goodyear", "14"],
+  ["phoenix", "14"],
+  ["elkton", "01"],
+  ["st augustine", "01"],
+  ["saint augustine", "01"],
+  ["aurora", "12"],
+  ["ellettsville", "16"],
+  ["bloomington", "16"],
+  ["hialeah", "31"],
+  ["miami", "31"],
+  ["douglasville", "55"],
+  ["douglasvil", "55"],
+  ["portland", "25"],
+  ["romeoville", "18"],
+  ["tualatin", "46"],
+  ["ontario", "45"],
+]);
+
+/** KEHE invoice ship-to city, mapped onto the DC name used on stock reports. */
+export function keheDcFromShipCity(city: string | null | undefined) {
+  const key = (city ?? "").trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
+  if (!key) return { id: "unknown-dc", label: "Unknown DC" };
+  const code = cityToDc.get(key);
+  if (!code) return { id: key.replace(/\s+/g, "-"), label: titleCity(city ?? key) };
+  return { id: code, label: stockDcLabel(code, keheDcName(code)) };
+}
+
+function titleCity(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
 
 export function keheDcName(code: string) {
   const normalized = normalizeDcCode(code);

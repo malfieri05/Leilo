@@ -1,0 +1,382 @@
+import { dsdPartnerForCompanyId } from "@/config/dsd-partners";
+import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
+import {
+  ISSUE_TYPES,
+  OWNERS,
+  OWNER_ORDER,
+  issueConfig,
+  type IssueTypeConfig,
+  type IssueTypeKey,
+  type OwnerKey,
+} from "@/lib/data-issues/config";
+import { loadFollowUps, type FollowUps } from "@/lib/data-issues/follow-up";
+import { getDistributors } from "@/lib/directory/distributors";
+import { parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
+import { buildCtes } from "@/lib/directory/sql";
+import { hubspotCompanyRecordUrl, hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
+import { loadMetricRecords } from "@/lib/sources/metric-records";
+import type { CompanyRecord, OrderRecord } from "@/lib/metric-records-model";
+
+/** One flagged record. Every row carries a read-only HubSpot link when HubSpot has the record. */
+export type IssueRow = {
+  id: string;
+  name: string;
+  hubspotId: string | null;
+  hubspotUrl: string | null;
+  /** The reason in one line. */
+  detail: string;
+  /** Extra columns, in the order they appear in the CSV. */
+  fields: Record<string, string | number | null>;
+  /** In-app shortcuts, such as Log a call. Present only when HubSpot writing is turned on. */
+  actions?: { label: string; href: string }[];
+};
+
+export type IssueList = {
+  type: IssueTypeKey;
+  title: string;
+  explanation: string;
+  property: string;
+  propertyLabel: string;
+  owner: OwnerKey;
+  ownerLabel: string;
+  count: number;
+  rows: IssueRow[];
+};
+
+export type IssueGroup = { owner: OwnerKey; label: string; note: string; issues: IssueList[]; total: number };
+
+export type IssueReport =
+  | { ok: true; generatedAt: string; lists: IssueList[]; groups: IssueGroup[] }
+  | { ok: false; message: string };
+
+type Row = Record<string, unknown>;
+
+const str = (value: unknown) => (value == null ? "" : String(value));
+const rowsOf = (value: unknown) => (Array.isArray(value) ? (value as Row[]) : []);
+const day = (value: unknown) => {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return str(value).slice(0, 10) || null;
+};
+const money = (value: unknown) => Math.round(Number(value ?? 0) * 100) / 100;
+const STATUS_LABELS: Record<string, string> = {
+  key: "Key Customer",
+  mature: "Mature Customer",
+  new: "New Customer",
+  "at-risk": "At Risk Customer",
+  past: "Past Customer",
+};
+
+function company(id: string, name: string, hubspotId: string | null, detail: string, fields: IssueRow["fields"]): IssueRow {
+  return { id, name, hubspotId, hubspotUrl: hubspotCompanyRecordUrl(hubspotId), detail, fields };
+}
+
+async function typeMismatch(sql: Sql, organizationId: string): Promise<IssueRow[]> {
+  const { scope } = parseDirectoryScope({ range: "all" }, new Date());
+  const ctes = buildCtes({ organizationId, scope, rootId: null, locationId: null });
+  const result = rowsOf(
+    await sql.query(
+      `${ctes.text}
+       SELECT ar.id::text AS id, ar.name, ar.hubspot_id, ar.status, ar.hubspot_status, ar.hubspot_type, ar.owner,
+              ar.last_order::text AS last_order, ar.lifetime_revenue::float AS lifetime_revenue
+         FROM acct_rows ar
+         JOIN accounts x ON x.id = ar.id AND x.source = 'hubspot'
+        WHERE ar.status IS NOT NULL AND ar.status IS DISTINCT FROM ar.hubspot_status
+        ORDER BY ar.lifetime_revenue DESC NULLS LAST, ar.name`,
+      ctes.params,
+    ),
+  );
+  return result.map((row) => {
+    const hubspotType = str(row.hubspot_type);
+    const calculated = STATUS_LABELS[str(row.status)] ?? str(row.status);
+    const detail = hubspotType
+      ? `HubSpot Type is "${hubspotType}". Orders say ${calculated}.`
+      : `HubSpot Type is blank. Orders say ${calculated}.`;
+    return company(str(row.id), str(row.name), str(row.hubspot_id) || null, detail, {
+      "HubSpot Type": hubspotType || null,
+      "Status from orders": calculated,
+      Owner: str(row.owner) || null,
+      "Last order": day(row.last_order),
+      "Lifetime revenue": money(row.lifetime_revenue),
+    });
+  });
+}
+
+async function missingIndustry(today: string): Promise<IssueRow[]> {
+  const result = await loadMetricRecords({
+    metric: "missing-industry",
+    region: "nationwide",
+    from: null,
+    to: null,
+    channel: "all",
+    partner: null,
+    today,
+  });
+  if (!result.ok) throw new Error(result.message);
+  // Companies that have ordered first: those are the ones skewing the Industry Type reports.
+  const ordered = [...(result.rows as CompanyRecord[])].sort(
+    (a, b) => (b.lastOrderDate || "").localeCompare(a.lastOrderDate || "") || a.name.localeCompare(b.name),
+  );
+  return ordered.map((row) =>
+    company(row.id, row.name, row.hubspotId || null, "Industry Type is blank in HubSpot.", {
+      State: row.state || null,
+      "Ordering Method": row.channel || null,
+      Owner: row.owner || null,
+      "Last order": row.lastOrderDate || null,
+      "Revenue this year": money(row.ytdRevenue),
+    }),
+  );
+}
+
+async function unclassifiedOrders(today: string): Promise<IssueRow[]> {
+  const result = await loadMetricRecords({
+    metric: "unclassified-orders",
+    region: "nationwide",
+    from: null,
+    to: null,
+    channel: "all",
+    partner: null,
+    today,
+  });
+  if (!result.ok) throw new Error(result.message);
+  return (result.rows as OrderRecord[]).map((row) => ({
+    id: row.id,
+    name: row.company ? `${row.orderNumber} · ${row.company}` : row.orderNumber || "Order",
+    hubspotId: row.hubspotId || null,
+    hubspotUrl: hubspotOrderRecordUrl(row.hubspotId) ?? null,
+    detail: "The order does not match Direct, KEHE, DSD, or UNFI.",
+    fields: { "Order number": row.orderNumber || null, Company: row.company || null, "Order date": row.date || null, Amount: money(row.amount) },
+  }));
+}
+
+async function chainNameOnly(sql: Sql, organizationId: string): Promise<IssueRow[]> {
+  const result = rowsOf(
+    await sql.query(
+      `SELECT a.id::text AS id, a.name, a.external_id AS hubspot_id, btrim(a.chain_name) AS chain_name,
+              COALESCE(NULLIF(btrim(a.state_code), ''), NULLIF(btrim(a.region), '')) AS state,
+              NULLIF(btrim(a.owner_name), '') AS owner,
+              (SELECT COUNT(*) FROM orders o WHERE o.organization_id = a.organization_id AND o.account_id = a.id)::int AS orders,
+              COALESCE((SELECT SUM(o.revenue) FROM orders o WHERE o.organization_id = a.organization_id AND o.account_id = a.id), 0)::float AS revenue
+         FROM accounts a
+        WHERE a.organization_id = $1 AND a.source = 'hubspot'
+          AND a.parent_account_id IS NULL
+          AND NULLIF(btrim(a.chain_name), '') IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM accounts c WHERE c.parent_account_id = a.id)
+        ORDER BY lower(btrim(a.chain_name)), a.name`,
+      [organizationId],
+    ),
+  );
+  return result.map((row) =>
+    company(str(row.id), str(row.name), str(row.hubspot_id) || null, `Chain name "${str(row.chain_name)}" but no parent company record.`, {
+      "Chain name": str(row.chain_name),
+      State: str(row.state) || null,
+      Owner: str(row.owner) || null,
+      Orders: Number(row.orders ?? 0),
+      Revenue: money(row.revenue),
+    }),
+  );
+}
+
+async function dsdNoThrough(): Promise<IssueRow[]> {
+  const { scope } = parseDirectoryScope({ range: "all" }, new Date());
+  const filters = { ...parseDistributorFilters({ status: "active,past", kind: "dsd" }), page: 1, pageSize: 100000 };
+  const result = await getDistributors({ scope, filters });
+  if (result.state !== "ready") throw new Error(result.state === "error" ? result.message : "The database is not connected.");
+  return result.data.rows
+    // Only partners in the DSD partner table are expected to have sales through. Other distributors simply show
+    // "No sales through data provided" on their page. That is not an error.
+    .filter((row) => !row.hasThroughData && Boolean(dsdPartnerForCompanyId(row.hubspotId)))
+    .map((row) =>
+      company(row.id, row.name, row.hubspotId, "No retailer orders are attributed to this configured DSD partner.", {
+        Status: row.status,
+        Owner: row.owner,
+        "Sales to": money(row.salesTo),
+        "First order date": row.firstOrderDate,
+        "Last order": row.lastOrder,
+      }),
+    );
+}
+
+async function dsdUnknownPartner(sql: Sql, organizationId: string): Promise<IssueRow[]> {
+  const result = rowsOf(
+    await sql.query(
+      `SELECT o.id::text AS id, o.external_id AS hubspot_id, o.ship_date::text AS ship_date, o.revenue::float AS revenue,
+              o.dsd_label, o.source_store, NULLIF(btrim(split_part(o.tags, ' | ', 1)), '') AS order_number,
+              a.name AS company
+         FROM orders o
+         LEFT JOIN accounts a ON a.id = o.account_id
+        WHERE o.organization_id = $1 AND o.source = 'hubspot' AND o.ordering_method = 'DSD' AND o.direction = 'through'
+          AND o.dsd_read AND o.dsd_partner_key IS NULL
+        ORDER BY o.ship_date DESC NULLS LAST, o.external_id`,
+      [organizationId],
+    ),
+  );
+  return result.map((row) => {
+    const label = str(row.dsd_label);
+    const store = str(row.source_store);
+    return {
+      id: str(row.id),
+      name: row.company ? `${str(row.order_number) || "Order"} · ${str(row.company)}` : str(row.order_number) || "Order",
+      hubspotId: str(row.hubspot_id) || null,
+      hubspotUrl: hubspotOrderRecordUrl(str(row.hubspot_id)) ?? null,
+      detail: `DSD Partner "${label || "(blank)"}" and Source Store "${store || "(blank)"}" are not in the DSD partner table.`,
+      fields: {
+        "Order number": str(row.order_number) || null,
+        Company: str(row.company) || null,
+        "DSD Partner": label || null,
+        "Source Store": store || null,
+        "Order date": day(row.ship_date),
+        Amount: money(row.revenue),
+      },
+    } satisfies IssueRow;
+  });
+}
+
+async function geocodeIssues(sql: Sql, organizationId: string, failed: boolean): Promise<IssueRow[]> {
+  const result = rowsOf(
+    await sql.query(
+      `SELECT a.id::text AS id, a.name, a.external_id AS hubspot_id, g.status, g.quality, g.input_address,
+              NULLIF(btrim(a.owner_name), '') AS owner,
+              COALESCE((SELECT SUM(o.revenue) FROM orders o WHERE o.organization_id = a.organization_id AND o.account_id = a.id), 0)::float AS revenue,
+              g.geocoded_at::date::text AS geocoded
+         FROM location_geocodes g
+         JOIN accounts a ON a.id = g.account_id AND a.source = 'hubspot'
+        WHERE g.organization_id = $1
+          AND ${failed ? "g.status <> 'matched'" : "g.status = 'matched' AND g.quality = 'approximate'"}
+        ORDER BY revenue DESC, a.name`,
+      [organizationId],
+    ),
+  );
+  const reason: Record<string, string> = {
+    no_match: "Census found no match for this address.",
+    tie: "Census found more than one equally good match.",
+    no_address: "No street address in HubSpot to look up.",
+    matched: "Census matched it as a non-exact address.",
+  };
+  return result.map((row) =>
+    company(str(row.id), str(row.name), str(row.hubspot_id) || null, reason[str(row.status)] ?? "Not geocoded.", {
+      "Address sent to Census": str(row.input_address) || null,
+      Result: str(row.status) === "matched" ? "approximate" : str(row.status),
+      Owner: str(row.owner) || null,
+      Revenue: money(row.revenue),
+      "Geocoded on": str(row.geocoded) || null,
+    }),
+  );
+}
+
+function buildList(config: IssueTypeConfig, rows: IssueRow[]): IssueList {
+  return {
+    type: config.key,
+    title: config.title,
+    explanation: config.explanation,
+    property: config.property,
+    propertyLabel: config.propertyLabel,
+    owner: config.owner,
+    ownerLabel: OWNERS[config.owner].label,
+    count: rows.length,
+    rows,
+  };
+}
+
+type Shared = { followUps?: Promise<FollowUps> };
+
+async function loadRows(key: IssueTypeKey, sql: Sql, organizationId: string, today: string, shared: Shared): Promise<IssueRow[]> {
+  const followUps = () => (shared.followUps ??= loadFollowUps(sql, organizationId));
+  switch (key) {
+    case "followup_key_no_contact":
+      return (await followUps()).keyNoContact;
+    case "followup_at_risk_no_outreach":
+      return (await followUps()).atRiskNoOutreach;
+    case "followup_new_no_contact":
+      return (await followUps()).newNoContact;
+    case "followup_overdue_tasks":
+      return (await followUps()).overdueTasks;
+    case "type_mismatch":
+      return typeMismatch(sql, organizationId);
+    case "missing_industry_type":
+      return missingIndustry(today);
+    case "unclassified_orders":
+      return unclassifiedOrders(today);
+    case "chain_name_only":
+      return chainNameOnly(sql, organizationId);
+    case "dsd_no_through":
+      return dsdNoThrough();
+    case "dsd_unknown_partner":
+      return dsdUnknownPartner(sql, organizationId);
+    case "geocode_failed":
+      return geocodeIssues(sql, organizationId, true);
+    case "geocode_approximate":
+      return geocodeIssues(sql, organizationId, false);
+  }
+}
+
+/** Every issue list, grouped by the system expected to own the field. Read-only. */
+export async function loadIssueReport(only?: IssueTypeKey): Promise<IssueReport> {
+  if (!hasDatabase()) return { ok: false, message: "The database is not connected." };
+  const sql = getSql();
+  if (!sql) return { ok: false, message: "The database is not connected." };
+  try {
+    await ensureSchema();
+    const organizationId = await leiloOrganizationId(sql);
+    const today = new Date().toISOString().slice(0, 10);
+    const configs = only ? ISSUE_TYPES.filter((issue) => issue.key === only) : ISSUE_TYPES;
+    const shared: Shared = {};
+    const lists = await Promise.all(
+      configs.map(async (config) => buildList(config, await loadRows(config.key, sql, organizationId, today, shared))),
+    );
+    const groups = OWNER_ORDER.map((owner) => {
+      const issues = lists.filter((list) => list.owner === owner);
+      return { owner, label: OWNERS[owner].label, note: OWNERS[owner].note, issues, total: issues.reduce((sum, list) => sum + list.count, 0) };
+    }).filter((group) => group.issues.length > 0);
+    return { ok: true, generatedAt: new Date().toISOString(), lists, groups };
+  } catch (error) {
+    return { ok: false, message: publicError(error) };
+  }
+}
+
+export function isIssueType(value: string | null | undefined): value is IssueTypeKey {
+  return Boolean(value && issueConfig(value));
+}
+
+export type IssueCount = { type: IssueTypeKey; title: string; count: number; ownerLabel: string };
+
+const COUNT_TTL_MS = 5 * 60 * 1000;
+let countCache: { at: number; counts: IssueCount[] } | null = null;
+
+/**
+ * Counts for the dashboard card. Built from the same lists as the Data issues page so the numbers agree.
+ * Kept for a few minutes per server instance because the checks scan every account.
+ */
+export async function loadIssueCounts(): Promise<{ ok: true; counts: IssueCount[] } | { ok: false; message: string }> {
+  if (countCache && Date.now() - countCache.at < COUNT_TTL_MS) return { ok: true, counts: countCache.counts };
+  const report = await loadIssueReport();
+  if (!report.ok) return report;
+  const counts = report.lists.map((list) => ({ type: list.type, title: list.title, count: list.count, ownerLabel: list.ownerLabel }));
+  countCache = { at: Date.now(), counts };
+  return { ok: true, counts };
+}
+
+function csvCell(value: unknown) {
+  const text = value == null ? "" : String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** CSV for one issue list: fixed columns first, then that list's own columns. */
+export function issueCsv(list: IssueList) {
+  const extra = [...new Set(list.rows.flatMap((row) => Object.keys(row.fields)))];
+  const header = ["Issue", "Name", "HubSpot ID", "HubSpot link", "What is wrong", "HubSpot property", "Expected owner", ...extra];
+  const lines = list.rows.map((row) =>
+    [
+      list.title,
+      row.name,
+      row.hubspotId,
+      row.hubspotUrl,
+      row.detail,
+      list.propertyLabel,
+      list.ownerLabel,
+      ...extra.map((key) => row.fields[key] ?? ""),
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  return [header.map(csvCell).join(","), ...lines].join("\r\n") + "\r\n";
+}

@@ -36,6 +36,7 @@ export const ORDER_OPTIONAL_PROPERTIES = [
   "hs_tags",
   "hs_object_source_detail_1",
   "hs_shipping_address_state",
+  "hs_shipping_address_city",
   "hs_pipeline",
   // KEHE fill dollars. A 400 drops a name HubSpot does not have; the other name is the fallback.
   "kehe_product_ordered",

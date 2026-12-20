@@ -19,6 +19,7 @@ export async function GET(request: Request) {
       revalidatePath("/sales");
       revalidatePath("/map");
       revalidatePath("/accounts");
+      revalidatePath("/accounts/enrichment");
     }
     return Response.json(result, { status: result.ok ? 200 : 500 });
   } catch (error) {

@@ -35,6 +35,7 @@ export function ChartTooltip({
   flipY = null,
   ariaLive = "polite",
   borderColor = null,
+  density = "default",
 }: {
   model: ChartTooltipModel;
   anchorX: number | null;
@@ -45,7 +46,10 @@ export function ChartTooltip({
   ariaLive?: "polite" | "off";
   /** Replaces the default border. SKU mix cards pass the hovered slice color. */
   borderColor?: string | null;
+  /** Smaller type so a long DC or partner list stays readable. */
+  density?: "default" | "compact";
 }) {
+  const compact = density === "compact";
   const tooltipId = useId();
   const liveId = `${tooltipId}-live`;
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -121,7 +125,7 @@ export function ChartTooltip({
         ref={cardRef}
         id={tooltipId}
         role="tooltip"
-        className="chart-analytics-tooltip pointer-events-none fixed isolate text-left opacity-100"
+        className={`chart-analytics-tooltip pointer-events-none fixed isolate text-left opacity-100${compact ? " chart-analytics-tooltip-compact" : ""}`}
         style={{
           left: coords.left,
           top: coords.top,
@@ -132,33 +136,33 @@ export function ChartTooltip({
           borderColor: borderColor ?? undefined,
         }}
       >
-        <p className="text-[15px] font-semibold uppercase tracking-[0.08em] text-muted">{model.title}</p>
+        <p className={`font-semibold uppercase tracking-[0.08em] text-muted ${compact ? "text-[11px]" : "text-[15px]"}`}>{model.title}</p>
         {model.total ? (
-          <p className="mt-[5px] whitespace-nowrap font-display text-[24px] tabular-nums leading-none text-heading">
+          <p className={`whitespace-nowrap font-display tabular-nums leading-none text-heading ${compact ? "mt-1 text-[16px]" : "mt-[5px] text-[24px]"}`}>
             {model.total}
             {model.totalComparison && !(model.series && model.series.length > 0) ? (
-              <span className={`ml-[11px] align-middle text-base font-semibold ${comparisonClass(model.totalComparison)}`}>
+              <span className={`ml-[11px] align-middle font-semibold ${compact ? "text-xs" : "text-base"} ${comparisonClass(model.totalComparison)}`}>
                 {model.totalComparison}
               </span>
             ) : null}
           </p>
         ) : null}
         {model.series && model.series.length > 0 ? (
-          <ul className="mt-[14px] space-y-2 border-t border-line/80 pt-[11px]">
+          <ul className={`border-t border-line/80 ${compact ? "mt-2 space-y-1 pt-2" : "mt-[14px] space-y-2 pt-[11px]"}`}>
             {model.series.map((row) => (
-              <li key={row.id} className="flex items-baseline justify-between gap-[22px] text-base">
+              <li key={row.id} className={`text-heading ${compact ? "flex flex-col gap-0.5 text-xs sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline sm:gap-x-3" : "flex items-baseline justify-between gap-[22px] text-base"}`}>
                 <span className="flex min-w-0 items-center gap-2">
                   <span
-                    className={`inline-block size-[11px] shrink-0 rounded-full ${row.swatchClass ?? ""}`}
+                    className={`inline-block shrink-0 rounded-full ${compact ? "size-2" : "size-[11px]"} ${row.swatchClass ?? ""}`}
                     style={row.color ? { backgroundColor: row.color } : undefined}
                     aria-hidden
                   />
-                  <span className="truncate font-medium text-heading">{row.label}</span>
+                  <span className={`font-medium text-heading ${compact ? "break-words" : "truncate"}`}>{row.label}</span>
                 </span>
-                <span className="shrink-0 text-right tabular-nums text-heading">
+                <span className={`shrink-0 tabular-nums text-heading ${compact ? "pl-4 text-left sm:pl-0 sm:text-right" : "text-right"}`}>
                   {row.value}
                   {row.comparison ? (
-                    <span className={`ml-2 text-sm font-semibold ${comparisonClass(row.comparison)}`}>{row.comparison}</span>
+                    <span className={`font-semibold ${compact ? "ml-1.5 text-[10px]" : "ml-2 text-sm"} ${comparisonClass(row.comparison)}`}>{row.comparison}</span>
                   ) : null}
                 </span>
               </li>

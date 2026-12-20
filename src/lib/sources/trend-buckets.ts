@@ -16,6 +16,8 @@ export type SalesTrends = {
   periodAccounts: number;
   skus: TrendSeries[];
   families: TrendSeries[];
+  /** Month-end Location snapshot counts: lifetime, total, key, mature, new, at risk, past. */
+  customerTypes: TrendSeries[];
 };
 
 export type TrendGrain = "day" | "week" | "month";

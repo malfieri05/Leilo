@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { TrendTrackPanel } from "@/components/trend-track-panel";
 import { SlideToggle } from "@/components/slide-toggle";
+import type { AxisCeiling } from "@/components/revenue-trend-chart";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
 type Grain = "locations" | "accounts";
@@ -23,6 +24,8 @@ export function RetailerPresenceTrendPanel({
   captions,
   title = "Retailers over time",
   accentColor,
+  infoTip,
+  axisCeiling,
 }: {
   locations: TrendPoint[];
   accounts: TrendPoint[];
@@ -32,6 +35,8 @@ export function RetailerPresenceTrendPanel({
   captions?: Partial<Record<Grain, string>>;
   title?: string;
   accentColor?: string;
+  infoTip?: string;
+  axisCeiling?: AxisCeiling;
 }) {
   const [grain, setGrain] = useState<Grain>("locations");
   const points = grain === "locations" ? locations : accounts;
@@ -40,17 +45,19 @@ export function RetailerPresenceTrendPanel({
   return (
     <TrendTrackPanel
       title={title}
+      infoTip={infoTip}
       periodLabel={periodLabel}
       points={points}
       periodTotal={grain === "locations" ? periodLocations : periodAccounts}
       metric="count"
       valueColumn={grain === "locations" ? "Locations" : "Accounts"}
-      caption={resolvedCaptions[grain]}
+      caption={resolvedCaptions[grain] || undefined}
       emptyMessage={
         grain === "locations" ? "No ordering locations in this period." : "No ordering accounts in this period."
       }
       variant="refined"
       accentColor={accentColor}
+      axisCeiling={axisCeiling}
       actionExtra={
         <SlideToggle
           label="Retailer presence grain"

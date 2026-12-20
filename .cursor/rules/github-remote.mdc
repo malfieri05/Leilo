@@ -1,0 +1,14 @@
+---
+description: Canonical GitHub remote for this project — always push here
+alwaysApply: true
+---
+
+# GitHub remote (Weston)
+
+**Default push target (when Weston says "push to git" / "push to GitHub"):**
+https://github.com/malfieri05/Leilo.git — branch `Weston-Branch`
+
+- Push current work to `malfieri05/Leilo` on branch `Weston-Branch` unless Weston names a different remote or branch.
+- Remote name for that repo: `leilo` (add if missing: `git remote add leilo https://github.com/malfieri05/Leilo.git`).
+- Typical push: `git push leilo HEAD:Weston-Branch`
+- `origin` may still point at https://github.com/westonporter145-afk/ARK-platform---Weston-Version.git — only push there when Weston explicitly asks for that repo.

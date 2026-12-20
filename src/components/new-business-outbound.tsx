@@ -1,4 +1,5 @@
 import { Panel } from "@/components/panel";
+import { LEADS_CALLS_TIP, LEADS_LINKEDIN_TIP } from "@/lib/sales-card-info";
 import { SymboCallWindow } from "@/components/symbo-call-window";
 import { sendHeyreachReplyAction } from "@/app/(dashboard)/leads/actions";
 import type { HeyreachConversation } from "@/lib/heyreach/client";
@@ -21,7 +22,7 @@ export async function NewBusinessOutboundScaffold() {
         Outbound channels
       </h2>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Outbound LinkedIn" action={ready ? "HeyReach API connected" : "Set HEYREACH_API_KEY"}>
+        <Panel title="Outbound LinkedIn" action={ready ? "HeyReach API connected" : "Set HEYREACH_API_KEY"} infoTip={LEADS_LINKEDIN_TIP}>
           <p className="text-sm text-muted">
             Active HeyReach campaigns and messages sent in the last 14 days. Replies land here from HeyReach webhooks,
             and recent inbox threads when the API allows them.
@@ -101,7 +102,7 @@ export async function NewBusinessOutboundScaffold() {
           </div>
         </Panel>
 
-        <Panel title="Outbound Callers" action="Symbo">
+        <Panel title="Outbound Callers" action="Symbo" infoTip={LEADS_CALLS_TIP}>
           <p className="text-sm text-muted">
             Calls from Symbo webhooks, grouped by user. Map ids to names with SYMBO_USER_LABELS. Ivee’s outbound folder
             still needs a reorganize before Drive can feed new-account revenue.

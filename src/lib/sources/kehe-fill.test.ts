@@ -52,6 +52,37 @@ test("headlines, streaks, the $100 floor, and chain rollup", () => {
   assert.equal(hasZeroStreak([{ reportWeek: "2026-01-04", ordered: 10, shipped: 0 }, { reportWeek: "2026-01-18", ordered: 10, shipped: 0 }]), false);
 });
 
+test("territory labels replace rep names and states sort by fill rate", () => {
+  const rows: KeheStoreWeek[] = [
+    { ...week("ca", "California Store", "2026-02-01", 100, 90, null, null), ownerName: "James Boyce", state: "California" },
+    { ...week("fl", "Florida Store", "2026-02-01", 100, 40, null, null), ownerName: "Zak Burke", state: "Florida" },
+    { ...week("tx", "Texas Store", "2026-02-01", 100, 70, null, null), ownerName: "Weston Porter", state: "Texas" },
+  ];
+  const report = buildKeheFill(rows, { from: "2026-01-01", to: "2026-12-31" }, "2026-12-07", null);
+  assert.deepEqual(
+    report.owners.map((row) => row.label).sort(),
+    ["All other states", "California", "Southeast"],
+  );
+  assert.deepEqual(
+    report.states.map((row) => row.label),
+    ["Florida", "Texas", "California"],
+  );
+
+  const split = buildKeheFill(
+    [
+      { ...week("tx1", "Texas Name", "2026-02-01", 100, 80, null, null), state: "Texas" },
+      { ...week("tx2", "Texas Code", "2026-02-01", 100, 20, null, null), state: "TX" },
+    ],
+    { from: "2026-01-01", to: "2026-12-31" },
+    "2026-12-07",
+    null,
+  );
+  assert.equal(split.states.length, 1);
+  assert.equal(split.states[0]?.label, "Texas");
+  assert.equal(split.states[0]?.ordered, 200);
+  assert.equal(split.states[0]?.fill, 0.5);
+});
+
 function week(
   accountId: string,
   name: string,

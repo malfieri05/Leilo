@@ -1,0 +1,86 @@
+source,name_variant,normalized_key,orders,revenue,result,matched_to
+order partner text,lad,lad,2860,584584,MATCHED,Los Angeles Distributing Company (LAD)
+order partner text,infd,infd,1463,235014,MATCHED,Independent Natural Food Distribution (INFD)
+order partner text,briggs,briggs,1556,230457,MATCHED,"Briggs Distributing Company, Inc"
+order partner text,gold-coast,gold-coast,1201,193752,MATCHED,Gold Coast Distribution
+order partner text,alabev,alabev,861,92822,MATCHED,Alabev
+order partner text,elite-brands,elite-brands,1133,74532,MATCHED,Elite Brands
+order partner text,premier-island,premier-island,421,59166,MATCHED,Premier Island Brokerage
+order partner text,mexcor,mexcor,223,43774,MATCHED,Mexcor
+order partner text,john-lenore,john-lenore,174,31610,MATCHED,John Lenore & Co
+order partner text,my-beverage,my-beverage,35,28883,MATCHED,My Beverage Co
+order partner text,6th-city,6th-city,108,14313,MATCHED,Sixth City Distribution
+order partner text,craft-collective,craft-collective,156,11713,MATCHED,Craft Collective HomeGrown
+order partner text,gusto,gusto,135,11660,MATCHED,Gusto Distributing
+order partner text,mission-sales-james-mullen,mission-sales-james-mullen,22,6538,NOT MATCHED,
+HubSpot company,Los Angeles Distributing Company (LAD),los-angeles-distributing-company-lad,,414175,MATCHED,dsd:lad
+HubSpot company,Independent Natural Food Distribution (INFD),independent-natural-food-distribution-infd,,235014,MATCHED,dsd:infd
+HubSpot company,"Briggs Distributing Company, Inc",briggs-distributing-company-inc,,230350,MATCHED,dsd:briggs
+HubSpot company,Gold Coast Distribution,gold-coast,,193752,MATCHED,dsd:gold-coast
+HubSpot company,Alabev,alabev,,91530,MATCHED,dsd:alabev
+HubSpot company,Premier Island Brokerage,premier-island,,59166,MATCHED,dsd:premier-island
+HubSpot company,Mexcor,mexcor,,37997,MATCHED,dsd:mexcor
+HubSpot company,Elite Brands,elite-brands,,37911,MATCHED,dsd:elite-brands
+HubSpot company,John Lenore & Co,john-lenore-and-co,,31610,MATCHED,dsd:john-lenore
+HubSpot company,My Beverage Co,my-beverage-co,,28883,MATCHED,dsd:my-beverage
+HubSpot company,Craft Collective HomeGrown,craft-collective,,11682,MATCHED,dsd:craft-collective
+HubSpot company,Gusto Distributing,gusto,,11579,MATCHED,dsd:gusto
+HubSpot company,Sixth City Distribution,6th-city,,9505,MATCHED,dsd:6th-city
+HubSpot company,ASD,asd,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Austin Wholesale Supply,austin-wholesale-supply,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Botanical Channel,botanical-channel,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Botava,botava,,0,NO SALES-THROUGH MATCH,
+HubSpot company,BPS Distributors Ltd,bps-distributors-ltd,,0,NO SALES-THROUGH MATCH,
+HubSpot company,By the Box (Turning Leaf),by-the-box-turning-leaf,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Cali Sober Market,cali-sober-market,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Cannify,cannify,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Charlotte Beverage Distribution,charlotte-beverage-distribution,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Demand Distribution,demand-distribution,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Distribution Solutions,distribution-solutions,,0,NO SALES-THROUGH MATCH,
+HubSpot company,EastSide,eastside,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Elite Distributors,elite-distributors,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Empire Distributors,empire-distributors,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Exclusive Brands Group,exclusive-brands-group,,0,NO SALES-THROUGH MATCH,
+HubSpot company,FB Distro,fb-distro,,0,NO SALES-THROUGH MATCH,
+HubSpot company,FijiKava / South Pacific Elixirs Limited,fijikava-south-pacific-elixirs-limited,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Global Reserve Distro,global-reserve-distro,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Gold Leaf Distribution LLC,gold-leaf-distribution-llc,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Good Stuff Inc,good-stuff-inc,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Huckster,huckster,,0,NO SALES-THROUGH MATCH,
+HubSpot company,IAK Wholesale,iak-wholesale,,0,NO SALES-THROUGH MATCH,
+HubSpot company,ifixscreens,ifixscreens,,0,NO SALES-THROUGH MATCH,
+HubSpot company,James Tyler,james-tyler,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Jamhour Goods llc,jamhour-goods-llc,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Jerome Distributing,jerome-distributing,,0,NO SALES-THROUGH MATCH,
+HubSpot company,KMT Distribution,kmt,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Leonard Associates,leonard-associates,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Longstraw LLC,longstraw-llc,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Lucid,lucid,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Midwest Reserve,midwest-reserve,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Mission Sales,mission,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Mocktail Mart,mocktail-mart,,0,NO SALES-THROUGH MATCH,
+HubSpot company,NWB Distribution LP,nwb-distribution-lp,,0,NO SALES-THROUGH MATCH,
+HubSpot company,RCL Distribution,rcl-distribution,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Remarkable Liquids,remarkable-liquids,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Revolution Beverage,revolution-beverage,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Romano Beverage,romano,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Sai Wholesale,sai-wholesale,,0,NO SALES-THROUGH MATCH,
+HubSpot company,SBK Purchasing,sbk-purchasing,,0,NO SALES-THROUGH MATCH,
+HubSpot company,SD Suppliers,sd-suppliers,,0,NO SALES-THROUGH MATCH,
+HubSpot company,SEMA International Wholesale,sema-international-wholesale,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Sham Wholesale,sham-wholesale,,0,NO SALES-THROUGH MATCH,
+HubSpot company,SMNR,infd,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Speedy distribution 2 inc,speedy-distribution-2-inc,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Sumi Inc,sumi-inc,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Summit Beverage,summit-beverage,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Sunset Wholesale West,sunset-wholesale-west,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Sunshine Novelty,sunshine-novelty,,0,NO SALES-THROUGH MATCH,
+HubSpot company,The FunBrand ATTN Wesley,the-funbrand-attn-wesley,,0,NO SALES-THROUGH MATCH,
+HubSpot company,The Windward Life,the-windward-life,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Top Extracts / EJ3 Corp,top-extracts-ej3-corp,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Toro Imports,toro-imports,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Trafon Group,trafon-group,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Trebol Management Group,trebol-management-group,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Tri Mason Distribution,tri-mason-distribution,,0,NO SALES-THROUGH MATCH,
+HubSpot company,VR Distributors,vr-distributors,,0,NO SALES-THROUGH MATCH,
+HubSpot company,Wine Establishment,wine-establishment,,0,NO SALES-THROUGH MATCH,

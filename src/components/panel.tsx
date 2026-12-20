@@ -1,5 +1,7 @@
 "use client";
 
+import { InfoTip } from "@/components/info-tip";
+
 export function Panel({
   title,
   titleAside,
@@ -7,6 +9,7 @@ export function Panel({
   children,
   variant = "default",
   className = "",
+  infoTip,
 }: {
   title: string;
   /** Secondary label next to the title (e.g. Customer since). */
@@ -16,6 +19,8 @@ export function Panel({
   /** Refined cards for Sales Overview and similar dense dashboards */
   variant?: "default" | "refined";
   className?: string;
+  /** Hover summary of how this card is counted. */
+  infoTip?: string;
 }) {
   const actionLooksLikeLabel = typeof action === "string";
   const refined = variant === "refined";
@@ -30,6 +35,9 @@ export function Panel({
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 className={`font-display text-heading ${refined ? "text-lg sm:text-xl" : "text-xl"}`}>{title}</h3>
+          {infoTip ? (
+            <InfoTip text={infoTip} title="How this is counted" ariaLabel={`How ${title} is counted`} />
+          ) : null}
           {titleAside}
         </div>
         {action ? (

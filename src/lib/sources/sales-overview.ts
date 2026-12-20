@@ -206,6 +206,25 @@ export async function loadSalesOverview(
   }
 }
 
+/** Same unclassified and missing-industry counts the Sales Overview hero already uses. */
+export async function loadSalesDataGaps(query: SalesQuery, period: ResolvedPeriod) {
+  if (!hasDatabase() || !getSql()) return null;
+  try {
+    const { sql, organizationId } = await salesDb();
+    const [methodRows, enrichment] = await Promise.all([
+      methodTotals(sql, organizationId, query, period),
+      accountEnrichmentStats(sql, organizationId),
+    ]);
+    return {
+      unclassifiedOrders: unclassifiedInPeriod(methodRows, period),
+      unclassifiedRevenue: unclassifiedRevenueInPeriod(methodRows, period),
+      needsType: enrichment.state === "ready" ? enrichment.needsType : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function loadSalesOverviewHero(query: SalesQuery, period: ResolvedPeriod, today: string) {
   return salesBand(async () => {
     const hero = await cachedOverviewHero(query, period, today);

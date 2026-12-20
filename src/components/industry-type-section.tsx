@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { IndustryDrillCell } from "@/components/industry-drill-cell";
 import { industryChartSlices } from "@/components/industry-chart-slices";
 import { IndustryChartSwitch } from "@/components/industry-chart-switch";
 import { IndustryPieChart } from "@/components/industry-pie-chart";
@@ -18,6 +19,8 @@ export function IndustryTypeSection({
   renderTypeExtras,
   periodLabel,
   panelTitle,
+  infoTip,
+  maxSlices,
 }: {
   rows: IndustryTypeRow[];
   countLabel: string;
@@ -25,13 +28,25 @@ export function IndustryTypeSection({
   renderTypeExtras?: (row: IndustryTypeRow) => ReactNode;
   periodLabel?: string;
   panelTitle?: string;
+  infoTip?: string;
+  /** Named slices before the remainder is grouped into Other. Direct shows five extra rows. */
+  maxSlices?: number;
 }) {
   const pie =
     rows.length === 0 ? (
       <p className="text-sm text-muted">{emptyMessage}</p>
     ) : (
-      <IndustryPieChart slices={industryChartSlices(rows)} layout="panel" className="mb-0" />
+      <IndustryPieChart slices={industryChartSlices(rows, maxSlices)} layout="panel" className="mb-0" />
     );
+  const listRows = rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const aBlank = !a.row.type.trim() || a.row.type === "Needs a type";
+      const bBlank = !b.row.type.trim() || b.row.type === "Needs a type";
+      if (aBlank !== bBlank) return aBlank ? 1 : -1;
+      return a.index - b.index;
+    })
+    .map((item) => item.row);
   const list =
     rows.length === 0 ? (
       <p className="text-sm text-muted">{emptyMessage}</p>
@@ -47,14 +62,18 @@ export function IndustryTypeSection({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {listRows.map((row) => (
               <tr key={row.type || "blank"}>
                 <td className="py-2 font-medium text-heading">
                   {row.type}
                   {renderTypeExtras?.(row)}
                 </td>
-                <td className="py-2 text-center tabular">{row.accounts.toLocaleString()}</td>
-                <td className="py-2 text-center tabular">{money(row.revenue)}</td>
+                <td className="py-2 text-center tabular">
+                  <IndustryDrillCell type={row.type} value={row.accounts} kind="accounts" />
+                </td>
+                <td className="py-2 text-center tabular">
+                  <IndustryDrillCell type={row.type} value={row.revenue} kind="revenue" />
+                </td>
                 <td className="py-2 text-center tabular text-muted">{percent(row.share)}</td>
               </tr>
             ))}
@@ -64,7 +83,13 @@ export function IndustryTypeSection({
     );
 
   return (
-    <IndustryChartSwitch title={panelTitle ?? "Revenue by Industry Type"} periodLabel={periodLabel} pie={pie} list={list} />
+    <IndustryChartSwitch
+      title={panelTitle ?? "Revenue by Industry Type"}
+      periodLabel={periodLabel}
+      pie={pie}
+      list={list}
+      infoTip={infoTip}
+    />
   );
 }
 

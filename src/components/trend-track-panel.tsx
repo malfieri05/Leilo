@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Panel } from "@/components/panel";
 import { ChartEmpty, formatMetricValue } from "@/components/analytics";
-import { RevenueTrendChart, type TrendChartMetric } from "@/components/revenue-trend-chart";
+import { RevenueTrendChart, type AxisCeiling, type TrendChartMetric } from "@/components/revenue-trend-chart";
 import { SlideToggle } from "@/components/slide-toggle";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
@@ -22,6 +22,8 @@ export function TrendTrackPanel({
   accentColor,
   className,
   actionExtra,
+  infoTip,
+  axisCeiling,
 }: {
   title: string;
   periodLabel: string;
@@ -30,13 +32,15 @@ export function TrendTrackPanel({
   periodTotal?: number;
   metric: TrendChartMetric;
   valueColumn: string;
-  caption: string;
+  caption?: string;
   emptyMessage?: string;
   variant?: "default" | "refined";
   accentColor?: string;
   className?: string;
   /** Extra controls before Chart/Table (e.g. Locations | Accounts). */
   actionExtra?: ReactNode;
+  infoTip?: string;
+  axisCeiling?: AxisCeiling;
 }) {
   const [mode, setMode] = useState<ViewMode>("chart");
 
@@ -45,6 +49,7 @@ export function TrendTrackPanel({
       className={className}
       variant={variant}
       title={title}
+      infoTip={infoTip}
       action={
         <span className="flex flex-wrap items-center justify-end gap-2.5">
           <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{periodLabel}</span>
@@ -61,7 +66,7 @@ export function TrendTrackPanel({
         </span>
       }
     >
-      <p className="mb-4 text-sm leading-relaxed text-muted">{caption}</p>
+      {caption ? <p className="mb-4 text-sm leading-relaxed text-muted">{caption}</p> : null}
       {mode === "chart" ? (
         <RevenueTrendChart
           points={points}
@@ -69,6 +74,7 @@ export function TrendTrackPanel({
           metric={metric}
           emptyMessage={emptyMessage}
           accentColor={accentColor}
+          axisCeiling={axisCeiling}
         />
       ) : (
         <TrendTable points={points} valueColumn={valueColumn} metric={metric} emptyMessage={emptyMessage} />

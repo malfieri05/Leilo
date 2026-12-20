@@ -37,6 +37,7 @@ export function KpiCard({
   infoTip,
   className = "",
   onClick,
+  valueAction,
 }: {
   label: string;
   value: string;
@@ -60,7 +61,27 @@ export function KpiCard({
   infoTip?: string;
   className?: string;
   onClick?: () => void;
+  /** Opens a record list from the figure while the rest of the card keeps its own action. */
+  valueAction?: () => void;
 }) {
+  const valueClass = onClick || valueAction ? "underline-offset-2 group-hover:underline" : "";
+  const valueNode = (className: string) =>
+    valueAction ? (
+      <button
+        type="button"
+        className={`${className} ${valueClass} cursor-pointer text-left outline-none focus-visible:underline`}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          valueAction();
+        }}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        {value}
+      </button>
+    ) : (
+      <p className={`${className} ${valueClass}`}>{value}</p>
+    );
   const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-muted";
   const surface = flat ? "ark-surface ark-surface-flat" : "ark-surface";
   const hero = variant === "hero";
@@ -124,12 +145,22 @@ export function KpiCard({
         <div>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className={labelClassName ?? defaultLabelClass}>
+              <p className={`${infoTip ? "flex items-start gap-1.5 " : ""}${labelClassName ?? defaultLabelClass}`}>
                 <span className="leading-tight">{label}</span>
+                {infoTip ? (
+                  withTip ? (
+                    <InfoTip
+                      text={infoTip}
+                      title="How this is counted"
+                      ariaLabel={`How ${label} is counted`}
+                      placement="above"
+                    />
+                  ) : (
+                    <span className="h-5 w-5 shrink-0" aria-hidden />
+                  )
+                ) : null}
               </p>
-              <p className="mt-2 font-display text-[1.85rem] tabular-nums leading-none tracking-tight text-heading sm:text-[2.15rem]">
-                {value}
-              </p>
+              {valueNode("mt-2 font-display text-[1.85rem] tabular-nums leading-none tracking-tight text-heading sm:text-[2.15rem]")}
             </div>
             {sideMeta ? (
               <div className="flex shrink-0 flex-col items-end gap-0.5 text-right text-xs leading-snug sm:text-[13px]">
@@ -143,9 +174,7 @@ export function KpiCard({
         </div>
       ) : useSplitMeta && hero ? (
         <div className="mt-2 flex flex-col gap-1.5">
-          <p className="font-display text-[1.85rem] tabular-nums leading-none text-heading sm:text-[2.15rem]">
-            {value}
-          </p>
+          {valueNode("font-display text-[1.85rem] tabular-nums leading-none text-heading sm:text-[2.15rem]")}
           {sideMeta ? (
             <div className="flex flex-col gap-0.5 text-xs leading-snug sm:text-[13px]">{sideMeta}</div>
           ) : null}
@@ -153,13 +182,7 @@ export function KpiCard({
       ) : useSplitMeta ? (
         <div className={`mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2.5`}>
           <div className="min-w-0">
-            <p
-              className={`font-display tabular-nums leading-none text-heading ${
-                compact ? "text-lg" : "text-2xl"
-              }`}
-            >
-              {value}
-            </p>
+            {valueNode(`font-display tabular-nums leading-none text-heading ${compact ? "text-lg" : "text-2xl"}`)}
             {showShareBar && share != null ? (
               <div className="mt-1.5 w-[55%]">
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-heading/[0.07]">
@@ -190,17 +213,11 @@ export function KpiCard({
         </div>
       ) : (
         <>
-          <p
-            className={`font-display tabular-nums leading-none text-heading ${
-              hero
-                ? "mt-2 text-[1.85rem] sm:text-[2.15rem]"
-                : compact
-                  ? "mt-1 text-lg"
-                  : "mt-3 text-2xl"
-            }`}
-          >
-            {value}
-          </p>
+          {valueNode(
+            `font-display tabular-nums leading-none text-heading ${
+              hero ? "mt-2 text-[1.85rem] sm:text-[2.15rem]" : compact ? "mt-1 text-lg" : "mt-3 text-2xl"
+            }`,
+          )}
           {showShareBar && share != null ? (
             <div className={compact ? "mt-2 w-1/2" : "mt-4 w-1/2"}>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-heading/[0.07]">
@@ -274,15 +291,29 @@ export function KpiCard({
     );
   }
 
+  const plainInteractive = onClick != null;
   return (
     <article
-      className={`${surface} relative ${compact ? "h-auto" : "h-full"} ${
+      tabIndex={plainInteractive ? 0 : undefined}
+      role={plainInteractive ? "button" : undefined}
+      onClick={plainInteractive ? onClick : undefined}
+      onKeyDown={
+        plainInteractive
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`${surface} group relative ${compact ? "h-auto" : "h-full"} ${
         hero
           ? `${heroSkin} p-5 sm:p-6 ${chromeClass || neutralHero}`
           : compact
             ? `px-3 py-2 ${chromeClass || neutralFlat}`
             : `p-5 ${chromeClass || neutralFlat}`
-      } ${className}`}
+      } ${plainInteractive ? "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-lime" : ""} ${className}`}
     >
       {renderFace(true)}
       {useSplitMeta ? null : (

@@ -59,3 +59,7 @@ export function isSpinsDataFile(file: DriveFile) {
 export function driveFolderUrl(folderId: string) {
   return `https://drive.google.com/drive/folders/${encodeURIComponent(folderId.trim())}`;
 }
+
+export function driveFileUrl(fileId: string) {
+  return `https://drive.google.com/file/d/${encodeURIComponent(fileId.trim())}/view`;
+}

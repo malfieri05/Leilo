@@ -168,7 +168,7 @@ function toPartner(row: Record<string, unknown>, index: number, displayName: str
     approximate: !cached,
     city: cityFromAccountAddress(address),
     industryWarning: false,
-    stats: { salesTo: 0, salesThrough: 0, accountCount: 0, skus: [] },
+    stats: { salesTo: 0, salesThrough: 0, accountCount: 0, skus: [], onboardingDate: null },
   };
 }
 
@@ -200,40 +200,45 @@ async function hubspotSyncTime(sql: Sql, organizationId: string) {
 }
 
 export function dsdPartnerPopupHtml(partner: DsdTerritoryPartner) {
-  const raw = partner.territory?.trim() ?? "";
-  const territory = raw || "Serves the area around this location. No HubSpot territory.";
   const skuRows = partner.stats.skus
     .map((sku) => `<div class="door-sku-row"><span class="door-sku-label">${escapeHtml(sku)}</span></div>`)
     .join("");
-  return `<div class="door-popup door-popup--wide dsd-popup">
+  const industry = partner.industryType?.trim() || "No industry type";
+  const onboarded = partner.stats.onboardingDate ? formatDay(partner.stats.onboardingDate) : "No paid order yet";
+  return `<div class="door-popup dsd-popup">
     <p class="door-popup-name">${escapeHtml(partner.name)}</p>
-    <p class="door-commerce-meta">${escapeHtml(pinAddress(partner) || "No HubSpot street address")}</p>
     <div class="door-popup-columns">
       <div class="door-popup-col door-popup-col--details">
-        <p class="door-commerce-heading">Sales to</p>
+        <p class="door-commerce-heading">Industry type</p>
+        <p class="door-commerce-value">${escapeHtml(industry)}</p>
+        <p class="door-commerce-heading door-commerce-heading--skus">Sales to</p>
         <p class="door-commerce-total">${escapeHtml(money(partner.stats.salesTo))}</p>
         <p class="door-commerce-heading door-commerce-heading--skus">Sales through</p>
         <p class="door-commerce-total">${escapeHtml(money(partner.stats.salesThrough))}</p>
-        <p class="door-commerce-heading door-commerce-heading--skus">Accounts</p>
-        <p class="door-commerce-meta">${partner.stats.accountCount.toLocaleString()} retailers</p>
+        <p class="door-commerce-heading door-commerce-heading--skus">Total accounts</p>
+        <p class="door-commerce-value">${partner.stats.accountCount.toLocaleString()}</p>
+        <p class="door-commerce-heading door-commerce-heading--skus">First order date</p>
+        <p class="door-commerce-value">${escapeHtml(onboarded)}</p>
       </div>
       <div class="door-popup-col door-popup-col--commerce">
         <p class="door-commerce-heading">SKUs carried</p>
-        <div class="door-sku-list" style="max-height:160px;overflow:auto">${
-          skuRows || `<p class="door-commerce-empty">No through SKU lines yet.</p>`
+        <div class="door-sku-list">${
+          skuRows || `<p class="door-commerce-empty">No SKU lines yet.</p>`
         }</div>
-        <p class="door-commerce-heading door-commerce-heading--skus">${raw ? "Distributor territory" : "Local distributor"}</p>
-        <p class="dsd-territory-body">${escapeHtml(territory)}</p>
       </div>
     </div>
   </div>`;
 }
 
-function pinAddress(partner: DsdTerritoryPartner) {
-  const base = partner.address?.trim() ?? "";
-  const zip = partner.postalCode?.trim() ?? "";
-  if (zip && !base.includes(zip)) return [base, zip].filter(Boolean).join(" ");
-  return base || [partner.city, partner.region].filter(Boolean).join(", ");
+function formatDay(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return iso;
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 function money(value: number) {

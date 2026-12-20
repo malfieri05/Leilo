@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { KpiCard } from "@/components/kpi-card";
+import { MetricKpiCard } from "@/components/metric-kpi-card";
+import type { MetricKey } from "@/lib/metric-records-model";
 import {
   ACTIVE_DISTRIBUTOR_INDUSTRIES,
   HEALTH_HIDDEN_TYPES,
@@ -7,17 +8,23 @@ import {
   TRACKED_CUSTOMER_TYPES,
   customerCountDelta,
   customerCountTone,
+  channelHealthMetricInfo,
   customerTypeLabel,
   healthMetricInfo,
   isTrackedCustomerType,
   type HealthTypeRow,
 } from "@/lib/sources/account-status";
+import type { ChannelOrderingMethod } from "@/lib/sources/channel-trends";
 import type { ActiveDistributorBreakdown } from "@/lib/sources/channel-trends";
 
 export function lifetimeTypeCard(lifetime: number) {
   const label = "Lifetime accounts";
   return (
-    <KpiCard
+    <MetricKpiCard
+      metric="lifetime"
+      title={label}
+      tileValue={lifetime}
+      tileKind="count"
       label={label}
       value={lifetime.toLocaleString()}
       delta="Ever ordered"
@@ -37,6 +44,7 @@ export function CustomerTypeSection({
   leading,
   title = "Customer type",
   activeDistributors,
+  orderingMethod,
 }: {
   lifetime: number;
   types: HealthTypeRow[];
@@ -44,6 +52,7 @@ export function CustomerTypeSection({
   leading?: ReactNode;
   title?: string;
   activeDistributors?: ActiveDistributorBreakdown;
+  orderingMethod?: ChannelOrderingMethod;
 }) {
   return (
     <div className="mt-4">
@@ -55,6 +64,7 @@ export function CustomerTypeSection({
         leading={leading ?? lifetimeTypeCard(lifetime)}
         types={types}
         activeDistributors={activeDistributors}
+        orderingMethod={orderingMethod}
       />
     </div>
   );
@@ -73,10 +83,12 @@ export function CustomerTypeCounts({
   leading,
   types,
   activeDistributors,
+  orderingMethod,
 }: {
   leading?: ReactNode;
   types: HealthTypeRow[];
   activeDistributors?: ActiveDistributorBreakdown;
+  orderingMethod?: ChannelOrderingMethod;
 }) {
   const byLabel = new Map(types.map((row) => [customerTypeLabel(row.type), row]));
   const tracked = TRACKED_CUSTOMER_TYPES.map((type) => {
@@ -91,6 +103,8 @@ export function CustomerTypeCounts({
   const priorTotal = tracked.every((row) => row.priorCount == null)
     ? null
     : tracked.reduce((sum, row) => sum + (row.priorCount ?? 0), 0);
+  const metricInfo = (label: string) =>
+    orderingMethod ? channelHealthMetricInfo(label, orderingMethod) : healthMetricInfo(label);
   const rest = types.filter((row) => {
     const label = customerTypeLabel(row.type);
     if (isTrackedCustomerType(row.type)) return false;
@@ -105,7 +119,11 @@ export function CustomerTypeCounts({
     <div className="space-y-3">
       <SnapshotRow>
         {leading}
-        <KpiCard
+        <MetricKpiCard
+          metric="total-customers"
+          title="Total customers"
+          tileValue={total}
+          tileKind="count"
           label="Total customers"
           value={total.toLocaleString()}
           delta={customerCountDelta(total, priorTotal)}
@@ -113,11 +131,15 @@ export function CustomerTypeCounts({
           flat
           variant="compact"
           hoverHighlight
-          infoTip={healthMetricInfo("Total customers")}
+          infoTip={metricInfo("Total customers")}
         />
         {tracked.map((row) => (
-          <KpiCard
+          <MetricKpiCard
             key={row.type}
+            metric={trackedMetric(row.type)}
+            title={row.type}
+            tileValue={row.count}
+            tileKind="count"
             label={shortHealthLabel(row.type)}
             value={row.count.toLocaleString()}
             delta={customerCountDelta(row.count, row.priorCount)}
@@ -125,12 +147,16 @@ export function CustomerTypeCounts({
             flat
             variant="compact"
             hoverHighlight
-            infoTip={healthMetricInfo(row.type)}
+            infoTip={metricInfo(row.type)}
           />
         ))}
         {storedSlots.map((row) => (
-          <KpiCard
+          <MetricKpiCard
             key={row.type}
+            metric="past-customer"
+            title={row.type}
+            tileValue={row.count}
+            tileKind="count"
             label={shortHealthLabel(row.type)}
             value={row.count > 0 ? row.count.toLocaleString() : "—"}
             delta={row.count > 0 ? customerCountDelta(row.count, row.priorCount) : "HubSpot type"}
@@ -138,14 +164,19 @@ export function CustomerTypeCounts({
             flat
             variant="compact"
             hoverHighlight
-            infoTip={healthMetricInfo(row.type)}
+            infoTip={metricInfo(row.type)}
           />
         ))}
         {rest.map((row) => {
           const label = customerTypeLabel(row.type);
           return (
-            <KpiCard
+            <MetricKpiCard
               key={row.type}
+              metric="health-type"
+              title={label}
+              tileValue={row.count}
+              tileKind="count"
+              segment={label}
               label={label}
               value={row.count.toLocaleString()}
               delta="Accounts"
@@ -153,7 +184,7 @@ export function CustomerTypeCounts({
               flat
               variant="compact"
               hoverHighlight
-              infoTip={healthMetricInfo(row.type)}
+              infoTip={metricInfo(row.type)}
             />
           );
         })}
@@ -177,7 +208,11 @@ function DistributionSnapshotCards({ breakdown }: { breakdown: ActiveDistributor
         <p className="text-xs text-muted">{syncLabel}</p>
       </div>
       <SnapshotRow>
-        <KpiCard
+        <MetricKpiCard
+          metric="active-distributors"
+          title="Active distributors"
+          tileValue={breakdown.total}
+          tileKind="count"
           label="Active distributors"
           value={breakdown.total.toLocaleString()}
           delta="HubSpot type"
@@ -188,8 +223,13 @@ function DistributionSnapshotCards({ breakdown }: { breakdown: ActiveDistributor
           infoTip={healthMetricInfo("Active distributors")}
         />
         {slots.map((row) => (
-          <KpiCard
+          <MetricKpiCard
             key={row.industry}
+            metric="distributor-industry"
+            title={row.industry}
+            tileValue={row.count}
+            tileKind="count"
+            segment={row.industry}
             label={shortDistributorIndustryLabel(row.industry)}
             value={row.count.toLocaleString()}
             delta="HubSpot type"
@@ -200,7 +240,11 @@ function DistributionSnapshotCards({ breakdown }: { breakdown: ActiveDistributor
             infoTip={healthMetricInfo(row.industry)}
           />
         ))}
-        <KpiCard
+        <MetricKpiCard
+          metric="past-distributor"
+          title="Past Distributor"
+          tileValue={breakdown.pastDistributor}
+          tileKind="count"
           label="Past Distributor"
           value={breakdown.pastDistributor > 0 ? breakdown.pastDistributor.toLocaleString() : "—"}
           delta="HubSpot type"
@@ -227,6 +271,13 @@ function shortDistributorIndustryLabel(industry: string) {
   if (industry === "Independent Distributor") return "Independent distributors";
   if (industry === "Mainline Distributor") return "Mainline distributors";
   return industry;
+}
+
+function trackedMetric(type: string): MetricKey {
+  if (type === "Key Customer") return "key";
+  if (type === "Mature Customer") return "mature";
+  if (type === "New Customer") return "new";
+  return "at-risk";
 }
 
 function shortHealthLabel(type: string) {

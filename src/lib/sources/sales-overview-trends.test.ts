@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
+import { enumerateBuckets, monthAsOfDates } from "@/lib/sources/sales-overview-trends";
 import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
 
 describe("sales overview trends", () => {
@@ -10,6 +10,10 @@ describe("sales overview trends", () => {
     assert.match(hubspotOverviewChannelSql("all"), /direction = 'to'/);
     assert.match(hubspotOverviewChannelSql("kehe"), /ordering_method = 'KEHE'/);
     assert.doesNotMatch(hubspotOverviewChannelSql("direct"), /UNFI/);
+  });
+
+  it("clips each month to its end or the period end", () => {
+    assert.deepEqual(monthAsOfDates("2026-01-01", "2026-03-18"), ["2026-01-31", "2026-02-28", "2026-03-18"]);
   });
 
   it("lists month starts across the selected range", () => {

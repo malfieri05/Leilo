@@ -16,6 +16,7 @@ export function MixRevenuePanel({
   children,
   bar,
   className = "",
+  infoTip,
 }: {
   title: string;
   periodLabel: string;
@@ -25,6 +26,7 @@ export function MixRevenuePanel({
   /** Stacked bar. When set, the toggle is Bar, Pie, List and opens on Bar. */
   bar?: ReactNode;
   className?: string;
+  infoTip?: string;
 }) {
   const [view, setView] = useState<MixView>(bar ? "bar" : "pie");
 
@@ -32,6 +34,7 @@ export function MixRevenuePanel({
     <Panel
       title={title}
       variant="refined"
+      infoTip={infoTip}
       className={`flex min-h-[17.5rem] flex-col ${className}`.trim()}
       action={
         <span className="flex flex-wrap items-center justify-end gap-2.5">

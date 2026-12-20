@@ -1,0 +1,333 @@
+import type { RangeKey, RegionKey } from "@/lib/sources/sales-overview-model";
+
+/**
+ * Directory vocabulary.
+ * - A LOCATION is the HubSpot company an order is attached to.
+ * - An ACCOUNT is the chain root of a location (single stores are their own account).
+ * Every count here says which one it is. See docs/directory-definitions.md.
+ */
+export type DirectoryLevel = "accounts" | "locations";
+
+export const DIRECTORY_STATUSES = ["key", "mature", "new", "at-risk", "past"] as const;
+export type DirectoryStatus = (typeof DIRECTORY_STATUSES)[number];
+
+export const DIRECTORY_STATUS_LABELS: Record<DirectoryStatus, string> = {
+  key: "Key",
+  mature: "Mature",
+  new: "New",
+  "at-risk": "At risk",
+  past: "Past customer",
+};
+
+export type BuysThroughChannel = "Direct" | "KEHE" | "UNFI" | "DSD";
+
+export type BuysThrough = {
+  channels: BuysThroughChannel[];
+  /** DSD partner slugs seen on this record's DSD orders. */
+  dsdPartners: string[];
+};
+
+/** Region and period the numbers are for. Same URL params as the sales pages. */
+export type DirectoryScope = {
+  region: RegionKey;
+  range: RangeKey;
+  periodLabel: string;
+  from: string | null;
+  to: string | null;
+  compareFrom: string | null;
+  compareTo: string | null;
+  today: string;
+  /** Status and "last 90 days" windows end here: the period end, or today. */
+  asOf: string;
+};
+
+export type DirectoryFilters = {
+  q: string;
+  industry: string[];
+  status: DirectoryStatus[];
+  /** direct | kehe | unfi | dsd | a DSD partner slug. */
+  through: string[];
+  state: string;
+  owner: string;
+  /** Days since last order must be at most this many. Empty means any. */
+  lastOrderWithin: "" | "30" | "60" | "90" | "180" | "365";
+  /** Accounts only. */
+  structure: "" | "single" | "multi";
+  /** Locations only: restrict to one account (chain root id). */
+  accountId: string | null;
+  sort: string;
+  dir: "asc" | "desc";
+  page: number;
+  pageSize: number;
+};
+
+export type Loaded<T> =
+  | { state: "no-database" }
+  | { state: "error"; message: string }
+  | { state: "not-found" }
+  | { state: "redirect"; to: string }
+  | { state: "ready"; data: T };
+
+export type StatusCounts = Record<DirectoryStatus | "none", number>;
+
+export type ListPage<Row> = {
+  rows: Row[];
+  /** Rows matching every filter, before paging. */
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Counts per status with every filter applied except status. Level is the list's own level. */
+  statusCounts: StatusCounts;
+  /** Whole directory for this region: not narrowed by filters or period. */
+  universe: { accounts: number; locations: number };
+  scope: DirectoryScope;
+  filters: DirectoryFilters;
+  industryOptions: string[];
+  stateOptions: string[];
+  ownerOptions: string[];
+};
+
+export type AccountRow = {
+  id: string;
+  name: string;
+  hubspotId: string | null;
+  hubspotUrl: string | null;
+  industryType: string | null;
+  /** From the HubSpot company Type of the account company. */
+  status: DirectoryStatus | null;
+  hubspotType: string | null;
+  buysThrough: BuysThrough;
+  states: string[];
+  owner: string | null;
+  /** HubSpot companies in the chain, plus the account itself when it orders. */
+  totalLocations: number;
+  /** Locations with a paid order in the selected period. */
+  orderingLocations: number;
+  /** orderingLocations / totalLocations, 0 to 100. */
+  penetrationPct: number | null;
+  isMultiLocation: boolean;
+  /** HubSpot carries a chain name for this company but no parent company record. */
+  noParentRecord: boolean;
+  lastOrder: string | null;
+  firstOrder: string | null;
+  periodRevenue: number;
+  priorRevenue: number;
+  lifetimeRevenue: number;
+  changePct: number | null;
+  periodOrders: number;
+  skusCarried: number;
+};
+
+export type LocationRow = {
+  id: string;
+  name: string;
+  hubspotId: string | null;
+  hubspotUrl: string | null;
+  accountId: string;
+  accountName: string;
+  /** False when the location is its own account and has no other locations. */
+  hasParentAccount: boolean;
+  /** HubSpot carries a chain name for this company but no parent company record. */
+  noParentRecord: boolean;
+  industryType: string | null;
+  /** Order count and recency rules, as the dashboard Location snapshot. Past customer from HubSpot Type. */
+  status: DirectoryStatus | null;
+  hubspotType: string | null;
+  buysThrough: BuysThrough;
+  address: string | null;
+  state: string | null;
+  owner: string | null;
+  lastOrder: string | null;
+  firstOrder: string | null;
+  periodRevenue: number;
+  priorRevenue: number;
+  lifetimeRevenue: number;
+  changePct: number | null;
+  periodOrders: number;
+  skusCarried: number;
+};
+
+export type MonthlyRevenue = {
+  currentYear: number;
+  priorYear: number;
+  /** January to December. */
+  current: number[];
+  prior: number[];
+};
+
+export type OrderHistoryRow = {
+  id: string;
+  reference: string;
+  shipDate: string;
+  revenue: number;
+  channel: BuysThroughChannel;
+  partner: string | null;
+  locationId: string;
+  locationName: string;
+};
+
+export type SkuRow = {
+  sku: string;
+  name: string;
+  periodRevenue: number;
+  lastOrdered: string | null;
+  locations: number;
+};
+
+export type ContactRow = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  jobTitle: string | null;
+};
+
+export type DetailExtras = {
+  monthly: MonthlyRevenue;
+  orders: OrderHistoryRow[];
+  orderCount: number;
+  skus: SkuRow[];
+  /** SKUs that sold anywhere in the last 12 months, for "not carried" tags. Not an authorized-SKU list. */
+  companySkus: { sku: string; name: string }[];
+  contacts: ContactRow[];
+  /** HubSpot notes are not synced. */
+  notes: { available: false };
+};
+
+export type AccountDetail = {
+  account: AccountRow;
+  locations: AccountLocationRow[];
+  extras: DetailExtras;
+  scope: DirectoryScope;
+};
+
+export type AccountLocationRow = LocationRow & {
+  /** False for HubSpot child companies that have never placed a retailer order. */
+  hasOrdered: boolean;
+};
+
+export type LocationDetail = {
+  location: LocationRow & { hasOrdered: boolean };
+  account: AccountRow | null;
+  extras: DetailExtras;
+  scope: DirectoryScope;
+};
+
+export type DistributorKind = "dsd" | "kehe" | "unfi" | "other";
+export type DistributorStatus = "active" | "past" | "prospect";
+
+export const DISTRIBUTOR_STATUS_LABELS: Record<DistributorStatus, string> = {
+  active: "Active",
+  past: "Past",
+  prospect: "Prospect",
+};
+
+export const DISTRIBUTOR_KIND_LABELS: Record<DistributorKind, string> = {
+  dsd: "DSD partner",
+  kehe: "KEHE",
+  unfi: "UNFI",
+  other: "Other distributor",
+};
+
+export type DistributorFilters = {
+  q: string;
+  status: DistributorStatus[];
+  kind: DistributorKind[];
+  state: string;
+  owner: string;
+  sort: string;
+  dir: "asc" | "desc";
+  page: number;
+  pageSize: number;
+};
+
+export type DistributorRow = {
+  id: string;
+  name: string;
+  hubspotId: string | null;
+  hubspotUrl: string | null;
+  kind: DistributorKind;
+  status: DistributorStatus;
+  industryType: string | null;
+  hubspotType: string | null;
+  owner: string | null;
+  territory: string | null;
+  states: string[];
+  address: string | null;
+  /** Key used to match retailer orders: a DSD partner slug, "kehe", or "unfi". Null when none matches. */
+  throughKey: string | null;
+  /** Every raw order key that maps to this distributor, for example dsd:lad. */
+  throughKeys: string[];
+  /** Date of the first paid order Leilo sold to this distributor (invoice date). */
+  firstOrderDate: string | null;
+  /** False when no retailer orders are attributed to this distributor (no sales-through data). */
+  hasThroughData: boolean;
+  lastOrder: string | null;
+  salesTo: number;
+  priorSalesTo: number;
+  salesThrough: number;
+  priorSalesThrough: number;
+  accountsServed: number;
+  locationsServed: number;
+  skusCarried: number;
+  /** Product dollars shipped / ordered. KEHE only; null elsewhere. */
+  fillRatePct: number | null;
+};
+
+export type DistributorListPage = {
+  rows: DistributorRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Counts for the type tiles, with every filter applied except type. */
+  kindCounts: Record<DistributorKind | "all", number>;
+  statusCounts: Record<DistributorStatus, number>;
+  scope: DirectoryScope;
+  filters: DistributorFilters;
+  ownerOptions: string[];
+  stateOptions: string[];
+};
+
+export type DistributorMonthly = {
+  /** Calendar months in the selected period's year, January to December. */
+  year: number;
+  salesTo: number[];
+  salesThrough: number[];
+};
+
+export type DistributorDetail = {
+  distributor: DistributorRow;
+  monthly: DistributorMonthly;
+  skusCarried: SkuRow[];
+  skusNotCarried: { sku: string; name: string }[];
+  contacts: ContactRow[];
+  notes: { available: false };
+  /** Parsed HubSpot Distributor Territory, same parser as the DSD territory map. */
+  territoryGeometry: {
+    states: string[];
+    counties: { state: string; name: string }[];
+    metros: { place: string; hint: string }[];
+  };
+  /** Cached street pin for the distributor itself, when it was geocoded for the DSD map. */
+  pin: { lat: number; lng: number } | null;
+  /** Locations served in the selected period. Store-level coordinates are not stored, so these carry address text only. */
+  servedLocations: { id: string; name: string; state: string | null; address: string | null }[];
+  retailerAccounts: ServedRetailerRow[];
+  retailerLocations: ServedRetailerRow[];
+  retailerAccountTotal: number;
+  retailerLocationTotal: number;
+  scope: DirectoryScope;
+};
+
+export type ServedRetailerRow = {
+  id: string;
+  name: string;
+  /** Set on location rows. */
+  accountId: string | null;
+  accountName: string | null;
+  industryType: string | null;
+  status: DirectoryStatus | null;
+  lastOrder: string | null;
+  salesThrough: number;
+  priorSalesThrough: number;
+};

@@ -1,3 +1,4 @@
+import { resolveDsdPartner } from "@/config/dsd-partners";
 import {
   blankToNull,
   hubspotResolvedIndustryType,
@@ -194,7 +195,9 @@ export async function pullHubSpot(): Promise<PullResult> {
         tags: tagParts.join(" | "),
         excludeFromDirect: classified.excludeFromDirect,
         partner: partnerName,
+        ...dsdPartnerFields(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction),
         shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
+        shipCity: blankToNull(properties.hs_shipping_address_city),
         ...orderFillFields(properties),
         lines: amounts.lines,
       });
@@ -850,12 +853,34 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       tags: tagParts.join(" | "),
       excludeFromDirect: classified.excludeFromDirect,
       partner: partnerName,
+      ...dsdPartnerFields(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction),
       shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
+      shipCity: blankToNull(properties.hs_shipping_address_city),
       ...orderFillFields(properties),
       lines: amounts.lines,
     });
   }
   return { accounts, orders };
+}
+
+/** Raw DSD label and store plus the configured partner they resolve to. DSD sales-through orders only. */
+export function dsdPartnerFields(
+  properties: Record<string, string | null | undefined>,
+  companyPartner: string | null | undefined,
+  orderingMethod: string,
+  direction: string,
+) {
+  if (direction !== "through" || orderingMethod !== "DSD") return {};
+  const label = blankToNull(properties.dsd_partner) ?? blankToNull(properties.dsd_distributor);
+  const sourceStore = blankToNull(properties.hs_source_store);
+  const resolved = resolveDsdPartner({ label, sourceStore, companyValue: companyPartner });
+  return {
+    dsdLabel: label,
+    sourceStore,
+    dsdPartnerKey: resolved?.slug ?? null,
+    dsdPartnerCompanyId: resolved?.companyId ?? null,
+    dsdRead: true,
+  };
 }
 
 function orderFillFields(properties: Record<string, string | null>) {

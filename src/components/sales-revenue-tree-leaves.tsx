@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useTransition, type KeyboardEvent } from "react";
 import { KpiCard, type KpiCardMeta } from "@/components/kpi-card";
+import { useSalesMetric } from "@/components/sales-metric-scope";
+import type { MetricKey } from "@/lib/metric-records-model";
 import { ThroughRetailersLauncher } from "@/components/through-retailers-dialog";
 import { salesHrefLive } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
@@ -21,6 +23,15 @@ type Metric = {
   glyph?: string;
   share?: number | null;
   meta?: KpiCardMeta | null;
+  infoTip?: string;
+  amount?: number;
+};
+
+const METHOD_METRIC: Record<string, MetricKey> = {
+  Direct: "method-direct",
+  KEHE: "method-kehe",
+  DSD: "method-dsd",
+  UNFI: "method-unfi",
 };
 
 export type RevenueTreeThroughLeaf = {
@@ -32,6 +43,7 @@ export type RevenueTreeThroughLeaf = {
   tone: "up" | "down" | "flat";
   retailers: number;
   throughRevenue: number;
+  infoTip?: string;
 };
 
 const TREE_LEAF_HOVER =
@@ -64,6 +76,7 @@ export function SalesRevenueTreeLeaves({
   stack?: boolean;
 }) {
   const router = useRouter();
+  const sales = useSalesMetric();
   const [, startTransition] = useTransition();
   const hasThrough = (throughLeaves?.length ?? 0) > 0;
   const throughByChannel = new Map((throughLeaves ?? []).map((leaf) => [leaf.channel, leaf]));
@@ -134,7 +147,19 @@ export function SalesRevenueTreeLeaves({
                 share={metric.share}
                 meta={metric.meta}
                 glyph={metric.glyph}
+                infoTip={metric.infoTip}
                 className="h-full"
+                valueAction={
+                  sales && metric.amount != null && METHOD_METRIC[metric.label]
+                    ? () =>
+                        sales.openMetric({
+                          metric: METHOD_METRIC[metric.label],
+                          title: `${metric.label} revenue`,
+                          tileValue: metric.amount ?? 0,
+                          tileKind: "money",
+                        })
+                    : undefined
+                }
               />
             </div>
             {hasThrough ? (
@@ -217,6 +242,7 @@ function ThroughRetailersLeaf({
             value={leaf.value}
             delta={leaf.delta}
             tone={leaf.tone}
+            infoTip={leaf.infoTip}
             className="h-full"
           />
         </div>

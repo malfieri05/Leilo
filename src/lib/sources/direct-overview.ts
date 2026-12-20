@@ -16,7 +16,8 @@ import {
 } from "@/lib/sources/sales-overview-model";
 import {
   accountsTrendBuckets,
-  healthSnapshot,
+  channelCustomerTypeTrend,
+  channelOrderingHealth,
   industryRevenueTrend,
   topAccountLeaders,
   topAccounts,
@@ -42,6 +43,7 @@ export type DirectOverview =
       topAccounts: TopAccountRow[];
       accountLeaders: TopAccountRow[];
       health: HealthSnapshot;
+      customerTypes: TrendSeries[];
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       active30: number;
@@ -73,7 +75,15 @@ export type DirectHero = Pick<
 
 export type DirectRest = Pick<
   DirectReady,
-  "skus" | "families" | "industry" | "revenueTrend" | "accountsTrend" | "industryTrend" | "topAccounts" | "accountLeaders"
+  | "skus"
+  | "families"
+  | "industry"
+  | "revenueTrend"
+  | "accountsTrend"
+  | "industryTrend"
+  | "topAccounts"
+  | "accountLeaders"
+  | "customerTypes"
 >;
 
 export type DirectBand<T> = { state: "no-database" } | { state: "error"; message: string } | ({ state: "ready" } & T);
@@ -129,7 +139,7 @@ async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today
     activityWindows(sql, organizationId, region, today),
     syncTimes(sql, organizationId),
     revenueTrendBuckets(sql, trendScope, period, today),
-    healthSnapshot(sql, trendScope, period, today),
+    channelOrderingHealth(sql, trendScope, period, today, region, "Direct"),
   ]);
   return {
     revenue: sales.revenue,
@@ -154,7 +164,8 @@ async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today
   const { sql, organizationId } = await directDb();
   const trendScope = directScope(organizationId, region);
   const skuNames = loadSkuDisplayMap(sql, organizationId);
-  const [cuts, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders] = await Promise.all([
+  const [cuts, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders, customerTypes] =
+    await Promise.all([
     skuNames.then((names) => skuCuts(sql, organizationId, region, period, names)),
     industryTotals(sql, organizationId, region, period),
     revenueTrendBuckets(sql, trendScope, period, today),
@@ -162,6 +173,7 @@ async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today
     industryRevenueTrend(sql, trendScope, period, today),
     topAccounts(sql, trendScope, period, today),
     topAccountLeaders(sql, trendScope, period, today),
+    channelCustomerTypeTrend(sql, organizationId, region, "Direct", period, today),
   ]);
   return {
     skus: cuts.skus,
@@ -172,6 +184,7 @@ async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today
     industryTrend,
     topAccounts: leaders,
     accountLeaders,
+    customerTypes,
   };
 }
 

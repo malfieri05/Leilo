@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { GeoJSON, LayerGroup, Map as LeafletMap } from "leaflet";
+import type { CircleMarker, GeoJSON, LatLngExpression, Layer, LayerGroup, Map as LeafletMap } from "leaflet";
 import { InfoTip } from "@/components/info-tip";
 import { coverageLine, dsdPartnerPopupHtml, type DsdTerritoryPartner } from "@/lib/dsd-territory-map";
 import { countyMatchKey, stateFromFips, STATE_NAME_TO_CODE } from "@/lib/dsd/territory-states";
@@ -13,6 +13,10 @@ const GEOJSON_URL = "https://raw.githubusercontent.com/PublicaMundi/MappingAPI/m
 const COUNTY_GEOJSON_URL = "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json";
 // shortcut: fixed 40-mile radius, replace when a real metro boundary is needed
 const METRO_RADIUS_METERS = 40 * 1609.344;
+const PIN_RADIUS = 9;
+const PIN_RADIUS_SELECTED = 14;
+const PIN_HIT_RADIUS = 12;
+const PIN_HIT_RADIUS_SELECTED = 18;
 
 type GeoCollection = { type: "FeatureCollection"; features: GeoJSON.Feature[] };
 
@@ -54,6 +58,9 @@ export function DsdTerritoryMap({
   const stateLayerRef = useRef<GeoJSON | null>(null);
   const countyLayerRef = useRef<GeoJSON | null>(null);
   const markerLayerRef = useRef<LayerGroup | null>(null);
+  const pinByIdRef = useRef(new Map<string, CircleMarker>());
+  const pinHitByIdRef = useRef(new Map<string, CircleMarker>());
+  const selectedIdRef = useRef<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -72,7 +79,7 @@ export function DsdTerritoryMap({
 
   const partnerById = useMemo(() => new Map(partners.map((row) => [row.id, row])), [partners]);
 
-  const help = `The map includes HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. Each pin is the Census match for that company’s HubSpot street, city, state, and postal code. A company with no match stays in the list and is not pinned. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. Click a pin for sales to, sales through, retailer count, and SKUs carried. HubSpot ${
+  const help = `The map includes HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. Each pin is the Census match for that company's HubSpot street, city, state, and postal code. A company with no match stays in the list and is not pinned. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. Hover a pin or a shaded territory for industry type, sales to, sales through, total accounts, first order date, and SKUs. First order date is the date of the first paid order from Leilo to that distributor. SKUs are sales through when the partner has through lines, otherwise the SKUs on that distributor's orders from Leilo. HubSpot ${
     hubspotSyncedAt ? `synced ${formatWhen(hubspotSyncedAt)}` : "not synced recently"
   }. Re-sync HubSpot on Sources after updating territories.`;
 
@@ -122,6 +129,13 @@ export function DsdTerritoryMap({
       const partnerByState = buildPartnerByState(filtered, stateCoverage);
       const geo = L.geoJSON(collection, {
         style: (feature) => styleForState(feature, partnerByState, partnerById),
+        onEachFeature: (feature, layer) => {
+          const name = feature.properties?.name;
+          const abbrev = typeof name === "string" ? STATE_NAME_TO_CODE[name.toLowerCase()] : undefined;
+          const partner = abbrev ? partnerByState.primary.get(abbrev) : undefined;
+          if (!partner) return;
+          bindTerritoryHover(layer, L, map, partner);
+        },
       }).addTo(map);
       stateLayerRef.current = geo;
 
@@ -131,69 +145,97 @@ export function DsdTerritoryMap({
           if (cancelled) return;
           const owners = countyOwners(filtered);
           const features = counties.features.filter((feature) => {
-            const state = stateFromFips(feature.properties?.STATE);
+            const stateCode = feature.properties?.STATE;
+            const state = stateFromFips(stateCode == null ? null : String(stateCode));
             const name = feature.properties?.NAME;
             return Boolean(state && name && owners.has(countyMatchKey(state, name)));
           });
           if (features.length) {
-            countyLayerRef.current = L.geoJSON({ type: "FeatureCollection", features } as GeoJSON.GeoJsonObject, {
+            const countyLayer = L.geoJSON({ type: "FeatureCollection", features } as GeoJSON.GeoJsonObject, {
               style: (feature) => styleForCounty(feature, owners),
+              onEachFeature: (feature, layer) => {
+                const partner = countyPartner(feature, owners);
+                if (!partner) return;
+                bindTerritoryHover(layer, L, map, partner);
+              },
             }).addTo(map);
+            countyLayerRef.current = countyLayer;
           }
         } catch {
-          // A missing county file leaves those names in the popup.
+          // County outlines are optional. Statewide and metro shading still draw.
         }
       }
 
       const markers = L.layerGroup().addTo(map);
       markerLayerRef.current = markers;
+      pinByIdRef.current.clear();
+      pinHitByIdRef.current.clear();
       for (const partner of filtered) {
         for (const metro of partner.metros) {
           if (metro.lat == null || metro.lng == null) continue;
-          L.circle([metro.lat, metro.lng], {
+          const circle = L.circle([metro.lat, metro.lng], {
             radius: METRO_RADIUS_METERS,
             color: partner.color,
             weight: 1,
             fillColor: partner.color,
             fillOpacity: 0.22,
-          }).addTo(markers);
+          });
+          bindTerritoryHover(circle, L, map, partner);
+          circle.addTo(markers);
         }
         if (partner.lat == null || partner.lng == null) continue;
+        const selected = partner.id === selectedIdRef.current;
         const marker = L.circleMarker([partner.lat, partner.lng], {
-          radius: partner.id === selectedId ? 9 : 6,
+          radius: selected ? PIN_RADIUS_SELECTED : PIN_RADIUS,
           color: "#0f172a",
-          weight: partner.id === selectedId ? 2 : 1,
+          weight: selected ? 2 : 1,
           fillColor: partner.color,
           fillOpacity: 0.95,
+          interactive: false,
         });
-        marker.bindPopup(dsdPartnerPopupHtml(partner), {
-          maxWidth: 560,
-          minWidth: 536,
-          className: "door-popup-wrapper door-popup-wrapper--wide",
+        const hit = L.circleMarker([partner.lat, partner.lng], {
+          radius: selected ? PIN_HIT_RADIUS_SELECTED : PIN_HIT_RADIUS,
+          stroke: false,
+          fillOpacity: 0.01,
+          interactive: true,
         });
-        marker.on("click", () => setSelectedId(partner.id));
+        pinByIdRef.current.set(partner.id, marker);
+        pinHitByIdRef.current.set(partner.id, hit);
+        hit.on("mouseover", () => {
+          if (partner.lat == null || partner.lng == null) return;
+          openPartnerCard(L, map, partner, L.latLng(partner.lat, partner.lng));
+        });
+        hit.on("mouseout", () => schedulePopupClose(map));
+        hit.on("click", () => {
+          setSelectedId(partner.id);
+          if (partner.lat == null || partner.lng == null) return;
+          openPartnerCard(L, map, partner, L.latLng(partner.lat, partner.lng));
+        });
         marker.addTo(markers);
+        hit.addTo(markers);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [filtered, mapReady, partnerById, selectedId, stateCoverage]);
+  }, [filtered, mapReady, partnerById, stateCoverage]);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+    for (const [id, marker] of pinByIdRef.current) {
+      const selected = id === selectedId;
+      marker.setRadius(selected ? PIN_RADIUS_SELECTED : PIN_RADIUS);
+      marker.setStyle({ weight: selected ? 2 : 1 });
+    }
+    for (const [id, hit] of pinHitByIdRef.current) {
+      hit.setRadius(id === selectedId ? PIN_HIT_RADIUS_SELECTED : PIN_HIT_RADIUS);
+    }
+  }, [selectedId, filtered, mapReady]);
 
   return (
     <div className="space-y-4">
-      {embedded ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted">
-            Pins are Regional, Independent, or Smoke Shop Cash and Carry distributors whose Type is Active Distributor.
-            Each pin uses that company’s HubSpot street address. Distributor Territory shades a state, named counties, or a greater-city area.{" "}
-            {partners.length.toLocaleString()} partner{partners.length === 1 ? "" : "s"} ·{" "}
-            {Object.keys(stateCoverage).length.toLocaleString()} states.
-          </p>
-          <InfoTip text={help} />
-        </div>
-      ) : (
+      {embedded ? null : (
         <div className="rounded-2xl border border-line bg-paper px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2">
             <p className="text-xs uppercase tracking-[0.14em] text-muted">DSD coverage</p>
@@ -224,8 +266,21 @@ export function DsdTerritoryMap({
                   type="button"
                   onClick={() => {
                     setSelectedId(partner.id);
-                    if (partner.lat == null || partner.lng == null) return;
-                    mapRef.current?.flyTo([partner.lat, partner.lng], 11, { duration: 0.45 });
+                    const map = mapRef.current;
+                    if (!map || partner.lat == null || partner.lng == null) return;
+                    const lat = partner.lat;
+                    const lng = partner.lng;
+                    let opened = false;
+                    const open = () => {
+                      if (opened) return;
+                      opened = true;
+                      void loadLeaflet().then((L) => {
+                        openPartnerCard(L, map, partner, L.latLng(lat, lng));
+                      });
+                    };
+                    map.once("moveend", open);
+                    map.flyTo([lat, lng], 11, { duration: 0.45 });
+                    window.setTimeout(open, 700);
                   }}
                   className={`w-full px-4 py-3 text-left ${partner.id === selectedId ? "bg-lime/40" : "hover:bg-foam"}`}
                 >
@@ -258,6 +313,59 @@ export function DsdTerritoryMap({
   );
 }
 
+let popupCloseTimer = 0;
+
+function openPartnerCard(
+  L: typeof import("leaflet"),
+  map: LeafletMap,
+  partner: DsdTerritoryPartner,
+  latlng: LatLngExpression,
+) {
+  window.clearTimeout(popupCloseTimer);
+  const popup = L.popup({
+    maxWidth: 300,
+    minWidth: 240,
+    className: "door-popup-wrapper dsd-popup-wrapper",
+    autoClose: true,
+    autoPan: true,
+    autoPanPadding: [16, 16],
+  })
+    .setLatLng(latlng)
+    .setContent(dsdPartnerPopupHtml(partner));
+  popup.openOn(map);
+  const element = popup.getElement();
+  if (!element || element.dataset.dsdHoverBound === "1") return;
+  element.dataset.dsdHoverBound = "1";
+  element.addEventListener("mouseenter", () => window.clearTimeout(popupCloseTimer));
+  element.addEventListener("mouseleave", () => schedulePopupClose(map));
+}
+
+function bindTerritoryHover(
+  layer: Layer,
+  L: typeof import("leaflet"),
+  map: LeafletMap,
+  partner: DsdTerritoryPartner,
+) {
+  layer.on("mouseover", (event) => {
+    const latlng = "latlng" in event ? event.latlng : null;
+    if (!latlng) return;
+    openPartnerCard(L, map, partner, latlng);
+  });
+  layer.on("mouseout", () => schedulePopupClose(map));
+}
+
+function countyPartner(feature: GeoJSON.Feature | undefined, owners: ReturnType<typeof countyOwners>) {
+  const stateCode = feature?.properties?.STATE;
+  const state = stateFromFips(stateCode == null ? null : String(stateCode));
+  const countyName = typeof feature?.properties?.NAME === "string" ? feature.properties.NAME : "";
+  return state && countyName ? owners.get(countyMatchKey(state, countyName))?.[0] : undefined;
+}
+
+function schedulePopupClose(map: LeafletMap) {
+  window.clearTimeout(popupCloseTimer);
+  popupCloseTimer = window.setTimeout(() => map.closePopup(), 220);
+}
+
 function buildPartnerByState(partners: DsdTerritoryPartner[], coverage: Record<string, string[]>) {
   const primary = new Map<string, DsdTerritoryPartner>();
   for (const partner of partners) {
@@ -283,7 +391,8 @@ function countyOwners(partners: DsdTerritoryPartner[]) {
 }
 
 function styleForCounty(feature: GeoJSON.Feature | undefined, owners: ReturnType<typeof countyOwners>) {
-  const state = stateFromFips(typeof feature?.properties?.STATE === "string" ? feature.properties.STATE : null);
+  const stateCode = feature?.properties?.STATE;
+  const state = stateFromFips(stateCode == null ? null : String(stateCode));
   const name = typeof feature?.properties?.NAME === "string" ? feature.properties.NAME : "";
   const list = state && name ? owners.get(countyMatchKey(state, name)) : undefined;
   const partner = list?.[0];

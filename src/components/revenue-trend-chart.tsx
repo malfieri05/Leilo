@@ -21,6 +21,7 @@ import { heroAxisPlan } from "@/components/analytics/hero-area-chart";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
 export type TrendChartMetric = ChartMetric;
+export type AxisCeiling = "standard" | "tight";
 
 export function RevenueTrendChart({
   points,
@@ -28,6 +29,7 @@ export function RevenueTrendChart({
   metric = "currency",
   emptyMessage = "No data in this period to chart.",
   accentColor = SINGLE_SERIES_COLOR,
+  axisCeiling = "standard",
 }: {
   points: TrendPoint[];
   /** When set, Period total shows this instead of summing bucket values (e.g. unique locations). */
@@ -35,6 +37,7 @@ export function RevenueTrendChart({
   metric?: TrendChartMetric;
   emptyMessage?: string;
   accentColor?: string;
+  axisCeiling?: AxisCeiling;
 }) {
   const chartId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -42,7 +45,7 @@ export function RevenueTrendChart({
   const format = (value: number) => formatMetricValue(value, metric);
 
   const summary = useMemo(() => summarize(points, periodTotal), [periodTotal, points]);
-  const layout = useMemo(() => buildLayout(points, metric), [metric, points]);
+  const layout = useMemo(() => buildLayout(points, metric, axisCeiling), [axisCeiling, metric, points]);
   const accessibleTitle = useMemo(
     () => `Trends by period: ${points.map((point) => `${point.label} ${format(point.value)}`).join(", ")}`,
     [format, points],
@@ -301,14 +304,14 @@ export function bucketChangeLabel(current: number, prior: number) {
   return `${sign}${change}% vs prior year`;
 }
 
-function buildLayout(points: TrendPoint[], metric: TrendChartMetric) {
+function buildLayout(points: TrendPoint[], metric: TrendChartMetric, axisCeiling: AxisCeiling = "standard") {
   const width = 720;
   const height = 220;
   const plot = { left: 44, right: 8, top: 8, bottom: 26 };
   const innerW = width - plot.left - plot.right;
   const innerH = height - plot.top - plot.bottom;
   const maxValue = Math.max(...points.flatMap((point) => [point.value, point.priorYearValue ?? 0]), 1);
-  const yMax = niceCeil(maxValue, metric);
+  const yMax = axisCeil(maxValue, metric, axisCeiling);
 
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((fraction) => {
     const value = yMax * fraction;
@@ -382,14 +385,34 @@ function niceCeil(value: number, metric: TrendChartMetric) {
   return Math.ceil(normalized / step) * step * magnitude;
 }
 
+const TIGHT_STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+
+function tightCeil(value: number, metric: TrendChartMetric) {
+  if (value <= 0) return 1;
+  if (metric === "count" && value <= 10) return Math.max(Math.ceil(value), 1);
+  const magnitude = 10 ** Math.floor(Math.log10(value));
+  const normalized = value / magnitude;
+  const step = TIGHT_STEPS.find((item) => normalized <= item) ?? 10;
+  return step * magnitude;
+}
+
+function axisCeil(value: number, metric: TrendChartMetric, ceiling: AxisCeiling) {
+  return ceiling === "tight" ? tightCeil(value, metric) : niceCeil(value, metric);
+}
+
 export function MultiSeriesTrendChart({
   series,
   metric = "currency",
   emptyMessage = "No data in this period to chart.",
+  axisCeiling = "standard",
+  hideZeroOnHover = false,
 }: {
   series: TrendSeries[];
   metric?: TrendChartMetric;
   emptyMessage?: string;
+  axisCeiling?: AxisCeiling;
+  /** Drop series with no revenue in the hovered bucket. */
+  hideZeroOnHover?: boolean;
 }) {
   const chartId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -405,7 +428,7 @@ export function MultiSeriesTrendChart({
     [hiddenIds, withData],
   );
 
-  const layout = useMemo(() => buildStackedLayout(visible, metric), [metric, visible]);
+  const layout = useMemo(() => buildStackedLayout(visible, metric, axisCeiling), [axisCeiling, metric, visible]);
   const focus = useChartFocus(layout.buckets.length);
   const format = (value: number) => formatMetricValue(value, metric);
 
@@ -452,17 +475,18 @@ export function MultiSeriesTrendChart({
   const tooltipSeries =
     activeIndex == null
       ? []
-      : visible.map((item, index) => {
+      : visible.flatMap((item, index) => {
           const paint = seriesPaint(item, index);
           const value = item.points[activeIndex]?.value ?? 0;
+          if (hideZeroOnHover && value <= 0) return [];
           const prior = item.points[activeIndex]?.priorYearValue ?? 0;
-          return {
+          return [{
             id: item.id,
             label: item.label,
             color: paint.color,
             value: format(value),
             comparison: bucketChangeLabel(value, prior),
-          };
+          }];
         });
 
   return (
@@ -570,6 +594,7 @@ export function MultiSeriesTrendChart({
           }}
           anchorX={anchor?.x ?? null}
           anchorY={anchor?.y ?? null}
+          density="compact"
         />
       </ChartFrame>
     </div>
@@ -600,7 +625,7 @@ function toggleSeries(setHiddenIds: Dispatch<SetStateAction<Set<string>>>) {
   };
 }
 
-function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
+function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric, axisCeiling: AxisCeiling = "standard") {
   const width = 720;
   const height = 200;
   const plot = { left: 52, right: 12, top: 10, bottom: 28 };
@@ -608,7 +633,7 @@ function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric) {
   const titles = series[0]?.points.map((point) => point.tooltipLabel ?? point.label) ?? [];
   const totals = labels.map((_, index) => series.reduce((sum, item) => sum + (item.points[index]?.value ?? 0), 0));
   const maxValue = Math.max(...totals, 1);
-  const yMax = niceCeil(maxValue, metric);
+  const yMax = axisCeil(maxValue, metric, axisCeiling);
   const innerW = width - plot.left - plot.right;
   const innerH = height - plot.top - plot.bottom;
   const ticks = [0, 0.5, 1].map((fraction) => {

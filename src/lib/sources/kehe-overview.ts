@@ -9,6 +9,7 @@ import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/source
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoice-channel";
+import { salesToDcTrends } from "@/lib/sources/sales-to-dc-trends";
 import {
   cityFromAccountAddress,
   type ProductFamily,
@@ -18,15 +19,18 @@ import {
 import {
   accountsTrendBuckets,
   accountRegionSql,
-  healthSnapshot,
+  channelCustomerTypeTrend,
+  channelOrderingHealth,
   revenueTrendBuckets,
   type HealthSnapshot,
   type RetailerPresenceTrend,
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
 import { groupStockHistory, type StockHistorySeries } from "@/lib/sources/kehe-stock-history";
+import { driveFileUrl } from "@/lib/sources/google/drive-list";
+import { keheStockDriveFolderLink } from "@/lib/sources/kehe/stock-drive-connection";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
-import type { TrendPoint } from "@/lib/sources/trend-buckets";
+import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
 export type KeheName = { id: string; name: string };
 
@@ -43,6 +47,7 @@ export type KeheStockCell = {
   weeksOnPo: number;
   combinedWeeks: number;
   qtyOnSalesOrder: number;
+  reportingGap: boolean;
   note: string | null;
 };
 
@@ -70,15 +75,18 @@ export type KeheOverview =
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       salesSyncedAt: string | null;
       stockSyncedAt: string | null;
+      stockRawUrl: string;
       latestShip: string | null;
       revenueTrend: TrendPoint[];
       accountsTrend: RetailerPresenceTrend;
+      salesToByDc: TrendSeries[];
       stockHistory: StockHistorySeries[];
       stock: KeheStockCell[];
       nearMisses: KeheStockCell[];
       warnings: { code: string; message: string }[];
       newAccounts: KeheName[];
       health: HealthSnapshot;
+      customerTypes: TrendSeries[];
       distributorFlow: DistributorFlowRow;
     };
 
@@ -106,7 +114,15 @@ export type KeheSalesHero = Pick<
 
 export type KeheSalesRest = Pick<
   KeheReady,
-  "skus" | "topRetailers" | "accountLeaders" | "families" | "industry" | "revenueTrend" | "accountsTrend" | "newAccounts"
+  | "skus"
+  | "topRetailers"
+  | "accountLeaders"
+  | "families"
+  | "industry"
+  | "revenueTrend"
+  | "accountsTrend"
+  | "salesToByDc"
+  | "customerTypes"
 >;
 
 export type KeheSalesBand<T> = { state: "no-database" } | { state: "error"; message: string } | ({ state: "ready" } & T);
@@ -167,7 +183,7 @@ async function cachedKeheSalesHero(
     salesSyncedAt(sql, organizationId, "kehe"),
     distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
     revenueTrendBuckets(sql, salesToScope, period, today),
-    healthSnapshot(sql, trendScope, period, today),
+    channelOrderingHealth(sql, trendScope, period, today, region, "KEHE"),
   ]);
   return {
     locations: sales.locations,
@@ -195,14 +211,15 @@ async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, to
   cacheTag("sales-reports");
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
-  const [cuts, industry, growth, skuNames, topRetailers, revenueTrend, accountsTrend] = await Promise.all([
+  const [cuts, industry, skuNames, topRetailers, revenueTrend, accountsTrend, salesToByDc, customerTypes] = await Promise.all([
     skuCuts(sql, organizationId, "kehe", region, period),
     industryTotals(sql, organizationId, "kehe", region, period),
-    growthSlice(sql, organizationId, region, period),
     loadSkuDisplayMap(sql, organizationId),
     topKeheRetailers(sql, organizationId, region, period),
     revenueTrendBuckets(sql, trendScope, period, today),
     accountsTrendBuckets(sql, trendScope, period, today),
+    salesToDcTrends(sql, organizationId, "KEHE", region, period, today),
+    channelCustomerTypeTrend(sql, organizationId, region, "KEHE", period, today),
   ]);
   return {
     skus: cuts.skus.map((row) => ({
@@ -217,7 +234,8 @@ async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, to
     industry,
     revenueTrend,
     accountsTrend,
-    newAccounts: growth.newAccounts,
+    salesToByDc,
+    customerTypes,
   };
 }
 
@@ -235,7 +253,7 @@ async function cachedKeheOverview(
   await ensureSchema();
   const organizationId = await leiloOrganizationId(sql);
     const trendScope = keheScope(organizationId, region);
-    const [sales, cuts, fill, industry, salesSync, stockSync, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, historyRows, health] =
+    const [sales, cuts, fill, industry, salesSync, stockSync, stockRawUrl, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, salesToByDc, historyRows, health, customerTypes] =
       await Promise.all([
       salesTotals(sql, organizationId, "kehe", region, period),
       skuCuts(sql, organizationId, "kehe", region, period),
@@ -243,6 +261,7 @@ async function cachedKeheOverview(
       industryTotals(sql, organizationId, "kehe", region, period),
       salesSyncedAt(sql, organizationId, "kehe"),
       stockSyncedAt(sql, organizationId),
+      latestStockRawUrl(sql, organizationId),
       latestStockPair(sql, organizationId),
       growthSlice(sql, organizationId, region, period),
       distributorFlowForChannel(sql, organizationId, "KEHE", region, period),
@@ -250,8 +269,10 @@ async function cachedKeheOverview(
       topKeheRetailers(sql, organizationId, region, period),
       revenueTrendBuckets(sql, trendScope, period, today),
       accountsTrendBuckets(sql, trendScope, period, today),
+      salesToDcTrends(sql, organizationId, "KEHE", region, period, today),
       stockHistoryRows(sql, organizationId),
-      healthSnapshot(sql, trendScope, period, today),
+      channelOrderingHealth(sql, trendScope, period, today, region, "KEHE"),
+      channelCustomerTypeTrend(sql, organizationId, region, "KEHE", period, today),
     ]);
 
     const stockView = decorateStock(stockPair.current, stockPair.prior, skuNames);
@@ -281,9 +302,11 @@ async function cachedKeheOverview(
       industry,
       salesSyncedAt: salesSync,
       stockSyncedAt: stockSync,
+      stockRawUrl,
       latestShip: sales.latestShip,
       revenueTrend,
       accountsTrend,
+      salesToByDc,
       stockHistory: groupStockHistory(
         historyRows.map((row) => ({
           ...row,
@@ -295,6 +318,7 @@ async function cachedKeheOverview(
       warnings: stockView.warnings,
       newAccounts: growth.newAccounts,
       health,
+      customerTypes,
       distributorFlow,
     };
 }
@@ -346,6 +370,24 @@ async function stockHistoryRows(sql: Sql, organizationId: string) {
   }));
 }
 
+async function latestStockRawUrl(sql: Sql, organizationId: string) {
+  const row = first(
+    await sql.query(
+      `SELECT payload->>'fileId' AS file_id
+       FROM raw_payloads
+       WHERE organization_id = $1
+         AND source = 'kehe'
+         AND partner = 'stock-status'
+         AND payload ? 'fileId'
+       ORDER BY received_at DESC
+       LIMIT 1`,
+      [organizationId],
+    ),
+  );
+  const fileId = text(row.file_id);
+  return fileId ? driveFileUrl(fileId) : keheStockDriveFolderLink();
+}
+
 async function stockSyncedAt(sql: Sql, organizationId: string) {
   const row = first(
     await sql.query(
@@ -370,14 +412,12 @@ async function latestStockPair(sql: Sql, organizationId: string) {
        WHERE organization_id = $1
        GROUP BY sync_run_id
        ORDER BY MAX(captured_at) DESC
-       LIMIT 2`,
+       LIMIT 1`,
       [organizationId],
     ),
   );
-  const [current, prior] = await Promise.all([
-    stockRowsForRun(sql, organizationId, text(runs[0]?.sync_run_id)),
-    stockRowsForRun(sql, organizationId, text(runs[1]?.sync_run_id)),
-  ]);
+  const current = await stockRowsForRun(sql, organizationId, text(runs[0]?.sync_run_id));
+  const prior: Record<string, unknown>[] = [];
   return { current, prior };
 }
 
@@ -434,6 +474,7 @@ function decorateStock(
       weeksOnPo: input.weeksOnPo,
       combinedWeeks: classified.combinedWeeks,
       qtyOnSalesOrder: input.qtyOnSalesOrder,
+      reportingGap: classified.reportingGap,
       note: classified.note,
     };
     if (classified.nearMiss) nearMisses.push(cell);

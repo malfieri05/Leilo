@@ -73,6 +73,10 @@ describe("territory state parser", () => {
     assert.deepEqual(parseDistributorTerritory("All of NJ").states, ["NJ"]);
   });
 
+  it("shades Hawaii when the territory is all Hawaiian Islands", () => {
+    assert.deepEqual(parseDistributorTerritory("All Hawaiian Islands, semi-exclusive").states, ["HI"]);
+  });
+
   it("matches a county name with or without a period", () => {
     assert.equal(countyMatchKey("MO", "St. Louis"), countyMatchKey("MO", "St Louis"));
   });

@@ -1,8 +1,6 @@
-import Link from "next/link";
-import { SalesLink } from "@/components/sales-filters";
 import { formatMoney as money } from "@/lib/format/money";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
-import { KpiCard } from "@/components/kpi-card";
+import { MetricKpiCard } from "@/components/metric-kpi-card";
 import { Panel } from "@/components/panel";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { RetentionReorderTable } from "@/components/retention-reorder-table";
@@ -11,10 +9,12 @@ import { SalesContentAside } from "@/components/sales-content-aside";
 import { SalesSection } from "@/components/sales-section";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import { IndustryMonthlyTable, IndustryTypeSection } from "@/components/industry-type-section";
+import { RetailerPresenceTrendPanel } from "@/components/retailer-presence-trend-panel";
 import { ScrollRegion } from "@/components/scroll-region";
 import { TieredDirectPanel } from "@/components/sales-tier-bands";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { SalesOverviewTrends } from "@/components/sales-overview-trends";
+import { CustomerTypeTrendChart } from "@/components/customer-type-trend-chart";
 import type {
   AccountName,
   IndustryRow,
@@ -27,11 +27,20 @@ import type {
 import {
   cohortTitle,
   formatShortSpan,
-  type CohortId,
   type ResolvedPeriod,
   type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
 import { healthMetricInfo } from "@/lib/sources/account-status";
+import {
+  OVERVIEW_COHORT_TIP,
+  OVERVIEW_CUSTOMER_TYPE_TREND_TIP,
+  OVERVIEW_INDUSTRY_TIP,
+  OVERVIEW_METHOD_TIPS,
+  OVERVIEW_MONTHLY_LOCATION_TIP,
+  OVERVIEW_RETAILERS_TIP,
+  OVERVIEW_TIERED_TIP,
+  OVERVIEW_TOTAL_TIP,
+} from "@/lib/sales-card-info";
 import { sumTrendSeries, type TrendPoint } from "@/lib/sources/trend-buckets";
 
 export function SalesOverviewView({
@@ -89,13 +98,17 @@ export function SalesOverviewHeroView({
           primary={{
             label: "Total revenue",
             value: money(hero.total),
+            amount: hero.total,
             delta: totalDelta(hero.total, hero.priorTotal, orderCount, period),
             tone: tone(hero.total, hero.priorTotal),
             meta: totalMeta(hero.total, hero.priorTotal, orderCount, period, hero.unfulfilledRevenue),
+            infoTip: OVERVIEW_TOTAL_TIP,
           }}
           metrics={hero.methods.map((method) => ({
             label: method.label,
+            infoTip: OVERVIEW_METHOD_TIPS[method.label],
             value: money(method.revenue),
+            amount: method.revenue,
             delta: methodDelta(method),
             tone: method.status === "ready" ? tone(method.revenue, method.priorRevenue) : ("flat" as const),
             share: method.share,
@@ -103,25 +116,9 @@ export function SalesOverviewHeroView({
           }))}
         />
 
-        {hero.distributorNote || hero.unclassifiedOrders > 0 || hero.enrichment?.shopifyAccounts ? (
+        {hero.distributorNote ? (
           <SalesContentAside>
-            {hero.distributorNote ? <p>{hero.distributorNote}</p> : null}
-            {hero.unclassifiedOrders > 0 ? (
-              <p className={hero.distributorNote ? "mt-2" : ""}>
-                {hero.unclassifiedOrders.toLocaleString()} unclassified orders ({money(hero.unclassifiedRevenue)}) are
-                included in total revenue and left off the Direct, KEHE, DSD, and UNFI cards.
-              </p>
-            ) : null}
-            {hero.enrichment && hero.enrichment.shopifyAccounts > 0 ? (
-              <p className={hero.distributorNote || hero.unclassifiedOrders > 0 ? "mt-2" : ""}>
-                {hero.enrichment.shopifyAccounts.toLocaleString()} HubSpot companies in view.{" "}
-                {hero.enrichment.withIndustry.toLocaleString()} have industry_type.{" "}
-                {hero.enrichment.needsType.toLocaleString()} still need industry type.{" "}
-                <Link href="/accounts?filter=needs-type" className="font-medium text-heading underline">
-                  Review accounts
-                </Link>
-              </p>
-            ) : null}
+            <p>{hero.distributorNote}</p>
           </SalesContentAside>
         ) : null}
 
@@ -132,14 +129,7 @@ export function SalesOverviewHeroView({
           periodLabel={period.label}
           title="Location snapshot"
           leading={
-            <CohortCard
-              query={query}
-              id="lifetime"
-              value={count(hero.health.lifetime)}
-              delta="Ever ordered"
-              glyph="∞"
-              compact
-            />
+            <LifetimeSnapshotCard value={hero.health.lifetime} />
           }
         />
       </section>
@@ -166,19 +156,44 @@ export function SalesOverviewTrendsView({
           lineRevenue: band.lineRevenue,
           orderTotal: band.orderTotal,
         }}
-      />
-      <div className="@container">
-        <div className="grid w-full items-stretch gap-4 @min-[64rem]:grid-cols-2">
+        besideChannel={
           <IndustryTypeSection
             panelTitle="Revenue by Industry Type"
             periodLabel={periodLabel}
             rows={band.industry}
             countLabel="Accounts"
             emptyMessage="No accounts in this view."
+            infoTip={OVERVIEW_INDUSTRY_TIP}
             renderTypeExtras={(row) => industryTypeExtras(row as IndustryRow)}
           />
-          <Panel title="Monthly revenue by location" action={periodLabel} variant="refined">
+        }
+      />
+      <div className="@container">
+        <div className="grid w-full items-stretch gap-4 @min-[64rem]:grid-cols-2">
+          <RetailerPresenceTrendPanel
+            locations={band.trends.accounts}
+            accounts={band.trends.accountParents}
+            periodLocations={band.trends.periodLocations}
+            periodAccounts={band.trends.periodAccounts}
+            periodLabel={periodLabel}
+            infoTip={OVERVIEW_RETAILERS_TIP}
+          />
+          <Panel title="Monthly revenue by location" action={periodLabel} variant="refined" infoTip={OVERVIEW_MONTHLY_LOCATION_TIP}>
             <IndustryMonthlyTable rows={band.industryMonthly} />
+          </Panel>
+          <Panel
+            title="Customer type over time"
+            action={periodLabel}
+            variant="refined"
+            infoTip={OVERVIEW_CUSTOMER_TYPE_TREND_TIP}
+            className="@min-[64rem]:col-span-2"
+          >
+            <CustomerTypeTrendChart series={band.trends.customerTypes} />
+            <p className="mt-3 text-xs text-muted">
+              Month-end counts using the Location snapshot rules. Key, Mature, New, and At Risk come from paid order
+              count and recency. Total customers is those four combined. Past customers use the current HubSpot Type,
+              counted once the account has ordered.
+            </p>
           </Panel>
         </div>
       </div>
@@ -220,6 +235,7 @@ export function SalesOverviewBelowView({
             title={cohortTitle(query.cohort)}
             action={`${below.cohort.total.toLocaleString()} accounts`}
             variant="refined"
+            infoTip={OVERVIEW_COHORT_TIP}
           >
             <ScrollRegion>
               <AccountList names={below.cohort.names} total={below.cohort.total} />
@@ -233,7 +249,7 @@ export function SalesOverviewBelowView({
         symbol="tiers"
         description="Top 15% and Top 30% of Direct accounts and locations by period revenue. Filter by one or more HubSpot industry types (distributors excluded). Accounts roll stores to the HubSpot parent."
       >
-        <Panel title="Bands" action={period.label} variant="refined">
+        <Panel title="Bands" action={period.label} variant="refined" infoTip={OVERVIEW_TIERED_TIP}>
           <TieredDirectPanel
             query={query}
             accounts={below.tierAccounts}
@@ -246,43 +262,24 @@ export function SalesOverviewBelowView({
   );
 }
 
-function CohortCard({
-  query,
-  id,
-  value,
-  delta,
-  glyph,
-  compact = false,
-}: {
-  query: SalesQuery;
-  id: CohortId;
-  value: string;
-  delta: string;
-  glyph?: string;
-  compact?: boolean;
-}) {
-  const open = query.cohort === id;
+function LifetimeSnapshotCard({ value }: { value: number }) {
   return (
-    <SalesLink
-      query={query}
-      patch={{ cohort: open ? null : id }}
-      hash={open ? "" : "#accounts"}
-      ariaCurrent={open ? "true" : undefined}
-      className={`block h-full rounded-xl transition-shadow duration-200 ${open ? "ring-2 ring-purple ring-offset-2 ring-offset-cream" : ""}`}
-    >
-      <KpiCard
-        label={cohortTitle(id)}
-        value={value}
-        delta={delta}
-        tone="flat"
-        flat
-        glyph={glyph}
-        accent="all"
-        variant={compact ? "compact" : "default"}
-        hoverHighlight={compact}
-        infoTip={compact ? healthMetricInfo(cohortTitle(id)) : undefined}
-      />
-    </SalesLink>
+    <MetricKpiCard
+      metric="lifetime"
+      title="Lifetime accounts"
+      tileValue={value}
+      tileKind="count"
+      label="Lifetime accounts"
+      value={value.toLocaleString()}
+      delta="Ever ordered"
+      tone="flat"
+      flat
+      glyph="∞"
+      accent="all"
+      variant="compact"
+      hoverHighlight
+      infoTip={healthMetricInfo("Lifetime accounts")}
+    />
   );
 }
 

@@ -1,18 +1,21 @@
 import type { Sql } from "@/lib/db";
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
-import { mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
+import { customerTypeLabel, mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
 import {
+  companyOrderingMethodSql,
   distributorIndustryPredicate,
   hubspotIndustryCte,
   hubspotIndustryJoin,
   resolvedCustomerSql,
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
+import { hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { cityFromAccountAddress, type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { shiftMonths } from "@/lib/sources/cohort-retention";
-import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
+import { customerTypeSeries, enumerateBuckets, monthAsOfDates } from "@/lib/sources/sales-overview-trends";
 import {
   appendPriorOpenClip,
   bucketStamp,
@@ -62,6 +65,8 @@ export type HealthSnapshot = {
   /** HubSpot companies with Type = Active Distributor, by Industry Type (CRM, not order-scoped). */
   activeDistributors?: ActiveDistributorBreakdown;
 };
+
+export type ChannelOrderingMethod = "Direct" | "KEHE" | "DSD" | "UNFI";
 
 type Range = { from: string; to: string; grain: TrendGrain };
 
@@ -118,7 +123,7 @@ export async function accountsTrendBuckets(
   const fromSlot = `$${params.length - 1}`;
   const toSlot = `$${params.length}`;
   const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
-  const accountKey = `COALESCE(account_root_id(o.account_id), o.account_id)`;
+  const accountKey = accountRollupKeySql("a");
   const retailerFilter = `AND NOT (${distributorIndustryPredicate()})
          ${excludeDistributorAccountSql("a.name")}`;
   const rows = asRows(
@@ -183,13 +188,17 @@ export async function healthSnapshot(
 ): Promise<HealthSnapshot> {
   const asOf = period.to ?? today;
   const priorAsOf = period.compareTo;
+  const storedParams = [...scope.params, asOf];
+  const storedAsOfSlot = `$${storedParams.length}`;
   const [storedRows, asOfRows] = await Promise.all([
     asRows(
       await sql.query(
         `WITH ${hubspotIndustryCte()},
          rolled AS (
            SELECT a.id,
-                  COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type
+                  COALESCE(NULLIF(btrim(${resolvedCustomerSql()}), ''), '') AS customer_type,
+                  COUNT(*) FILTER (WHERE o.ship_date <= ${storedAsOfSlot}::date)::int AS current_orders,
+                  MAX(o.ship_date) FILTER (WHERE o.ship_date <= ${storedAsOfSlot}::date) AS current_last
            FROM orders o
            JOIN accounts a ON a.id = o.account_id
            ${hubspotIndustryJoin()}
@@ -198,11 +207,13 @@ export async function healthSnapshot(
              AND ${scope.whereSql}
            GROUP BY a.id, 2
          )
-         SELECT customer_type, COUNT(*)::int AS count
+         SELECT customer_type,
+                COUNT(*)::int AS count,
+                COUNT(*) FILTER (WHERE ${trackedTypeCase("current_orders", "current_last", storedAsOfSlot)} IS NULL)::int AS untracked_count
          FROM rolled
          GROUP BY 1
          ORDER BY count DESC, customer_type`,
-        scope.params,
+        storedParams,
       ),
     ),
     trackedTypeRows(sql, scope, asOf, priorAsOf),
@@ -210,10 +221,15 @@ export async function healthSnapshot(
   const stored = storedRows.map((row) => ({
     type: text(row.customer_type) || "No type",
     count: num(row.count),
+    untrackedCount: num(row.untracked_count),
   }));
+  // A location already counted as Key, Mature, New, or At Risk is not also counted as Past Customer.
+  const forTiles = stored.map((row) =>
+    customerTypeLabel(row.type) === "Past Customer" ? { type: row.type, count: row.untrackedCount } : row,
+  );
   return {
     lifetime: stored.reduce((sum, row) => sum + row.count, 0),
-    types: mergeHealthTypes(stored, asOfRows.current, priorAsOf ? asOfRows.prior : null),
+    types: mergeHealthTypes(forTiles, asOfRows.current, priorAsOf ? asOfRows.prior : null),
   };
 }
 
@@ -269,6 +285,128 @@ async function trackedTypeRows(sql: Sql, scope: ChannelScope, asOf: string, prio
     else current.push(item);
   }
   return { current, prior };
+}
+
+/**
+ * Channel customer cards. Lifetime stays the order-based count for the tab.
+ * Key, Mature, New, and At Risk use the same order-count and recency rules as
+ * Sales Overview, limited to companies whose ordering method includes this tab,
+ * and compared with the prior-year date. Past stays the current HubSpot Type.
+ */
+export async function channelOrderingHealth(
+  sql: Sql,
+  scope: ChannelScope,
+  period: ResolvedPeriod,
+  today: string,
+  region: RegionKey,
+  method: ChannelOrderingMethod,
+): Promise<HealthSnapshot> {
+  const typeScope = channelCustomerScope(String(scope.params[0]), region, method);
+  const [lifetime, types] = await Promise.all([
+    healthSnapshot(sql, scope, period, today),
+    healthSnapshot(sql, typeScope, period, today),
+  ]);
+  return { lifetime: lifetime.lifetime, types: types.types };
+}
+
+function channelCustomerScope(organizationId: string, region: RegionKey, method: ChannelOrderingMethod): ChannelScope {
+  const params: unknown[] = [organizationId, method];
+  const regionSql = storeRegionSql(region, params);
+  return {
+    params,
+    whereSql: `${channelCustomerOrderSql(method)} AND ${companyOrderingMethodSql("$2")} ${regionSql}`,
+  };
+}
+
+/** Month-end series for one channel. Companies must include the tab ordering method. */
+export async function channelCustomerTypeTrend(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  method: ChannelOrderingMethod,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<TrendSeries[]> {
+  const range = trendRange(period, today);
+  const asOfDates = monthAsOfDates(range.from, range.to);
+  const spine = enumerateBuckets(range.from, range.to, "month");
+  const rows = await channelCustomerTypeMonths(sql, organizationId, region, method, asOfDates);
+  return customerTypeSeries(rows, spine, range.to);
+}
+
+async function channelCustomerTypeMonths(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  method: ChannelOrderingMethod,
+  asOfDates: string[],
+) {
+  if (asOfDates.length === 0) return [];
+  const params: unknown[] = [organizationId, asOfDates, method];
+  const regionSql = storeRegionSql(region, params);
+  const customerType = `lower(btrim(${resolvedCustomerSql()}))`;
+  return asRows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()},
+       months AS (
+         SELECT unnest($2::date[]) AS as_of
+       ),
+       scoped AS (
+         SELECT o.account_id AS id,
+                o.ship_date,
+                ${customerType} AS customer_type
+         FROM orders o
+         JOIN accounts a ON a.id = o.account_id
+         ${hubspotIndustryJoin()}
+         WHERE o.organization_id = $1
+           AND o.account_id IS NOT NULL
+           AND o.ship_date IS NOT NULL
+           AND ${channelCustomerOrderSql(method)}
+           AND ${companyOrderingMethodSql("$3")}
+           ${regionSql}
+       ),
+       rolled AS (
+         SELECT m.as_of,
+                s.id,
+                COUNT(*)::int AS orders,
+                MAX(s.ship_date) AS last_ship,
+                MIN(s.customer_type) AS customer_type
+         FROM months m
+         JOIN scoped s ON s.ship_date <= m.as_of
+         GROUP BY m.as_of, s.id
+       )
+       SELECT as_of,
+              COUNT(*)::int AS lifetime,
+              COUNT(*) FILTER (WHERE tracked IS NOT NULL)::int AS total,
+              COUNT(*) FILTER (WHERE tracked = 'Key Customer')::int AS key,
+              COUNT(*) FILTER (WHERE tracked = 'Mature Customer')::int AS mature,
+              COUNT(*) FILTER (WHERE tracked = 'New Customer')::int AS new,
+              COUNT(*) FILTER (WHERE tracked = 'At Risk Customer')::int AS at_risk,
+              COUNT(*) FILTER (WHERE customer_type = 'past customer' AND tracked IS NULL)::int AS past
+       FROM (
+         SELECT rolled.*,
+                CASE
+                  WHEN last_ship IS NULL OR orders < 1 THEN NULL
+                  WHEN (as_of - last_ship) >= 180 THEN NULL
+                  WHEN (as_of - last_ship) >= 120 THEN 'At Risk Customer'
+                  WHEN orders >= 16 THEN 'Key Customer'
+                  WHEN orders >= 3 THEN 'Mature Customer'
+                  ELSE 'New Customer'
+                END AS tracked
+         FROM rolled
+       ) classified
+       GROUP BY as_of
+       ORDER BY as_of`,
+      params,
+    ),
+  );
+}
+
+function channelCustomerOrderSql(method: ChannelOrderingMethod) {
+  if (method === "Direct") {
+    return `o.source = 'hubspot' AND COALESCE(o.revenue, 0) > 0 AND ${hubspotSalesToChannelSql()} = 'Direct'`;
+  }
+  return channelThroughPredicate(method);
 }
 
 export function trackedTypeCase(ordersCol: string, lastCol: string, asOfSlot: string) {

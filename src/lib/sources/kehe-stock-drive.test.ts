@@ -8,6 +8,7 @@ describe("KEHE stock Drive selection", () => {
   it("parses ISO and US dates from filenames", () => {
     assert.equal(parseDateFromName("Stock Status 2026-03-15.xlsx"), "2026-03-15");
     assert.equal(parseDateFromName("KEHE_03.15.2026.xlsx"), "2026-03-15");
+    assert.equal(parseDateFromName("12-19-26 Inventory Stock Status.xlsx"), "2026-12-19");
     assert.equal(parseDateFromName("no date here.xlsx"), null);
   });
 

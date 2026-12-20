@@ -146,6 +146,33 @@ const TRACKED_TYPE_INFO: Record<TrackedCustomerType, string> = {
     "Last paid ship date in this view is 120 to 179 days before the period end. The percent compares the same window at the prior-year comparison date.",
 };
 
+/** Channel customer cards. Same order rules as Sales Overview, limited to this tab's ordering method. */
+export function channelHealthMetricInfo(label: string, method: string) {
+  if (label === "Lifetime" || label === "Lifetime accounts") {
+    return healthMetricInfo(label);
+  }
+  if (label === "Total customers") {
+    return `Sum of Key, Mature, New, and At Risk companies whose HubSpot ordering method includes ${method}. Those four come from paid ${method} order count and recency as of the period end. The percent is versus the same total at the prior-year comparison date.`;
+  }
+  if (label === "Key Customer") {
+    return `Paid ${method} orders: 16 or more, with the last paid ship date fewer than 120 days before the period end. The company ordering method includes ${method}. The percent compares the same rules at the prior-year comparison date.`;
+  }
+  if (label === "New Customer") {
+    return `Paid ${method} orders: 1 or 2, with the last paid ship date fewer than 120 days before the period end. The company ordering method includes ${method}. The percent compares the same rules at the prior-year comparison date.`;
+  }
+  if (label === "Mature Customer") {
+    return `Paid ${method} orders: 3 to 15, with the last paid ship date fewer than 120 days before the period end. The company ordering method includes ${method}. The percent compares the same rules at the prior-year comparison date.`;
+  }
+  if (label === "At Risk Customer") {
+    return `Last paid ${method} ship date is 120 to 179 days before the period end. The company ordering method includes ${method}. The percent compares the same window at the prior-year comparison date.`;
+  }
+  const name = customerTypeLabel(label);
+  if (name === "Past Customer") {
+    return `Companies whose HubSpot ordering method includes ${method}, whose company Type is Past Customer, and that are not currently Key, Mature, New, or At Risk. Each company is counted once.`;
+  }
+  return `Companies whose HubSpot ordering method includes ${method} and whose company Type is ${name}. The count uses the current HubSpot Type.`;
+}
+
 /** Tooltip copy for health snapshot KPI labels. */
 export function healthMetricInfo(label: string) {
   if (label === "Total customers") {
@@ -158,6 +185,9 @@ export function healthMetricInfo(label: string) {
     return TRACKED_TYPE_INFO[label as TrackedCustomerType];
   }
   const name = customerTypeLabel(label);
+  if (name === "Past Customer") {
+    return "Locations whose HubSpot company Type is Past Customer and that are not currently Key, Mature, New, or At Risk by order count and recency. Each location is counted once, in one tile.";
+  }
   if (name === "No type") {
     return "Accounts in this view whose HubSpot company Type is blank.";
   }

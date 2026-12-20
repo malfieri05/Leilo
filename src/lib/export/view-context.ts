@@ -1,0 +1,127 @@
+import { pageMetaFor } from "@/lib/page-meta";
+import { parsePromoQuery } from "@/lib/sources/promo-model";
+import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
+import { parseSpinsQuery } from "@/lib/sources/spins-model";
+
+const REGION_LABEL: Record<string, string> = {
+  nationwide: "Nationwide",
+  california: "California",
+  southeast: "Southeast",
+};
+
+const RANGE_LABEL: Record<string, string> = {
+  mtd: "MTD",
+  ytd: "YTD",
+  all: "All time",
+  custom: "Custom",
+};
+
+export function searchRecord(search: string): Record<string, string> {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const record: Record<string, string> = {};
+  params.forEach((value, key) => {
+    record[key] = value;
+  });
+  return record;
+}
+
+export function slugPart(value: string) {
+  const slug = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "all";
+}
+
+export function viewExportParts(pathname: string, search: string) {
+  const page = pageMetaFor(pathname).title;
+  const input = searchRecord(search);
+  if (pathname === "/spins") {
+    const query = parseSpinsQuery(input);
+    return { page, region: query.scope, period: `${query.weeks}w` };
+  }
+  if (pathname === "/promos") {
+    const query = parsePromoQuery(input);
+    const period = query.month === "all" ? String(query.year) : `${query.year}-${String(query.month).padStart(2, "0")}`;
+    return { page, region: query.channel, period };
+  }
+  if (pathname === "/map") {
+    const view = input.view === "dsd" ? "dsd" : "retail";
+    return { page, region: view, period: "current" };
+  }
+  if (pathname === "/chain-accounts") {
+    return { page, region: input.industry?.trim() || "all", period: "current" };
+  }
+  if (pathname === "/customer-service") {
+    return { page, region: input.pipeline === "dtc" ? "dtc" : "b2b", period: "current" };
+  }
+  if (pathname === "/accounts/enrichment") {
+    return { page, region: input.filter || input.view || "all", period: "current" };
+  }
+  if (usesSalesFilters(pathname)) {
+    const { query, period } = parseSalesQuery(input);
+    const periodKey =
+      query.range === "custom" && query.from && query.to ? `${query.from}-to-${query.to}` : query.range;
+    return { page, region: query.region, period: periodKey, periodLabel: period.label, query };
+  }
+  return { page, region: "all", period: "current" };
+}
+
+export function viewFilterSummary(pathname: string, search: string) {
+  const input = searchRecord(search);
+  const bits: string[] = [];
+  if (pathname === "/spins") {
+    const query = parseSpinsQuery(input);
+    bits.push(`Report ${query.report}`, `${query.weeks} weeks`, `Scope ${query.scope}`);
+    return bits.join(" · ");
+  }
+  if (pathname === "/promos") {
+    const query = parsePromoQuery(input);
+    bits.push(`Year ${query.year}`, query.month === "all" ? "All months" : `Month ${query.month}`, `Channel ${query.channel}`);
+    return bits.join(" · ");
+  }
+  if (pathname === "/map") {
+    bits.push(input.view === "dsd" ? "DSD territories" : "Retail doors");
+    return bits.join(" · ");
+  }
+  if (pathname === "/chain-accounts") {
+    bits.push(input.industry?.trim() ? `Industry ${input.industry}` : "All industries");
+    return bits.join(" · ");
+  }
+  if (pathname === "/customer-service") {
+    bits.push(input.pipeline === "dtc" ? "DTC Support" : "B2B Support");
+    return bits.join(" · ");
+  }
+  if (pathname === "/leads") {
+    const { query } = parseSalesQuery(input);
+    bits.push(REGION_LABEL[query.region] ?? query.region, RANGE_LABEL[query.range] ?? query.range);
+    if (input.competitor) bits.push(`Competitor ${input.competitor}`);
+    if (input.leadState) bits.push(`State ${input.leadState}`);
+    if (input.leadIndustry) bits.push(`Industry ${input.leadIndustry}`);
+    return bits.join(" · ");
+  }
+  if (usesSalesFilters(pathname)) {
+    const { query, period } = parseSalesQuery(input);
+    bits.push(REGION_LABEL[query.region] ?? query.region, period.label);
+    if (pathname === "/sales/dsd" && query.partner) bits.push(`Partner ${query.partner}`);
+    if (query.segmentValue) bits.push(`${query.segment} ${query.segmentValue}`);
+    if (input.store) bits.push("One store");
+    return bits.join(" · ");
+  }
+  if (pathname === "/accounts/enrichment" && (input.filter || input.view)) {
+    bits.push(input.view === "raw" ? "Raw accounts" : `Filter ${input.filter}`);
+    return bits.join(" · ");
+  }
+  return "Current view";
+}
+
+function usesSalesFilters(pathname: string) {
+  return (
+    pathname === "/sales" ||
+    pathname.startsWith("/sales/") ||
+    pathname === "/fill-inventory" ||
+    pathname === "/leads" ||
+    pathname === "/finance"
+  );
+}

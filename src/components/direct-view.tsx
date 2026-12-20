@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { CHANNEL_COLORS } from "@/components/analytics";
-import { DirectRevenueTrack } from "@/components/direct-revenue-track";
+import { ChannelCustomerTypeTrend } from "@/components/channel-customer-type-trend";
 import { Panel } from "@/components/panel";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
@@ -14,7 +14,17 @@ import { RetailerPresenceTrendPanel } from "@/components/retailer-presence-trend
 import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { DirectActivityGrid } from "@/components/direct-activity-grid";
 import { IndustryTypeSection } from "@/components/industry-type-section";
+import { SkuRevenueValue } from "@/components/sku-revenue-value";
 import { ScrollRegion } from "@/components/scroll-region";
+import {
+  DIRECT_INDUSTRY_TIP,
+  DIRECT_LEADERS_TIP,
+  DIRECT_PODS_BY_PRODUCT_TIP,
+  DIRECT_PRODUCT_TYPE_TIP,
+  DIRECT_RETAILERS_TIP,
+  DIRECT_SKU_TIP,
+  DIRECT_TOTAL_TIP,
+} from "@/lib/sales-card-info";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DirectHero, DirectOverview, DirectRest } from "@/lib/sources/direct-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -88,9 +98,11 @@ export function DirectHeroView({
           primary={{
             label: "Total revenue",
             value: money(report.revenue),
+            amount: report.revenue,
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
             meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
+            infoTip: DIRECT_TOTAL_TIP,
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No Direct revenue in this period."
@@ -109,7 +121,12 @@ export function DirectHeroView({
             />
           }
         />
-        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
+        <CustomerTypeSection
+          lifetime={report.health.lifetime}
+          types={report.health.types}
+          periodLabel={period.label}
+          orderingMethod="Direct"
+        />
       </SalesSection>
     </div>
   );
@@ -122,41 +139,6 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
   const accent = channelAccent("direct");
   return (
     <div className="flex flex-col gap-10">
-      <SalesSection title="Trends" symbol="trends">
-        <div className="grid items-stretch gap-4 lg:grid-cols-2">
-          <DirectRevenueTrack points={report.revenueTrend} periodLabel={period.label} />
-          <RetailerPresenceTrendPanel
-            title="Direct retailers over time"
-            locations={report.accountsTrend.locations}
-            accounts={report.accountsTrend.accounts}
-            periodLocations={report.accountsTrend.periodLocations}
-            periodAccounts={report.accountsTrend.periodAccounts}
-            periodLabel={period.label}
-            accentColor={CHANNEL_COLORS.direct}
-            captions={{
-              locations:
-                "Distinct HubSpot store companies with a Direct order in each bucket. Distributor industries and KEHE/UNFI/DSD partner companies are excluded.",
-              accounts:
-                "Distinct HubSpot parent companies (or standalones) among those Direct retailers in each bucket.",
-            }}
-          />
-        </div>
-      </SalesSection>
-
-      <SalesSection
-        title="Top accounts"
-        symbol="top-accounts"
-        description="Locations are each store. Accounts roll stores up to the HubSpot parent."
-      >
-        <AccountLocationLeaders
-          locations={report.topAccounts}
-          accounts={report.accountLeaders}
-          periodLabel={period.label}
-          locationName="Location"
-          emptyMessage="No Direct wholesale orders in this period."
-        />
-      </SalesSection>
-
       <SalesSection
         title="Mix"
         symbol="mix"
@@ -169,6 +151,7 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
         <div className="grid gap-4 lg:grid-cols-2">
           <MixRevenuePanel
             title="By product"
+            infoTip={DIRECT_SKU_TIP}
             periodLabel={period.label}
             chartLabel="Direct revenue by product"
             slices={mixChartSlices(
@@ -186,6 +169,7 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
           </MixRevenuePanel>
           <MixRevenuePanel
             title="By product type"
+            infoTip={DIRECT_PRODUCT_TYPE_TIP}
             periodLabel={period.label}
             chartLabel="Direct revenue by product type"
             slices={mixChartSlices(
@@ -202,24 +186,59 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
         </div>
       </SalesSection>
 
-      <SalesSection title="Industry type" symbol="industry">
+      <div className="grid items-stretch gap-4 lg:grid-cols-2">
+        <RetailerPresenceTrendPanel
+          title="Direct retailers over time"
+          infoTip={DIRECT_RETAILERS_TIP}
+          locations={report.accountsTrend.locations}
+          accounts={report.accountsTrend.accounts}
+          periodLocations={report.accountsTrend.periodLocations}
+          periodAccounts={report.accountsTrend.periodAccounts}
+          periodLabel={period.label}
+          accentColor={CHANNEL_COLORS.direct}
+          captions={{
+            locations: "",
+            accounts:
+              "Distinct HubSpot parent companies (or standalones) among those Direct retailers in each bucket.",
+          }}
+        />
         <IndustryTypeSection
           panelTitle="Revenue by Industry Type"
           periodLabel={period.label}
           rows={report.industry}
           countLabel="Accounts"
           emptyMessage="No Direct wholesale orders in this period."
+          infoTip={DIRECT_INDUSTRY_TIP}
+          maxSlices={13}
         />
-        <Panel title="PODs by product" action={period.label} variant="refined">
-          {report.skus.length === 0 ? (
-            <Empty />
-          ) : (
-            <ScrollRegion>
-              <SkuTable rows={report.skus} pods />
-            </ScrollRegion>
-          )}
-        </Panel>
+      </div>
+
+      <SalesSection
+        title="Top accounts"
+        symbol="top-accounts"
+        description="Locations are each store. Accounts roll stores up to the HubSpot parent."
+      >
+        <AccountLocationLeaders
+          locations={report.topAccounts}
+          accounts={report.accountLeaders}
+          periodLabel={period.label}
+          locationName="Location"
+          emptyMessage="No Direct wholesale orders in this period."
+          infoTip={DIRECT_LEADERS_TIP}
+        />
       </SalesSection>
+
+      <ChannelCustomerTypeTrend series={report.customerTypes} periodLabel={period.label} method="Direct" />
+
+      <Panel title="PODs by product" action={period.label} variant="refined" infoTip={DIRECT_PODS_BY_PRODUCT_TIP}>
+        {report.skus.length === 0 ? (
+          <Empty />
+        ) : (
+          <ScrollRegion>
+            <SkuTable rows={report.skus} pods />
+          </ScrollRegion>
+        )}
+      </Panel>
     </div>
   );
 }
@@ -249,8 +268,12 @@ function SkuTable({
                 <span className="mt-0.5 block text-xs text-muted">{row.sku}</span>
               ) : null}
             </td>
-            <td className="tabular">{pods ? count(row.pods) : money(row.revenue)}</td>
-            {pods ? <td className="tabular text-muted">{money(row.revenue)}</td> : null}
+            <td className="tabular">{pods ? count(row.pods) : <SkuRevenueValue sku={row.sku} revenue={row.revenue} />}</td>
+            {pods ? (
+              <td className="tabular text-muted">
+                <SkuRevenueValue sku={row.sku} revenue={row.revenue} />
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>

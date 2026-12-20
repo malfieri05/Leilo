@@ -1,3 +1,4 @@
+import { stockDcLabel } from "@/lib/kehe-stock-labels";
 import type { KeheStockCell } from "@/lib/sources/kehe-overview";
 import type { StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { KEHE_DCS } from "@/lib/sources/kehe/dc";
@@ -9,10 +10,11 @@ export function KeheStockGrid({ cells }: { cells: KeheStockCell[] }) {
   const lookup = new Map(skuCells.map((cell) => [`${cell.dcCode}|${cell.upc}`, cell]));
   const presentDcs = new Map(skuCells.map((cell) => [cell.dcCode, cell.dcName]));
   const known = KEHE_DCS.filter((dc) => presentDcs.has(dc.code)).map(
-    (dc) => [dc.code, presentDcs.get(dc.code) ?? dc.name] as const,
+    (dc) => [dc.code, stockDcLabel(dc.code, presentDcs.get(dc.code) ?? dc.name)] as const,
   );
   const extras = [...presentDcs.entries()]
     .filter(([code]) => !known.some(([knownCode]) => knownCode === code))
+    .map(([code, name]) => [code, stockDcLabel(code, name)] as const)
     .sort((a, b) => a[0].localeCompare(b[0]));
   const dcs = [...known, ...extras];
 
@@ -44,8 +46,7 @@ export function KeheStockGrid({ cells }: { cells: KeheStockCell[] }) {
           {dcs.map(([code, name]) => (
             <tr key={code}>
               <th className="rounded-l-xl border border-line/80 bg-cream/40 px-3 py-2 text-left align-middle">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted">DC {code}</span>
-                <span className="mt-0.5 block text-[13px] font-semibold text-heading">{name}</span>
+                <span className="block whitespace-nowrap text-[13px] font-semibold text-heading">{name}</span>
               </th>
               {upcs.map((upc, index) => {
                 const cell = lookup.get(`${code}|${upc}`);
@@ -76,7 +77,7 @@ export function KeheStockGrid({ cells }: { cells: KeheStockCell[] }) {
 function WeeksCell({ cell, upc }: { cell: KeheStockCell; upc: string }) {
   return (
     <span
-      title={`${cell.dcName} · ${cell.description ?? upc}: ${formatWeeks(cell.weeksOnHand)} weeks on hand, ${formatWeeks(cell.weeksOnPo)} weeks on PO, ${formatWeeks(cell.combinedWeeks)} combined. ${formatQty(cell.qtyOnHand)} units on hand, ${formatQty(cell.qtyOnPo)} on PO. ${cell.note ?? ""}`}
+      title={`${stockDcLabel(cell.dcCode, cell.dcName)} · ${cell.description ?? upc}: ${formatWeeks(cell.weeksOnHand)} weeks on hand, ${formatWeeks(cell.weeksOnPo)} weeks on PO, ${formatWeeks(cell.combinedWeeks)} combined. ${formatQty(cell.qtyOnHand)} units on hand, ${formatQty(cell.qtyOnPo)} on PO. ${cell.note ?? ""}`}
       className="inline-flex items-stretch overflow-hidden rounded"
     >
       <span

@@ -136,6 +136,12 @@ export const schemaStatements = [
   `CREATE INDEX IF NOT EXISTS orders_org_account_idx
     ON orders (organization_id, account_id)`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS ship_state_code text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS ship_city text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS dsd_label text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS source_store text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS dsd_partner_key text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS dsd_partner_company_id text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS dsd_read boolean NOT NULL DEFAULT false`,
   `CREATE INDEX IF NOT EXISTS orders_org_ship_state_code_idx
     ON orders (organization_id, ship_state_code)`,
   orderShipStateCodeBackfillSql,
@@ -296,6 +302,64 @@ export const schemaStatements = [
   )`,
   `CREATE INDEX IF NOT EXISTS hubspot_contacts_company_idx
     ON hubspot_contacts (organization_id, company_external_id)`,
+  // Read-only copies of HubSpot activity for the last 12 months. Notes, calls, emails, meetings and tasks.
+  `CREATE TABLE IF NOT EXISTS hubspot_activities (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    activity_type text NOT NULL,
+    external_id text NOT NULL,
+    occurred_at timestamptz NOT NULL,
+    owner_id text,
+    owner_name text,
+    title text,
+    body_preview text,
+    status text,
+    direction text,
+    due_at timestamptz,
+    created_by_app boolean NOT NULL DEFAULT false,
+    synced_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, activity_type, external_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS hubspot_activities_time_idx
+    ON hubspot_activities (organization_id, occurred_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS hubspot_activity_companies (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    activity_type text NOT NULL,
+    external_id text NOT NULL,
+    company_external_id text NOT NULL,
+    PRIMARY KEY (organization_id, activity_type, external_id, company_external_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS hubspot_activity_companies_company_idx
+    ON hubspot_activity_companies (organization_id, company_external_id)`,
+  `CREATE TABLE IF NOT EXISTS hubspot_company_contacts (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    company_external_id text NOT NULL,
+    contact_external_id text NOT NULL,
+    position integer NOT NULL,
+    full_name text NOT NULL,
+    email text,
+    phone text,
+    job_title text,
+    synced_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, company_external_id, contact_external_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS activity_sync_state (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    key text NOT NULL,
+    value text,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, key)
+  )`,
+  // AI summaries live only in our database. They are never written to HubSpot.
+  `CREATE TABLE IF NOT EXISTS activity_summaries (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    subject_type text NOT NULL,
+    subject_id text NOT NULL,
+    summary text NOT NULL,
+    input_hash text NOT NULL,
+    model text NOT NULL,
+    generated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, subject_type, subject_id)
+  )`,
   `CREATE TABLE IF NOT EXISTS hubspot_ticket_pipelines (
     organization_id uuid NOT NULL REFERENCES organizations (id),
     pipeline_id text NOT NULL,
@@ -424,6 +488,30 @@ export const schemaStatements = [
     ordering_method text,
     PRIMARY KEY (organization_id, name_key)
   )`,
+  `CREATE TABLE IF NOT EXISTS hubspot_company_lookup (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    lookup_key text NOT NULL,
+    hubspot_external_id text,
+    industry_type text,
+    customer_type text,
+    ordering_method text,
+    PRIMARY KEY (organization_id, lookup_key)
+  )`,
+  // US Census batch geocoder results. Kept in our database only; nothing here is written to HubSpot.
+  `CREATE TABLE IF NOT EXISTS location_geocodes (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    address_hash text NOT NULL,
+    input_address text,
+    status text NOT NULL,
+    quality text NOT NULL,
+    matched_address text,
+    lat double precision,
+    lng double precision,
+    geocoded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, account_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS location_geocodes_status_idx ON location_geocodes (organization_id, status, quality)`,
   `CREATE TABLE IF NOT EXISTS account_channel_rollups (
     organization_id uuid NOT NULL REFERENCES organizations (id),
     account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,

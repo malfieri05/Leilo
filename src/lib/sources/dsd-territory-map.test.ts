@@ -121,7 +121,8 @@ describe("DSD map partners", () => {
       partners[0]?.counties.map((county) => county.name),
       ["Los Angeles", "Orange"],
     );
-    assert.match(dsdPartnerPopupHtml(partners[0]!), /CA counties: Los Angeles, Orange/);
+    assert.doesNotMatch(dsdPartnerPopupHtml(partners[0]!), /CA counties: Los Angeles, Orange/);
+    assert.doesNotMatch(dsdPartnerPopupHtml(partners[0]!), /1 Main/);
   });
 
   it("builds a Census query from HubSpot street, city, state, and zip", () => {
@@ -156,13 +157,21 @@ describe("DSD map partners", () => {
       salesThrough: 1200,
       accountCount: 4,
       skus: ["FG-12-RH"],
+      onboardingDate: "2024-02-01",
     };
     const html = dsdPartnerPopupHtml(partners[0]!);
+    assert.match(html, /Industry type/);
+    assert.match(html, /Regional Distributor/);
     assert.match(html, /Sales to/);
     assert.match(html, /\$500/);
     assert.match(html, /Sales through/);
     assert.match(html, /\$1,200/);
-    assert.match(html, /4 retailers/);
+    assert.match(html, /Total accounts/);
+    assert.match(html, />4</);
+    assert.match(html, /First order date/);
+    assert.match(html, /Feb 1, 2024/);
     assert.match(html, /FG-12-RH/);
+    assert.doesNotMatch(html, /1 Main/);
+    assert.doesNotMatch(html, /Distributor territory/);
   });
 });

@@ -2,7 +2,6 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import {
-  CHANNEL_COLORS,
   ChartCrosshair,
   ChartFrame,
   ChartTooltip,
@@ -12,8 +11,8 @@ import {
 import type { FillWeekPoint } from "@/lib/sources/kehe-fill-model";
 
 const ORDERED = "#f6e7b2";
-const SHIPPED = CHANNEL_COLORS.kehe;
-const LINE = "#243038";
+const SHIPPED = "#86efac";
+const LINE = "#38bdf8";
 
 export function KeheFillChart({ weeks }: { weeks: FillWeekPoint[] }) {
   if (weeks.length === 0) {
@@ -123,7 +122,12 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
               </g>
             );
           })}
-          {line ? <path d={line} fill="none" stroke={LINE} strokeWidth="2" pointerEvents="none" /> : null}
+          {line ? <path d={line} fill="none" stroke={LINE} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" /> : null}
+          {weeks.map((week, index) => {
+            if (week.fill == null) return null;
+            const x = plot.left + slot * index + slot / 2;
+            return <circle key={`fill-${week.week}`} cx={x} cy={yFill(week.fill)} r="2.5" fill={LINE} pointerEvents="none" />;
+          })}
           {focus.activeIndex != null && active ? (
             <ChartCrosshair
               x={plot.left + slot * focus.activeIndex + slot / 2}
@@ -167,7 +171,7 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
           <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SHIPPED }} /> $ shipped
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4" style={{ background: LINE }} /> Fill rate
+          <span className="inline-block h-1 w-4 rounded-full" style={{ background: LINE }} /> Fill rate
         </span>
       </figcaption>
     </figure>

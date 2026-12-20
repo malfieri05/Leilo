@@ -100,6 +100,14 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
+html.pdf-capturing #main button,
+html.pdf-capturing #main select,
+html.pdf-capturing #main input,
+html.pdf-capturing #main textarea,
+html.pdf-capturing #main .sticky {
+  display: none !important;
+}
+
 h1,
 h2,
 .font-display {
@@ -147,6 +155,11 @@ h2,
 
 .store-map .door-popup-wrapper--wide .leaflet-popup-content {
   width: 536px !important;
+}
+
+.store-map .dsd-popup-wrapper .leaflet-popup-content {
+  width: 268px !important;
+  margin: 10px 12px 10px;
 }
 
 .store-map .leaflet-popup-content .door-popup svg {
@@ -205,6 +218,67 @@ h2,
   font-weight: 600;
   color: #202124;
   line-height: 1.2;
+}
+
+.store-map .leaflet-popup-content .door-commerce-value {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #202124;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-popup-name {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-popup-columns {
+  gap: 8px 10px;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-popup-col--commerce {
+  padding-left: 8px;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-commerce-heading {
+  margin: 0 0 3px;
+  font-size: 9px;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-commerce-total {
+  font-size: 15px;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-commerce-value {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-sku-list {
+  max-height: 96px;
+  overflow: auto;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-sku-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-commerce-heading--skus {
+  margin-top: 8px;
+}
+
+.store-map .leaflet-popup-content .dsd-popup .door-commerce-empty {
+  margin-top: 6px;
+  font-size: 11px;
 }
 
 .store-map .leaflet-popup-content .door-commerce-meta {
@@ -605,7 +679,7 @@ h2,
   isolation: isolate;
   /* 1.35× the previous card so the amount and the comparison are readable. */
   width: max-content;
-  min-width: 15.525rem;
+  min-width: min(15.525rem, calc(100vw - 1.5rem));
   max-width: min(28rem, calc(100vw - 1.5rem));
   padding: 0.945rem 1.1475rem 1.0125rem;
   border: 1px solid color-mix(in srgb, var(--sky) 32%, var(--line));
@@ -616,6 +690,12 @@ h2,
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.04),
     0 12px 28px rgba(15, 23, 42, 0.12);
+}
+
+.chart-analytics-tooltip-compact {
+  width: min(max-content, 36rem, calc(100vw - 1.5rem));
+  max-width: min(36rem, calc(100vw - 1.5rem));
+  padding: 0.65rem 0.8rem 0.7rem;
 }
 
 .chart-well {
@@ -812,6 +892,7 @@ html.dark .leaflet-popup-tip {
 
 html.dark .store-map .leaflet-popup-content .door-popup-name,
 html.dark .store-map .leaflet-popup-content .door-commerce-total,
+html.dark .store-map .leaflet-popup-content .door-commerce-value,
 html.dark .store-map .leaflet-popup-content .door-sku-rev {
   color: var(--heading);
 }

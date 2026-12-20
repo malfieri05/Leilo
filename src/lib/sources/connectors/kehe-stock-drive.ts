@@ -28,9 +28,16 @@ export async function pullKeheStockFromDrive(): Promise<PullResult> {
   const account = readServiceAccount();
   const token = await googleAccessToken(account, [GOOGLE_SCOPE.drive, GOOGLE_SCOPE.sheets]);
   const folderId = keheStockDriveFolderId();
-  const files = (await listDriveChildren(token, folderId)).filter(isSpinsDataFile);
+  const listed = await listDriveChildren(token, folderId);
+  const files = listed.filter(isSpinsDataFile);
   const latest = pickNewestStockFile(files);
   if (!latest) {
+    const visible = await stockFolderVisible(token, folderId);
+    if (!visible) {
+      throw new Error(
+        `The KEHE stock Drive folder is not visible to ${account.client_email}. Share that folder with the service account as Viewer.`,
+      );
+    }
     throw new Error(
       "No Google Sheets or Excel stock reports were found in the KEHE stock Drive folder. Share the folder with the service account.",
     );
@@ -76,7 +83,20 @@ export function parseDateFromName(name: string) {
     const [, month, day, year] = us;
     return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
   }
+  const short = name.match(/(?:^|[^\d])(\d{1,2})[-_.](\d{1,2})[-_.](\d{2})(?:[^\d]|$)/);
+  if (short) {
+    const [, month, day, year] = short;
+    return `20${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  }
   return null;
+}
+
+async function stockFolderVisible(token: string, folderId: string) {
+  const response = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}?fields=id&supportsAllDrives=true`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return response.ok;
 }
 
 async function readInventoryTab(token: string, file: DriveFile, clientEmail: string) {

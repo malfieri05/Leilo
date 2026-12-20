@@ -12,6 +12,9 @@ const CHART_COLORS = [
   "#ca8a04",
   "#db2777",
   "#4f46e5",
+  "#0f766e",
+  "#b45309",
+  "#be185d",
 ];
 
 const NEEDS_TYPE_COLOR = "#d4d4d8";
@@ -43,7 +46,10 @@ export function mixChartSlices(
   );
 }
 
-export function industryChartSlices(rows: { type: string; revenue: number; share: number }[]): IndustryChartSlice[] {
+export function industryChartSlices(
+  rows: { type: string; revenue: number; share: number }[],
+  maxSlices = 8,
+): IndustryChartSlice[] {
   const sorted = rows
     .filter((row) => row.revenue > 0)
     .sort((a, b) => b.revenue - a.revenue)
@@ -55,7 +61,7 @@ export function industryChartSlices(rows: { type: string; revenue: number; share
 
   if (sorted.length === 0) return [];
 
-  const max = 8;
+  const max = Math.max(2, maxSlices);
   if (sorted.length <= max) {
     return sorted.map((slice, index) => ({ ...slice, color: sliceColor(slice.label, index) }));
   }

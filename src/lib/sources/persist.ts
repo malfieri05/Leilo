@@ -2,6 +2,7 @@ import type { Sql } from "@/lib/db";
 import { accountStateCodeExpression, orderShipStateCodeExpression } from "@/lib/sources/landed-state";
 import { resolveHubSpotAccountParents } from "@/lib/sources/account-hierarchy";
 import { rebuildReadModels } from "@/lib/sources/rebuild-read-models";
+import { geocodePendingLocations } from "@/lib/geocode/run";
 import { chunk } from "@/lib/sources/fields";
 import type {
   AccountDraft,
@@ -69,6 +70,13 @@ export async function persistBundle(
   await replaceLines(sql, orders, orderIds);
   await upsertShipments(sql, input.organizationId, input.source, shipments);
   await insertInventory(sql, input.organizationId, input.syncRunId, input.bundle.inventory ?? []);
+  if ((input.bundle.inventory ?? []).length > 0) {
+    await sql.query(
+      `DELETE FROM kehe_inventory_snapshots
+       WHERE organization_id = $1 AND sync_run_id <> $2`,
+      [input.organizationId, input.syncRunId],
+    );
+  }
   await insertSpinsRows(sql, input.organizationId, input.syncRunId, input.bundle.spinsRows ?? []);
   if (input.bundle.skuCatalog) {
     await replaceSkuCatalog(sql, input.organizationId, input.syncRunId, input.bundle.skuCatalog);
@@ -101,6 +109,12 @@ export async function persistBundle(
   }
   if (accounts.length > 0 || orders.length > 0) {
     await rebuildReadModels(sql, input.organizationId);
+    // New or changed street addresses only. Small per-sync budget; a failure here never fails the sync.
+    try {
+      await geocodePendingLocations(sql, input.organizationId, { maxAddresses: 1000, deadlineMs: 45_000 });
+    } catch (error) {
+      console.error("Census geocoding skipped:", error instanceof Error ? error.message : error);
+    }
   }
 }
 
@@ -229,7 +243,7 @@ async function upsertOrders(
   for (const group of chunk(orders, 80)) {
     const params: unknown[] = [];
     const values = group.map((order, index) => {
-      const base = index * 23;
+      const base = index * 24;
       params.push(
         organizationId,
         source,
@@ -247,6 +261,7 @@ async function upsertOrders(
         order.reference ?? null,
         order.shipCompany ?? null,
         order.shipRegion ?? null,
+        order.shipCity ?? null,
         order.productOrdered ?? null,
         order.productShipped ?? null,
         order.reportWeek ?? null,
@@ -257,12 +272,12 @@ async function upsertOrders(
       );
       const slot = (offset: number) => `$${base + offset}`;
       const shipState = orderShipStateCodeExpression(slot(16));
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)}, ${shipState}, ${slot(17)}, ${slot(18)}, ${slot(19)}, ${slot(20)}, ${slot(21)}, ${slot(22)}, ${slot(23)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)}, ${slot(10)}, ${slot(11)}, ${slot(12)}, ${slot(13)}, ${slot(14)}, ${slot(15)}, ${slot(16)}, ${shipState}, ${slot(17)}, ${slot(18)}, ${slot(19)}, ${slot(20)}, ${slot(21)}, ${slot(22)}, ${slot(23)}, ${slot(24)})`;
     });
     const rows = (await sql.query(
       `INSERT INTO orders (
         organization_id, source, external_id, account_id, ordering_method, direction,
-        ship_date, revenue, shipping_cost, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region, ship_state_code,
+        ship_date, revenue, shipping_cost, currency, tags, exclude_from_direct, partner, reference, ship_company, ship_region, ship_state_code, ship_city,
         product_ordered, product_shipped, report_week, pipeline_id, pipeline_stage, fulfilled_date, fulfillment_read
       ) VALUES ${values.join(", ")}
       ON CONFLICT (organization_id, source, external_id)
@@ -281,6 +296,7 @@ async function upsertOrders(
         ship_company = COALESCE(EXCLUDED.ship_company, orders.ship_company),
         ship_region = COALESCE(EXCLUDED.ship_region, orders.ship_region),
         ship_state_code = ${orderShipStateCodeExpression("COALESCE(EXCLUDED.ship_region, orders.ship_region)")},
+        ship_city = COALESCE(EXCLUDED.ship_city, orders.ship_city),
         product_ordered = COALESCE(EXCLUDED.product_ordered, orders.product_ordered),
         product_shipped = COALESCE(EXCLUDED.product_shipped, orders.product_shipped),
         report_week = COALESCE(EXCLUDED.report_week, orders.report_week),
@@ -294,7 +310,31 @@ async function upsertOrders(
     )) as { id: string; external_id: string }[];
     for (const row of rows) ids.set(row.external_id, row.id);
   }
+  await stampDsdPartners(sql, orders, ids);
   return ids;
+}
+
+/** Store the raw DSD label and store with the partner they resolve to. Unresolved orders keep null key and id. */
+async function stampDsdPartners(sql: Sql, orders: OrderDraft[], ids: Map<string, string>) {
+  const stamps = orders
+    .filter((order) => order.dsdRead && ids.has(order.externalId))
+    .map((order) => ({
+      id: ids.get(order.externalId),
+      label: order.dsdLabel ?? null,
+      store: order.sourceStore ?? null,
+      key: order.dsdPartnerKey ?? null,
+      cid: order.dsdPartnerCompanyId ?? null,
+    }));
+  for (const group of chunk(stamps, 500)) {
+    await sql.query(
+      `UPDATE orders o
+       SET dsd_label = v.label, source_store = v.store, dsd_partner_key = v.key,
+           dsd_partner_company_id = v.cid, dsd_read = true
+       FROM jsonb_to_recordset($1::jsonb) AS v(id uuid, label text, store text, key text, cid text)
+       WHERE o.id = v.id`,
+      [JSON.stringify(group)],
+    );
+  }
 }
 
 async function replaceLines(sql: Sql, orders: OrderDraft[], orderIds: Map<string, string>) {

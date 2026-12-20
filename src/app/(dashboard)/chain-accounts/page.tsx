@@ -8,17 +8,28 @@ import { loadChainAccounts } from "@/lib/sources/chain-accounts";
 
 export const metadata: Metadata = { title: "Chain Accounts" };
 
-export default function ChainAccountsPage() {
+export default function ChainAccountsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   return (
     <ResultsFade>
       <Suspense fallback={<ResultsPlaceholder />}>
-        <ChainAccountsResults />
+        <ChainAccountsResults searchParams={searchParams} />
       </Suspense>
     </ResultsFade>
   );
 }
 
-async function ChainAccountsResults() {
+async function ChainAccountsResults({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const rawIndustry = params.industry;
+  const industry = (Array.isArray(rawIndustry) ? rawIndustry[0] : rawIndustry)?.trim() || "all";
   const today = await chainToday();
   const report = await loadChainAccounts(today);
 
@@ -37,7 +48,7 @@ async function ChainAccountsResults() {
     );
   }
 
-  return <ChainAccountsView chains={report.chains} today={report.today} />;
+  return <ChainAccountsView chains={report.chains} today={report.today} industry={industry} />;
 }
 
 async function chainToday() {

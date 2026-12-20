@@ -1,14 +1,19 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { SalesOverviewMixSkuTable } from "@/components/sales-overview-mix-sku-table";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
-import { RetailerPresenceTrendPanel } from "@/components/retailer-presence-trend-panel";
 import { Panel } from "@/components/panel";
 import { SalesSection } from "@/components/sales-section";
 import { ScrollRegion } from "@/components/scroll-region";
+import {
+  OVERVIEW_CHANNEL_TREND_TIP,
+  OVERVIEW_PRODUCT_TYPE_TIP,
+  OVERVIEW_SKU_TIP,
+} from "@/lib/sales-card-info";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { SalesTrends } from "@/lib/sources/trend-buckets";
 
@@ -16,6 +21,7 @@ export function SalesOverviewTrends({
   trends,
   periodLabel,
   mix,
+  besideChannel,
 }: {
   trends: SalesTrends;
   periodLabel: string;
@@ -25,31 +31,27 @@ export function SalesOverviewTrends({
     lineRevenue: number;
     orderTotal: number;
   };
+  besideChannel: ReactNode;
 }) {
   return (
     <SalesSection
       title="Trends"
       symbol="trends"
-      description={`Channel revenue, retailer presence, SKU, and product type for ${periodLabel.toLowerCase()}. Channel revenue matches the method cards. Retailers use Direct plus KEHE/DSD/UNFI through.`}
+      description={`Channel revenue, industry type, SKU, and product type for ${periodLabel.toLowerCase()}. Channel revenue matches the method cards.`}
     >
       <div className="@container">
       <div className="grid items-stretch gap-4 @min-[64rem]:grid-cols-2">
-        <Panel title="Revenue by channel" action={periodLabel} variant="refined">
+        <Panel title="Revenue by channel" action={periodLabel} variant="refined" infoTip={OVERVIEW_CHANNEL_TREND_TIP}>
           <MultiSeriesTrendChart
             series={trends.channels}
             metric="currency"
             emptyMessage="No method revenue in this period."
           />
         </Panel>
-        <RetailerPresenceTrendPanel
-          locations={trends.accounts}
-          accounts={trends.accountParents}
-          periodLocations={trends.periodLocations}
-          periodAccounts={trends.periodAccounts}
-          periodLabel={periodLabel}
-        />
+        {besideChannel}
         <MixRevenuePanel
           title="Revenue by SKU"
+          infoTip={OVERVIEW_SKU_TIP}
           periodLabel={periodLabel}
           chartLabel="Revenue by SKU"
           bar={
@@ -78,6 +80,7 @@ export function SalesOverviewTrends({
         </MixRevenuePanel>
         <MixRevenuePanel
           title="Revenue by product type"
+          infoTip={OVERVIEW_PRODUCT_TYPE_TIP}
           periodLabel={periodLabel}
           chartLabel="Revenue by product type"
           bar={

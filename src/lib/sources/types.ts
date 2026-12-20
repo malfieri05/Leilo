@@ -102,11 +102,23 @@ export type OrderDraft = {
   tags: string;
   excludeFromDirect: boolean;
   partner: string;
+  /**
+   * HubSpot DSD orders only. Raw `dsd_partner` (or `dsd_distributor`) and `hs_source_store`, plus the partner they
+   * resolve to in `src/config/dsd-partners.ts`. Key and company id are null when the order names no configured partner.
+   */
+  dsdLabel?: string | null;
+  sourceStore?: string | null;
+  dsdPartnerKey?: string | null;
+  dsdPartnerCompanyId?: string | null;
+  /** True once the sync read these fields, so unresolved orders are still stamped. */
+  dsdRead?: boolean;
   /** Shopify order name, such as #B-2586, used to join ShipStation tracking. */
   reference?: string | null;
   shipCompany?: string | null;
   /** HubSpot order shipping state, `hs_shipping_address_state`. Two letters when we can read it. */
   shipRegion?: string | null;
+  /** HubSpot order shipping city, `hs_shipping_address_city`. Used to name the KEHE or UNFI DC. */
+  shipCity?: string | null;
   /** KEHE `kehe_product_ordered` (fallback `product_ordered`). Null when the pull did not read it. */
   productOrdered?: number | null;
   /** KEHE `kehe_product_shipped`. Blank shipped with dollars ordered is stored as 0. */

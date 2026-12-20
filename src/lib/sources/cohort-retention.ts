@@ -10,7 +10,7 @@ export function shiftMonths(iso: string, months: number) {
   return `${y}-${m}-${d}`;
 }
 
-export const REORDER_CHECKPOINTS = [60, 90, 180, 240, 360] as const;
+export const REORDER_CHECKPOINTS = [30, 60, 90, 180, 240, 360] as const;
 export type ReorderCheckpoint = (typeof REORDER_CHECKPOINTS)[number];
 
 export const RETENTION_CHANNELS = ["Direct", "KEHE", "DSD", "UNFI"] as const;

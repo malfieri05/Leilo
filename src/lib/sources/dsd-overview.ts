@@ -1,11 +1,10 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
-import { mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
-import { trackedTypeCase } from "@/lib/sources/channel-trends";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import { dsdThroughPredicate, partnerFilterSql } from "@/lib/sources/dsd-model";
 import { DSD_PARTNERS, partnerLabel } from "@/lib/sources/dsd/partners";
+import { salesToPartnerIdentity } from "@/lib/sources/dsd-sales-to";
 import {
   productFamilies,
   productFamily,
@@ -17,7 +16,8 @@ import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
 import {
   accountRegionSql,
   accountsTrendBuckets,
-  healthSnapshot,
+  channelCustomerTypeTrend,
+  channelOrderingHealth,
   topAccountLeaders,
   topAccounts,
   type HealthSnapshot,
@@ -27,26 +27,18 @@ import {
 import { enumerateBuckets } from "@/lib/sources/sales-overview-trends";
 import {
   appendPriorOpenClip,
+  bucketStamp,
   bucketValueMap,
   priorYearFetchFrom,
   trendGrain,
   trendPointsFromMap,
   type TrendGrain,
   type TrendPoint,
+  type TrendSeries,
 } from "@/lib/sources/trend-buckets";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoice-channel";
-
-export type DsdPartnerRow = {
-  slug: string;
-  label: string;
-  revenue: number;
-  priorRevenue: number | null;
-  syncedAt: string | null;
-  /** Key, New, Mature, and At Risk customers of this partner. */
-  types: HealthTypeRow[];
-};
 
 export type DsdOverview =
   | { state: "no-database" }
@@ -63,13 +55,15 @@ export type DsdOverview =
       pods: number;
       revenueTrend: TrendPoint[];
       accountsTrend: RetailerPresenceTrend;
-      distributors: DsdPartnerRow[];
+      salesToTrend: TrendPoint[];
+      salesToByPartner: TrendSeries[];
       skus: { sku: string; revenue: number; pods: number }[];
       families: { family: ProductFamily; revenue: number }[];
       industry: { type: string; accounts: number; revenue: number; share: number }[];
       topRetailers: TopAccountRow[];
       accountLeaders: TopAccountRow[];
       health: HealthSnapshot;
+      customerTypes: TrendSeries[];
       knownPartners: { slug: string; label: string }[];
       distributorFlow: DistributorFlowRow;
     };
@@ -96,12 +90,14 @@ export type DsdRest = Pick<
   DsdReady,
   | "revenueTrend"
   | "accountsTrend"
-  | "distributors"
+  | "salesToTrend"
+  | "salesToByPartner"
   | "skus"
   | "families"
   | "industry"
   | "topRetailers"
   | "accountLeaders"
+  | "customerTypes"
 >;
 
 export type DsdBand<T> = { state: "no-database" } | { state: "error"; message: string } | ({ state: "ready" } & T);
@@ -164,7 +160,7 @@ async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner:
     seenPartners(sql, organizationId),
     distributorFlowForChannel(sql, organizationId, "DSD", region, period),
     revenueTrendBuckets(sql, organizationId, region, period, partner, today, "to"),
-    healthSnapshot(sql, scope, period, today),
+    channelOrderingHealth(sql, scope, period, today, region, "DSD"),
   ]);
   return {
     revenue: salesTo.revenue,
@@ -194,25 +190,28 @@ async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner:
     params: accountsParams,
     whereSql: scope(region, partner, accountsParams),
   };
-  const [cuts, distributors, industry, syncs, revenueTrend, accountsTrend, leaders, accountLeaders] = await Promise.all([
+  const [cuts, industry, revenueTrend, accountsTrend, leaders, accountLeaders, customerTypes, salesTo] =
+    await Promise.all([
     skuCuts(sql, organizationId, region, period, partner),
-    distributorTotals(sql, organizationId, region, period, partner),
     industryTotals(sql, organizationId, region, period, partner),
-    syncTimes(sql, organizationId),
     revenueTrendBuckets(sql, organizationId, region, period, partner, today),
     accountsTrendBuckets(sql, accountsScope, period, today),
     topAccounts(sql, leadersScope, period, today),
     topAccountLeaders(sql, leadersScope, period, today),
+    channelCustomerTypeTrend(sql, organizationId, region, "DSD", period, today),
+    salesToTrends(sql, organizationId, region, period, partner, today),
   ]);
   return {
     revenueTrend,
     accountsTrend,
-    distributors: distributors.map((row) => ({ ...row, syncedAt: syncs.get(row.slug) ?? null })),
+    salesToTrend: salesTo.total,
+    salesToByPartner: salesTo.byPartner,
     skus: cuts.skus,
     families: cuts.families,
     industry,
     topRetailers: leaders,
     accountLeaders,
+    customerTypes,
   };
 }
 
@@ -333,61 +332,7 @@ function dsdTrendPoints(
   return trendPointsFromMap([...byBucket.keys()].sort(), byBucket, grain, priorByBucket, through);
 }
 
-async function distributorTotals(
-  sql: Sql,
-  organizationId: string,
-  region: RegionKey,
-  period: ResolvedPeriod,
-  partner: string | null,
-) {
-  const today = new Date().toISOString().slice(0, 10);
-  const [rows, types] = await Promise.all([
-    partnerRevenue(sql, organizationId, region, period, partner),
-    partnerTypeCounts(sql, organizationId, region, period, partner, today),
-  ]);
-  return rows.map((row) => ({
-    ...row,
-    types: types.get(row.slug) ?? emptyPartnerTypes(period.compareTo != null),
-  }));
-}
-
-async function partnerRevenue(
-  sql: Sql,
-  organizationId: string,
-  region: RegionKey,
-  period: ResolvedPeriod,
-  partner: string | null,
-) {
-  const params: unknown[] = [organizationId];
-  const where = scope(region, partner, params);
-  const current = between("o.ship_date", period.from, period.to, params);
-  const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
-  const rows = asRows(
-    await sql.query(
-      `SELECT COALESCE(NULLIF(btrim(o.partner), ''), 'unassigned') AS partner,
-              COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
-              COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue
-       FROM orders o
-       LEFT JOIN accounts a ON a.id = o.account_id
-       WHERE o.organization_id = $1
-         AND ${where}
-         AND o.ship_date IS NOT NULL
-         AND (${current} OR ${prior})
-       GROUP BY 1
-       HAVING COUNT(*) FILTER (WHERE ${current}) > 0
-       ORDER BY revenue DESC, 1`,
-      params,
-    ),
-  );
-  return rows.map((row) => ({
-    slug: text(row.partner),
-    label: partnerLabel(text(row.partner)),
-    revenue: num(row.revenue),
-    priorRevenue: period.compareFrom ? num(row.prior_revenue) : null,
-  }));
-}
-
-async function partnerTypeCounts(
+async function salesToTrends(
   sql: Sql,
   organizationId: string,
   region: RegionKey,
@@ -395,69 +340,57 @@ async function partnerTypeCounts(
   partner: string | null,
   today: string,
 ) {
-  const asOf = period.to ?? today;
-  const priorAsOf = period.compareTo;
   const params: unknown[] = [organizationId];
-  const where = scope(region, partner, params);
-  params.push(asOf);
-  const asOfSlot = `$${params.length}`;
-  let priorCols = "";
-  let priorSelect = "";
-  if (priorAsOf) {
-    params.push(priorAsOf);
-    const priorSlot = `$${params.length}`;
-    priorCols = `, COUNT(*) FILTER (WHERE o.ship_date <= ${priorSlot}::date)::int AS prior_orders,
-             MAX(o.ship_date) FILTER (WHERE o.ship_date <= ${priorSlot}::date) AS prior_last`;
-    priorSelect = `
-       UNION ALL
-       SELECT partner, 'prior' AS side, ${trackedTypeCase("prior_orders", "prior_last", priorSlot)} AS type, COUNT(*)::int AS count
-       FROM rolled
-       WHERE ${trackedTypeCase("prior_orders", "prior_last", priorSlot)} IS NOT NULL
-       GROUP BY 1, 3`;
-  }
-  const currentCase = trackedTypeCase("current_orders", "current_last", asOfSlot);
+  const where = invoiceChannelWhere("DSD", region, params);
+  const grain = trendGrain(period);
+  const fetchFrom = period.from ? priorYearFetchFrom(period.from, grain) : period.from;
+  const current = between("o.ship_date", fetchFrom, period.to, params);
+  const clip = appendPriorOpenClip(params, "o.ship_date", grain, period.to ?? today);
   const rows = asRows(
     await sql.query(
-      `WITH rolled AS (
-         SELECT COALESCE(NULLIF(btrim(o.partner), ''), 'unassigned') AS partner,
-                a.id,
-                COUNT(*) FILTER (WHERE o.ship_date <= ${asOfSlot}::date)::int AS current_orders,
-                MAX(o.ship_date) FILTER (WHERE o.ship_date <= ${asOfSlot}::date) AS current_last
-                ${priorCols}
-         FROM orders o
-         JOIN accounts a ON a.id = o.account_id
-         WHERE o.organization_id = $1
-           AND o.ship_date IS NOT NULL
-           AND ${where}
-         GROUP BY 1, a.id
-       )
-       SELECT partner, 'current' AS side, ${currentCase} AS type, COUNT(*)::int AS count
-       FROM rolled
-       WHERE ${currentCase} IS NOT NULL
-       GROUP BY 1, 3
-       ${priorSelect}`,
+      `SELECT date_trunc('${grain}', o.ship_date::timestamp)::date AS bucket,
+              COALESCE(NULLIF(btrim(a.name), ''), 'Unassigned') AS company,
+              COALESCE(SUM(o.revenue), 0) AS revenue,
+              COALESCE(SUM(o.revenue) FILTER (WHERE ${clip}), 0) AS revenue_yoy
+       FROM orders o
+       LEFT JOIN accounts a ON a.id = o.account_id
+       WHERE o.organization_id = $1
+         AND o.ship_date IS NOT NULL
+         AND ${where}
+         AND ${current}
+       GROUP BY 1, 2
+       ORDER BY 1, 2`,
       params,
     ),
   );
-  const grouped = new Map<string, { current: { type: string; count: number }[]; prior: { type: string; count: number }[] }>();
-  for (const row of rows) {
-    const slug = text(row.partner);
-    const bucket = grouped.get(slug) ?? { current: [], prior: [] };
-    const item = { type: text(row.type), count: num(row.count) };
-    if (!item.type) continue;
-    if (text(row.side) === "prior") bucket.prior.push(item);
-    else bucket.current.push(item);
-    grouped.set(slug, bucket);
+  const through = period.to ?? today;
+  const kept = rows.filter((row) => !partner || salesToPartnerIdentity(text(row.company)).id === partner);
+  const total = dsdTrendPoints(kept, "revenue", grain, period, through);
+  const byPartner = new Map<string, { label: string; rows: Record<string, unknown>[] }>();
+  for (const row of kept) {
+    const identity = salesToPartnerIdentity(text(row.company));
+    const bucket = byPartner.get(identity.id) ?? { label: identity.label, rows: [] };
+    bucket.rows.push(row);
+    byPartner.set(identity.id, bucket);
   }
-  const result = new Map<string, HealthTypeRow[]>();
-  for (const [slug, bucket] of grouped) {
-    result.set(slug, mergeHealthTypes([], bucket.current, priorAsOf ? bucket.prior : null));
-  }
-  return result;
-}
-
-function emptyPartnerTypes(withPrior: boolean): HealthTypeRow[] {
-  return mergeHealthTypes([], [], withPrior ? [] : null);
+  const spine =
+    period.from && period.to
+      ? enumerateBuckets(period.from, period.to, grain)
+      : [...new Set(kept.map((row) => bucketStamp(row.bucket)).filter((bucket): bucket is string => Boolean(bucket)))].sort();
+  const byPartnerSeries = [...byPartner.entries()]
+    .map(([id, item]) => ({
+      id,
+      label: item.label,
+      points: dsdTrendPoints(item.rows, "revenue", grain, period, through),
+      periodRevenue: item.rows.reduce((sum, row) => {
+        const bucket = bucketStamp(row.bucket);
+        return bucket && spine.includes(bucket) ? sum + num(row.revenue) : sum;
+      }, 0),
+    }))
+    .filter((item) => item.periodRevenue > 0)
+    .sort((a, b) => b.periodRevenue - a.periodRevenue || a.label.localeCompare(b.label))
+    .map(({ id, label, points }) => ({ id, label, points }));
+  return { total, byPartner: byPartnerSeries };
 }
 
 async function skuCuts(
@@ -546,22 +479,6 @@ async function industryTotals(
     .sort((a, b) => b.revenue - a.revenue);
 }
 
-async function syncTimes(sql: Sql, organizationId: string) {
-  const rows = asRows(
-    await sql.query(
-      `SELECT c.partner, MAX(r.finished_at) AS finished_at
-       FROM sync_runs r
-       JOIN source_connections c ON c.id = r.connection_id
-       WHERE c.organization_id = $1
-         AND r.status = 'ok'
-         AND c.source IN ('dsd', 'encompass')
-       GROUP BY c.partner`,
-      [organizationId],
-    ),
-  );
-  return new Map(rows.map((row) => [text(row.partner), stamp(row.finished_at)]));
-}
-
 async function seenPartners(sql: Sql, organizationId: string) {
   const rows = asRows(
     await sql.query(
@@ -596,8 +513,3 @@ function text(value: unknown) {
   return String(value);
 }
 
-function stamp(value: unknown) {
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === "string" && value) return value;
-  return null;
-}

@@ -27,6 +27,18 @@ describe("industryChartSlices", () => {
     assert.equal(slices[2]?.color, "#7c3aed");
   });
 
+  it("keeps five extra named rows when the slice cap is raised", () => {
+    const rows = Array.from({ length: 15 }, (_, index) => ({
+      type: `Type ${index}`,
+      revenue: 150 - index * 5,
+      share: 0.1,
+    }));
+    const slices = industryChartSlices(rows, 13);
+    assert.equal(slices.length, 13);
+    assert.equal(slices[11]?.label, "Type 11");
+    assert.equal(slices[12]?.label, "Other");
+  });
+
   it("uses neutral gray for Needs a type", () => {
     const slices = industryChartSlices([{ type: "Needs a type", revenue: 500, share: 0.5 }]);
     assert.equal(slices[0]?.color, "#d4d4d8");

@@ -132,7 +132,30 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/accounts",
     title: "Accounts",
     description:
+      "Every retail account and location that has ordered, with status, what they buy through, and revenue. An account is a chain or single store; a location is one store.",
+  },
+  {
+    href: "/admin/data-issues",
+    title: "Data issues",
+    description:
+      "Records the app found inconsistent in HubSpot or in orders, grouped by the workflow or scheduled task expected to keep that field right. The app only reports these. Fix them in HubSpot.",
+  },
+  {
+    href: "/accounts/enrichment",
+    title: "Account enrichment",
+    description:
       "Shopify billing accounts enriched with HubSpot Industry Type, Customer Type, and ordering method when company names match.",
+  },
+  {
+    href: "/locations",
+    title: "Location",
+    description: "One store: its orders, SKUs, and the account it belongs to.",
+  },
+  {
+    href: "/distributors",
+    title: "Distributors",
+    description:
+      "DSD partners, KEHE, and UNFI from HubSpot, with sales to the distributor, sales through to retailers, and the accounts and locations they serve.",
   },
   {
     href: "/products",

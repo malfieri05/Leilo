@@ -2,11 +2,14 @@ import type { ReactNode } from "react";
 import { CHANNEL_COLORS, HeroAreaChart, SALES_OVERVIEW_CHART_COLOR } from "@/components/analytics";
 import { InfoTip } from "@/components/info-tip";
 import { KpiCard, type KpiCardMeta } from "@/components/kpi-card";
+import { MetricKpiCard } from "@/components/metric-kpi-card";
+import { ChannelRevenueValue } from "@/components/channel-revenue-value";
 import { ChannelAccountKpiCard } from "@/components/channel-account-kpi-card";
 import { ChannelSkuKpiCard } from "@/components/channel-sku-kpi-card";
 import { ThroughRetailersKpiCard } from "@/components/through-retailers-kpi-card";
 import { SalesRevenueTreeLeaves, type RevenueTreeThroughLeaf } from "@/components/sales-revenue-tree-leaves";
 import { formatMoney } from "@/lib/format/money";
+import { OVERVIEW_THROUGH_TIP } from "@/lib/sales-card-info";
 import { channelDescriptions } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { ChannelKey, RegionKey, ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
@@ -21,6 +24,9 @@ type Metric = {
   glyph?: string;
   share?: number | null;
   meta?: KpiCardMeta | null;
+  infoTip?: string;
+  /** Raw dollars behind a formatted revenue figure. */
+  amount?: number;
 };
 
 const REVENUE_TREE_ORDER = ["Direct", "KEHE", "DSD", "UNFI"] as const;
@@ -133,6 +139,7 @@ export function SalesChannelKpiSection({
         value={primary.value}
         delta={primary.delta}
         tone={primary.tone}
+        infoTip={primary.infoTip}
       />
       {metrics.length > 0 ? (
         <div className={`mt-4 grid gap-3 sm:grid-cols-2 ${metrics.length > 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
@@ -147,6 +154,7 @@ export function SalesChannelKpiSection({
               tone={metric.tone}
               share={metric.share}
               glyph={metric.glyph}
+              infoTip={metric.infoTip}
             />
           ))}
         </div>
@@ -202,17 +210,37 @@ function RevenueTree({
     <div className="@container">
     <div className="sales-revenue-tree grid gap-4 @min-[40rem]:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] @min-[40rem]:items-stretch">
       <section className="flex min-w-0 flex-col gap-4">
-        <KpiCard
-          variant="hero"
-          flat
-          accent={channel}
-          shareBarClass={accent.bar}
-          label={primary.label}
-          value={primary.value}
-          delta={primary.delta}
-          tone={primary.tone}
-          meta={primary.meta}
-        />
+        {primary.amount != null ? (
+          <MetricKpiCard
+            metric="total-revenue"
+            title="Total revenue"
+            tileValue={primary.amount}
+            tileKind="money"
+            variant="hero"
+            flat
+            accent={channel}
+            shareBarClass={accent.bar}
+            label={primary.label}
+            value={primary.value}
+            delta={primary.delta}
+            tone={primary.tone}
+            meta={primary.meta}
+            infoTip={primary.infoTip}
+          />
+        ) : (
+          <KpiCard
+            variant="hero"
+            flat
+            accent={channel}
+            shareBarClass={accent.bar}
+            label={primary.label}
+            value={primary.value}
+            delta={primary.delta}
+            tone={primary.tone}
+            meta={primary.meta}
+            infoTip={primary.infoTip}
+          />
+        )}
         <div className="min-w-0">
         {query ? (
           <SalesRevenueTreeLeaves
@@ -246,6 +274,7 @@ function RevenueTree({
                     share={metric.share}
                     meta={metric.meta}
                     glyph={metric.glyph}
+                    infoTip={metric.infoTip}
                   />
                 </li>
               );
@@ -280,6 +309,7 @@ function toThroughLeaf(row: DistributorFlowRow): RevenueTreeThroughLeaf {
     tone: throughTone(row.salesThrough.revenue, row.salesThrough.priorRevenue),
     retailers: row.salesThrough.retailers,
     throughRevenue: row.salesThrough.revenue,
+    infoTip: OVERVIEW_THROUGH_TIP,
   };
 }
 
@@ -370,11 +400,24 @@ function HeroRevenueCard({
       <div className="grid gap-4 lg:grid-cols-[minmax(14.5rem,18.5rem)_minmax(0,1fr)] lg:items-stretch">
         <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
           <div className="shrink-0 px-0.5 pb-2">
-            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">{primary.label}</p>
+            <p className={`text-xs font-medium uppercase tracking-[0.14em] text-muted${primary.infoTip ? " flex items-start gap-1.5" : ""}`}>
+              <span>{primary.label}</span>
+              {primary.infoTip ? (
+                <InfoTip
+                  text={primary.infoTip}
+                  title="How this is counted"
+                  ariaLabel={`How ${primary.label} is counted`}
+                  placement="above"
+                />
+              ) : null}
+            </p>
             <div className="mt-2 flex flex-col gap-1.5">
-              <p className="font-display text-[1.85rem] tabular-nums leading-none text-heading sm:text-[2.15rem]">
-                {primary.value}
-              </p>
+              <ChannelRevenueValue
+                label={primary.label}
+                value={primary.value}
+                amount={primary.amount}
+                metric={primary.label.startsWith("Sales through") ? "channel-through" : "channel-revenue"}
+              />
               <div className="flex flex-col gap-0.5 text-xs leading-snug sm:text-[13px]">
                 {metaOrders ? <span className="text-muted">{metaOrders}</span> : null}
                 {metaYoy ? <span className={toneClass}>{metaYoy}</span> : null}
@@ -385,18 +428,39 @@ function HeroRevenueCard({
           <div className="grid grid-cols-2 content-start items-start gap-2 overflow-visible">
             {secondary ? (
               <div className="col-span-2">
-                <KpiCard
-                  className="min-w-0"
-                  variant="compact"
-                  flat
-                  revealDeltaOnHover
-                  shareBarClass={accent.bar}
-                  label={secondary.label}
-                  value={secondary.value}
-                  delta={secondary.delta}
-                  tone={secondary.tone}
-                  meta={secondary.meta}
-                />
+                {secondary.amount != null ? (
+                  <MetricKpiCard
+                    metric="channel-through"
+                    title={secondary.label}
+                    tileValue={secondary.amount}
+                    tileKind="money"
+                    className="min-w-0"
+                    variant="compact"
+                    flat
+                    revealDeltaOnHover
+                    shareBarClass={accent.bar}
+                    label={secondary.label}
+                    value={secondary.value}
+                    delta={secondary.delta}
+                    tone={secondary.tone}
+                    meta={secondary.meta}
+                    infoTip={secondary.infoTip}
+                  />
+                ) : (
+                  <KpiCard
+                    className="min-w-0"
+                    variant="compact"
+                    flat
+                    revealDeltaOnHover
+                    shareBarClass={accent.bar}
+                    label={secondary.label}
+                    value={secondary.value}
+                    delta={secondary.delta}
+                    tone={secondary.tone}
+                    meta={secondary.meta}
+                    infoTip={secondary.infoTip}
+                  />
+                )}
               </div>
             ) : null}
             {metricsGrid ?? metrics.map((metric) => {
@@ -417,6 +481,7 @@ function HeroRevenueCard({
                 share: metric.share,
                 meta: metric.meta,
                 glyph: metric.glyph,
+                infoTip: metric.infoTip,
               };
               return launcher ? (
                 <ThroughRetailersKpiCard

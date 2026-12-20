@@ -19,26 +19,24 @@ export async function readModelsReady(sql: Sql, organizationId: string) {
   return rows.length > 0;
 }
 
-async function rebuildIndustryLookup(sql: Sql, organizationId: string) {
-  await sql.query(`DELETE FROM hubspot_industry_lookup WHERE organization_id = $1`, [organizationId]);
+/** Keyed by HubSpot company id. Names are a fallback for non-HubSpot rows, and only when they are unique. */
+export async function rebuildIndustryLookup(sql: Sql, organizationId: string) {
+  await sql.query(`DELETE FROM hubspot_company_lookup WHERE organization_id = $1`, [organizationId]);
   await sql.query(
-    `INSERT INTO hubspot_industry_lookup (
-       organization_id, name_key, hubspot_external_id, industry_type, customer_type, ordering_method
+    `INSERT INTO hubspot_company_lookup (
+       organization_id, lookup_key, hubspot_external_id, industry_type, customer_type, ordering_method
      )
-     SELECT $1, name_key, hubspot_external_id, industry_type, customer_type, ordering_method
-     FROM (
-       SELECT DISTINCT ON (lower(btrim(name)))
-         lower(btrim(name)) AS name_key,
-         external_id AS hubspot_external_id,
-         NULLIF(btrim(industry_type), '') AS industry_type,
-         NULLIF(btrim(customer_type), '') AS customer_type,
-         NULLIF(btrim(ordering_method), '') AS ordering_method
-       FROM accounts
-       WHERE organization_id = $1
-         AND source = 'hubspot'
-       ORDER BY lower(btrim(name)), (NULLIF(btrim(industry_type), '') IS NULL), updated_at DESC
-     ) picked
-     WHERE name_key IS NOT NULL AND name_key <> ''`,
+     SELECT $1, 'id:' || external_id, external_id,
+            NULLIF(btrim(industry_type), ''), NULLIF(btrim(customer_type), ''), NULLIF(btrim(ordering_method), '')
+     FROM accounts
+     WHERE organization_id = $1 AND source = 'hubspot'
+     UNION ALL
+     SELECT $1, 'name:' || lower(btrim(name)), MAX(external_id),
+            MAX(NULLIF(btrim(industry_type), '')), MAX(NULLIF(btrim(customer_type), '')), MAX(NULLIF(btrim(ordering_method), ''))
+     FROM accounts
+     WHERE organization_id = $1 AND source = 'hubspot' AND NULLIF(btrim(name), '') IS NOT NULL
+     GROUP BY lower(btrim(name))
+     HAVING COUNT(*) = 1`,
     [organizationId],
   );
 }

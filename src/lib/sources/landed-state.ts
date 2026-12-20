@@ -57,6 +57,26 @@ const STATE_NAMES: Record<string, string> = {
   wyoming: "WY",
 };
 
+const STATE_LABELS: Record<string, string> = {
+  ...Object.fromEntries(
+    Object.entries(STATE_NAMES).map(([name, code]) => [
+      code,
+      name.replace(/\b[a-z]/g, (letter) => letter.toUpperCase()).replace(/\bOf\b/g, "of"),
+    ]),
+  ),
+  PR: "Puerto Rico",
+  VI: "U.S. Virgin Islands",
+};
+
+/** Full state name for a code or HubSpot state value. Other places keep their own label. */
+export function stateDisplayName(value: string | null | undefined) {
+  const raw = value?.trim() ?? "";
+  if (!raw) return "Unknown";
+  const code = normalizeStateCode(raw);
+  if (!code) return raw;
+  return STATE_LABELS[code] ?? code;
+}
+
 /** Two-letter state, or null when the value is blank or not a state. */
 export function normalizeStateCode(value: string | null | undefined) {
   const trimmed = value?.trim() ?? "";

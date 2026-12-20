@@ -75,7 +75,7 @@ describe("classifyKeheStockRow", () => {
       qtyOnSalesOrder: 0,
     });
     assert.equal(gap.reportingGap, true);
-    assert.match(gap.note ?? "", /Reporting gap/);
+    assert.match(gap.note ?? "", /No projected movement/);
   });
 });
 

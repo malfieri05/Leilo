@@ -7,7 +7,7 @@ import { SlideToggle } from "@/components/slide-toggle";
 import { REORDER_CHECKPOINTS, type ReorderRow } from "@/lib/sources/cohort-retention";
 
 const RETENTION_TIP =
-  "Of new locations whose first paid order landed in the selected year, the share that place a second paid order within 60, 90, 180, 240, or 360 days. Each row uses accounts old enough for its furthest filled checkpoint so a later day cannot come out lower.";
+  "Of new locations whose first paid order landed in the selected year, the share that place a second paid order within 30, 60, 90, 180, 240, or 360 days. Each row uses accounts old enough for its furthest filled checkpoint so a later day cannot come out lower.";
 
 export function RetentionReorderTable({
   years,
@@ -68,7 +68,7 @@ function ReorderTable({ rows, column }: { rows: ReorderRow[]; column: string }) 
   if (rows.length === 0) return <p className="text-sm text-muted">No rows in this view.</p>;
   return (
     <div className="sales-list-bleed overflow-x-auto">
-      <table className="sales-table sales-table-strong w-full min-w-[640px] text-center text-sm">
+      <table className="sales-table sales-table-strong w-full min-w-[760px] text-center text-sm">
         <thead>
           <tr>
             <th className="pb-2">{column}</th>

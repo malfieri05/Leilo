@@ -1,3 +1,6 @@
+"use client";
+
+import { useSalesMetric } from "@/components/sales-metric-scope";
 import { formatMoney as money } from "@/lib/format/money";
 import { flavorColor } from "@/lib/flavor-color";
 
@@ -8,6 +11,7 @@ export function SalesOverviewMixSkuTable({
   rows: { sku: string; revenue: number }[];
   total: number;
 }) {
+  const sales = useSalesMetric();
   return (
     <table className="sales-table w-full text-center text-sm">
       <thead>
@@ -24,7 +28,27 @@ export function SalesOverviewMixSkuTable({
           return (
             <tr key={row.sku}>
               <td className="font-medium text-heading">{row.sku}</td>
-              <td className="tabular text-ink">{money(row.revenue)}</td>
+              <td className="tabular text-ink">
+                {sales ? (
+                  <button
+                    type="button"
+                    className="cursor-pointer underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
+                    onClick={() =>
+                      sales.openMetric({
+                        metric: "sku-revenue",
+                        title: row.sku,
+                        tileValue: row.revenue,
+                        tileKind: "money",
+                        segment: row.sku,
+                      })
+                    }
+                  >
+                    {money(row.revenue)}
+                  </button>
+                ) : (
+                  money(row.revenue)
+                )}
+              </td>
               <td>
                 <div className="flex flex-col gap-1">
                   <span className="tabular text-muted">{share(row.revenue, total)}</span>

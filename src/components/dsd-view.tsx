@@ -2,6 +2,8 @@ import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { DsdTerritoryPanel, DsdTerritoryPlaceholder } from "@/components/dsd-territory-panel";
 import { DsdTrendPanels } from "@/components/dsd-trend-panels";
+import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
+import { ChannelCustomerTypeTrend } from "@/components/channel-customer-type-trend";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
@@ -12,7 +14,25 @@ import { SalesSection } from "@/components/sales-section";
 import { Panel } from "@/components/panel";
 import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import { IndustryTypeSection } from "@/components/industry-type-section";
+import { SkuRevenueValue } from "@/components/sku-revenue-value";
 import { ScrollRegion } from "@/components/scroll-region";
+import {
+  DSD_ACCOUNTS_TIP,
+  DSD_CASE_MATH_TIP,
+  DSD_INDUSTRY_TIP,
+  DSD_INTAKE_TIP,
+  DSD_LEADERS_TIP,
+  DSD_LOCATIONS_TIP,
+  DSD_PODS_BY_SKU_TIP,
+  DSD_SALES_TO_TREND_TIP,
+  DSD_PODS_TIP,
+  DSD_PRODUCT_TYPE_TIP,
+  DSD_SKU_TIP,
+  DSD_SKUS_TIP,
+  DSD_THROUGH_TIP,
+  DSD_TOTAL_TIP,
+  DSD_WRITEBACK_TIP,
+} from "@/lib/sales-card-info";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
@@ -78,16 +98,20 @@ export function DsdHeroView({
           primary={{
             label: "Total revenue",
             value: money(report.revenue),
+            amount: report.revenue,
             delta: priorDelta(report.revenue, report.priorRevenue),
             tone: tone(report.revenue, report.priorRevenue),
             meta: { yoy: priorDelta(report.revenue, report.priorRevenue) },
+            infoTip: DSD_TOTAL_TIP,
           }}
           secondary={{
             label: "Sales through DSD to retailers",
             value: money(report.throughRevenue),
+            amount: report.throughRevenue,
             delta: priorDelta(report.throughRevenue, report.throughPriorRevenue),
             tone: tone(report.throughRevenue, report.throughPriorRevenue),
             meta: { yoy: priorDelta(report.throughRevenue, report.throughPriorRevenue) },
+            infoTip: DSD_THROUGH_TIP,
           }}
           trend={report.revenueTrend}
           trendEmptyMessage="No sales-to DSD revenue in this period."
@@ -124,18 +148,25 @@ export function DsdHeroView({
               value: count(report.locations),
               delta: `Stores through DSD · ${period.label}`,
               tone: "flat",
+              infoTip: DSD_LOCATIONS_TIP,
             },
             {
               label: "Accounts",
               value: count(report.accounts),
               delta: `Parent companies · ${period.label}`,
               tone: "flat",
+              infoTip: DSD_ACCOUNTS_TIP,
             },
-            { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat" },
-            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×" },
+            { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat", infoTip: DSD_SKUS_TIP },
+            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×", infoTip: DSD_PODS_TIP },
           ]}
         />
-        <CustomerTypeSection lifetime={report.health.lifetime} types={report.health.types} periodLabel={period.label} />
+        <CustomerTypeSection
+          lifetime={report.health.lifetime}
+          types={report.health.types}
+          periodLabel={period.label}
+          orderingMethod="DSD"
+        />
       </SalesSection>
     </div>
   );
@@ -165,61 +196,26 @@ export function DsdRestView({
         <DsdTrendPanels revenueTrend={report.revenueTrend} accountsTrend={report.accountsTrend} periodLabel={period.label} />
       </SalesSection>
 
-      <SalesSection
-        title="Top accounts"
-        symbol="top-accounts"
-        description="Locations are each store. Accounts roll stores up to the HubSpot parent."
+      <Panel
+        title="Sales to DSD partners"
+        action={partner ? "One partner" : period.label}
+        variant="refined"
+        infoTip={DSD_SALES_TO_TREND_TIP}
       >
-        <AccountLocationLeaders
-          locations={report.topRetailers}
-          accounts={report.accountLeaders}
-          periodLabel={period.label}
-          emptyMessage="No DSD through revenue in this period."
-          locationName="Location"
+        <MultiSeriesTrendChart
+          series={report.salesToByPartner}
+          metric="currency"
+          emptyMessage="No sales to DSD partners in this period."
+          axisCeiling="tight"
+          hideZeroOnHover
         />
-      </SalesSection>
-
-      <SalesSection
-        title="By distributor"
-        symbol="distributors"
-        description="Revenue against the same period last year, and customers in each type."
-      >
-        <Panel title="Partners" action={partner ? "One partner" : period.label} variant="refined">
-          {report.distributors.length === 0 ? (
-            <p className="text-sm text-muted">No through revenue in this period.</p>
-          ) : (
-            <ScrollRegion>
-              <ul className="divide-y divide-line/80 text-sm">
-                {report.distributors.map((row) => (
-                  <li key={row.slug} className="py-3">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-medium text-heading">{row.label}</span>
-                      <span className="text-right text-muted">
-                        {money(row.revenue)}
-                        <span className="block text-xs">{priorDelta(row.revenue, row.priorRevenue)}</span>
-                        {row.syncedAt ? <span className="block text-xs">file {when(row.syncedAt)}</span> : null}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-muted">
-                      {row.types.map((type) => (
-                        <span key={type.type} className="mr-3 inline-block">
-                          {type.type} {type.count.toLocaleString()}
-                          {typeShift(type.count, type.priorCount)}
-                        </span>
-                      ))}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </ScrollRegion>
-          )}
-        </Panel>
-      </SalesSection>
+      </Panel>
 
       <SalesSection title="Mix" symbol="mix">
         <div className="grid gap-4 lg:grid-cols-2">
           <MixRevenuePanel
             title="By SKU"
+            infoTip={DSD_SKU_TIP}
             periodLabel={period.label}
             chartLabel="DSD revenue by SKU"
             slices={mixChartSlices(
@@ -237,6 +233,7 @@ export function DsdRestView({
           </MixRevenuePanel>
           <MixRevenuePanel
             title="By product type"
+            infoTip={DSD_PRODUCT_TYPE_TIP}
             periodLabel={period.label}
             chartLabel="DSD revenue by product type"
             slices={mixChartSlices(
@@ -251,29 +248,46 @@ export function DsdRestView({
             )}
           </MixRevenuePanel>
         </div>
-        <Panel title="PODs by SKU" action={period.label} variant="refined">
-          {report.skus.length === 0 ? (
-            <Empty />
-          ) : (
-            <ScrollRegion>
-              <SkuTable rows={report.skus} pods />
-            </ScrollRegion>
-          )}
-        </Panel>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="PODs by SKU" action={period.label} variant="refined" infoTip={DSD_PODS_BY_SKU_TIP}>
+            {report.skus.length === 0 ? (
+              <Empty />
+            ) : (
+              <ScrollRegion>
+                <SkuTable rows={report.skus} pods />
+              </ScrollRegion>
+            )}
+          </Panel>
+          <IndustryTypeSection
+            panelTitle="Revenue by Industry Type"
+            periodLabel={period.label}
+            rows={report.industry}
+            countLabel="Accounts"
+            emptyMessage="No DSD revenue in this period."
+            infoTip={DSD_INDUSTRY_TIP}
+          />
+        </div>
       </SalesSection>
 
-      <SalesSection title="Industry type" symbol="industry">
-        <IndustryTypeSection
-          panelTitle="Revenue by Industry Type"
+      <SalesSection
+        title="Top accounts"
+        symbol="top-accounts"
+        description="Locations are each store. Accounts roll stores up to the HubSpot parent."
+      >
+        <AccountLocationLeaders
+          locations={report.topRetailers}
+          accounts={report.accountLeaders}
           periodLabel={period.label}
-          rows={report.industry}
-          countLabel="Accounts"
-          emptyMessage="No DSD revenue in this period."
+          emptyMessage="No DSD through revenue in this period."
+          locationName="Location"
+          infoTip={DSD_LEADERS_TIP}
         />
       </SalesSection>
 
+      <ChannelCustomerTypeTrend series={report.customerTypes} periodLabel={period.label} method="DSD" />
+
       <SalesSection title="Intake" symbol="intake" description="How each partner file arrives.">
-        <Panel title="Partner intake" action="Data Sources" variant="refined">
+        <Panel title="Partner intake" action="Data Sources" variant="refined" infoTip={DSD_INTAKE_TIP}>
           <ScrollRegion tall>
             <table className="sales-table w-full min-w-[640px] text-center text-sm">
               <thead>
@@ -296,13 +310,13 @@ export function DsdRestView({
           </ScrollRegion>
         </Panel>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <Panel title="HubSpot write back" action="Planned" variant="refined">
+          <Panel title="HubSpot write back" action="Planned" variant="refined" infoTip={DSD_WRITEBACK_TIP}>
             <p className="text-sm leading-relaxed text-muted">
               Uploads stay in ARK for now. A later step will push retailer name, address, industry type, and order date,
               SKUs, and revenue into HubSpot.
             </p>
           </Panel>
-          <Panel title="Case math" action="Unit files" variant="refined">
+          <Panel title="Case math" action="Unit files" variant="refined" infoTip={DSD_CASE_MATH_TIP}>
             <ul className="space-y-2 text-sm text-ink">
               <li>Can · $2.99</li>
               <li>Stick · $1.50</li>
@@ -330,8 +344,12 @@ function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number
         {rows.map((row) => (
           <tr key={row.sku}>
             <td className="font-medium text-heading">{row.sku}</td>
-            <td className="tabular">{pods ? count(row.pods) : money(row.revenue)}</td>
-            {pods ? <td className="tabular text-muted">{money(row.revenue)}</td> : null}
+            <td className="tabular">{pods ? count(row.pods) : <SkuRevenueValue sku={row.sku} revenue={row.revenue} />}</td>
+            {pods ? (
+              <td className="tabular text-muted">
+                <SkuRevenueValue sku={row.sku} revenue={row.revenue} />
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>
@@ -341,13 +359,6 @@ function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number
 
 function Empty() {
   return <p className="text-sm text-muted">No DSD sales through in this period.</p>;
-}
-
-function typeShift(current: number, prior: number | null) {
-  if (prior == null || prior === current) return "";
-  const delta = current - prior;
-  const sign = delta > 0 ? "+" : "";
-  return ` (${sign}${delta})`;
 }
 
 function priorDelta(current: number, prior: number | null) {
@@ -361,13 +372,6 @@ function priorDelta(current: number, prior: number | null) {
 function tone(current: number, prior: number | null): "up" | "down" | "flat" {
   if (prior == null || prior === 0 || current === prior) return "flat";
   return current > prior ? "up" : "down";
-}
-
-function when(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 function count(value: number) {

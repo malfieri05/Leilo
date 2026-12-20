@@ -93,6 +93,7 @@ describe("reorder checkpoints", () => {
     );
     const byDay = Object.fromEntries(rates.map((rate) => [rate.days, rate]));
     assert.equal(daysBetween("2026-01-01", "2026-02-15"), 45);
+    assert.deepEqual([byDay[30].eligible, byDay[30].reordered, byDay[30].rate], [2, 0, 0]);
     assert.deepEqual([byDay[60].eligible, byDay[60].reordered, byDay[60].rate], [2, 1, 0.5]);
     assert.deepEqual([byDay[90].eligible, byDay[90].reordered, byDay[90].rate], [2, 1, 0.5]);
     assert.deepEqual([byDay[180].eligible, byDay[180].reordered, byDay[180].rate], [2, 1, 0.5]);
@@ -115,6 +116,7 @@ describe("reorder checkpoints", () => {
     assert.equal(daysBetween("2026-08-01", today) < 180, true);
     assert.equal(byDay[360].rate, null);
     assert.equal(byDay[180].rate, 0.5);
+    assert.equal(byDay[30].rate, 0);
     assert.equal(byDay[60].rate, 0.5);
     assert.equal(byDay[90].rate, 0.5);
     assert.equal(byDay[240].rate, 0.5);

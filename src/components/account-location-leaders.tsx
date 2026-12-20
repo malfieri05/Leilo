@@ -19,6 +19,8 @@ export function AccountLocationLeaders({
   showDetail = true,
   tall = false,
   grain: lockedGrain,
+  infoTip,
+  className,
 }: {
   locations: TopAccountRow[];
   accounts: TopAccountRow[];
@@ -30,6 +32,8 @@ export function AccountLocationLeaders({
   tall?: boolean;
   /** Hides the toggle and shows one grain. */
   grain?: Grain;
+  infoTip?: string;
+  className?: string;
 }) {
   const [grain, setGrain] = useState<Grain>(lockedGrain ?? "location");
   const active = lockedGrain ?? grain;
@@ -40,6 +44,8 @@ export function AccountLocationLeaders({
     <Panel
       title="Leaders"
       variant="refined"
+      className={className}
+      infoTip={infoTip}
       action={
         <div className="flex flex-wrap items-center justify-end gap-3">
           {lockedGrain ? null : (
@@ -68,6 +74,7 @@ export function AccountLocationLeaders({
                 <th className="pb-2">{nameHeader}</th>
                 {active === "location" ? <th className="pb-2">City, state</th> : <th className="pb-2">Locations</th>}
                 <th className="pb-2">Revenue</th>
+                {active === "account" ? <th className="pb-2">Avg revenue / location</th> : null}
                 {showDetail ? (
                   <>
                     <th className="pb-2">SKUs</th>
@@ -86,6 +93,9 @@ export function AccountLocationLeaders({
                     <td className="py-3 tabular text-ink">{row.locationCount.toLocaleString()}</td>
                   )}
                   <td className="py-3 tabular text-ink">{formatMoney(row.revenue)}</td>
+                  {active === "account" ? (
+                    <td className="py-3 tabular text-ink">{averageRevenue(row.revenue, row.locationCount)}</td>
+                  ) : null}
                   {showDetail ? (
                     <>
                       <td className="py-3 tabular">{row.skuCount.toLocaleString()}</td>
@@ -100,6 +110,11 @@ export function AccountLocationLeaders({
       )}
     </Panel>
   );
+}
+
+function averageRevenue(revenue: number, locations: number) {
+  if (locations <= 0) return "—";
+  return formatMoney(revenue / locations);
 }
 
 function place(city: string | null, state: string | null) {

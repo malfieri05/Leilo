@@ -5,6 +5,7 @@ import { useState } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DirectActivityDays, DirectActivityKind } from "@/lib/sources/direct-activity-list";
+import { DIRECT_PODS_TIP, directActivityTip } from "@/lib/sales-card-info";
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
 
 const DirectActivityDialog = dynamic(
@@ -71,6 +72,13 @@ export function DirectActivityGrid({
             delta={card.delta}
             tone="flat"
             glyph={card.glyph}
+            infoTip={
+              card.label === "Total PODs"
+                ? DIRECT_PODS_TIP
+                : card.kind && card.days
+                  ? directActivityTip(card.kind, card.days)
+                  : undefined
+            }
             onClick={canOpen ? () => setOpen(card) : undefined}
           />
         );

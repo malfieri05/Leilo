@@ -11,6 +11,7 @@ import {
   useChartFocus,
 } from "@/components/analytics";
 import { SlideToggle } from "@/components/slide-toggle";
+import { stockDcLabel } from "@/lib/kehe-stock-labels";
 import type { KeheStockCell } from "@/lib/sources/kehe-overview";
 import type { StockHistorySeries } from "@/lib/sources/kehe-stock-history";
 
@@ -20,7 +21,7 @@ const PO = "#57c3ee";
 export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; history: StockHistorySeries[] }) {
   const dcs = useMemo(() => {
     const names = new Map<string, string>();
-    for (const cell of cells) names.set(cell.dcCode, cell.dcName || cell.dcCode);
+    for (const cell of cells) names.set(cell.dcCode, stockDcLabel(cell.dcCode, cell.dcName));
     return [...names.entries()];
   }, [cells]);
   const [dc, setDc] = useState("all");
@@ -36,12 +37,14 @@ export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; his
   return (
     <div className="mb-6 flex flex-col gap-4">
       {dcs.length > 1 ? (
-        <SlideToggle
-          label="Distribution center"
-          value={activeDc}
-          options={[{ id: "all", label: "All DCs" }, ...dcs.map(([id, label]) => ({ id, label }))]}
-          onChange={setDc}
-        />
+        <div className="max-w-full overflow-x-auto">
+          <SlideToggle
+            label="Distribution center"
+            value={activeDc}
+            options={[{ id: "all", label: "All DCs" }, ...dcs.map(([id, label]) => ({ id, label }))]}
+            onChange={setDc}
+          />
+        </div>
       ) : null}
       <WeeksCoverage rows={shown} />
       {historyStamps.size > 1 && selected ? (
@@ -57,7 +60,7 @@ export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; his
               >
                 {historyForDc.map((series) => (
                   <option key={series.id} value={series.id}>
-                    {series.label} · {series.dcName}
+                    {series.label} · {stockDcLabel(series.dcCode, series.dcName)}
                   </option>
                 ))}
               </select>
@@ -79,7 +82,7 @@ function WeeksCoverage({ rows }: { rows: KeheStockCell[] }) {
 
   const byDc = new Map<string, { code: string; name: string; skus: KeheStockCell[] }>();
   for (const row of rows) {
-    const group = byDc.get(row.dcCode) ?? { code: row.dcCode, name: row.dcName || row.dcCode, skus: [] };
+    const group = byDc.get(row.dcCode) ?? { code: row.dcCode, name: stockDcLabel(row.dcCode, row.dcName), skus: [] };
     group.skus.push(row);
     byDc.set(row.dcCode, group);
   }
@@ -98,14 +101,13 @@ function WeeksCoverage({ rows }: { rows: KeheStockCell[] }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs text-muted">
-        Each DC lists SKUs three across. Quantities and weeks sit on the right of each cell. Color uses combined weeks.
+        Each DC lists SKUs three across. The cell color uses combined weeks. Quantities and weeks sit on the right.
       </p>
       {sections.map((section) => (
         <section key={section.code} className="overflow-hidden rounded-xl border border-line/80">
           <header className="relative flex items-center justify-center gap-2 border-b border-line/80 bg-cream/40 px-3 py-1.5">
             <h3 className="text-[15px] font-semibold tracking-tight text-heading">
-              {section.name}{" "}
-              <span className="font-semibold text-heading/80">DC {section.code}</span>
+              {section.name}
             </h3>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] tabular-nums text-muted">
               {section.skus.length} SKUs
@@ -139,27 +141,22 @@ function SkuCell({ cell, className = "" }: { cell: KeheStockCell; className?: st
   const label = cell.description || cell.upc;
   return (
     <div
-      className={`flex min-w-0 items-center gap-2.5 px-2.5 py-2 ${className}`}
+      className={`flex min-w-0 items-center gap-2.5 px-2.5 py-2 ${flagFill(cell.flag)} ${className}`}
       title={`${label}: ${formatQty(cell.qtyOnHand)} on hand (${formatWeeks(cell.weeksOnHand)}), ${formatQty(cell.qtyOnPo)} on PO (${formatWeeks(cell.weeksOnPo)})`}
     >
-      <span className={`h-[21px] w-[21px] shrink-0 rounded-sm ring-1 ring-black/15 ${flagDot(cell.flag)}`} aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium leading-tight text-heading">{label}</p>
+        <p className="truncate text-xs font-medium leading-tight">{label}</p>
       </div>
-      <div className="shrink-0 text-right text-[15px] leading-snug tabular-nums text-muted">
+      <div className="shrink-0 text-right text-[15px] leading-snug tabular-nums">
         <p>
-          <span className="font-semibold text-heading/70">OH</span>{" "}
-          <span className="text-heading">{formatQty(cell.qtyOnHand)}</span>
-          <span className="mx-1.5 text-heading/30">·</span>
-          <span className="font-semibold text-heading/70">Wks OH</span>{" "}
-          <span className="text-heading">{formatWeeksValue(cell.weeksOnHand)}</span>
+          <span className="font-semibold opacity-80">OH</span> <span>{formatQty(cell.qtyOnHand)}</span>
+          <span className="mx-1.5 opacity-40">·</span>
+          <span className="font-semibold opacity-80">Wks OH</span> <span>{formatWeeksValue(cell.weeksOnHand)}</span>
         </p>
         <p className="mt-0.5">
-          <span className="font-semibold text-heading/70">PO</span>{" "}
-          <span className="text-heading">{formatQty(cell.qtyOnPo)}</span>
-          <span className="mx-1.5 text-heading/30">·</span>
-          <span className="font-semibold text-heading/70">Wks PO</span>{" "}
-          <span className="text-heading">{formatWeeksValue(cell.weeksOnPo)}</span>
+          <span className="font-semibold opacity-80">PO</span> <span>{formatQty(cell.qtyOnPo)}</span>
+          <span className="mx-1.5 opacity-40">·</span>
+          <span className="font-semibold opacity-80">Wks PO</span> <span>{formatWeeksValue(cell.weeksOnPo)}</span>
         </p>
       </div>
     </div>
@@ -174,12 +171,12 @@ function chunk<T>(items: T[], size: number): T[][] {
   return rows;
 }
 
-function flagDot(flag: KeheStockCell["flag"]) {
-  if (flag === "red") return "bg-[#e11d48]";
-  if (flag === "orange") return "bg-[#f97316]";
-  if (flag === "yellow") return "bg-[#eab308]";
-  if (flag === "green") return "bg-[#16a34a]";
-  return "bg-[#94a3b8]";
+function flagFill(flag: KeheStockCell["flag"]) {
+  if (flag === "red") return "bg-[#e11d48] text-white";
+  if (flag === "orange") return "bg-[#f97316] text-white";
+  if (flag === "yellow") return "bg-[#eab308] text-slate";
+  if (flag === "green") return "bg-[#16a34a] text-white";
+  return "bg-[#94a3b8] text-white";
 }
 
 function HistoryLines({ series }: { series: StockHistorySeries }) {

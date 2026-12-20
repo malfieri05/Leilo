@@ -8,6 +8,7 @@ import { NavIcon, type NavIconId } from "@/components/nav-icon";
 import { DsdLogo } from "@/components/dsd-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import { PlatformTitle } from "@/components/platform-title";
+import { DashboardHeaderActions } from "@/components/dashboard-header-actions";
 import { ProfileMenu } from "@/components/profile-menu";
 import { salesSiblingHrefs, salesTabHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
@@ -379,9 +380,11 @@ function SalesNavLinks({
 export function DashboardShell({
   children,
   user,
+  hubspotSyncedAt,
 }: {
   children: React.ReactNode;
   user: SessionUser | null;
+  hubspotSyncedAt: string | null;
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -610,9 +613,10 @@ export function DashboardShell({
               <PlatformTitle onDark />
             </Suspense>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <DashboardHeaderActions hubspotSyncedAt={hubspotSyncedAt} />
             {user ? (
-              <p className="whitespace-nowrap text-sm text-on-chrome/85">
+              <p className="hidden whitespace-nowrap text-sm text-on-chrome/85 lg:block">
                 Hi, {firstNameFromSession(user.name, user.email)}!
               </p>
             ) : null}

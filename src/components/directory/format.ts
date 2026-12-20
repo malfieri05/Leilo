@@ -1,0 +1,68 @@
+import type { DirectoryScope, DirectoryStatus } from "@/lib/directory/types";
+
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const count = new Intl.NumberFormat("en-US");
+
+export function formatMoney(value: number) {
+  return money.format(value);
+}
+
+export function formatCount(value: number) {
+  return count.format(value);
+}
+
+export function formatPct(value: number | null, digits = 1) {
+  if (value == null) return "—";
+  return `${value.toFixed(digits)}%`;
+}
+
+export function formatChange(value: number | null) {
+  if (value == null) return "—";
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(1)}%`;
+}
+
+export function formatDay(iso: string | null) {
+  if (!iso) return "—";
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return iso;
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function daysAgo(iso: string | null, asOf: string) {
+  if (!iso) return null;
+  const from = Date.parse(`${iso}T00:00:00Z`);
+  const to = Date.parse(`${asOf}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
+  return Math.max(0, Math.round((to - from) / 86_400_000));
+}
+
+export function formatDaysAgo(iso: string | null, asOf: string) {
+  const days = daysAgo(iso, asOf);
+  if (days == null) return null;
+  if (days === 0) return "today";
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+/** Existing HubSpot Type wording, so the shared badge colors apply. */
+export const STATUS_BADGE_TYPE: Record<DirectoryStatus, string> = {
+  key: "Key Customer",
+  mature: "Mature Customer",
+  new: "New Customer",
+  "at-risk": "At Risk Customer",
+  past: "Past Customer",
+};
+
+export function periodNames(scope: DirectoryScope) {
+  return {
+    current: scope.periodLabel,
+    prior: scope.compareFrom ? "prior year" : null,
+  };
+}
+
+export const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

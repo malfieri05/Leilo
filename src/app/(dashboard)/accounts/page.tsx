@@ -2,177 +2,250 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AccountStatusBadge } from "@/components/account-status-badge";
 import { Panel } from "@/components/panel";
-import { hubspotCompanyUrl, listAccounts, listEnrichedShopifyAccounts } from "@/lib/sources/accounts";
+import {
+  BuysThroughText,
+  NoParentBadge,
+  DataTable,
+  DirectoryLoading,
+  EmptyRows,
+  NameLink,
+  StatusBadge,
+  Td,
+  Th,
+  Tile,
+  TileGrid,
+  stateNotice,
+} from "@/components/directory/directory-ui";
+import { formatChange, formatCount, formatDay, formatMoney, formatPct } from "@/components/directory/format";
+import { getAccounts, getLocations } from "@/lib/directory";
+import { DIRECTORY_TIPS } from "@/lib/directory/tooltips";
+import { parseDirectoryFilters, parseDirectoryLevel, parseDirectoryScope } from "@/lib/directory/params";
+import { DIRECTORY_STATUS_LABELS, DIRECTORY_STATUSES, type ListPage } from "@/lib/directory/types";
+import type { AccountRow, LocationRow } from "@/lib/directory/types";
 
 export const metadata: Metadata = { title: "Accounts" };
 
-export default function AccountsPage({
-  searchParams,
-}: PageProps<"/accounts">) {
+export default function AccountsDirectoryPage({ searchParams }: PageProps<"/accounts">) {
   return (
-    <Suspense fallback={<Panel title="Account book">Loading accounts.</Panel>}>
-      <AccountBook searchParams={searchParams} />
+    <Suspense fallback={<DirectoryLoading title="Accounts" />}>
+      <DirectoryResults searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function AccountBook({
+async function DirectoryResults({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
-  const params = await searchParams;
-  const rawView = param(params.view) === "raw";
-  const filterNeedsType = param(params.filter) === "needs-type";
-  const filterNoMatch = param(params.filter) === "no-match";
+  const input = await searchParams;
+  const level = parseDirectoryLevel(input);
+  const { scope } = parseDirectoryScope(input, new Date());
+  const filters = parseDirectoryFilters(input, level);
 
-  if (rawView) {
-    return <RawAccountBook />;
+  if (level === "locations") {
+    const result = await getLocations({ scope, filters });
+    const notice = stateNotice(result, "Locations");
+    if (notice) return notice;
+    if (result.state !== "ready") return null;
+    return <LocationsPhase1 page={result.data} />;
   }
 
-  const list = await listEnrichedShopifyAccounts({
-    limit: 100,
-    needsType: filterNeedsType,
-    needsHubSpotMatch: filterNoMatch,
-  });
-  const showing = list.state === "ready" ? list.rows.length : 0;
-  const total = list.state === "ready" || list.state === "empty" ? list.total : 0;
-
-  return (
-    <Panel
-      title="Retail accounts (Shopify + HubSpot)"
-      action={
-        <span className="flex flex-wrap items-center gap-3 text-sm font-normal">
-          {total ? `${showing} of ${total}` : "Synced"}
-          <Link href="/accounts?view=raw" className="font-semibold text-heading underline">
-            All source rows
-          </Link>
-        </span>
-      }
-    >
-      <p className="mb-4 text-sm text-muted">
-        The badge is the HubSpot company Type. A blank Type stays blank. Industry Type comes from the HubSpot
-        company; the Shopify value is used only when HubSpot is blank. Re-sync HubSpot on Sources after CRM updates.
-      </p>
-      <FilterLinks active={filterNeedsType ? "needs-type" : filterNoMatch ? "no-match" : null} />
-      {list.state === "error" ? <p className="text-sm text-hibiscus">{list.message}</p> : null}
-      {list.state === "no-database" ? <p className="text-sm text-muted">The database is not connected.</p> : null}
-      {list.state === "empty" ? (
-        <p className="text-sm text-muted">
-          No accounts in this view.{" "}
-          <Link href="/sources" className="font-semibold text-heading underline">
-            Sync Shopify and HubSpot
-          </Link>
-          .
-        </p>
-      ) : null}
-      {list.state === "ready" ? (
-        <ul className="divide-y divide-line">
-          {list.rows.map((account) => (
-            <li key={account.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-2 font-medium">
-                  {account.name}
-                  {account.accountStatus ? <AccountStatusBadge status={account.accountStatus} /> : null}
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                  {account.industryType ?? "Needs a type"}
-                  {account.customerType ? ` · ${account.customerType}` : ""}
-                  {account.region ? ` · ${account.region}` : ""}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                  {!account.hubspotMatched ? (
-                    <span className="rounded-full bg-paper px-2 py-0.5 ring-1 ring-line">No HubSpot match</span>
-                  ) : null}
-                  {account.needsType ? (
-                    <span className="rounded-full bg-paper px-2 py-0.5 ring-1 ring-line">Needs a type</span>
-                  ) : null}
-                  {account.hubspotOrderingMethod ? (
-                    <span className="text-muted">CRM: {account.hubspotOrderingMethod}</span>
-                  ) : null}
-                </div>
-              </div>
-              {account.hubspotExternalId ? (
-                <a
-                  href={hubspotCompanyUrl(account.hubspotExternalId) ?? "#"}
-                  className="shrink-0 text-sm font-semibold text-heading underline"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  HubSpot
-                </a>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </Panel>
-  );
+  const result = await getAccounts({ scope, filters });
+  const notice = stateNotice(result, "Accounts");
+  if (notice) return notice;
+  if (result.state !== "ready") return null;
+  return <AccountsPhase1 page={result.data} />;
 }
 
-function FilterLinks({ active }: { active: "needs-type" | "no-match" | null }) {
+function Header({ level, page }: { level: "accounts" | "locations"; page: ListPage<AccountRow | LocationRow> }) {
+  const { universe, scope } = page;
   return (
-    <p className="mb-4 flex flex-wrap gap-3 text-sm">
-      <Link href="/accounts" className={active === null ? "font-semibold text-heading" : "text-muted underline"}>
-        All Shopify retailers
-      </Link>
-      <Link
-        href="/accounts?filter=needs-type"
-        className={active === "needs-type" ? "font-semibold text-heading" : "text-muted underline"}
-      >
-        Needs a type
-      </Link>
-      <Link
-        href="/accounts?filter=no-match"
-        className={active === "no-match" ? "font-semibold text-heading" : "text-muted underline"}
-      >
-        No HubSpot match
-      </Link>
-    </p>
-  );
-}
-
-async function RawAccountBook() {
-  const list = await listAccounts({ limit: 100 });
-  const showing = list.state === "ready" ? list.rows.length : 0;
-  const total = list.state === "ready" || list.state === "empty" ? list.total : 0;
-
-  return (
-    <Panel
-      title="All synced accounts"
-      action={
-        <Link href="/accounts" className="text-sm font-semibold text-heading underline">
-          Enriched Shopify view
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted">
+        {level === "accounts"
+          ? "One row per ACCOUNT: a chain, or a single store that stands alone."
+          : "One row per LOCATION: the HubSpot company an order is attached to."}{" "}
+        Region: {scope.region}. Period: {scope.periodLabel}.{" "}
+        <Link
+          href={level === "accounts" ? "/accounts?level=locations" : "/accounts"}
+          className="font-medium text-heading underline"
+        >
+          {level === "accounts" ? "Show locations" : "Show accounts"}
         </Link>
-      }
-    >
-      {list.state === "error" ? <p className="text-sm text-hibiscus">{list.message}</p> : null}
-      {list.state === "no-database" ? <p className="text-sm text-muted">The database is not connected.</p> : null}
-      {list.state === "empty" ? <p className="text-sm text-muted">No accounts yet.</p> : null}
-      {list.state === "ready" ? (
-        <ul className="divide-y divide-line">
-          {list.rows.map((account) => (
-            <li key={`${account.source}-${account.externalId}`} className="flex flex-wrap items-baseline justify-between gap-2 py-4">
-              <div>
-                <p className="font-medium">{account.name}</p>
-                <p className="text-sm text-muted">
-                  {account.customerType ?? "No type"} · {account.region ?? "No region"} · {account.source}
-                </p>
-              </div>
-              <p className="text-sm">{account.orderingMethod ?? account.industryType ?? "—"}</p>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {total ? <p className="mt-3 text-sm text-muted">{showing} of {total}</p> : null}
-    </Panel>
+      </p>
+      <TileGrid>
+        <Tile label="Accounts" value={formatCount(universe.accounts)} detail="In this region, lifetime" />
+        <Tile label="Locations" value={formatCount(universe.locations)} detail="In this region, lifetime" />
+        <Tile
+          label={level === "accounts" ? "Accounts matching" : "Locations matching"}
+          value={formatCount(page.total)}
+          detail="After filters"
+        />
+      </TileGrid>
+      <TileGrid>
+        {DIRECTORY_STATUSES.map((status) => (
+          <Tile
+            key={status}
+            label={`${DIRECTORY_STATUS_LABELS[status]} (${level === "accounts" ? "accounts" : "locations"})`}
+            value={formatCount(page.statusCounts[status])}
+            info={level === "accounts" ? DIRECTORY_TIPS.accountStatus : undefined}
+          />
+        ))}
+      </TileGrid>
+    </div>
   );
 }
 
-function param(value: string | string[] | undefined) {
-  if (Array.isArray(value)) return value[0] ?? "";
-  return value ?? "";
+function Pager({ page, level }: { page: ListPage<AccountRow | LocationRow>; level: "accounts" | "locations" }) {
+  const pages = Math.max(1, Math.ceil(page.total / page.pageSize));
+  const link = (target: number) => {
+    const query = new URLSearchParams();
+    if (level === "locations") query.set("level", "locations");
+    if (target > 1) query.set("page", String(target));
+    const text = query.toString();
+    return text ? `/accounts?${text}` : "/accounts";
+  };
+  return (
+    <div className="mt-3 flex items-center justify-between text-sm text-muted">
+      <span>
+        Page {page.page} of {pages} · {formatCount(page.total)} {level}
+      </span>
+      <span className="flex gap-3">
+        {page.page > 1 ? (
+          <Link href={link(page.page - 1)} className="underline">
+            Previous
+          </Link>
+        ) : null}
+        {page.page < pages ? (
+          <Link href={link(page.page + 1)} className="underline">
+            Next
+          </Link>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+function AccountsPhase1({ page }: { page: ListPage<AccountRow> }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <Header level="accounts" page={page} />
+      <Panel title="Accounts" action={`${formatCount(page.total)} accounts`}>
+        {page.rows.length === 0 ? (
+          <EmptyRows>No accounts match.</EmptyRows>
+        ) : (
+          <DataTable>
+            <thead>
+              <tr>
+                <Th>Account</Th>
+                <Th>Industry type</Th>
+                <Th info={DIRECTORY_TIPS.accountStatus}>Status</Th>
+                <Th>Buys through</Th>
+                <Th right info={`${DIRECTORY_TIPS.locationsOrdering} ${DIRECTORY_TIPS.penetration}`}>
+                  Locations (ordering / total)
+                </Th>
+                <Th right>Revenue (period)</Th>
+                <Th right>vs prior</Th>
+                <Th>Last order</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.rows.map((row) => (
+                <tr key={row.id}>
+                  <Td>
+                    <NameLink href={`/accounts/${row.id}`}>{row.name}</NameLink>
+                    {row.noParentRecord ? (
+                      <span className="ml-2 align-middle">
+                        <NoParentBadge />
+                      </span>
+                    ) : null}
+                  </Td>
+                  <Td muted>{row.industryType ?? "Unclassified"}</Td>
+                  <Td>
+                    <StatusBadge status={row.status} />
+                  </Td>
+                  <Td>
+                    <BuysThroughText value={row.buysThrough} />
+                  </Td>
+                  <Td right>
+                    {formatCount(row.orderingLocations)} / {formatCount(row.totalLocations)}
+                    <span className="block text-xs text-muted">{formatPct(row.penetrationPct, 0)} of locations</span>
+                  </Td>
+                  <Td right>{formatMoney(row.periodRevenue)}</Td>
+                  <Td right>{formatChange(row.changePct)}</Td>
+                  <Td>{formatDay(row.lastOrder)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        )}
+        <Pager page={page} level="accounts" />
+      </Panel>
+    </div>
+  );
+}
+
+function LocationsPhase1({ page }: { page: ListPage<LocationRow> }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <Header level="locations" page={page} />
+      <Panel title="Locations" action={`${formatCount(page.total)} locations`}>
+        {page.rows.length === 0 ? (
+          <EmptyRows>No locations match.</EmptyRows>
+        ) : (
+          <DataTable>
+            <thead>
+              <tr>
+                <Th>Location</Th>
+                <Th>Account</Th>
+                <Th>Industry type</Th>
+                <Th>Status</Th>
+                <Th>Buys through</Th>
+                <Th>State</Th>
+                <Th right>Revenue (period)</Th>
+                <Th right>vs prior</Th>
+                <Th>Last order</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.rows.map((row) => (
+                <tr key={row.id}>
+                  <Td>
+                    <NameLink href={`/locations/${row.id}`}>{row.name}</NameLink>
+                    {row.noParentRecord ? (
+                      <span className="ml-2 align-middle">
+                        <NoParentBadge />
+                      </span>
+                    ) : null}
+                  </Td>
+                  <Td>
+                    {row.hasParentAccount ? (
+                      <NameLink href={`/accounts/${row.accountId}`}>{row.accountName}</NameLink>
+                    ) : (
+                      <span className="text-muted">Stands alone</span>
+                    )}
+                  </Td>
+                  <Td muted>{row.industryType ?? "Unclassified"}</Td>
+                  <Td>
+                    <StatusBadge status={row.status} />
+                  </Td>
+                  <Td>
+                    <BuysThroughText value={row.buysThrough} />
+                  </Td>
+                  <Td muted>{row.state ?? "—"}</Td>
+                  <Td right>{formatMoney(row.periodRevenue)}</Td>
+                  <Td right>{formatChange(row.changePct)}</Td>
+                  <Td>{formatDay(row.lastOrder)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        )}
+        <Pager page={page} level="locations" />
+      </Panel>
+    </div>
+  );
 }
