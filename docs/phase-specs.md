@@ -1,6 +1,6 @@
 # Phase 2 to 7 specs
 
-Word-for-word copy of Phases 2 to 7 from Weston's original request (Dec 19, 2026). Not summarized or edited. Phase 1 is done. See docs/handoff.md for status. Phase 2 is done. Phases 3 and 4 are built and waiting for browser review. Phase 5 starts only when Weston says "continue to phase 5".
+Word-for-word copy of Phases 2 to 7 from Weston's original request (Dec 19, 2026). Not summarized or edited. Phase 1 is done. See docs/handoff.md for status. Phase 2 is done. Phases 3, 4 and 5 are built and waiting for browser review. Phase 6 starts only when Weston says "continue to phase 6".
 
 --- PHASE 2: ACCOUNTS / LOCATIONS DIRECTORY (/accounts) ---
 - Add "Accounts" to the left sidebar directly under the Sales Overview dropdown.

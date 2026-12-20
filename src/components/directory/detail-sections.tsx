@@ -2,44 +2,11 @@ import { Panel } from "@/components/panel";
 import {
   DataTable,
   EmptyRows,
-  NameLink,
   Td,
   Th,
 } from "@/components/directory/directory-ui";
 import { MONTH_LABELS, formatCount, formatDay, formatMoney } from "@/components/directory/format";
-import type { ContactRow, DetailExtras, DistributorMonthly, SkuRow } from "@/lib/directory/types";
-
-export function MonthlyRevenuePanel({ monthly, title }: { monthly: DetailExtras["monthly"]; title: string }) {
-  const hasAny = monthly.current.some((value) => value > 0) || monthly.prior.some((value) => value > 0);
-  return (
-    <Panel title={title} action="Paid revenue by month">
-      {hasAny ? (
-        <DataTable>
-          <thead>
-            <tr>
-              <Th>Month</Th>
-              <Th right>{monthly.currentYear}</Th>
-              <Th right>{monthly.priorYear}</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {MONTH_LABELS.map((label, index) => (
-              <tr key={label}>
-                <Td>{label}</Td>
-                <Td right>{formatMoney(monthly.current[index] ?? 0)}</Td>
-                <Td right muted>
-                  {formatMoney(monthly.prior[index] ?? 0)}
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>
-      ) : (
-        <EmptyRows>No paid revenue in {monthly.priorYear} or {monthly.currentYear}.</EmptyRows>
-      )}
-    </Panel>
-  );
-}
+import type { ContactRow, DistributorMonthly, SkuRow } from "@/lib/directory/types";
 
 export function DistributorMonthlyPanel({ monthly }: { monthly: DistributorMonthly }) {
   const hasAny = monthly.salesTo.some((value) => value > 0) || monthly.salesThrough.some((value) => value > 0);
@@ -66,44 +33,6 @@ export function DistributorMonthlyPanel({ monthly }: { monthly: DistributorMonth
         </DataTable>
       ) : (
         <EmptyRows>No paid sales in {monthly.year}.</EmptyRows>
-      )}
-    </Panel>
-  );
-}
-
-export function OrdersPanel({ extras }: { extras: DetailExtras }) {
-  return (
-    <Panel title="Order history" action={`${formatCount(extras.orders.length)} of ${formatCount(extras.orderCount)} orders`}>
-      {extras.orders.length === 0 ? (
-        <EmptyRows>No paid orders.</EmptyRows>
-      ) : (
-        <DataTable>
-          <thead>
-            <tr>
-              <Th>Shipped</Th>
-              <Th>Order</Th>
-              <Th>Location</Th>
-              <Th>Channel</Th>
-              <Th right>Revenue</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {extras.orders.map((order) => (
-              <tr key={order.id}>
-                <Td>{formatDay(order.shipDate)}</Td>
-                <Td muted>{order.reference}</Td>
-                <Td>
-                  <NameLink href={`/locations/${order.locationId}`}>{order.locationName}</NameLink>
-                </Td>
-                <Td>
-                  {order.channel}
-                  {order.partner ? <span className="text-muted"> ({order.partner})</span> : null}
-                </Td>
-                <Td right>{formatMoney(order.revenue)}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>
       )}
     </Panel>
   );

@@ -4,7 +4,7 @@ Last updated Dec 20, 2026. Read `CLAUDE.md` first: it holds the standing rules. 
 
 ## Phase status
 
-The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3 and 4 are built and waiting for browser review. Do not start Phase 5 until Weston says "continue to phase 5".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
+The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3, 4 and 5 are built and waiting for browser review. Do not start Phase 6 until Weston says "continue to phase 6".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ The work is split into 7 phases. The owner (Weston) approves each one. **Phases 
 | 2 | `/accounts` directory: Accounts/Locations toggle, status tiles, filters, sortable and paginated tables, Columns menu, Export, dashboard tile relabeling, sidebar entries | Done. Approved by Weston on Dec 20, 2026. Committed (`feae893`) and pushed to both repos. |
 | 3 | `/distributors` directory: type tiles, filters, full table | **Built and committed locally. Not checked in the browser, not pushed.** See "Phase 3" below. |
 | 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 4" below. |
-| 5 | Location detail page (full spec) | **Not started** (basic page exists) |
+| 5 | Location detail page (full spec) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 5" below. |
 | 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Not started** (basic page exists) |
 | 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Not started** |
 
@@ -29,6 +29,32 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Phase 5: location detail page `/locations/[id]` (built, awaiting browser review)
+- Breadcrumb through the parent account, tags (industry, status, channels, DSD partner), address, owner and first order date, the Region / Period bar, KPI tiles, monthly revenue chart, a "Part of [account]" card, contacts, order history, SKUs and activity. A channel tag links to its distributor when there is one.
+- It shares the chart, order, SKU and drawer parts with the account page. Revenue, order and SKU tiles open the drawer for this store only.
+- **SKU card fixed:** the tile, card and drawer all use the 90-day rule, same as accounts. Older SKUs stay listed with a "Not carried" tag.
+- **Fill rate is available per store for KEHE.** It uses the same orders and report weeks as the Fill Rate page, and the tile opens that page for the store. The tile is hidden when KEHE reported nothing for the store in the period.
+- The "Part of" card is hidden for a store that is its own account.
+- With a region selected, a store with no orders there says "No orders in this region", not "Never ordered".
+- **Not built, because the data is not in the app:**
+  - Store number: HubSpot only has `sprouts_store_number` (Sprouts stores), and it is not synced. Store names are shown as they are. Numbers are not guessed from them.
+  - SKUs carried vs authorized: only `sprouts_authorized_skus` exists in HubSpot, not synced.
+  - Add note: built, hidden until the write token exists.
+- Code: `src/components/directory/location-detail.tsx`, `getLocation` in `src/lib/directory/detail.ts`, `fillStoreHref` in `src/lib/sales-channel.ts`.
+- Built without the live database, and checked with made-up rows as in Phase 4. **Still to check in the browser after the Neon upgrade:**
+  1. Open a chain store from the Locations table on `/accounts`. Tiles match its row in that table.
+  2. The breadcrumb and the "Part of" card open the parent account, and its location count and penetration match the account page.
+  3. Open a single store. There is no "Part of" card.
+  4. Click every tile. Drawer rows belong to this store only, and their count and total match the tile.
+  5. SKUs carried is the same number on the tile, the card and in the drawer.
+  6. Open a KEHE store. Fill rate matches its weekly history on the Fill Rate page, which the tile opens. A store KEHE does not serve has no Fill rate tile.
+  7. DSD, KEHE and UNFI tags open the right distributor.
+  8. Change Region and Period. Tiles update, and a region the store is not in says "No orders in this region".
+  9. Monthly chart: both years add up to the YTD tile and its comparison.
+  10. Contacts and activity load, and Open in HubSpot opens the right company.
+  11. Open an account page and click its tiles again (the drawer code is shared).
+  12. Light mode, dark mode and a phone-width screen.
+
 ### Phase 4: account detail page `/accounts/[id]` (built, awaiting browser review)
 - Header with tags, owner and first order date, the Region / Period bar, KPI tiles, monthly revenue chart, "How they buy", Locations with Chain information (multi-location accounts only), order history, SKUs, contacts and activity. A single store shows its address in the header and has no Locations section.
 - **Every number tile opens the record drawer.** Revenue and order tiles load orders. The SKU and location tiles use rows already on the page, so they run no extra query. The drawer gained location and SKU lists; the dashboard lists are unchanged.
@@ -43,7 +69,7 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
   - SKUs carried vs authorized: the only authorized list found in HubSpot is `sprouts_authorized_skus` (Sprouts stores only), not synced. The page shows carried only.
 - **Unclear or inconsistent:**
   - Total locations can be higher than the rows listed when a region is chosen, because one uses the company's state and the other can also use the order's ship-to state. Penetration is capped at 100% for the same reason.
-  - The SKU card on `/locations/[id]` and `/distributors/[id]` counts every SKU ever bought, while its tip says 90 days. Left for Phases 5 and 6.
+  - The SKU card on `/distributors/[id]` says 90 days in its tip and tile, but counts the last 12 months. Left for Phase 6. The location page had a similar mismatch, fixed in Phase 5.
   - Info tips in card titles (the shared `Panel`) open to the right on every page, so on a phone they can run off the screen. The account page stops the sideways scroll this causes. Other pages are unchanged.
 - Code: `src/components/directory/account-detail.tsx`, `account-sections.tsx`, `account-records.tsx`, `account-locations-table.tsx`, `src/lib/directory/account-view.ts`, `account-records.ts`, `src/app/(dashboard)/account-records-action.ts`.
 - Built without the live database. The page queries ran against made-up rows in an in-memory Postgres, and the page was viewed with made-up rows in light, dark and phone width. **Still to check in the browser after the Neon upgrade:**

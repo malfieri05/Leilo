@@ -65,6 +65,12 @@ export function fillInventoryHref(query: SalesQuery, patch: Partial<SalesQuery> 
   return `/fill-inventory${salesQueryString(next)}`;
 }
 
+/** One store's weekly fill history on the Fill Rate page. */
+export function fillStoreHref(query: SalesQuery, accountId: string) {
+  const href = fillInventoryHref(query);
+  return `${href}${href.includes("?") ? "&" : "?"}store=${encodeURIComponent(accountId)}#kehe-fill-store`;
+}
+
 export function fillInventoryHrefLive(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
   return fillInventoryHref(locationSalesQuery(query), patch);
 }

@@ -1,0 +1,220 @@
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
+import { AddNoteButton } from "@/components/activity/add-note-button";
+import { AccountRecordsProvider, LinkTile, RecordTile } from "@/components/directory/account-records";
+import { AccountSkuPanel, OrderHistoryPanel, RevenueChartPanel } from "@/components/directory/account-sections";
+import { ContactsPanel } from "@/components/directory/detail-sections";
+import { DirectoryChrome } from "@/components/directory/directory-chrome";
+import { Breadcrumb, HubSpotButton, NameLink, NoParentBadge, StatusBadge } from "@/components/directory/directory-ui";
+import {
+  formatChange,
+  formatCount,
+  formatDay,
+  formatDaysAgo,
+  formatMoney,
+  formatPct,
+} from "@/components/directory/format";
+import { InfoTip } from "@/components/info-tip";
+import { Panel } from "@/components/panel";
+import { channelTag, skuList, skuRecords } from "@/lib/directory/account-view";
+import { NO_INDUSTRY, ordersLabel, revenueLabel } from "@/lib/directory/columns";
+import { one, type SearchInput } from "@/lib/directory/params";
+import { DIRECTORY_TIPS } from "@/lib/directory/tooltips";
+import type { AccountRow, DirectoryScope, LocationDetail as LocationDetailData } from "@/lib/directory/types";
+
+export function LocationDetail({
+  data,
+  input,
+  fillHref,
+  canAddNote,
+  activity,
+}: {
+  data: LocationDetailData;
+  input: SearchInput;
+  /** This store's weekly history on the Fill Rate page, for the same region and period. */
+  fillHref: string;
+  /** False while HubSpot writes are turned off, which hides the button. */
+  canAddNote: boolean;
+  activity: ReactNode;
+}) {
+  const { location, account, extras, scope, channels, fill } = data;
+  const parent = location.hasParentAccount ? account : null;
+  const skus = skuList(extras.skus, extras.companySkus);
+  const revenueHeader = revenueLabel(scope);
+  const ordersHeader = ordersLabel(scope);
+  const lifetime = formatMoney(location.lifetimeRevenue);
+  const revenue = formatMoney(location.periodRevenue);
+  // A region filter can hide a store's orders, so only Nationwide can say it never ordered.
+  const noOrders = scope.region === "nationwide" ? "Never ordered" : "No orders in this region";
+  const address = location.address ?? location.state;
+
+  return (
+    <AccountRecordsProvider
+      target={{ level: "location", id: location.id }}
+      region={scope.region}
+      query={{ region: one(input.region), range: one(input.range), from: one(input.from), to: one(input.to) }}
+      revenueHeader={revenueHeader}
+      skus={skuRecords(skus)}
+    >
+      {/* Panel tips open to the right. On a phone that would let the page scroll sideways. */}
+      <div className="flex flex-col gap-6 max-md:overflow-x-clip">
+        <header>
+          <Breadcrumb
+            items={[
+              { label: "Accounts", href: "/accounts" },
+              ...(parent ? [{ label: parent.name, href: `/accounts/${parent.id}` }] : []),
+              { label: location.name },
+            ]}
+          />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2 className="min-w-0 font-display text-[2.25rem] leading-[1.1] text-heading">{location.name}</h2>
+            <div className="flex items-center gap-2">
+              {canAddNote ? <AddNoteButton /> : null}
+              <HubSpotButton url={location.hubspotUrl} />
+            </div>
+          </div>
+          <div className="relative mt-3 flex flex-wrap items-center gap-2">
+            <span className="badge badge-neutral">{location.industryType ?? NO_INDUSTRY}</span>
+            {location.status ? <StatusBadge status={location.status} /> : null}
+            {location.hasOrdered ? null : <span className="badge badge-neutral">{noOrders}</span>}
+            {/* The tip opens at the start of the row, so it stays on a phone screen. */}
+            <span className="inline-flex [&>span]:static">
+              <InfoTip text={DIRECTORY_TIPS.locationStatus} ariaLabel="How location status is set" />
+            </span>
+            {channels.map((row) =>
+              row.distributor?.href ? (
+                <Link
+                  key={`${row.channel}:${row.partner}`}
+                  href={row.distributor.href}
+                  title={`Open ${row.distributor.label}`}
+                  className="badge badge-info hover:underline"
+                >
+                  {channelTag(row)}
+                </Link>
+              ) : (
+                <span key={`${row.channel}:${row.partner}`} className="badge badge-info">
+                  {channelTag(row)}
+                </span>
+              ),
+            )}
+            {location.noParentRecord ? <NoParentBadge /> : null}
+          </div>
+          {address ? <p className="mt-3 text-sm text-heading">{address}</p> : null}
+          <p className="mt-2 text-sm text-muted">
+            Owner {location.owner ?? "not set"} · First order{" "}
+            {location.firstOrder ? formatDay(location.firstOrder) : "none"}
+          </p>
+        </header>
+
+        <Suspense fallback={<div className="h-[4.75rem]" aria-hidden />}>
+          <DirectoryChrome />
+        </Suspense>
+
+        <section aria-label="Key numbers" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+          <RecordTile
+            label={revenueHeader}
+            value={revenue}
+            detail={
+              location.changePct == null
+                ? "No prior-year sales to compare"
+                : `${formatChange(location.changePct)} vs last year`
+            }
+            info={DIRECTORY_TIPS.vsLastYear}
+            records={{ set: "period", title: revenueHeader, summary: revenue, period: scope.periodLabel }}
+          />
+          <RecordTile
+            label={ordersHeader}
+            value={formatCount(location.periodOrders)}
+            detail="Paid orders"
+            records={{
+              set: "period",
+              title: ordersHeader,
+              summary: `${formatCount(location.periodOrders)} orders`,
+              period: scope.periodLabel,
+            }}
+          />
+          <RecordTile
+            label="Last order"
+            value={formatDay(location.lastOrder)}
+            detail={formatDaysAgo(location.lastOrder, scope.asOf) ?? "No orders"}
+            records={{
+              set: "last-order",
+              title: "Last order",
+              summary: "Every order on the last order date",
+              period: formatDay(location.lastOrder),
+            }}
+          />
+          <RecordTile
+            label="SKUs carried"
+            value={formatCount(location.skusCarried)}
+            detail="Last 90 days"
+            info={DIRECTORY_TIPS.skusCarried}
+            records={{
+              set: "skus",
+              title: "SKUs carried",
+              summary: `${formatCount(location.skusCarried)} SKUs`,
+              period: "Last 90 days",
+            }}
+          />
+          {fill ? (
+            <LinkTile
+              label="Fill rate"
+              value={formatPct(fill.pct)}
+              detail={`KEHE, ${formatMoney(fill.shipped)} of ${formatMoney(fill.ordered)} shipped`}
+              info={DIRECTORY_TIPS.locationFillRate}
+              href={fillHref}
+            />
+          ) : null}
+          <RecordTile
+            label="Lifetime revenue"
+            value={lifetime}
+            detail="All paid orders in this region"
+            records={{ set: "lifetime", title: "Lifetime revenue", summary: lifetime, period: "All time" }}
+          />
+        </section>
+
+        <div className="grid items-start gap-6 min-[1100px]:grid-cols-[2fr_1fr] [&>*]:min-w-0">
+          <RevenueChartPanel monthly={extras.monthly} scope={scope} noun="location" />
+          <div className="flex flex-col gap-6">
+            {parent ? <ParentCard parent={parent} scope={scope} /> : null}
+            <ContactsPanel contacts={extras.contacts} />
+          </div>
+        </div>
+
+        {/* Two columns keep orders on the left with SKUs and notes stacked beside them. Wide screens get three. */}
+        <div className="grid items-start gap-6 min-[1100px]:grid-cols-2 min-[1100px]:grid-rows-[auto_1fr] min-[1500px]:grid-cols-3 min-[1500px]:grid-rows-none [&>*]:min-w-0">
+          <div className="min-[1100px]:row-span-2 min-[1500px]:row-span-1">
+            <OrderHistoryPanel extras={extras} showLocation={false} lifetimeRevenue={lifetime} />
+          </div>
+          <AccountSkuPanel rows={skus} noun="location" />
+          <div id="activity" className="scroll-mt-24">
+            {activity}
+          </div>
+        </div>
+      </div>
+    </AccountRecordsProvider>
+  );
+}
+
+function ParentCard({ parent, scope }: { parent: AccountRow; scope: DirectoryScope }) {
+  return (
+    <Panel title={`Part of ${parent.name}`}>
+      <dl className="grid grid-cols-2 gap-4">
+        <div>
+          <dt className="text-xs text-muted">Locations ordering / total</dt>
+          <dd className="mt-1 text-lg font-semibold tabular-nums text-heading">
+            {formatCount(parent.orderingLocations)} / {formatCount(parent.totalLocations)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Penetration</dt>
+          <dd className="mt-1 text-lg font-semibold tabular-nums text-heading">{formatPct(parent.penetrationPct, 0)}</dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-xs text-muted">{scope.periodLabel}</p>
+      <p className="mt-3 text-sm">
+        <NameLink href={`/accounts/${parent.id}`}>View account</NameLink>
+      </p>
+    </Panel>
+  );
+}

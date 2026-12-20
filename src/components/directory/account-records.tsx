@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { loadAccountRecordsAction, type AccountRecordsRequest } from "@/app/(dashboard)/account-records-action";
 import { InfoTip } from "@/components/info-tip";
@@ -23,23 +24,24 @@ const TILE_TIP =
 const RecordsContext = createContext<((input: OpenRecords) => void) | null>(null);
 
 /**
- * Drill-down drawer for the account page. Locations and SKUs are already on the page, so those lists open without
+ * Drill-down drawer for the account and location pages. Locations and SKUs are already on the page, so those lists open without
  * another query. Order lists load when opened.
  */
 export function AccountRecordsProvider({
-  accountId,
+  target,
   region,
   query,
   revenueHeader,
-  locations,
+  locations = [],
   skus,
   children,
 }: {
-  accountId: string;
+  target: AccountRecordsRequest["target"];
   region: RegionKey;
   query: AccountRecordsRequest["query"];
   revenueHeader: string;
-  locations: LocationRecord[];
+  /** Account page only. */
+  locations?: LocationRecord[];
   skus: SkuRecord[];
   children: ReactNode;
 }) {
@@ -48,7 +50,7 @@ export function AccountRecordsProvider({
   async function load(set: OpenRecords["set"]): Promise<DrawerResult> {
     if (set === "locations") return { ok: true, kind: "location", rows: locations };
     if (set === "skus") return { ok: true, kind: "sku", rows: skus };
-    return loadAccountRecordsAction({ accountId, set, query });
+    return loadAccountRecordsAction({ target, set, query });
   }
 
   return (
@@ -64,6 +66,8 @@ export function AccountRecordsProvider({
           periodLabel={open.period}
           channel="all"
           revenueHeader={revenueHeader}
+          // One store: naming it, or counting it, on every row says nothing.
+          hideColumns={target.level === "location" ? ["company", "locations"] : undefined}
           onClose={() => setOpen(null)}
         />
       ) : null}
@@ -71,30 +75,39 @@ export function AccountRecordsProvider({
   );
 }
 
+type TileText = { label: string; value: string; detail?: string; info?: string };
+
+/** The cover fills the tile. InfoTip sits above it, because a button or link cannot hold another button. */
+const TILE_COVER = "absolute inset-0 z-10 cursor-pointer rounded-[14px]";
+
 /** A number tile that opens the records behind it. */
-export function RecordTile({
-  label,
-  value,
-  detail,
-  info,
-  records,
-}: {
-  label: string;
-  value: string;
-  detail?: string;
-  info?: string;
-  records: OpenRecords;
-}) {
+export function RecordTile({ records, ...text }: TileText & { records: OpenRecords }) {
   const open = useContext(RecordsContext);
   return (
-    <div className="tile tile-link relative focus-within:z-30 hover:z-30">
-      {/* The button covers the tile. InfoTip sits above it, because a button cannot hold another button. */}
+    <TileBody {...text}>
       <button
         type="button"
         onClick={() => open?.(records)}
-        aria-label={`${label}: ${value}. Show the records`}
-        className="absolute inset-0 z-10 cursor-pointer rounded-[14px]"
+        aria-label={`${text.label}: ${text.value}. Show the records`}
+        className={TILE_COVER}
       />
+    </TileBody>
+  );
+}
+
+/** A number tile whose records are on another page. */
+export function LinkTile({ href, ...text }: TileText & { href: string }) {
+  return (
+    <TileBody {...text}>
+      <Link href={href} aria-label={`${text.label}: ${text.value}. Show the records`} className={TILE_COVER} />
+    </TileBody>
+  );
+}
+
+function TileBody({ label, value, detail, info, children }: TileText & { children: ReactNode }) {
+  return (
+    <div className="tile tile-link relative focus-within:z-30 hover:z-30">
+      {children}
       <p className="tile-label flex items-center gap-1.5">
         {label}
         {info ? (

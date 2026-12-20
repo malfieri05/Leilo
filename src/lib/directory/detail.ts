@@ -1,7 +1,7 @@
 import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import type { Sql } from "@/lib/db";
 import { channelDistributor, type DistributorCompany } from "@/lib/directory/account-view";
-import { asRows, blank, dateOnly, num, str, withDirectoryDb } from "@/lib/directory/db-access";
+import { asRows, blank, dateOnly, num, round1, str, withDirectoryDb } from "@/lib/directory/db-access";
 import { distributorStatusFromType } from "@/lib/directory/distributors";
 import { loadExtras } from "@/lib/directory/extras";
 import { isUuid } from "@/lib/directory/params";
@@ -18,6 +18,7 @@ import type {
   LocationDetail,
 } from "@/lib/directory/types";
 import { hubspotIndustryCte } from "@/lib/sources/direct-model";
+import { keheFillOrderSql } from "@/lib/sources/kehe-fill";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 
 /** The account (chain root) for a company id, or null when the id is not a HubSpot company. */
@@ -49,20 +50,20 @@ export function getAccount(id: string, scope: DirectoryScope): Promise<Loaded<Ac
         rootId: found.id,
         contactCompanyIds: account.hubspotId ? [account.hubspotId] : [],
       }),
-      loadChannels(sql, organizationId, scope, found.id),
+      loadChannels(sql, organizationId, scope, { rootId: found.id }),
     ]);
     return { state: "ready", data: { account, locations, channels, address: found.address, extras, scope } };
   });
 }
 
-/** Every channel and DSD partner the account has bought through, with the distributor page to link to. */
+/** Every channel and DSD partner the account or location has bought through, with the distributor page to link to. */
 async function loadChannels(
   sql: Sql,
   organizationId: string,
   scope: DirectoryScope,
-  rootId: string,
+  target: { rootId?: string; locationId?: string },
 ): Promise<AccountChannelRow[]> {
-  const ctes = buildCtes({ organizationId, scope, rootId });
+  const ctes = buildCtes({ organizationId, scope, ...target });
   const cur = windowSql("p.ship_date", scope.from, scope.to, ctes.bind);
   const rows = asRows(
     await sql.query(
@@ -131,15 +132,44 @@ export function getLocation(id: string, scope: DirectoryScope): Promise<Loaded<L
       ? toLocationRow(orderedRow)
       : await loadUnorderedLocation(sql, organizationId, found.id, found.rootId);
     if (!location) return { state: "not-found" };
-    const [account, extras] = await Promise.all([
+    const [account, extras, channels, fill] = await Promise.all([
       loadAccountWithLocations(sql, organizationId, scope, found.rootId, false).then((value) => value.account),
       loadExtras(sql, organizationId, scope, {
         locationId: found.id,
         contactCompanyIds: location.hubspotId ? [location.hubspotId] : [],
       }),
+      loadChannels(sql, organizationId, scope, { locationId: found.id }),
+      loadStoreFill(sql, organizationId, scope, found.id),
     ]);
-    return { state: "ready", data: { location, account, extras, scope } };
+    return { state: "ready", data: { location, account, channels, fill, extras, scope } };
   });
+}
+
+/** KEHE fill for one store: the same orders, region, and report weeks as the Fill Rate page. */
+async function loadStoreFill(
+  sql: Sql,
+  organizationId: string,
+  scope: DirectoryScope,
+  locationId: string,
+): Promise<LocationDetail["fill"]> {
+  const params: unknown[] = [organizationId, locationId];
+  const region = storeRegionSql(scope.region, params);
+  const window = windowSql("o.report_week", scope.from, scope.to, (value) => {
+    params.push(value);
+    return `$${params.length}`;
+  });
+  const row = asRows(
+    await sql.query(
+      `SELECT COALESCE(SUM(o.product_ordered), 0) AS ordered, COALESCE(SUM(o.product_shipped), 0) AS shipped
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       WHERE o.organization_id = $1 AND o.account_id = $2::uuid AND ${keheFillOrderSql("o")} ${region} AND ${window}`,
+      params,
+    ),
+  )[0];
+  const ordered = num(row?.ordered);
+  const shipped = num(row?.shipped);
+  return ordered > 0 ? { ordered, shipped, pct: round1((shipped / ordered) * 100) } : null;
 }
 
 async function loadAccountWithLocations(

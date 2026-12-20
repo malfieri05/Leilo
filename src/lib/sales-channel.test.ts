@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { salesTabHref } from "@/lib/sales-channel";
+import { fillStoreHref, salesTabHref } from "@/lib/sales-channel";
+import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
 
 test("sales tab href keeps region and range", () => {
   assert.equal(
@@ -28,4 +29,15 @@ test("sales tab href keeps a DSD partner on DSD", () => {
     salesTabHref("/sales/dsd", "region=california&partner=acme", "dsd"),
     "/sales/dsd?region=california&partner=acme",
   );
+});
+
+test("fill store href keeps region and range and names the store", () => {
+  const { query } = parseSalesQuery({ region: "california", range: "mtd" });
+  const url = new URL(fillStoreHref(query, "abc"), "http://x");
+  assert.equal(url.pathname, "/fill-inventory");
+  assert.equal(url.searchParams.get("region"), "california");
+  assert.equal(url.searchParams.get("range"), "mtd");
+  assert.equal(url.searchParams.get("store"), "abc");
+  assert.equal(url.hash, "#kehe-fill-store");
+  assert.ok(fillStoreHref(parseSalesQuery({}).query, "abc").includes("?store=abc"));
 });

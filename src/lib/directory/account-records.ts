@@ -7,18 +7,24 @@ import type { OrderRecord } from "@/lib/metric-records-model";
 export const ACCOUNT_ORDER_SETS = ["lifetime", "period", "last-order"] as const;
 export type AccountOrderSet = (typeof ACCOUNT_ORDER_SETS)[number];
 
+export type OrdersTarget = { level: "account" | "location"; id: string };
+
 /**
- * Orders behind an account tile: the same paid orders, region, and period the tile adds up, for every location of
- * the account. `last-order` is every order on the account's last order date.
+ * Orders behind an account or location tile: the same paid orders, region, and period the tile adds up. An account
+ * covers all its locations. `last-order` is every order on the last order date.
  */
 export function getAccountOrders(
-  accountId: string,
+  target: OrdersTarget,
   scope: DirectoryScope,
   set: AccountOrderSet,
 ): Promise<Loaded<OrderRecord[]>> {
-  if (!isUuid(accountId)) return Promise.resolve({ state: "not-found" });
+  if (!isUuid(target.id)) return Promise.resolve({ state: "not-found" });
   return withDirectoryDb<OrderRecord[]>(async (sql, organizationId) => {
-    const ctes = buildCtes({ organizationId, scope, rootId: accountId });
+    const ctes = buildCtes({
+      organizationId,
+      scope,
+      ...(target.level === "location" ? { locationId: target.id } : { rootId: target.id }),
+    });
     const where =
       set === "period"
         ? windowSql("p.ship_date", scope.from, scope.to, ctes.bind)

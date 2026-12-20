@@ -51,7 +51,7 @@ export function AccountDetail({
 
   return (
     <AccountRecordsProvider
-      accountId={account.id}
+      target={{ level: "account", id: account.id }}
       region={scope.region}
       query={{ region: one(input.region), range: one(input.range), from: one(input.from), to: one(input.to) }}
       revenueHeader={revenueHeader}
@@ -169,7 +169,7 @@ export function AccountDetail({
         </section>
 
         <div className="grid gap-6 min-[1100px]:grid-cols-[2fr_1fr] [&>*]:min-w-0">
-          <RevenueChartPanel monthly={extras.monthly} scope={scope} />
+          <RevenueChartPanel monthly={extras.monthly} scope={scope} noun="account" />
           <HowTheyBuyPanel channels={channels} scope={scope} isChain={multi} />
         </div>
 
@@ -187,7 +187,7 @@ export function AccountDetail({
           <div className="min-[1100px]:row-span-2 min-[1500px]:row-span-1">
             <OrderHistoryPanel extras={extras} showLocation={multi} lifetimeRevenue={lifetime} />
           </div>
-          <AccountSkuPanel rows={skus} />
+          <AccountSkuPanel rows={skus} noun="account" />
           <div className="flex flex-col gap-6">
             <ContactsPanel contacts={extras.contacts} />
             <div id="activity" className="scroll-mt-24">

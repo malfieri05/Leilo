@@ -233,6 +233,9 @@ export type AccountLocationRow = LocationRow & {
 export type LocationDetail = {
   location: LocationRow & { hasOrdered: boolean };
   account: AccountRow | null;
+  channels: AccountChannelRow[];
+  /** KEHE product dollars for this store in the period. Null when KEHE reported none. */
+  fill: { ordered: number; shipped: number; pct: number } | null;
   extras: DetailExtras;
   scope: DirectoryScope;
 };

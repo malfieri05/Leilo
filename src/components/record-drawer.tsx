@@ -105,6 +105,7 @@ export function RecordDrawer({
   load,
   summary,
   revenueHeader,
+  hideColumns,
   title,
   tileValue,
   tileKind,
@@ -116,6 +117,8 @@ export function RecordDrawer({
   title: string;
   /** Names the period on the Revenue column. */
   revenueHeader?: string;
+  /** Column keys to leave out of the table and the download. */
+  hideColumns?: string[];
   region: RegionKey;
   periodLabel: string;
   channel: ChannelKey;
@@ -184,10 +187,12 @@ export function RecordDrawer({
 
   const columns = useMemo(
     () =>
-      COLUMNS[kind].map((column) =>
-        revenueHeader && column.key === "revenue" ? { ...column, header: revenueHeader } : column,
-      ),
-    [kind, revenueHeader],
+      COLUMNS[kind]
+        .filter((column) => !hideColumns?.includes(column.key))
+        .map((column) =>
+          revenueHeader && column.key === "revenue" ? { ...column, header: revenueHeader } : column,
+        ),
+    [kind, revenueHeader, hideColumns],
   );
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();

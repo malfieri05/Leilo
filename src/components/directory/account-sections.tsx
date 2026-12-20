@@ -22,14 +22,25 @@ import type { LocationRecord } from "@/lib/metric-records-model";
 
 const ORDERS_SHOWN = 15;
 
-export function RevenueChartPanel({ monthly, scope }: { monthly: DetailExtras["monthly"]; scope: DirectoryScope }) {
+/** Which page the card is on, for its wording. */
+type Noun = "account" | "location";
+
+export function RevenueChartPanel({
+  monthly,
+  scope,
+  noun,
+}: {
+  monthly: DetailExtras["monthly"];
+  scope: DirectoryScope;
+  noun: Noun;
+}) {
   const points = monthlyPoints(monthly, scope.asOf);
   const hasAny = points.some((point) => point.value !== 0 || point.priorYearValue !== 0);
   return (
     <Panel
       title="Monthly revenue"
       action={`${monthly.currentYear} vs ${monthly.priorYear}`}
-      infoTip={`Paid revenue by month for every location of this account, January to ${formatDay(scope.asOf)}. The last month stops on the same day in both years.`}
+      infoTip={`Paid revenue by month for ${noun === "account" ? "every location of this account" : "this location"}, January to ${formatDay(scope.asOf)}. The last month stops on the same day in both years.`}
     >
       {hasAny ? (
         <HeroAreaChart points={points} color={CURRENT_PERIOD_LINE} />
@@ -201,13 +212,13 @@ export function OrderHistoryPanel({
   );
 }
 
-export function AccountSkuPanel({ rows }: { rows: SkuListRow[] }) {
+export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun }) {
   const carried = rows.filter((row) => row.state === "carried").length;
   return (
     <Panel
       title="SKUs carried"
       action={`${formatCount(carried)} carried`}
-      infoTip="Carried means ordered in the last 90 days, up to the end of the selected period. Not carried means the account stopped ordering it, or never bought it while other retailers did in the last 12 months. The app has no authorized-SKU list."
+      infoTip={`Carried means ordered in the last 90 days, up to the end of the selected period. Not carried means this ${noun} stopped ordering it, or never bought it while other retailers did in the last 12 months. The app has no authorized-SKU list.`}
     >
       {rows.length === 0 ? (
         <EmptyRows>No SKUs to show.</EmptyRows>
