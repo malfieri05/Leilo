@@ -18,6 +18,19 @@ export const DIRECTORY_TIPS = {
     "The KEHE directory count excludes distributor-named companies, so it can be a few lower than the KEHE page, which counts every company on a KEHE order.",
   firstOrderDate: "The date of the first paid order Leilo sold to this distributor (the first paid invoice to them).",
   fillRate: "Fill rate is product dollars shipped divided by dollars ordered. Only KEHE reports it. Other distributors show Not tracked.",
+  distributorType:
+    "DSD partners have the HubSpot industry_type Regional or Independent Distributor. KEHE and UNFI are recognized by company name. Every other distributor company is Other.",
+  distributorStatus: "From the HubSpot Type: Active, Past, or Prospect Distributor.",
+  distributorTerritory: "The HubSpot Distributor Territory text. The State / territory filter uses the states it names, or the distributor's own state when it names none.",
+  distributorAccounts:
+    "Accounts with a paid order through this distributor in the selected region and period. A chain counts once.",
+  distributorLocations:
+    "Locations with a paid order through this distributor in the selected region and period. Each store counts once. The KEHE count here excludes distributor-named companies, so it can be a few lower than the KEHE page.",
+  salesTo: "Paid orders this distributor placed with Leilo in the selected period. Region does not change this number.",
+  salesThrough: "Paid retailer orders that went through this distributor in the selected region and period.",
+  distributorSkus:
+    "Distinct SKUs in the last 12 months: what retailers ordered through this distributor, or what it bought from Leilo when there are no sales through.",
+  distributorLastOrder: "The later of the last order this distributor placed and the last retailer order through it.",
   noThroughData:
     "No retailer orders are attributed to this distributor, so sales through, accounts served, and locations served are blank, not zero.",
 } as const;

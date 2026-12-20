@@ -4,13 +4,13 @@ Last updated Dec 20, 2026. Read `CLAUDE.md` first: it holds the standing rules. 
 
 ## Phase status
 
-The work is split into 7 phases. The owner (Weston) approves each one. **Phase 2 is built and waiting for Weston's review. Do not start Phase 3 until Weston says "continue to phase 3".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
+The work is split into 7 phases. The owner (Weston) approves each one. **Phase 3 is built and waiting for browser checks and Weston's review. Do not start Phase 4 until Weston says "continue to phase 4".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Audit, shared data layer, routes (`/accounts`, `/accounts/[id]`, `/locations/[id]`, `/distributors`, `/distributors/[id]`) | Done. Pages exist in a basic Phase 1 form. |
-| 2 | `/accounts` directory: Accounts/Locations toggle, status tiles, filters, sortable and paginated tables, Columns menu, Export, dashboard tile relabeling, sidebar entries | **Built, awaiting review.** Committed (`feae893`) and pushed to both repos on Dec 20, 2026. |
-| 3 | `/distributors` directory: type tiles, filters, full table | **Not started** |
+| 2 | `/accounts` directory: Accounts/Locations toggle, status tiles, filters, sortable and paginated tables, Columns menu, Export, dashboard tile relabeling, sidebar entries | Done. Approved by Weston on Dec 20, 2026. Committed (`feae893`) and pushed to both repos. |
+| 3 | `/distributors` directory: type tiles, filters, full table | **Built and committed locally. Not checked in the browser, not pushed.** See "Phase 3" below. |
 | 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Not started** (basic page exists) |
 | 5 | Location detail page (full spec) | **Not started** (basic page exists) |
 | 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Not started** (basic page exists) |
@@ -29,7 +29,27 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
-### Phase 2: `/accounts` directory and dashboard labels (built, awaiting review)
+### Phase 3: `/distributors` directory (built, awaiting browser checks and review)
+- Type tiles (All, DSD partners, KEHE, UNFI, Other distributors, Past distributors), search by name or territory, filters (Type, State / territory, Status, Owner), removable chips, sortable and paginated table, Columns menu and Export. Sort, columns and page size are remembered in a `leilo-dir-distributors` cookie.
+- Table columns follow the spec. "Sales through vs last year", "Fill rate" and "First order date" were on the Phase 1 page. They are now off by default in the Columns menu.
+- **No Brokers tile.** The spec lists one, but no distributor data says which companies are brokers. "Other distributors" holds every company that is not a DSD partner, KEHE or UNFI.
+- Type tiles count the chosen status (Active by default). The Past tile always counts past distributors of every type.
+- The State / territory filter now also matches states known only from a named county or metro. It uses the company's own state when the territory names none.
+- Blank accounts served, locations served and sales through mean no data. They sort last and export as blanks, not zeros.
+- Code: `src/lib/directory/distributor-list.ts`, `src/components/directory/distributor-directory.tsx`, `distributor-toolbar.tsx`, `directory-table.tsx` (parts shared with `/accounts`), `src/lib/export/distributor-export.ts`.
+- Built without querying the database, because Neon was at 4.5 of its 5 GB monthly transfer limit. **Still to check in the browser after the Neon upgrade:**
+  1. `/distributors` loads. Heading, tile and row counts agree, and sales figures match the live site, which still runs the old page.
+  2. Each tile opens a list with the same count, and clicking it again clears it.
+  3. Search, Type, State / territory, Status, Owner, chips and Clear all work, including the browser back button.
+  4. Every column sorts, with blanks last. Columns menu, rows per page and paging work and are remembered after a reload.
+  5. Partners without sales-through data show a dash and "No sales through data provided".
+  6. Distributor and "Open in HubSpot" links open the right records.
+  7. Export and Copy link match the view on screen.
+  8. `/accounts` at both levels still works: search, chips, sorting, paging and Columns (its table parts moved to a shared file).
+  9. Data issues shows the same "no sales through" partners as before.
+  10. Light mode, dark mode and a phone-width screen.
+
+### Phase 2: `/accounts` directory and dashboard labels (done, approved Dec 20, 2026)
 - `/accounts` has an Accounts / Locations toggle (`level` in the URL), status tiles, search, filters (Industry type, Buys through, State, Owner, Last order date range, Single vs Multi-location), removable chips, sortable and paginated tables, a Columns menu and Export. Sort, columns and page size are remembered in a `leilo-dir-{level}` cookie. The URL wins over the cookie.
 - Sidebar has Accounts and Distributors (including the collapsed rail). `/locations/*` keeps Accounts lit.
 - Dashboard labels now say LOCATIONS where they count locations: Location snapshot tiles ("Lifetime locations", "Total customer locations", "Key locations" and so on), industry tables on Sales overview and the four channel pages, the cohort panel, record drawer titles, tooltips, and the DSD map popup ("Locations served (all time)"). No numbers changed.
@@ -73,7 +93,7 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Data issues** (`/admin/data-issues`).
 
 ## Open items and notes
-- 1 of 330 unit tests failed in the last full run (Dec 20, 2026): the "YTD" vs "Year to date" label in `sales-overview-model.test.ts`. It is older than Phase 2.
+- 1 of 344 unit tests failed in the last full run (Dec 20, 2026): the "YTD" vs "Year to date" label in `sales-overview-model.test.ts`. It is older than Phase 2.
 - `eslint` reports two `prefer-const` errors in `src/lib/sources/connectors/hubspot.ts` (lines around 555 and 904). They are older than this work.
 - `docs/dsd-partner-name-variants.csv` is obsolete since matching moved to the config table.
 - `DATA_ISSUES_API_TOKEN` is in `.env.local`. The same value must be added on Vercel.

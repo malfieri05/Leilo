@@ -1,3 +1,6 @@
+import { statusWords } from "@/lib/directory/distributor-list";
+import { parseDistributorFilters } from "@/lib/directory/params";
+import { DISTRIBUTOR_KIND_LABELS } from "@/lib/directory/types";
 import { pageMetaFor } from "@/lib/page-meta";
 import { parsePromoQuery } from "@/lib/sources/promo-model";
 import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
@@ -108,6 +111,12 @@ export function viewFilterSummary(pathname: string, search: string) {
     for (const bit of directoryFilterBits(input, level)) bits.push(`${bit.label} ${bit.value}`);
     return bits.join(" · ");
   }
+  if (pathname === "/distributors") {
+    const { query, period } = parseSalesQuery(input);
+    bits.push(REGION_LABEL[query.region] ?? query.region, period.label);
+    for (const bit of distributorFilterBits(input)) bits.push(`${bit.label} ${bit.value}`);
+    return bits.join(" · ");
+  }
   if (usesSalesFilters(pathname)) {
     const { query, period } = parseSalesQuery(input);
     bits.push(REGION_LABEL[query.region] ?? query.region, period.label);
@@ -144,6 +153,19 @@ export function directoryFilterBits(input: Record<string, string | string[] | un
     bits.push({ label: "Structure", value: text("structure") === "multi" ? "Multi-location" : "Single store" });
   }
   if (level === "locations" && text("account")) bits.push({ label: "Account", value: "One account" });
+  return bits;
+}
+
+/** Readable list of the /distributors filters. Status is always listed, because it defaults to Active. */
+export function distributorFilterBits(input: Record<string, string | string[] | undefined>) {
+  const filters = parseDistributorFilters(input);
+  const bits = [{ label: "Status", value: statusWords(filters.status) || "all" }];
+  if (filters.q) bits.push({ label: "Search", value: filters.q });
+  if (filters.kind.length) {
+    bits.push({ label: "Type", value: filters.kind.map((kind) => DISTRIBUTOR_KIND_LABELS[kind]).join(", ") });
+  }
+  if (filters.state) bits.push({ label: "State / territory", value: filters.state });
+  if (filters.owner) bits.push({ label: "Owner", value: filters.owner });
   return bits;
 }
 

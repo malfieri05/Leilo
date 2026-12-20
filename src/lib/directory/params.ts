@@ -5,6 +5,7 @@ import {
 } from "@/lib/sources/sales-overview-model";
 import {
   DIRECTORY_STATUSES,
+  DISTRIBUTOR_STATUSES,
   type DirectoryFilters,
   type DirectoryLevel,
   type DirectoryScope,
@@ -51,7 +52,10 @@ export const DISTRIBUTOR_SORTS = [
   "locations",
   "salesTo",
   "salesThrough",
+  "change",
   "skus",
+  "fillRate",
+  "firstOrder",
   "lastOrder",
 ] as const;
 
@@ -140,8 +144,9 @@ function isoDate(value: string) {
 }
 
 export function parseDistributorFilters(input: SearchInput): DistributorFilters {
-  const statuses = list(input.status).filter((value): value is DistributorStatus =>
-    value === "active" || value === "past" || value === "prospect",
+  const wanted = list(input.status);
+  const statuses: DistributorStatus[] = DISTRIBUTOR_STATUSES.filter(
+    (status) => wanted.includes("all") || wanted.includes(status),
   );
   const kinds = list(input.kind).filter((value): value is DistributorKind =>
     value === "dsd" || value === "kehe" || value === "unfi" || value === "other",
@@ -154,7 +159,7 @@ export function parseDistributorFilters(input: SearchInput): DistributorFilters 
   const page = Math.floor(Number(one(input.page)));
   return {
     q: one(input.q).trim().slice(0, 120),
-    // The status toggle defaults to Active.
+    // The status toggle defaults to Active. "all" means every status.
     status: statuses.length ? statuses : ["active"],
     kind: kinds,
     state: one(input.state).trim().toUpperCase().slice(0, 2),

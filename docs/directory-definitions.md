@@ -28,6 +28,9 @@ Always the custom HubSpot property `industry_type`, never the standard Industry.
 
 ## Distributors
 
+- **Type**: KEHE and UNFI by company name, DSD partner when `industry_type` is Regional or Independent Distributor, otherwise Other. Nothing in the data marks a broker.
+- **Accounts served / Locations served**: accounts and locations with a paid order through the distributor in the selected region and period.
+- **SKUs carried** (distributors): distinct SKUs in the last 12 months, ordered through the distributor, or bought by it when there are no sales through. Accounts and locations use 90 days.
 - **First order date**: the date of the first paid order Leilo sold to the distributor.
 - **Fill rate**: only KEHE reports it. Everyone else shows "Not tracked".
 - **No sales through data provided**: shown for a DSD or other partner when no retailer orders are attributed to it. Partners in the DSD table are listed under `dsd_no_through` on the Data issues page.

@@ -22,6 +22,7 @@ import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { loadLocatorTable, loadStoreLocations } from "@/lib/store-locations";
 import type { ExportCell, ExportColumn, ExportPayload, ExportSheet } from "@/lib/export/types";
 import { directorySheets } from "@/lib/export/directory-export";
+import { distributorSheets } from "@/lib/export/distributor-export";
 import { searchRecord, viewExportParts } from "@/lib/export/view-context";
 import type { TopAccountRow } from "@/lib/sources/channel-trends";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
@@ -123,6 +124,7 @@ async function sheetsFor(
   if (pathname === "/customer-service") return ticketSheets(input);
   if (pathname === "/accounts/enrichment") return accountSheets(input);
   if (pathname === "/accounts") return directorySheets(input);
+  if (pathname === "/distributors") return distributorSheets(input);
   if (pathname === "/tracking") return trackingSheets();
   if (pathname === "/locator") return locatorSheets();
   if (pathname === "/skus") return skuSheets();

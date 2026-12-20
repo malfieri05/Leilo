@@ -217,7 +217,8 @@ export type LocationDetail = {
 };
 
 export type DistributorKind = "dsd" | "kehe" | "unfi" | "other";
-export type DistributorStatus = "active" | "past" | "prospect";
+export const DISTRIBUTOR_STATUSES = ["active", "past", "prospect"] as const;
+export type DistributorStatus = (typeof DISTRIBUTOR_STATUSES)[number];
 
 export const DISTRIBUTOR_STATUS_LABELS: Record<DistributorStatus, string> = {
   active: "Active",
@@ -255,6 +256,7 @@ export type DistributorRow = {
   hubspotType: string | null;
   owner: string | null;
   territory: string | null;
+  /** States the territory touches, for the State / territory filter. The company's own state when it names none. */
   states: string[];
   address: string | null;
   /** Key used to match retailer orders: a DSD partner slug, "kehe", or "unfi". Null when none matches. */
@@ -282,9 +284,10 @@ export type DistributorListPage = {
   total: number;
   page: number;
   pageSize: number;
-  /** Counts for the type tiles, with every filter applied except type. */
-  kindCounts: Record<DistributorKind | "all", number>;
-  statusCounts: Record<DistributorStatus, number>;
+  /** Distributors per tile, after search, state, and owner. See `tileStatuses` for the status each tile counts. */
+  tileCounts: Record<DistributorKind | "all" | "past", number>;
+  /** Every distributor in HubSpot by status, not narrowed by filters. */
+  universe: Record<DistributorStatus, number>;
   scope: DirectoryScope;
   filters: DistributorFilters;
   ownerOptions: string[];

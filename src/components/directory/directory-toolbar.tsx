@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SlideToggle } from "@/components/slide-toggle";
-import { columnsFor, prefsCookieName, sanitizeColumns } from "@/lib/directory/columns";
+import { columnsFor, prefsCookieName, sanitizeColumns, type DirectoryTable } from "@/lib/directory/columns";
 import type { DirectoryLevel } from "@/lib/directory/types";
 
 type Option = { id: string; label: string };
@@ -16,7 +16,7 @@ export type ToolbarOptions = {
 };
 
 /** Reads and writes the directory URL. Every filter lives in the query string so "Copy link" works. */
-function useUrlState() {
+export function useUrlState() {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -66,30 +66,6 @@ export function DirectoryToolbar({
   structure: "" | "single" | "multi";
 }) {
   const { push, pending } = useUrlState();
-  const [text, setText] = useState(q);
-  const lastQ = useRef(q);
-  const [seenQ, setSeenQ] = useState(q);
-
-  // When the URL search changes (back button, Clear all), show it in the box.
-  if (seenQ !== q) {
-    setSeenQ(q);
-    setText(q);
-  }
-
-  useEffect(() => {
-    lastQ.current = q;
-  }, [q]);
-
-  useEffect(() => {
-    if (text.trim() === lastQ.current) return;
-    const timer = window.setTimeout(() => {
-      lastQ.current = text.trim();
-      push({ q: text.trim() || null });
-    }, 300);
-    return () => window.clearTimeout(timer);
-    // push is rebuilt every render; only the typed text should restart the timer.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
 
   const clearAll: Record<string, string | null> = {
     q: null,
@@ -129,13 +105,11 @@ export function DirectoryToolbar({
             });
           }}
         />
-        <input
-          type="search"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
+        <SearchBox
+          q={q}
           placeholder={level === "accounts" ? "Search accounts" : "Search locations, accounts, addresses"}
-          aria-label={level === "accounts" ? "Search accounts" : "Search locations"}
-          className="field min-w-[14rem] max-w-md flex-1"
+          label={level === "accounts" ? "Search accounts" : "Search locations"}
+          onSearch={(next) => push({ q: next || null })}
         />
       </div>
 
@@ -201,28 +175,91 @@ export function DirectoryToolbar({
         ) : null}
       </div>
 
-      {chips.length ? (
-        <div className="flex flex-wrap items-center gap-2" aria-label="Active filters">
-          {chips.map((chip) => (
-            <span key={chip.key} className="badge badge-neutral gap-1.5 !py-1 !pl-3 !pr-1.5">
-              {chip.label}
-              <button
-                type="button"
-                onClick={() => push(chip.clear)}
-                aria-label={`Remove filter ${chip.label}`}
-                className="flex h-4 w-4 items-center justify-center rounded-full text-muted hover:bg-sand hover:text-heading"
-              >
-                <svg viewBox="0 0 12 12" aria-hidden className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="1.6">
-                  <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" strokeLinecap="round" />
-                </svg>
-              </button>
-            </span>
-          ))}
-          <button type="button" onClick={() => push(clearAll)} className="text-sm font-medium text-heading underline">
-            Clear all
+      <FilterChips chips={chips} clearAll={clearAll} onChange={push} />
+    </div>
+  );
+}
+
+/** Search field that writes to the URL 300 ms after the last keystroke. */
+export function SearchBox({
+  q,
+  placeholder,
+  label,
+  onSearch,
+}: {
+  q: string;
+  placeholder: string;
+  label: string;
+  onSearch: (next: string) => void;
+}) {
+  const [text, setText] = useState(q);
+  const lastQ = useRef(q);
+  const [seenQ, setSeenQ] = useState(q);
+
+  // When the URL search changes (back button, Clear all), show it in the box.
+  if (seenQ !== q) {
+    setSeenQ(q);
+    setText(q);
+  }
+
+  useEffect(() => {
+    lastQ.current = q;
+  }, [q]);
+
+  useEffect(() => {
+    if (text.trim() === lastQ.current) return;
+    const timer = window.setTimeout(() => {
+      lastQ.current = text.trim();
+      onSearch(text.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+    // onSearch is rebuilt every render; only the typed text should restart the timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+
+  return (
+    <input
+      type="search"
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+      placeholder={placeholder}
+      aria-label={label}
+      className="field min-w-[14rem] max-w-md flex-1"
+    />
+  );
+}
+
+/** Removable chips for the active filters, with Clear all. */
+export function FilterChips({
+  chips,
+  clearAll,
+  onChange,
+}: {
+  chips: FilterChip[];
+  clearAll: Record<string, string | null>;
+  onChange: (patch: Record<string, string | null>) => void;
+}) {
+  if (!chips.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2" aria-label="Active filters">
+      {chips.map((chip) => (
+        <span key={chip.key} className="badge badge-neutral gap-1.5 !py-1 !pl-3 !pr-1.5">
+          {chip.label}
+          <button
+            type="button"
+            onClick={() => onChange(chip.clear)}
+            aria-label={`Remove filter ${chip.label}`}
+            className="flex h-4 w-4 items-center justify-center rounded-full text-muted hover:bg-sand hover:text-heading"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" strokeLinecap="round" />
+            </svg>
           </button>
-        </div>
-      ) : null}
+        </span>
+      ))}
+      <button type="button" onClick={() => onChange(clearAll)} className="text-sm font-medium text-heading underline">
+        Clear all
+      </button>
     </div>
   );
 }
@@ -253,7 +290,7 @@ function Chevron() {
   );
 }
 
-function MultiSelect({
+export function MultiSelect({
   label,
   options,
   selected,
@@ -329,7 +366,7 @@ function MultiSelect({
   );
 }
 
-function SingleSelect({
+export function SingleSelect({
   label,
   allLabel,
   value,
@@ -361,7 +398,7 @@ function SingleSelect({
 }
 
 /** Show or hide table columns. The choice is written to the URL and remembered in a cookie. */
-export function ColumnsMenu({ level, visible }: { level: DirectoryLevel; visible: string[] }) {
+export function ColumnsMenu({ level, visible }: { level: DirectoryTable; visible: string[] }) {
   const { push } = useUrlState();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -425,7 +462,7 @@ export function ColumnsMenu({ level, visible }: { level: DirectoryLevel; visible
 }
 
 /** Remembers sort, columns, and page size for this level in a cookie, so the server renders them next visit. */
-export function DirectoryPrefsSync({ level }: { level: DirectoryLevel }) {
+export function DirectoryPrefsSync({ level }: { level: DirectoryTable }) {
   const search = useSearchParams();
   const sort = search.get("sort");
   const dir = search.get("dir");
@@ -451,8 +488,10 @@ export function DirectoryPrefsSync({ level }: { level: DirectoryLevel }) {
     }
     if (size && Number.isFinite(Number(size))) prefs.size = Number(size);
     if (cols) {
-      if (cols === "all") delete prefs.cols;
-      else prefs.cols = sanitizeColumns(cols.split(","), level);
+      const all = columnsFor(level);
+      // Missing means the default columns, so "all" is only left out when the default is every column.
+      if (cols === "all" && !all.some((column) => column.optional)) delete prefs.cols;
+      else prefs.cols = cols === "all" ? all.map((column) => column.id) : sanitizeColumns(cols.split(","), level);
     }
     document.cookie = `${name}=${encodeURIComponent(JSON.stringify(prefs))}; path=/; max-age=31536000; samesite=lax`;
   }, [level, sort, dir, size, cols]);

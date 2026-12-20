@@ -1,4 +1,4 @@
-import { ACCOUNT_SORTS, LOCATION_SORTS, PAGE_SIZES, one, type SearchInput } from "@/lib/directory/params";
+import { ACCOUNT_SORTS, DISTRIBUTOR_SORTS, LOCATION_SORTS, PAGE_SIZES, one, type SearchInput } from "@/lib/directory/params";
 import type { DirectoryLevel, DirectoryScope } from "@/lib/directory/types";
 
 export const NO_INDUSTRY = "Needs a type";
@@ -19,7 +19,12 @@ export type DirectoryColumn = {
   /** The name column cannot be hidden. */
   locked?: boolean;
   right?: boolean;
+  /** Off until the user turns it on in the Columns menu. */
+  optional?: boolean;
 };
+
+/** A directory table with its own columns and remembered choices. */
+export type DirectoryTable = DirectoryLevel | "distributors";
 
 export const ACCOUNT_COLUMNS: readonly DirectoryColumn[] = [
   { id: "name", label: "Account", sort: "name", locked: true },
@@ -49,28 +54,64 @@ export const LOCATION_COLUMNS: readonly DirectoryColumn[] = [
   { id: "hubspot", label: "Open in HubSpot" },
 ];
 
+export const DISTRIBUTOR_COLUMNS: readonly DirectoryColumn[] = [
+  { id: "name", label: "Distributor", sort: "name", locked: true },
+  { id: "kind", label: "Type", sort: "kind" },
+  { id: "territory", label: "Territory", sort: "territory" },
+  { id: "status", label: "Status", sort: "status" },
+  { id: "accounts", label: "Accounts served", sort: "accounts", right: true },
+  { id: "locations", label: "Locations served", sort: "locations", right: true },
+  { id: "salesTo", label: "Sales to", sort: "salesTo", right: true },
+  { id: "salesThrough", label: "Sales through", sort: "salesThrough", right: true },
+  { id: "change", label: "Sales through vs last year", sort: "change", right: true, optional: true },
+  { id: "skus", label: "SKUs carried", sort: "skus", right: true },
+  { id: "fillRate", label: "Fill rate", sort: "fillRate", right: true, optional: true },
+  { id: "firstOrder", label: "First order date", sort: "firstOrder", optional: true },
+  { id: "lastOrder", label: "Last order", sort: "lastOrder" },
+  { id: "hubspot", label: "Open in HubSpot" },
+];
+
+const COLUMNS: Record<DirectoryTable, readonly DirectoryColumn[]> = {
+  accounts: ACCOUNT_COLUMNS,
+  locations: LOCATION_COLUMNS,
+  distributors: DISTRIBUTOR_COLUMNS,
+};
+
+const SORTS: Record<DirectoryTable, readonly string[]> = {
+  accounts: ACCOUNT_SORTS,
+  locations: LOCATION_SORTS,
+  distributors: DISTRIBUTOR_SORTS,
+};
+
 export function columnLabel(column: DirectoryColumn, scope: Pick<DirectoryScope, "range">) {
   return column.id === "revenue" ? revenueLabel(scope) : column.label;
 }
 
-export function columnsFor(level: DirectoryLevel) {
-  return level === "accounts" ? ACCOUNT_COLUMNS : LOCATION_COLUMNS;
+export function columnsFor(table: DirectoryTable) {
+  return COLUMNS[table];
 }
 
-/** Cookie that remembers sort, columns, and page size per level, so the server can render them. */
-export function prefsCookieName(level: DirectoryLevel) {
-  return `leilo-dir-${level}`;
+/** Columns showing before the user changes anything. */
+export function defaultColumns(table: DirectoryTable) {
+  return columnsFor(table)
+    .filter((column) => !column.optional)
+    .map((column) => column.id);
+}
+
+/** Cookie that remembers sort, columns, and page size per table, so the server can render them. */
+export function prefsCookieName(table: DirectoryTable) {
+  return `leilo-dir-${table}`;
 }
 
 export type DirectoryPrefs = {
   sort?: string;
   dir?: "asc" | "desc";
   size?: number;
-  /** Visible column ids. Missing means every column. */
+  /** Visible column ids. Missing means the default columns. */
   cols?: string[];
 };
 
-export function parsePrefsCookie(raw: string | null | undefined, level: DirectoryLevel): DirectoryPrefs {
+export function parsePrefsCookie(raw: string | null | undefined, table: DirectoryTable): DirectoryPrefs {
   if (!raw) return {};
   let value: unknown;
   try {
@@ -80,7 +121,7 @@ export function parsePrefsCookie(raw: string | null | undefined, level: Director
   }
   if (!value || typeof value !== "object") return {};
   const record = value as Record<string, unknown>;
-  const sorts: readonly string[] = level === "accounts" ? ACCOUNT_SORTS : LOCATION_SORTS;
+  const sorts = SORTS[table];
   const prefs: DirectoryPrefs = {};
   if (typeof record.sort === "string" && sorts.includes(record.sort)) prefs.sort = record.sort;
   if (record.dir === "asc" || record.dir === "desc") prefs.dir = record.dir;
@@ -88,14 +129,14 @@ export function parsePrefsCookie(raw: string | null | undefined, level: Director
     prefs.size = record.size;
   }
   if (Array.isArray(record.cols)) {
-    prefs.cols = sanitizeColumns(record.cols.map(String), level);
+    prefs.cols = sanitizeColumns(record.cols.map(String), table);
   }
   return prefs;
 }
 
 /** Keeps known ids in table order and always keeps the name column. */
-export function sanitizeColumns(ids: string[], level: DirectoryLevel) {
-  const known = columnsFor(level);
+export function sanitizeColumns(ids: string[], table: DirectoryTable) {
+  const known = columnsFor(table);
   return known.filter((column) => column.locked || ids.includes(column.id)).map((column) => column.id);
 }
 
@@ -105,10 +146,10 @@ export function sanitizeColumns(ids: string[], level: DirectoryLevel) {
  */
 export function applyDirectoryPrefs(
   input: SearchInput,
-  level: DirectoryLevel,
+  table: DirectoryTable,
   cookieValue: string | null | undefined,
 ): { input: SearchInput; columns: string[]; remembered: boolean } {
-  const prefs = parsePrefsCookie(cookieValue, level);
+  const prefs = parsePrefsCookie(cookieValue, table);
   const merged: SearchInput = { ...input };
   let remembered = false;
   if (!one(input.sort) && prefs.sort) {
@@ -121,14 +162,13 @@ export function applyDirectoryPrefs(
     remembered = true;
   }
   const urlCols = one(input.cols);
-  const everyColumn = columnsFor(level).map((column) => column.id);
   const cols = urlCols
     ? urlCols === "all"
-      ? everyColumn
-      : sanitizeColumns(urlCols.split(","), level)
+      ? columnsFor(table).map((column) => column.id)
+      : sanitizeColumns(urlCols.split(","), table)
     : prefs.cols
       ? prefs.cols
-      : everyColumn;
+      : defaultColumns(table);
   if (!urlCols && prefs.cols) remembered = true;
   return { input: merged, columns: cols, remembered };
 }

@@ -51,6 +51,7 @@ describe("directory params", () => {
     assert.deepEqual(parseDistributorFilters({}).status, ["active"]);
     assert.deepEqual(parseDistributorFilters({ status: "past" }).status, ["past"]);
     assert.deepEqual(parseDistributorFilters({ status: "nope" }).status, ["active"]);
+    assert.deepEqual(parseDistributorFilters({ status: "all" }).status, ["active", "past", "prospect"]);
   });
 
   it("uses the same Region and Period parsing as the sales pages", () => {

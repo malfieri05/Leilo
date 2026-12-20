@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { DirectoryChrome } from "@/components/directory/directory-chrome";
+import { CountTile, DirectoryPager, HubSpotLink, SortHeader } from "@/components/directory/directory-table";
 import {
   BuysThroughText,
   DataTable,
@@ -14,7 +15,6 @@ import {
   ColumnsMenu,
   DirectoryPrefsSync,
   DirectoryToolbar,
-  PageSizeToggle,
   type FilterChip,
 } from "@/components/directory/directory-toolbar";
 import { formatChange, formatCount, formatDay, formatMoney, formatPct } from "@/components/directory/format";
@@ -30,7 +30,6 @@ import {
   DIRECTORY_STATUSES,
   type AccountRow,
   type DirectoryLevel,
-  type DirectoryScope,
   type ListPage,
   type LocationRow,
 } from "@/lib/directory/types";
@@ -133,9 +132,6 @@ export function DirectoryList({
   const allCount = Object.values(page.statusCounts).reduce((sum, value) => sum + value, 0);
   const activeStatus = filters.status.length === 1 ? filters.status[0] : null;
   const visible = columnsFor(level).filter((column) => columns.includes(column.id));
-  const lastPage = Math.max(1, Math.ceil(page.total / page.pageSize));
-  const from = page.total === 0 ? 0 : (page.page - 1) * page.pageSize + 1;
-  const to = Math.min(page.total, page.page * page.pageSize);
   const at = (patch: Record<string, string | null>) => directoryHref(base, input, patch);
 
   return (
@@ -186,14 +182,14 @@ export function DirectoryList({
           />
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
-          <StatusTile
+          <CountTile
             href={at({ status: null })}
             label={`All ${word}`}
             value={allCount}
             active={activeStatus == null && filters.status.length === 0}
           />
           {DIRECTORY_STATUSES.map((status) => (
-            <StatusTile
+            <CountTile
               key={status}
               href={at({ status: activeStatus === status ? null : status })}
               label={`${DIRECTORY_STATUS_LABELS[status]} ${word}`}
@@ -251,11 +247,11 @@ export function DirectoryList({
                   <SortHeader
                     key={column.id}
                     column={column}
-                    level={level}
-                    scope={scope}
+                    label={columnLabel(column, scope)}
+                    tip={headerTip(column.id, level)}
                     sort={filters.sort}
                     dir={filters.dir}
-                    href={(patch) => at(patch)}
+                    href={at}
                   />
                 ))}
               </tr>
@@ -272,146 +268,9 @@ export function DirectoryList({
           </DataTable>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
-          <span>
-            Showing {formatCount(from)}–{formatCount(to)} of {formatCount(page.total)} {word}
-          </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <Suspense fallback={null}>
-              <PageSizeToggle value={page.pageSize} />
-            </Suspense>
-            <nav aria-label="Pages" className="flex items-center gap-1">
-              <PagerLink href={page.page > 1 ? at({ page: String(page.page - 1) }) : null}>Previous</PagerLink>
-              {pageWindow(page.page, lastPage).map((entry, index) =>
-                entry == null ? (
-                  <span key={`gap-${index}`} className="px-1">
-                    …
-                  </span>
-                ) : (
-                  <PagerLink
-                    key={entry}
-                    href={entry === page.page ? null : at({ page: String(entry) })}
-                    current={entry === page.page}
-                  >
-                    {entry}
-                  </PagerLink>
-                ),
-              )}
-              <PagerLink href={page.page < lastPage ? at({ page: String(page.page + 1) }) : null}>Next</PagerLink>
-            </nav>
-          </div>
-        </div>
+        <DirectoryPager page={page.page} pageSize={page.pageSize} total={page.total} word={word} href={at} />
       </Panel>
     </div>
-  );
-}
-
-function StatusTile({
-  href,
-  label,
-  value,
-  active,
-}: {
-  href: string;
-  label: string;
-  value: number;
-  active: boolean;
-}) {
-  return (
-    <Link href={href} scroll={false} aria-current={active ? "true" : undefined} className={`tile ${active ? "tile-active" : ""}`}>
-      <span className="tile-label block">{label}</span>
-      <span className="tile-value mt-1.5 block">{formatCount(value)}</span>
-    </Link>
-  );
-}
-
-function PagerLink({
-  href,
-  current,
-  children,
-}: {
-  href: string | null;
-  current?: boolean;
-  children: ReactNode;
-}) {
-  const base = "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-sm";
-  if (current) {
-    return (
-      <span aria-current="page" className={`${base} bg-heading font-semibold text-canvas`}>
-        {children}
-      </span>
-    );
-  }
-  if (!href) return <span className={`${base} opacity-40`}>{children}</span>;
-  return (
-    <Link href={href} scroll={false} className={`${base} text-heading hover:bg-sand`}>
-      {children}
-    </Link>
-  );
-}
-
-/** Page numbers with the first, last, and a window around the current page. */
-export function pageWindow(current: number, last: number): (number | null)[] {
-  const wanted = new Set<number>([1, last, current - 1, current, current + 1]);
-  const pages = [...wanted].filter((value) => value >= 1 && value <= last).sort((a, b) => a - b);
-  const out: (number | null)[] = [];
-  pages.forEach((value, index) => {
-    if (index > 0 && value - pages[index - 1] > 1) out.push(null);
-    out.push(value);
-  });
-  return out;
-}
-
-function SortHeader({
-  column,
-  level,
-  scope,
-  sort,
-  dir,
-  href,
-}: {
-  column: DirectoryColumn;
-  level: DirectoryLevel;
-  scope: Pick<DirectoryScope, "range">;
-  sort: string;
-  dir: "asc" | "desc";
-  href: (patch: Record<string, string | null>) => string;
-}) {
-  const label = columnLabel(column, scope);
-  const tip = headerTip(column.id, level);
-  const content = (
-    <span className={`inline-flex items-center gap-1.5 ${column.right ? "justify-end" : ""}`}>
-      {label}
-      {column.sort && sort === column.sort ? (
-        <span aria-hidden className="text-heading">
-          {dir === "asc" ? "↑" : "↓"}
-        </span>
-      ) : null}
-      {tip ? <InfoTip text={tip} ariaLabel={`How ${label} is counted`} placement={column.right ? "below-end" : "below"} /> : null}
-    </span>
-  );
-  const ariaSort =
-    column.sort && sort === column.sort ? (dir === "asc" ? "ascending" : "descending") : column.sort ? "none" : undefined;
-  if (!column.sort) {
-    return (
-      <th className={column.right ? "text-right" : ""} scope="col">
-        {content}
-      </th>
-    );
-  }
-  const natural = column.sort === "name" ? "asc" : "desc";
-  const nextDir = sort === column.sort ? (dir === "asc" ? "desc" : "asc") : natural;
-  return (
-    <th className={column.right ? "text-right" : ""} scope="col" aria-sort={ariaSort}>
-      <Link
-        href={href({ sort: column.sort, dir: nextDir })}
-        scroll={false}
-        className="hover:text-heading"
-        title={`Sort by ${label}`}
-      >
-        {content}
-      </Link>
-    </th>
   );
 }
 
@@ -432,15 +291,6 @@ function headerTip(id: string, level: DirectoryLevel) {
     default:
       return null;
   }
-}
-
-function HubSpotLink({ url }: { url: string | null }) {
-  if (!url) return <span className="text-muted" title="No HubSpot record">—</span>;
-  return (
-    <a href={url} target="_blank" rel="noreferrer" className="whitespace-nowrap text-sm font-medium text-heading underline">
-      Open in HubSpot
-    </a>
-  );
 }
 
 function Cell({

@@ -1,6 +1,7 @@
 import { DSD_PARTNER_CONFIG, dsdPartnerForCompanyId } from "@/config/dsd-partners";
 import type { Sql } from "@/lib/db";
 import { asRows, blank, dateOnly, num, round1, str, withDirectoryDb } from "@/lib/directory/db-access";
+import { STATUS_RANK, pageDistributors, territoryStates } from "@/lib/directory/distributor-list";
 import { loadCompanySkus, loadContacts } from "@/lib/directory/extras";
 import { isUuid } from "@/lib/directory/params";
 import { statusFromKey } from "@/lib/directory/rows";
@@ -58,12 +59,10 @@ export function distributorKind(name: string, industry: string | null): Distribu
   return "other";
 }
 
-const STATUS_RANK: Record<DistributorStatus, number> = { active: 0, past: 1, prospect: 2 };
-
 export function getDistributors({ scope, filters }: Input): Promise<Loaded<DistributorListPage>> {
   return withDirectoryDb(async (sql, organizationId) => {
     const all = await loadDistributors(sql, organizationId, scope);
-    return { state: "ready", data: pageDistributors(all, scope, filters) };
+    return { state: "ready", data: pageDistributors(all.rows, scope, filters) };
   });
 }
 
@@ -225,7 +224,7 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
       hubspotType: blank(draft.row.hubspot_type),
       owner: blank(draft.row.owner),
       territory,
-      states: parsed.states.length ? parsed.states : state ? [state] : [],
+      states: territoryStates(parsed, state),
       address: blank(draft.row.address),
       throughKey: keys[0] ?? null,
       throughKeys: keys,
@@ -429,72 +428,6 @@ async function loadKeheFill(sql: Sql, organizationId: string, scope: DirectorySc
   )[0];
   const ordered = num(row?.ordered);
   return ordered > 0 ? round1((num(row?.shipped) / ordered) * 100) : null;
-}
-
-function pageDistributors(all: Loadedrows, scope: DirectoryScope, filters: DistributorFilters): DistributorListPage {
-  const term = filters.q.toLowerCase();
-  const base = all.rows.filter(
-    (row) =>
-      (!term || row.name.toLowerCase().includes(term)) &&
-      (!filters.state || row.states.includes(filters.state)) &&
-      (!filters.owner || row.owner === filters.owner),
-  );
-  const byStatus = base.filter((row) => filters.status.includes(row.status));
-  const kindCounts = { all: byStatus.length, dsd: 0, kehe: 0, unfi: 0, other: 0 } as DistributorListPage["kindCounts"];
-  for (const row of byStatus) kindCounts[row.kind] += 1;
-  const statusCounts: Record<DistributorStatus, number> = { active: 0, past: 0, prospect: 0 };
-  for (const row of base) statusCounts[row.status] += 1;
-  const kept = byStatus.filter((row) => !filters.kind.length || filters.kind.includes(row.kind));
-  const sorted = [...kept].sort(distributorComparator(filters));
-  const start = (filters.page - 1) * filters.pageSize;
-  return {
-    rows: sorted.slice(start, start + filters.pageSize),
-    total: sorted.length,
-    page: filters.page,
-    pageSize: filters.pageSize,
-    kindCounts,
-    statusCounts,
-    scope,
-    filters,
-    ownerOptions: [...new Set(all.rows.map((row) => row.owner).filter((v): v is string => Boolean(v)))].sort(),
-    stateOptions: [...new Set(all.rows.flatMap((row) => row.states))].sort(),
-  };
-}
-
-function distributorComparator(filters: DistributorFilters) {
-  const sign = filters.dir === "asc" ? 1 : -1;
-  const value = (row: DistributorRow): string | number | null => {
-    switch (filters.sort) {
-      case "name":
-        return row.name.toLowerCase();
-      case "kind":
-        return row.kind;
-      case "status":
-        return STATUS_RANK[row.status];
-      case "territory":
-        return row.territory?.toLowerCase() ?? null;
-      case "accounts":
-        return row.accountsServed;
-      case "locations":
-        return row.locationsServed;
-      case "salesTo":
-        return row.salesTo;
-      case "skus":
-        return row.skusCarried;
-      case "lastOrder":
-        return row.lastOrder;
-      default:
-        return row.salesThrough;
-    }
-  };
-  return (a: DistributorRow, b: DistributorRow) => {
-    const left = value(a);
-    const right = value(b);
-    if (left === null && right !== null) return 1;
-    if (right === null && left !== null) return -1;
-    if (left !== null && right !== null && left !== right) return (left < right ? -1 : 1) * sign;
-    return a.name.localeCompare(b.name);
-  };
 }
 
 async function loadDetail(
