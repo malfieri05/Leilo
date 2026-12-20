@@ -179,8 +179,8 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **"No sales through data provided"** on Austin Wholesale Supply and Botanical Channel is expected, not an error.
 
 ### Activity, contacts, AI summary, follow-up alerts (read side)
-- **Activity sync** is read-only: the last 12 months of notes, calls, meetings and tasks, newest first, with HubSpot links. It runs from the cron route `/api/cron/hubspot-activity` (4 times a day in `vercel.json`). Chain accounts include parent and location activity, labeled by location.
-- **Emails are not syncing yet.** The read token gets a 403. It needs the scope `sales-email-read` (or `crm.objects.emails.read`).
+- **Activity sync** is read-only: the last 12 months of notes, calls, emails, meetings and tasks, newest first, with HubSpot links. It runs from the cron route `/api/cron/hubspot-activity` (4 times a day in `vercel.json`). Chain accounts include parent and location activity, labeled by location.
+- **Emails sync since Dec 20, 2026,** through the site's own HubSpot key (`sales-email-read`, see `docs/database.md`). The first full run linked 21,630 emails from the last 12 months, alongside 17,809 calls, 6,909 tasks, 1,114 notes and 109 meetings. Emails count as contact and outreach in the sales follow-up alerts.
 - **Contacts:** up to 3 per company, with title, email and phone.
 - **AI summary:** Google Gemini `gemini-3.5-flash-lite` through `@ai-sdk/google`, key `GOOGLE_GENERATIVE_AI_API_KEY`, server-side only. It is cached in our database and never written to HubSpot. About $0.0003 per summary, roughly $1.80 for a full backfill and $1 to $3 a month steady. Auto-generation is off (`AI_SUMMARIES_AUTO` unset). Summaries are generated when a user clicks Generate or Regenerate.
 - **Sales follow-up alerts** are report-only, owned by the HubSpot company owner. Thresholds are in `src/config/sales-follow-up.ts`. Four lists: key accounts with no contact for 30+ days, at-risk accounts with no outreach for 14+ days, new accounts with no contact since their first order, and overdue open tasks. They appear on the Needs attention page, the Data issues page, and `/api/data-issues`.

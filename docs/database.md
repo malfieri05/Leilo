@@ -34,6 +34,18 @@ Each cron route needs `CRON_SECRET`. Turn them on or off in the Vercel project u
 
 KEHE and DSD sales come from HubSpot orders. The old KEHE and DSD spreadsheet imports are not used and were not copied.
 
+## HubSpot key
+
+Since Dec 20, 2026 this site reads HubSpot with its own key: the HubSpot service key "ARK – Weston site" (ID `68081282`, under Development, Keys, Service Keys in HubSpot). HubSpot no longer creates legacy private apps, and service keys replaced them. Michael's site keeps its own key, "Leilo sales HQ" (`64806943`).
+
+It is `HUBSPOT_ACCESS_TOKEN` in `.env.local` and in Vercel (Production and Preview, stored as a secret). Its scopes, all read-only:
+
+- `crm.objects.`: `companies.read`, `contacts.read`, `contacts.sensitive.read` (`.v2`), `line_items.read`, `orders.read`, `owners.read`, `products.read`, `tickets.read`
+- `crm.schemas.`: `companies.read`, `contacts.read`, `line_items.read`, `orders.read`, `tickets.read`
+- `crm.lists.read`, `sales-email-read`, and `oauth` (added by HubSpot)
+
+The app's code uses companies, contacts, orders, line items, tickets, owners and emails. Notes, calls, meetings and tasks are read under the contacts scope. The other scopes match the old key. Never add a write scope to this key: the three write actions use `HUBSPOT_ACTIVITY_WRITE_TOKEN` (see `CLAUDE.md`).
+
 ## How the new database was filled (Dec 20, 2026)
 
 Nothing was copied from the old database except the sign-in users and the invite list (`access_emails`, 7 emails). Everything else was filled by running each sync once: SKU and promo files, Google Sheets, ARK Brain, SPINS, ZoomInfo, Shopify, HubSpot and HubSpot activity.
