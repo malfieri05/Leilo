@@ -6,6 +6,16 @@ import { doorPopupHtml } from "@/components/door-detail-card";
 import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
 import { filterByOrderActivity, type OrderActivityWindow } from "@/lib/door-order-activity";
+import { MapBaseToggle } from "@/components/map-base-toggle";
+import {
+  addMapBaseLayers,
+  addPinHalo,
+  haloRadius,
+  MAP_PIN_BORDER,
+  MAP_PIN_RADIUS,
+  MAP_PIN_RADIUS_SELECTED,
+  type MapBaseMode,
+} from "@/lib/leaflet/map-base-layers";
 import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-view-reset";
 import { storeRegionsFrom, type StoreLocation } from "@/lib/store-location-types";
 import "leaflet/dist/leaflet.css";
@@ -15,18 +25,18 @@ const LIST_LIMIT = 40;
 function markerStyle(selected: boolean) {
   return selected
     ? {
-        radius: 9,
-        color: "#0f172a",
-        weight: 2,
+        radius: MAP_PIN_RADIUS_SELECTED,
+        color: MAP_PIN_BORDER,
+        weight: 3,
         fillColor: "#57c3ee",
         fillOpacity: 1,
       }
     : {
-        radius: 6,
-        color: "#fffdf8",
-        weight: 1,
-        fillColor: "#0f172a",
-        fillOpacity: 0.88,
+        radius: MAP_PIN_RADIUS,
+        color: MAP_PIN_BORDER,
+        weight: 2,
+        fillColor: "#57c3ee",
+        fillOpacity: 1,
       };
 }
 
@@ -56,6 +66,9 @@ export function StoreMap({
   const mapRef = useRef<LeafletMap | null>(null);
   const groupRef = useRef<LayerGroup | null>(null);
   const markersRef = useRef<Map<string | number, CircleMarker>>(new Map());
+  const halosRef = useRef<Map<string | number, CircleMarker>>(new Map());
+  const baseRef = useRef<ReturnType<typeof addMapBaseLayers> | null>(null);
+  const [baseMode, setBaseMode] = useState<MapBaseMode>("satellite");
   const selectedIdRef = useRef<string | number | null>(null);
   const previousSelectedRef = useRef<string | number | null>(null);
 
@@ -128,12 +141,7 @@ export function StoreMap({
         scrollWheelZoom: true,
       }).setView(USA_CENTER, USA_ZOOM);
 
-      // OSM tiles: the previous CARTO style now requires an API key.
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19,
-      }).addTo(map);
+      baseRef.current = addMapBaseLayers(L, map, "satellite");
 
       addMapViewResetControl(map, L);
       mapRef.current = map;
@@ -148,8 +156,13 @@ export function StoreMap({
       markersRef.current.clear();
       mapRef.current?.remove();
       mapRef.current = null;
+      baseRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (mapReady) baseRef.current?.setMode(baseMode);
+  }, [baseMode, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -162,13 +175,16 @@ export function StoreMap({
 
       groupRef.current?.remove();
       markersRef.current.clear();
+      halosRef.current.clear();
 
       const group = L.layerGroup().addTo(map);
       groupRef.current = group;
 
       for (const store of filtered) {
+        const isSelected = store.id === selectedIdRef.current;
+        const halo = addPinHalo(L, [store.lat, store.lng], isSelected ? MAP_PIN_RADIUS_SELECTED : MAP_PIN_RADIUS);
         const marker = L.circleMarker([store.lat, store.lng], {
-          ...markerStyle(store.id === selectedIdRef.current),
+          ...markerStyle(isSelected),
           bubblingMouseEvents: false,
         });
         marker.bindPopup(doorPopupHtml(store), {
@@ -178,8 +194,10 @@ export function StoreMap({
           autoPan: true,
         });
         marker.on("click", () => setSelectedId(store.id));
+        halo.addTo(group);
         marker.addTo(group);
         markersRef.current.set(store.id, marker);
+        halosRef.current.set(store.id, halo);
       }
 
       if (cancelled) return;
@@ -200,10 +218,12 @@ export function StoreMap({
     const previous = previousSelectedRef.current;
     if (previous != null && previous !== selectedId) {
       markersRef.current.get(previous)?.setStyle(markerStyle(false));
+      halosRef.current.get(previous)?.setRadius(haloRadius(MAP_PIN_RADIUS));
     }
     if (selectedId != null) {
       const marker = markersRef.current.get(selectedId);
       marker?.setStyle(markerStyle(true));
+      halosRef.current.get(selectedId)?.setRadius(haloRadius(MAP_PIN_RADIUS_SELECTED));
       marker?.bringToFront();
     }
     previousSelectedRef.current = selectedId;
@@ -223,7 +243,7 @@ export function StoreMap({
       : "Closeby snapshot until the Leilo locations sheet is synced on Sources.";
 
   const fieldClass =
-    "w-full rounded-lg border border-line bg-foam px-3 py-2 text-sm outline-none focus:border-lagoon";
+    "map-search w-full rounded-full border border-line bg-paper px-4 py-2 text-sm text-heading outline-none focus:border-sky";
 
   return (
     <div className="space-y-4">
@@ -253,7 +273,7 @@ export function StoreMap({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <aside className="order-2 flex h-[70vh] min-h-[520px] flex-col rounded-2xl border border-line bg-paper lg:order-1">
+        <aside className="map-list-panel order-2 flex h-[70vh] min-h-[520px] flex-col rounded-2xl border border-line lg:order-1">
           <div className="shrink-0 space-y-3 border-b border-line px-4 py-3">
             <div>
               <h2 className="font-display text-xl text-heading">Doors</h2>
@@ -305,7 +325,7 @@ export function StoreMap({
                   <button
                     type="button"
                     onClick={() => focusStore(store)}
-                    className={`w-full px-4 py-3 text-left ${active ? "bg-lime/40" : "hover:bg-foam"}`}
+                    className={`map-list-row w-full px-4 py-3 text-left ${active ? "is-active" : ""}`}
                     aria-current={active ? "true" : undefined}
                   >
                     <span className="block text-sm font-medium">{store.name}</span>
@@ -327,6 +347,7 @@ export function StoreMap({
 
         <section className="relative order-1 isolate z-0 h-[70vh] min-h-[520px] overflow-hidden rounded-2xl border border-line bg-paper lg:order-2">
           <div ref={mapElementRef} className="store-map h-full w-full" aria-label="Map of Leilo retail doors" />
+          <MapBaseToggle value={baseMode} onChange={setBaseMode} />
           {filtered.length === 0 ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <p className="rounded-full bg-paper px-4 py-2 text-sm shadow">No doors match these filters.</p>

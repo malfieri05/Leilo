@@ -10,9 +10,9 @@ import {
 } from "@/components/analytics";
 import type { FillWeekPoint } from "@/lib/sources/kehe-fill-model";
 
-const ORDERED = "#f6e7b2";
-const SHIPPED = "#86efac";
-const LINE = "#38bdf8";
+const ORDERED = "#f2d98a";
+const SHIPPED = "#9cc57a";
+const LINE = "#2fa9e6";
 
 export function KeheFillChart({ weeks }: { weeks: FillWeekPoint[] }) {
   if (weeks.length === 0) {
@@ -33,7 +33,7 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
   const maxDollar = Math.max(...weeks.map((week) => Math.max(week.ordered, week.shipped)), 1);
   const baseline = plot.top + innerH;
   const slot = innerW / weeks.length;
-  const barW = Math.min(10, Math.max(2, slot * 0.26));
+  const barW = Math.min(12, Math.max(2, slot * 0.3));
   const yDollar = (value: number) => baseline - (value / maxDollar) * innerH;
   const yFill = (fill: number) => baseline - Math.min(1, Math.max(0, fill)) * innerH;
   const labelEvery = weeks.length > 16 ? Math.ceil(weeks.length / 8) : 1;
@@ -86,8 +86,8 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
             const y = yDollar(value);
             return (
               <g key={fraction}>
-                <line x1={plot.left} x2={width - plot.right} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.12" />
-                <text x={plot.left - 8} y={y + 4} textAnchor="end" fill="currentColor" fontSize="10">
+                <line x1={plot.left} x2={width - plot.right} y1={y} y2={y} stroke="var(--gridline)" strokeWidth="1" />
+                <text x={plot.left - 8} y={y + 4} textAnchor="end" fill="currentColor" fontSize="12">
                   {compactMoney(value)}
                 </text>
               </g>
@@ -100,7 +100,7 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
               y={plot.top + innerH - fraction * innerH + 4}
               textAnchor="end"
               fill="currentColor"
-              fontSize="10"
+              fontSize="12"
             >
               {Math.round(fraction * 100)}%
             </text>
@@ -112,10 +112,10 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
             return (
               <g key={week.week} className="cursor-pointer" onPointerEnter={() => focus.focusBucket(index, "pointer")}>
                 <rect x={plot.left + slot * index} y={plot.top} width={slot} height={innerH} fill="transparent" />
-                <rect x={center - barW - 1} y={baseline - orderedH} width={barW} height={orderedH} fill={ORDERED} rx="1" />
-                <rect x={center + 1} y={baseline - shippedH} width={barW} height={shippedH} fill={SHIPPED} rx="1" />
+                <rect x={center - barW - 1} y={baseline - orderedH} width={barW} height={orderedH} fill={ORDERED} rx="3" />
+                <rect x={center + 1} y={baseline - shippedH} width={barW} height={shippedH} fill={SHIPPED} rx="3" />
                 {index % labelEvery === 0 ? (
-                  <text x={center} y={height - 8} textAnchor="middle" fill="currentColor" fontSize="10">
+                  <text x={center} y={height - 8} textAnchor="middle" fill="currentColor" fontSize="12">
                     {shortWeek(week.week)}
                   </text>
                 ) : null}
@@ -126,7 +126,7 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
           {weeks.map((week, index) => {
             if (week.fill == null) return null;
             const x = plot.left + slot * index + slot / 2;
-            return <circle key={`fill-${week.week}`} cx={x} cy={yFill(week.fill)} r="2.5" fill={LINE} pointerEvents="none" />;
+            return <circle key={`fill-${week.week}`} cx={x} cy={yFill(week.fill)} r="3.5" fill={LINE} pointerEvents="none" />;
           })}
           {focus.activeIndex != null && active ? (
             <ChartCrosshair
@@ -138,7 +138,7 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
                 yDollar(active.shipped),
                 active.fill != null ? yFill(active.fill) : baseline,
               )}
-              color={SHIPPED}
+              color={LINE}
             />
           ) : null}
         </svg>
@@ -165,10 +165,10 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
       </ChartFrame>
       <figcaption className="flex flex-wrap gap-4 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: ORDERED }} /> $ ordered
+          <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: ORDERED }} /> $ ordered
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SHIPPED }} /> $ shipped
+          <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: SHIPPED }} /> $ shipped
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-1 w-4 rounded-full" style={{ background: LINE }} /> Fill rate

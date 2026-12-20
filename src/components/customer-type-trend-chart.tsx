@@ -16,12 +16,12 @@ import type { TrendSeries } from "@/lib/sources/trend-buckets";
 
 const SERIES_COLORS: Record<string, string> = {
   lifetime: "#94a3b8",
-  total: "#38bdf8",
-  key: "#34d399",
-  mature: "#a3e635",
-  new: "#fbbf24",
-  "at-risk": "#fb923c",
-  past: "#f87171",
+  total: "#57c3ee",
+  key: "#9cc57a",
+  mature: "#b9a7d6",
+  new: "#f2d98a",
+  "at-risk": "#e89b5e",
+  past: "#e68a8a",
 };
 
 export function CustomerTypeTrendChart({
@@ -108,11 +108,10 @@ export function CustomerTypeTrendChart({
                 x2={layout.width - layout.plot.right}
                 y1={tick.y}
                 y2={tick.y}
-                className="text-line"
-                stroke="currentColor"
-                strokeDasharray="3 4"
+                stroke="var(--gridline)"
+                strokeWidth={1}
               />
-              <text x={layout.plot.left - 6} y={tick.y + 3} textAnchor="end" className="fill-muted text-[10px]">
+              <text x={layout.plot.left - 6} y={tick.y + 3} textAnchor="end" className="fill-muted text-xs">
                 {tick.label}
               </text>
             </g>
@@ -123,11 +122,11 @@ export function CustomerTypeTrendChart({
             const color = SERIES_COLORS[item.id] ?? "#94a3b8";
             return (
               <g key={item.id}>
-                {path ? <path d={path} fill="none" stroke={color} strokeWidth="2" /> : null}
+                {path ? <path d={path} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /> : null}
                 {layout.columns.map((column, index) => {
                   const y = column.ys.get(item.id);
                   if (y == null) return null;
-                  return <circle key={`${item.id}-${column.key}`} cx={column.centerX} cy={y} r={activeIndex === index ? 3.5 : 2.5} fill={color} />;
+                  return <circle key={`${item.id}-${column.key}`} cx={column.centerX} cy={y} r={activeIndex === index ? 4.5 : 3} fill={color} />;
                 })}
               </g>
             );
@@ -141,7 +140,7 @@ export function CustomerTypeTrendChart({
                 height={layout.baseline - layout.plot.top}
                 fill="transparent"
               />
-              <text x={column.centerX} y={layout.height - 8} textAnchor="middle" className="fill-muted text-[10px]">
+              <text x={column.centerX} y={layout.height - 8} textAnchor="middle" className="fill-muted text-xs">
                 {column.label}
               </text>
             </g>

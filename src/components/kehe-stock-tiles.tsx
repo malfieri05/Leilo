@@ -8,9 +8,9 @@ import type { StockFlag } from "@/lib/sources/kehe-stock-flags";
 
 const WEEK_CAP = 20;
 const GUIDES = [
-  { weeks: 3, className: "border-[#e11d48]" },
-  { weeks: 5, className: "border-[#f97316]" },
-  { weeks: 7, className: "border-[#ca8a04]" },
+  { weeks: 3, className: "border-[#e68a8a]" },
+  { weeks: 5, className: "border-[#e89b5e]" },
+  { weeks: 7, className: "border-[#d9b84a]" },
 ] as const;
 
 export function KeheStockTiles({ cells }: { cells: KeheStockCell[] }) {
@@ -40,8 +40,8 @@ export function KeheStockTiles({ cells }: { cells: KeheStockCell[] }) {
               <header className="mb-2 flex items-center justify-between gap-2">
                 <h3 className="min-w-0 text-sm font-semibold text-heading">{dc.label}</h3>
                 <p
-                  className={`rounded-full px-2.5 py-1 text-base font-bold leading-none text-white ${
-                    atRisk > 0 ? "bg-[#ea580c]" : "bg-[#15803d]"
+                  className={`rounded-full px-2.5 py-1 text-base font-bold leading-none text-[#0f172a] ${
+                    atRisk > 0 ? "bg-[#e89b5e]" : "bg-[#9cc57a]"
                   }`}
                 >
                   {atRisk > 0 ? `${atRisk} at risk` : "ok"}
@@ -68,7 +68,7 @@ export function KeheStockTiles({ cells }: { cells: KeheStockCell[] }) {
                     className="grid grid-cols-[6.6rem_minmax(0,1fr)] items-center gap-1.5"
                   >
                     <span
-                      className={`truncate text-[11px] font-semibold ${sku.nameColor ? "" : "text-muted"}`}
+                      className={`truncate text-[11px] font-semibold ${sku.nameColor ? "flavor-name" : "text-muted"}`}
                       style={sku.nameColor ? { color: sku.nameColor } : undefined}
                       title={sku.label}
                     >
@@ -90,27 +90,27 @@ function CoverageLegend() {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
       <li className="flex items-center gap-2">
-        <span className="inline-block h-3 w-3 rounded-sm bg-[#64748b]" />
+        <span className="inline-block h-3 w-3 rounded-full bg-[#64748b]" />
         On hand, solid left
       </li>
       <li className="flex items-center gap-2">
-        <span className="inline-block h-3 w-3 rounded-sm bg-[#cbd5e1]" />
+        <span className="inline-block h-3 w-3 rounded-full bg-[#cbd5e1]" />
         On PO, light right
       </li>
       <li className="flex items-center gap-2">
-        <span className="inline-block h-3 w-3 rounded-sm bg-[#e11d48]" />
+        <span className="inline-block h-3 w-3 rounded-full bg-[#e68a8a]" />
         Under 3 combined
       </li>
       <li className="flex items-center gap-2">
-        <span className="inline-block h-3 w-3 rounded-sm bg-[#f97316]" />
+        <span className="inline-block h-3 w-3 rounded-full bg-[#e89b5e]" />
         Under 5
       </li>
       <li className="flex items-center gap-2">
-        <span className="inline-block h-3 w-3 rounded-sm bg-[#eab308]" />
+        <span className="inline-block h-3 w-3 rounded-full bg-[#f2d98a]" />
         Under 7
       </li>
       <li className="flex items-center gap-2">
-        <span className="inline-block h-3 w-3 rounded-sm border border-dashed border-heading/70" />
+        <span className="inline-block h-3 w-3 rounded-full border border-dashed border-heading/70" />
         No projected movement
       </li>
     </ul>
@@ -200,7 +200,7 @@ function CoverageBar({
       </span>
       {ohInside ? (
         <span
-          className={`absolute inset-y-0 left-1 z-10 flex items-center whitespace-nowrap text-[10px] font-semibold tabular-nums ${labelOnFill(cell.flag)}`}
+          className={`absolute inset-y-0 left-1 z-10 flex items-center whitespace-nowrap text-[10px] font-semibold tabular-nums ${labelOnFill()}`}
         >
           {ohText}
         </span>
@@ -238,8 +238,8 @@ function labelWidthPx(text: string) {
   return text.length * 6.6 + 4;
 }
 
-function labelOnFill(flag: StockFlag) {
-  return flag === "yellow" ? "text-slate" : "text-white";
+function labelOnFill() {
+  return "text-[#0f172a]";
 }
 
 function skuCatalog(cells: KeheStockCell[]) {
@@ -277,10 +277,10 @@ function stockSkuNameColor(short: string, label: string) {
 }
 
 function barFill(flag: StockFlag) {
-  if (flag === "red") return "bg-[#e11d48]";
-  if (flag === "orange") return "bg-[#f97316]";
-  if (flag === "yellow") return "bg-[#eab308]";
-  if (flag === "green") return "bg-[#16a34a]";
+  if (flag === "red") return "bg-[#e68a8a]";
+  if (flag === "orange") return "bg-[#e89b5e]";
+  if (flag === "yellow") return "bg-[#f2d98a]";
+  if (flag === "green") return "bg-[#9cc57a]";
   return "bg-[#64748b]";
 }
 

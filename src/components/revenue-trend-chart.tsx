@@ -17,6 +17,7 @@ import {
   type ChartLegendItem,
   type ChartMetric,
 } from "@/components/analytics";
+import { PRIOR_YEAR_LINE } from "@/components/analytics/chart-palette";
 import { heroAxisPlan } from "@/components/analytics/hero-area-chart";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
 
@@ -112,13 +113,6 @@ export function RevenueTrendChart({
           role="img"
           aria-labelledby={chartId}
         >
-          <defs>
-            <linearGradient id={`${chartId}-bar`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={accentColor} stopOpacity="1" />
-              <stop offset="100%" stopColor={accentColor} stopOpacity="0.72" />
-            </linearGradient>
-          </defs>
-
           {layout.ticks.map((tick) => (
             <g key={tick.value}>
               <line
@@ -126,12 +120,10 @@ export function RevenueTrendChart({
                 x2={layout.width - layout.plot.right}
                 y1={tick.y}
                 y2={tick.y}
-                stroke="currentColor"
-                className="text-line"
+                stroke="var(--gridline)"
                 strokeWidth={1}
-                opacity={tick.value === 0 ? 0.9 : 0.45}
               />
-              <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-[10px] font-medium">
+              <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-xs font-medium">
                 {tick.label}
               </text>
             </g>
@@ -141,12 +133,11 @@ export function RevenueTrendChart({
             <path
               d={layout.priorPath}
               fill="none"
-              stroke={accentColor}
-              strokeWidth={1.75}
-              strokeDasharray="5 4"
+              stroke={PRIOR_YEAR_LINE}
+              strokeWidth={3}
+              strokeDasharray="0.1 7"
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={0.45}
               pointerEvents="none"
             />
           ) : null}
@@ -159,6 +150,7 @@ export function RevenueTrendChart({
               markerY={bar?.y ?? null}
               secondaryMarkerY={showPriorMarker ? (bar?.priorY ?? null) : null}
               color={accentColor}
+              secondaryColor={PRIOR_YEAR_LINE}
             />
           ) : null}
 
@@ -166,7 +158,7 @@ export function RevenueTrendChart({
             d={layout.trendPath}
             fill="none"
             stroke={accentColor}
-            strokeWidth={2}
+            strokeWidth={3}
             strokeLinecap="round"
             strokeLinejoin="round"
             opacity={0.85}
@@ -185,13 +177,9 @@ export function RevenueTrendChart({
                   height={innerBottom - layout.plot.top}
                   fill="transparent"
                 />
-                <rect
-                  x={barItem.x}
-                  y={barItem.y}
-                  width={barItem.width}
-                  height={barItem.height}
-                  rx={4}
-                  fill={`url(#${chartId}-bar)`}
+                <path
+                  d={roundedTopRect(barItem.x, barItem.y, barItem.width, barItem.height, 6)}
+                  fill={accentColor}
                   opacity={idle ? 0.92 : isActive ? 1 : 0.38}
                   className="transition-opacity duration-150 motion-reduce:transition-none"
                 />
@@ -199,7 +187,7 @@ export function RevenueTrendChart({
                   x={barItem.centerX}
                   y={layout.height - 10}
                   textAnchor="middle"
-                  className={`text-[10px] font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
+                  className={`text-xs font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
                 >
                   {barItem.xLabel}
                 </text>
@@ -224,8 +212,7 @@ export function RevenueTrendChart({
                   {
                     id: "prior",
                     label: "Prior year",
-                    color: accentColor,
-                    swatchClass: "opacity-55 ring-1 ring-inset ring-heading/25",
+                    color: PRIOR_YEAR_LINE,
                     value: priorValue > 0 ? format(priorValue) : "—",
                   },
                 ]
@@ -320,7 +307,7 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric, axisCeiling
   });
 
   const slot = innerW / points.length;
-  const barWidth = Math.min(42, Math.max(12, slot * 0.58));
+  const barWidth = Math.min(42, Math.max(12, slot - 13));
   const baseline = plot.top + innerH;
 
   const bars = points.map((point, index) => {
@@ -354,6 +341,13 @@ function buildLayout(points: TrendPoint[], metric: TrendChartMetric, axisCeiling
     : "";
 
   return { width, height, plot, ticks, bars, trendPath, priorPath, yMax, baseline };
+}
+
+/** Bar with only the top corners rounded (radius clamps to half the width and the height). */
+function roundedTopRect(x: number, y: number, width: number, height: number, radius: number) {
+  const r = Math.max(0, Math.min(radius, width / 2, height));
+  if (r === 0) return `M ${x} ${y} h ${width} v ${height} h ${-width} Z`;
+  return `M ${x} ${y + height} V ${y + r} Q ${x} ${y} ${x + r} ${y} H ${x + width - r} Q ${x + width} ${y} ${x + width} ${y + r} V ${y + height} Z`;
 }
 
 function bucketAxisLabel(points: TrendPoint[], index: number) {
@@ -519,12 +513,10 @@ export function MultiSeriesTrendChart({
                 x2={layout.width - layout.plot.right}
                 y1={tick.y}
                 y2={tick.y}
-                stroke="currentColor"
-                className="text-line"
+                stroke="var(--gridline)"
                 strokeWidth={1}
-                opacity={tick.value === 0 ? 0.9 : 0.45}
               />
-              <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-[10px] font-medium">
+              <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-xs font-medium">
                 {tick.label}
               </text>
             </g>
@@ -558,13 +550,9 @@ export function MultiSeriesTrendChart({
                   const emphasize = !legendHoverId || legendHoverId === item.id;
                   const opacity = idle ? (emphasize ? 0.95 : 0.28) : isActive ? (emphasize ? 1 : 0.28) : emphasize ? 0.42 : 0.22;
                   return (
-                    <rect
+                    <path
                       key={segment.key}
-                      x={segment.x}
-                      y={segment.y}
-                      width={segment.width}
-                      height={segment.height}
-                      rx={segment.isTop ? 3 : 0}
+                      d={roundedTopRect(segment.x, segment.y, segment.width, segment.height, segment.isTop ? 6 : 0)}
                       fill={paint.color}
                       opacity={opacity}
                       className="transition-opacity duration-150 motion-reduce:transition-none"
@@ -575,7 +563,7 @@ export function MultiSeriesTrendChart({
                   x={col.centerX}
                   y={layout.height - 10}
                   textAnchor="middle"
-                  className={`text-[10px] font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
+                  className={`text-xs font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
                 >
                   {col.xLabel}
                 </text>
@@ -642,7 +630,7 @@ function buildStackedLayout(series: TrendSeries[], metric: TrendChartMetric, axi
     return { value, y, label: compactMetricAxis(value, metric) };
   });
   const slot = labels.length > 0 ? innerW / labels.length : innerW;
-  const barWidth = Math.min(32, Math.max(10, slot * 0.48));
+  const barWidth = Math.min(40, Math.max(10, slot - 13));
   const baseline = plot.top + innerH;
   const columns = labels.map((label, index) => {
     const centerX = plot.left + slot * index + slot / 2;

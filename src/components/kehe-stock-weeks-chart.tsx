@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { compareStockSkus, shortStockSkuName, stockDcLabel } from "@/lib/kehe-stock-labels";
 import type { KeheStockCell } from "@/lib/sources/kehe-overview";
 
-const HAND = "#3b82f6";
-const PO = "#93c5fd";
+const HAND = "#2fa9e6";
+const PO = "#a9dcf3";
 
 export function KeheStockWeeksChart({
   cells,
@@ -46,7 +46,7 @@ export function KeheStockWeeksChart({
         <select
           value={mode === "sku" ? activeSku : activeDc}
           onChange={(event) => (mode === "sku" ? setSku(event.target.value) : setDc(event.target.value))}
-          className="rounded-lg border border-line bg-paper px-2 py-1 text-heading"
+          className="rounded-full border border-line bg-paper px-3 py-1 text-heading"
         >
           {mode === "sku"
             ? skus.map((item) => (
@@ -63,11 +63,11 @@ export function KeheStockWeeksChart({
       </label>
       <ul className="flex flex-wrap gap-4 text-xs text-muted">
         <li className="flex items-center gap-2">
-          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: HAND }} />
+          <span className="inline-block h-3 w-3 rounded-full" style={{ background: HAND }} />
           Weeks on hand
         </li>
         <li className="flex items-center gap-2">
-          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: PO }} />
+          <span className="inline-block h-3 w-3 rounded-full" style={{ background: PO }} />
           Weeks on PO
         </li>
       </ul>
@@ -91,13 +91,13 @@ export function KeheStockWeeksChart({
                 {ticks.map((tick) => (
                   <span
                     key={tick}
-                    className="absolute inset-y-0 border-l border-line/70"
+                    className="absolute inset-y-0 border-l border-[color:var(--gridline)]"
                     style={{ left: `${(tick / axisMax) * 100}%` }}
                     aria-hidden
                   />
                 ))}
                 {row.cell ? (
-                  <span className="absolute inset-x-0 inset-y-1 flex overflow-hidden rounded-r-sm">
+                  <span className="absolute inset-x-0 inset-y-1 flex overflow-hidden rounded-r-md">
                     <span style={{ width: `${(hand / axisMax) * 100}%`, background: HAND }} className="h-full" />
                     <span style={{ width: `${(po / axisMax) * 100}%`, background: PO }} className="h-full" />
                   </span>
@@ -108,7 +108,7 @@ export function KeheStockWeeksChart({
         })}
         <div className="grid grid-cols-[9.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[11.5rem_minmax(0,1fr)]">
           <span />
-          <div className="relative h-5 text-[10px] tabular-nums text-muted">
+          <div className="relative h-5 text-xs tabular-nums text-muted">
             {ticks.map((tick) => (
               <span key={tick} className="absolute -translate-x-1/2" style={{ left: `${(tick / axisMax) * 100}%` }}>
                 {tick}

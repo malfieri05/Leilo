@@ -5,6 +5,16 @@ import type { CircleMarker, GeoJSON, LatLngExpression, Layer, LayerGroup, Map as
 import { InfoTip } from "@/components/info-tip";
 import { coverageLine, dsdPartnerPopupHtml, type DsdTerritoryPartner } from "@/lib/dsd-territory-map";
 import { countyMatchKey, stateFromFips, STATE_NAME_TO_CODE } from "@/lib/dsd/territory-states";
+import { MapBaseToggle } from "@/components/map-base-toggle";
+import {
+  addMapBaseLayers,
+  addPinHalo,
+  haloRadius,
+  MAP_PIN_BORDER,
+  MAP_PIN_RADIUS,
+  MAP_PIN_RADIUS_SELECTED,
+  type MapBaseMode,
+} from "@/lib/leaflet/map-base-layers";
 import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-view-reset";
 import "leaflet/dist/leaflet.css";
 
@@ -13,8 +23,8 @@ const GEOJSON_URL = "https://raw.githubusercontent.com/PublicaMundi/MappingAPI/m
 const COUNTY_GEOJSON_URL = "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json";
 // shortcut: fixed 40-mile radius, replace when a real metro boundary is needed
 const METRO_RADIUS_METERS = 40 * 1609.344;
-const PIN_RADIUS = 9;
-const PIN_RADIUS_SELECTED = 14;
+const PIN_RADIUS = MAP_PIN_RADIUS;
+const PIN_RADIUS_SELECTED = MAP_PIN_RADIUS_SELECTED;
 const PIN_HIT_RADIUS = 12;
 const PIN_HIT_RADIUS_SELECTED = 18;
 
@@ -58,12 +68,15 @@ export function DsdTerritoryMap({
   const stateLayerRef = useRef<GeoJSON | null>(null);
   const countyLayerRef = useRef<GeoJSON | null>(null);
   const markerLayerRef = useRef<LayerGroup | null>(null);
+  const baseRef = useRef<ReturnType<typeof addMapBaseLayers> | null>(null);
   const pinByIdRef = useRef(new Map<string, CircleMarker>());
+  const pinHaloByIdRef = useRef(new Map<string, CircleMarker>());
   const pinHitByIdRef = useRef(new Map<string, CircleMarker>());
   const selectedIdRef = useRef<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [baseMode, setBaseMode] = useState<MapBaseMode>("satellite");
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -92,10 +105,7 @@ export function DsdTerritoryMap({
         USA_CENTER,
         USA_ZOOM,
       );
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19,
-      }).addTo(map);
+      baseRef.current = addMapBaseLayers(L, map, "satellite");
       addMapViewResetControl(map, L);
       mapRef.current = map;
       setMapReady(true);
@@ -108,8 +118,13 @@ export function DsdTerritoryMap({
       markerLayerRef.current?.remove();
       mapRef.current?.remove();
       mapRef.current = null;
+      baseRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (mapReady) baseRef.current?.setMode(baseMode);
+  }, [baseMode, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -169,6 +184,7 @@ export function DsdTerritoryMap({
       const markers = L.layerGroup().addTo(map);
       markerLayerRef.current = markers;
       pinByIdRef.current.clear();
+      pinHaloByIdRef.current.clear();
       pinHitByIdRef.current.clear();
       for (const partner of filtered) {
         for (const metro of partner.metros) {
@@ -176,21 +192,22 @@ export function DsdTerritoryMap({
           const circle = L.circle([metro.lat, metro.lng], {
             radius: METRO_RADIUS_METERS,
             color: partner.color,
-            weight: 1,
+            weight: 2,
             fillColor: partner.color,
-            fillOpacity: 0.22,
+            fillOpacity: 0.28,
           });
           bindTerritoryHover(circle, L, map, partner);
           circle.addTo(markers);
         }
         if (partner.lat == null || partner.lng == null) continue;
         const selected = partner.id === selectedIdRef.current;
+        const halo = addPinHalo(L, [partner.lat, partner.lng], selected ? PIN_RADIUS_SELECTED : PIN_RADIUS);
         const marker = L.circleMarker([partner.lat, partner.lng], {
           radius: selected ? PIN_RADIUS_SELECTED : PIN_RADIUS,
-          color: "#0f172a",
-          weight: selected ? 2 : 1,
+          color: MAP_PIN_BORDER,
+          weight: selected ? 3 : 2,
           fillColor: partner.color,
-          fillOpacity: 0.95,
+          fillOpacity: 1,
           interactive: false,
         });
         const hit = L.circleMarker([partner.lat, partner.lng], {
@@ -200,6 +217,7 @@ export function DsdTerritoryMap({
           interactive: true,
         });
         pinByIdRef.current.set(partner.id, marker);
+        pinHaloByIdRef.current.set(partner.id, halo);
         pinHitByIdRef.current.set(partner.id, hit);
         hit.on("mouseover", () => {
           if (partner.lat == null || partner.lng == null) return;
@@ -211,6 +229,7 @@ export function DsdTerritoryMap({
           if (partner.lat == null || partner.lng == null) return;
           openPartnerCard(L, map, partner, L.latLng(partner.lat, partner.lng));
         });
+        halo.addTo(markers);
         marker.addTo(markers);
         hit.addTo(markers);
       }
@@ -226,7 +245,8 @@ export function DsdTerritoryMap({
     for (const [id, marker] of pinByIdRef.current) {
       const selected = id === selectedId;
       marker.setRadius(selected ? PIN_RADIUS_SELECTED : PIN_RADIUS);
-      marker.setStyle({ weight: selected ? 2 : 1 });
+      marker.setStyle({ weight: selected ? 3 : 2 });
+      pinHaloByIdRef.current.get(id)?.setRadius(haloRadius(selected ? PIN_RADIUS_SELECTED : PIN_RADIUS));
     }
     for (const [id, hit] of pinHitByIdRef.current) {
       hit.setRadius(id === selectedId ? PIN_HIT_RADIUS_SELECTED : PIN_HIT_RADIUS);
@@ -249,14 +269,14 @@ export function DsdTerritoryMap({
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <aside className={`order-2 flex ${panelHeight} flex-col rounded-2xl border border-line bg-paper lg:order-1`}>
+        <aside className={`map-list-panel order-2 flex ${panelHeight} flex-col rounded-2xl border border-line lg:order-1`}>
           <div className="shrink-0 space-y-3 border-b border-line px-4 py-3">
             <h2 className="font-display text-xl text-heading">DSD partners</h2>
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Partner, state, or county"
-              className="w-full rounded-lg border border-line bg-foam px-3 py-2 text-sm outline-none focus:border-lagoon"
+              className="map-search w-full rounded-full border border-line bg-paper px-4 py-2 text-sm text-heading outline-none focus:border-sky"
             />
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto">
@@ -282,7 +302,7 @@ export function DsdTerritoryMap({
                     map.flyTo([lat, lng], 11, { duration: 0.45 });
                     window.setTimeout(open, 700);
                   }}
-                  className={`w-full px-4 py-3 text-left ${partner.id === selectedId ? "bg-lime/40" : "hover:bg-foam"}`}
+                  className={`map-list-row w-full px-4 py-3 text-left ${partner.id === selectedId ? "is-active" : ""}`}
                 >
                   <span className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: partner.color }} />
@@ -307,6 +327,7 @@ export function DsdTerritoryMap({
 
         <section className={`relative isolate z-0 order-1 ${panelHeight} overflow-hidden rounded-2xl border border-line bg-paper lg:order-2`}>
           <div ref={mapElementRef} className="store-map h-full w-full" aria-label="DSD territory coverage map" />
+          <MapBaseToggle value={baseMode} onChange={setBaseMode} />
         </section>
       </div>
     </div>
@@ -397,10 +418,10 @@ function styleForCounty(feature: GeoJSON.Feature | undefined, owners: ReturnType
   const list = state && name ? owners.get(countyMatchKey(state, name)) : undefined;
   const partner = list?.[0];
   return {
-    color: partner?.color ?? "#64748b",
-    weight: 1,
+    color: partner?.color ?? "#94a3b8",
+    weight: 2,
     fillColor: partner?.color ?? "#e2e8f0",
-    fillOpacity: list && list.length > 1 ? 0.28 : 0.5,
+    fillOpacity: 0.28,
   };
 }
 
@@ -412,12 +433,11 @@ function styleForState(
   const name = feature?.properties?.name;
   const abbrev = typeof name === "string" ? STATE_NAME_TO_CODE[name.toLowerCase()] : undefined;
   const partner = abbrev ? partnerByState.primary.get(abbrev) : undefined;
-  const shared = abbrev ? (partnerByState.names[abbrev]?.length ?? 0) > 1 : false;
   return {
-    color: "#64748b",
-    weight: 1,
+    color: partner?.color ?? "#94a3b8",
+    weight: partner ? 2 : 1,
     fillColor: partner?.color ?? "#e2e8f0",
-    fillOpacity: partner ? (shared ? 0.28 : 0.42) : 0.06,
+    fillOpacity: partner ? 0.28 : 0.04,
   };
 }
 

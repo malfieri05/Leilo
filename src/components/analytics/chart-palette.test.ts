@@ -12,8 +12,8 @@ describe("chart-palette", () => {
 
   it("maps account health series", () => {
     assert.equal(seriesPaint({ id: "active", label: "Active" }, 0).color, CHANNEL_COLORS.direct);
-    assert.equal(seriesPaint({ id: "at-risk", label: "At risk" }, 0).color, "#d97706");
-    assert.equal(seriesPaint({ id: "past", label: "Past" }, 0).color, "#e35c5c");
+    assert.equal(seriesPaint({ id: "at-risk", label: "At risk" }, 0).color, "#e89b5e");
+    assert.equal(seriesPaint({ id: "past", label: "Past" }, 0).color, "#e68a8a");
   });
 
   it("paints a SKU with its can color, including another pack size of the same flavor", () => {

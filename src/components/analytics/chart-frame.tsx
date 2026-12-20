@@ -18,7 +18,7 @@ export const ChartFrame = forwardRef<
   return (
     <div
       ref={ref}
-      className={`chart-well relative rounded-xl border border-line/85 px-2 pb-1 pt-4 outline-none motion-reduce:transition-none focus-visible:border-sky/50 sm:px-4 ${className}`.trim()}
+      className={`chart-well relative rounded-xl px-2 pb-1 pt-4 outline-none motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-sky/50 sm:px-4 ${className}`.trim()}
       data-loading={isLoading ? "true" : undefined}
       onMouseLeave={onMouseLeave}
       {...rest}

@@ -60,15 +60,15 @@ export function isDsdMapIndustry(value: string | null | undefined) {
 
 const PARTNER_COLORS = [
   "#57c3ee",
-  "#84cc16",
-  "#f59e0b",
-  "#a855f7",
-  "#f43f5e",
-  "#14b8a6",
-  "#6366f1",
-  "#0ea5e9",
-  "#eab308",
-  "#ec4899",
+  "#e89b5e",
+  "#9cc57a",
+  "#b9a7d6",
+  "#f3b5b0",
+  "#f2d98a",
+  "#2fa9e6",
+  "#94a3b8",
+  "#d9b84a",
+  "#c98a6b",
 ];
 
 export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {

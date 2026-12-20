@@ -1606,3 +1606,224 @@ html.dark .seg-pill[aria-selected="true"] {
   white-space: nowrap;
   border: 0;
 }
+
+/* ---------- Stage E: channel text, charts, maps ---------- */
+:root {
+  --ink-dsd: #9a5426;
+  --ink-kehe: #3f6b2a;
+  --ink-unfi: #566274;
+  --map-link: #14759f;
+}
+
+:root[data-theme="dark"],
+html.dark {
+  --ink-dsd: #e89b5e;
+  --ink-kehe: #9cc57a;
+  --ink-unfi: #94a3b8;
+  --map-link: #57c3ee;
+}
+
+.chart-well {
+  border: 0;
+}
+
+.chart-analytics-tooltip {
+  border-radius: 14px;
+}
+
+/* Satellite | Map switch over the map panel. */
+.map-base-toggle {
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--menu-shadow);
+}
+
+/* Partner and doors lists sit on the quiet surface, with the active row lifted. */
+.map-list-panel {
+  background: var(--surface-2);
+}
+
+.map-list-panel > div:first-child,
+.map-list-panel li {
+  border-color: var(--border);
+}
+
+.map-list-panel .map-search,
+.map-list-panel select {
+  background: var(--surface);
+}
+
+.map-list-row {
+  transition: background-color var(--dur, 160ms) var(--ease-brand, ease);
+}
+
+.map-list-row:hover {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.map-list-row.is-active {
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Leaflet map chrome */
+.store-map {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  background: var(--surface-2);
+}
+
+.store-map .leaflet-bar {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--menu-shadow);
+}
+
+.store-map .leaflet-bar a {
+  width: 34px;
+  height: 34px;
+  line-height: 34px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--heading);
+}
+
+.store-map .leaflet-bar a:last-child {
+  border-bottom: 0;
+}
+
+.store-map .leaflet-bar a:hover,
+.store-map .leaflet-bar a:focus-visible {
+  background-color: var(--surface-2);
+  color: var(--heading);
+}
+
+.store-map .leaflet-bar a.leaflet-disabled {
+  background-color: var(--surface);
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+/* Zoom and reset read as one block. */
+.store-map .leaflet-top .leaflet-control-zoom {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: 0;
+}
+
+.store-map .leaflet-top .leaflet-control-zoom a:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.store-map .leaflet-top .map-view-reset-control {
+  margin-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.store-map .map-view-reset {
+  color: var(--heading);
+}
+
+.store-map .leaflet-control-attribution {
+  border-radius: 999px 0 0 0;
+  padding: 2px 10px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.store-map .leaflet-control-attribution a {
+  color: var(--map-link);
+}
+
+/* Dark mode street map: invert the plain OSM tiles, leave satellite imagery alone. */
+html.dark .store-map[data-base="map"] .leaflet-tile-pane,
+:root[data-theme="dark"] .store-map[data-base="map"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9);
+}
+
+/* Popups */
+.store-map .leaflet-popup-content-wrapper {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--menu-shadow);
+}
+
+.store-map .leaflet-popup-tip {
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.store-map .leaflet-container a.leaflet-popup-close-button {
+  color: var(--muted);
+}
+
+.store-map .leaflet-popup-content .door-popup-name {
+  font-family: var(--font-display);
+  color: var(--heading);
+}
+
+.store-map .leaflet-popup-content .door-commerce-total,
+.store-map .leaflet-popup-content .door-commerce-value,
+.store-map .leaflet-popup-content .door-sku-rev {
+  color: var(--heading);
+}
+
+.store-map .leaflet-popup-content .door-commerce-heading,
+.store-map .leaflet-popup-content .door-commerce-meta,
+.store-map .leaflet-popup-content .door-commerce-empty {
+  color: var(--muted);
+}
+
+.store-map .leaflet-popup-content .door-sku-label,
+.store-map .leaflet-popup-content .door-line,
+.store-map .leaflet-popup-content .door-hours summary,
+.store-map .leaflet-popup-content .dsd-territory-body,
+.store-map .leaflet-popup-content .door-hours-row {
+  color: var(--ink);
+}
+
+.store-map .leaflet-popup-content .door-popup-col--commerce,
+.store-map .leaflet-popup-content .door-hours {
+  border-color: var(--border);
+}
+
+/* Links are plain text with an underline on hover. */
+.store-map .leaflet-popup-content .door-line a,
+.store-map .leaflet-popup-content a {
+  color: var(--map-link);
+  text-decoration: none;
+}
+
+.store-map .leaflet-popup-content .door-line a:hover,
+.store-map .leaflet-popup-content a:hover {
+  text-decoration: underline;
+}
+
+/* Industry type shows as a pill at the top of the DSD popup. */
+.store-map .leaflet-popup-content .dsd-popup .door-popup-col--details > .door-commerce-heading:first-child + .door-commerce-value {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--badge-info-bg);
+  color: var(--badge-info-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+/* Light mode: pastel flavor names and the ticket teal are darkened so they read on white. */
+:root:not([data-theme="dark"]):not(.dark) .flavor-name {
+  filter: brightness(0.5) saturate(1.3);
+}
+
+:root:not([data-theme="dark"]):not(.dark) {
+  --ticket: #00768f;
+}

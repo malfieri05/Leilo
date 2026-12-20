@@ -4,7 +4,8 @@ export function ChartCrosshair({
   bottom,
   markerY,
   secondaryMarkerY,
-  color = "#57c3ee",
+  color = "#2fa9e6",
+  secondaryColor,
 }: {
   x: number | null;
   top: number;
@@ -13,6 +14,8 @@ export function ChartCrosshair({
   /** Prior-year (or second series) point on the same x. */
   secondaryMarkerY?: number | null;
   color?: string;
+  /** Prior-year marker color. Falls back to `color`. */
+  secondaryColor?: string;
 }) {
   if (x == null) return null;
   return (
@@ -33,15 +36,14 @@ export function ChartCrosshair({
           cx={x}
           cy={secondaryMarkerY}
           r={4}
-          fill="var(--paper)"
-          stroke={color}
+          fill="var(--surface)"
+          stroke={secondaryColor ?? color}
           strokeWidth={2}
-          strokeDasharray="2.5 2"
           opacity={0.95}
         />
       ) : null}
       {markerY != null ? (
-        <circle cx={x} cy={markerY} r={4} fill={color} stroke="var(--paper)" strokeWidth={1.5} />
+        <circle cx={x} cy={markerY} r={4} fill={color} stroke="var(--surface)" strokeWidth={2} />
       ) : null}
     </g>
   );

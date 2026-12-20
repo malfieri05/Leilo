@@ -109,7 +109,7 @@ export function KeheStockLegend() {
     <ul className="mb-4 flex flex-wrap gap-3 text-xs">
       {items.map((item) => (
         <li key={item.flag} className="flex items-center gap-2">
-          <span className={`inline-block h-3 w-3 rounded-sm ${flagClass(item.flag)}`} />
+          <span className={`inline-block h-3 w-3 rounded-full ${flagClass(item.flag)}`} />
           {item.label}
         </li>
       ))}
@@ -129,9 +129,9 @@ function formatWeeks(value: number) {
 }
 
 function flagClass(flag: StockFlag) {
-  if (flag === "red") return "bg-[#e11d48] text-white";
-  if (flag === "orange") return "bg-[#f97316] text-white";
-  if (flag === "yellow") return "bg-[#eab308] text-slate";
-  if (flag === "green") return "bg-[#16a34a] text-white";
-  return "bg-[#94a3b8] text-white";
+  if (flag === "red") return "bg-[#e68a8a] text-[#0f172a]";
+  if (flag === "orange") return "bg-[#e89b5e] text-[#0f172a]";
+  if (flag === "yellow") return "bg-[#f2d98a] text-[#0f172a]";
+  if (flag === "green") return "bg-[#9cc57a] text-[#0f172a]";
+  return "bg-[#94a3b8] text-[#0f172a]";
 }

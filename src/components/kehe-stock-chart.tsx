@@ -56,7 +56,7 @@ export function KeheStockChart({ cells, history }: { cells: KeheStockCell[]; his
               <select
                 value={selected.id}
                 onChange={(event) => setSkuId(event.target.value)}
-                className="ml-2 rounded-lg border border-line bg-paper px-2 py-1 text-heading"
+                className="ml-2 rounded-full border border-line bg-paper px-3 py-1 text-heading"
               >
                 {historyForDc.map((series) => (
                   <option key={series.id} value={series.id}>
@@ -109,7 +109,7 @@ function WeeksCoverage({ rows }: { rows: KeheStockCell[] }) {
             <h3 className="text-[15px] font-semibold tracking-tight text-heading">
               {section.name}
             </h3>
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] tabular-nums text-muted">
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs tabular-nums text-muted">
               {section.skus.length} SKUs
             </span>
           </header>
@@ -172,11 +172,11 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 function flagFill(flag: KeheStockCell["flag"]) {
-  if (flag === "red") return "bg-[#e11d48] text-white";
-  if (flag === "orange") return "bg-[#f97316] text-white";
-  if (flag === "yellow") return "bg-[#eab308] text-slate";
-  if (flag === "green") return "bg-[#16a34a] text-white";
-  return "bg-[#94a3b8] text-white";
+  if (flag === "red") return "bg-[#e68a8a] text-[#0f172a]";
+  if (flag === "orange") return "bg-[#e89b5e] text-[#0f172a]";
+  if (flag === "yellow") return "bg-[#f2d98a] text-[#0f172a]";
+  if (flag === "green") return "bg-[#9cc57a] text-[#0f172a]";
+  return "bg-[#94a3b8] text-[#0f172a]";
 }
 
 function HistoryLines({ series }: { series: StockHistorySeries }) {
@@ -222,8 +222,8 @@ function HistoryLines({ series }: { series: StockHistorySeries }) {
         role="img"
         aria-label={`${series.label} weeks over stock pulls`}
       >
-        <path d={path("weeksOnHand")} fill="none" stroke={HAND} strokeWidth={2} />
-        <path d={path("weeksOnPo")} fill="none" stroke={PO} strokeWidth={2} />
+        <path d={path("weeksOnHand")} fill="none" stroke={HAND} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={path("weeksOnPo")} fill="none" stroke={PO} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
         {focus.activeIndex != null && active ? (
           <ChartCrosshair
             x={x(focus.activeIndex)}
@@ -238,7 +238,7 @@ function HistoryLines({ series }: { series: StockHistorySeries }) {
             <rect x={x(index) - slot / 2} y={plot.top} width={slot} height={innerH} fill="transparent" />
             <circle cx={x(index)} cy={y(point.weeksOnHand)} r={3.5} fill={HAND} />
             <circle cx={x(index)} cy={y(point.weeksOnPo)} r={3.5} fill={PO} />
-            <text x={x(index)} y={height - 8} textAnchor="middle" className="fill-muted text-[9px]">
+            <text x={x(index)} y={height - 8} textAnchor="middle" className="fill-muted text-xs">
               {point.capturedAt.slice(5, 10)}
             </text>
           </g>

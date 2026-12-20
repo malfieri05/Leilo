@@ -2,30 +2,35 @@ import { flavorColor } from "@/lib/flavor-color";
 import { channelTrendFillClass } from "@/lib/sales-channel-theme";
 import type { TrendSeries } from "@/lib/sources/trend-buckets";
 
-/** Direct sky, DSD mint, KEHE gold, UNFI silver — same hues as sales chrome. */
+/** Brand channel colors: Direct sky, DSD orange, KEHE green, UNFI slate. Same values as the --channel-* tokens. */
 export const CHANNEL_COLORS = {
   direct: "#57c3ee",
-  dsd: "#8fbfa4",
-  kehe: "#f5c061",
-  unfi: "#c5ced6",
+  dsd: "#e89b5e",
+  kehe: "#9cc57a",
+  unfi: "#94a3b8",
 } as const;
+
+/** Current-period line, prior-year dotted line and the soft area under the current line. */
+export const CURRENT_PERIOD_LINE = "#2fa9e6";
+export const PRIOR_YEAR_LINE = "#e89b5e";
+export const CURRENT_PERIOD_FILL = "rgba(87, 195, 238, 0.14)";
 
 /** Non-channel series (SKU, product type). Distinct hues, not slate. */
 export const SERIES_COLORS = [
-  "#0d9488",
-  "#d97706",
-  "#7c3aed",
-  "#e11d48",
-  "#2563eb",
-  "#ea580c",
-  "#db2777",
-  "#4f46e5",
+  "#57c3ee",
+  "#e89b5e",
+  "#9cc57a",
+  "#b9a7d6",
+  "#f3b5b0",
+  "#f2d98a",
+  "#94a3b8",
+  "#2fa9e6",
 ] as const;
 
 export const SINGLE_SERIES_COLOR = "#57c3ee";
 
 /** Hero revenue chart on Sales Overview (all methods). */
-export const SALES_OVERVIEW_CHART_COLOR = "#a78bfa";
+export const SALES_OVERVIEW_CHART_COLOR = CURRENT_PERIOD_LINE;
 
 const CHANNEL_BY_KEY: Record<string, keyof typeof CHANNEL_COLORS> = {
   direct: "direct",
@@ -36,9 +41,9 @@ const CHANNEL_BY_KEY: Record<string, keyof typeof CHANNEL_COLORS> = {
 
 const STATUS_COLORS: Record<string, string> = {
   active: CHANNEL_COLORS.direct,
-  "at-risk": "#d97706",
-  "at risk": "#d97706",
-  past: "#e35c5c",
+  "at-risk": "#e89b5e",
+  "at risk": "#e89b5e",
+  past: "#e68a8a",
 };
 
 export type SeriesPaint = {

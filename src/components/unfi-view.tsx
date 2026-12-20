@@ -70,7 +70,7 @@ export function UnfiHeroView({
         meta={
           <>
             HubSpot sales {when(report.salesSyncedAt)}.{" "}
-            <Link href="/sources" className="font-medium text-slate underline">
+            <Link href="/sources" className="font-medium text-heading underline">
               Sync HubSpot on Data Sources
             </Link>
             . Total revenue is #B- invoices to UNFI. Sales through is #U- orders.

@@ -24,9 +24,9 @@ export function IndustryPieChart({
 
   if (slices.length === 0) return <ChartEmpty message="No revenue to chart." />;
 
-  const gradient = conicGradient(slices, hovered);
-  const described = slices.map((slice) => `${slice.label} ${percent(slice.share)}`).join(", ");
   const panel = layout === "panel";
+  const gradient = conicGradient(slices, hovered, panel ? "var(--paper)" : "var(--cream)");
+  const described = slices.map((slice) => `${slice.label} ${percent(slice.share)}`).join(", ");
   const active = hovered ? slices.find((slice) => slice.label === hovered) : null;
   const chartSize = panel
     ? "h-44 w-44 @min-[40rem]:h-52 @min-[40rem]:w-52"
@@ -73,7 +73,7 @@ export function IndustryPieChart({
               tabIndex={0}
             >
               <span
-                className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
+                className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{
                   backgroundColor: slice.color,
                   boxShadow: isActive ? `0 0 0 2px ${slice.color}` : undefined,
@@ -124,15 +124,20 @@ export function IndustryPieChart({
   return <div className={`@container w-full min-w-0 ${className ?? ""}`}>{chart}</div>;
 }
 
-function conicGradient(slices: IndustryChartSlice[], hovered: string | null) {
+function conicGradient(slices: IndustryChartSlice[], hovered: string | null, gapColor: string) {
   const totalShare = slices.reduce((sum, slice) => sum + slice.share, 0) || 1;
+  // Thin separator between slices (about 2px on a 144px donut). Skipped for a single slice.
+  const gap = slices.length > 1 ? 0.7 : 0;
   let cursor = 0;
-  const stops = slices.map((slice) => {
+  const stops = slices.flatMap((slice) => {
     const width = (slice.share / totalShare) * 100;
     const start = cursor;
     cursor += width;
     const color = gradientSliceColor(slice, hovered);
-    return `${color} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`;
+    const colorEnd = Math.max(start, cursor - gap);
+    const parts = [`${color} ${start.toFixed(2)}% ${colorEnd.toFixed(2)}%`];
+    if (gap > 0) parts.push(`${gapColor} ${colorEnd.toFixed(2)}% ${cursor.toFixed(2)}%`);
+    return parts;
   });
   return `conic-gradient(${stops.join(", ")})`;
 }

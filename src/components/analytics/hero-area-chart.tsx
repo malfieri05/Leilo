@@ -6,13 +6,13 @@ import { ChartCrosshair } from "@/components/analytics/chart-crosshair";
 import { ChartEmpty } from "@/components/analytics/chart-empty";
 import { compactMetricAxis, formatMetricValue, type ChartMetric } from "@/components/analytics/chart-format";
 import { svgToClient } from "@/components/analytics/chart-svg";
+import { CURRENT_PERIOD_FILL, CURRENT_PERIOD_LINE, PRIOR_YEAR_LINE } from "@/components/analytics/chart-palette";
 import { ChartTooltip } from "@/components/analytics/chart-tooltip";
 import { useChartFocus } from "@/components/analytics/use-chart-focus";
 import type { TrendPoint } from "@/lib/sources/trend-buckets";
 
 export function HeroAreaChart({
   points,
-  color,
   metric = "currency",
   emptyMessage = "No data in this period to chart.",
   className = "",
@@ -26,6 +26,7 @@ export function HeroAreaChart({
   compact?: boolean;
 }) {
   const chartId = useId();
+  const color = CURRENT_PERIOD_LINE;
   const svgRef = useRef<SVGSVGElement>(null);
   const focus = useChartFocus(points.length);
   const format = (value: number) => formatMetricValue(value, metric);
@@ -59,7 +60,7 @@ export function HeroAreaChart({
 
   return (
     <div className={`flex min-h-0 w-full flex-col gap-1 ${className}`.trim()}>
-      {hasPriorYear ? <HeroChartKey color={color} /> : null}
+      {hasPriorYear ? <HeroChartKey /> : null}
       <div
         ref={focus.containerRef}
         className="relative min-h-0 outline-none"
@@ -77,13 +78,6 @@ export function HeroAreaChart({
           role="img"
           aria-labelledby={chartId}
         >
-          <defs>
-            <linearGradient id={`${chartId}-fill`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity="0.38" />
-              <stop offset="100%" stopColor={color} stopOpacity="0.04" />
-            </linearGradient>
-          </defs>
-
           {layout.ticks.map((tick) => (
             <g key={tick.value}>
               <line
@@ -91,30 +85,27 @@ export function HeroAreaChart({
                 x2={layout.width - layout.plot.right}
                 y1={tick.y}
                 y2={tick.y}
-                stroke="currentColor"
-                className="text-line"
+                stroke="var(--gridline)"
                 strokeWidth={1}
-                opacity={tick.value === 0 ? 0.9 : 0.4}
               />
-              <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-[10px] font-medium">
+              <text x={layout.plot.left - 8} y={tick.y + 4} textAnchor="end" className="fill-muted text-xs font-medium">
                 {tick.label}
               </text>
             </g>
           ))}
 
           {layout.areaPath ? (
-            <path d={layout.areaPath} fill={`url(#${chartId}-fill)`} opacity={activeIndex == null ? 1 : 0.72} />
+            <path d={layout.areaPath} fill={CURRENT_PERIOD_FILL} opacity={activeIndex == null ? 1 : 0.72} />
           ) : null}
           {layout.priorPath ? (
             <path
               d={layout.priorPath}
               fill="none"
-              stroke={color}
-              strokeWidth={1.75}
-              strokeDasharray="5 4"
+              stroke={PRIOR_YEAR_LINE}
+              strokeWidth={3}
+              strokeDasharray="0.1 7"
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={0.45}
               pointerEvents="none"
             />
           ) : null}
@@ -123,7 +114,7 @@ export function HeroAreaChart({
               d={layout.linePath}
               fill="none"
               stroke={color}
-              strokeWidth={2.25}
+              strokeWidth={3}
               strokeLinecap="round"
               strokeLinejoin="round"
               pointerEvents="none"
@@ -138,12 +129,12 @@ export function HeroAreaChart({
               markerY={node?.y ?? null}
               secondaryMarkerY={showPriorMarker ? (node?.priorY ?? null) : null}
               color={color}
+              secondaryColor={PRIOR_YEAR_LINE}
             />
           ) : null}
 
           {layout.nodes.map((item, index) => {
             const isActive = activeIndex === index;
-            const idle = activeIndex == null;
             return (
               <g key={item.key} className="cursor-pointer" onPointerEnter={() => focus.focusBucket(index, "pointer")}>
                 <rect
@@ -158,7 +149,7 @@ export function HeroAreaChart({
                     x={item.x}
                     y={layout.yearRow ? layout.height - 24 : layout.height - 8}
                     textAnchor="middle"
-                    className={`text-[10px] font-medium ${isActive || idle ? "fill-heading" : "fill-muted"}`}
+                    className={`text-xs font-medium ${isActive ? "fill-heading" : "fill-muted"}`}
                   >
                     {item.xLabel}
                   </text>
@@ -173,7 +164,7 @@ export function HeroAreaChart({
               x={mark.x}
               y={layout.height - 8}
               textAnchor="middle"
-              className="fill-muted text-[10px] font-medium"
+              className="fill-muted text-xs font-medium"
               pointerEvents="none"
             >
               {mark.label}
@@ -199,8 +190,7 @@ export function HeroAreaChart({
                         {
                           id: "prior",
                           label: "Prior year",
-                          color,
-                          swatchClass: "opacity-55 ring-1 ring-inset ring-heading/25",
+                          color: PRIOR_YEAR_LINE,
                           value: priorValue > 0 ? format(priorValue) : "—",
                         },
                       ]
@@ -216,17 +206,17 @@ export function HeroAreaChart({
   );
 }
 
-function HeroChartKey({ color }: { color: string }) {
+function HeroChartKey() {
   return (
     <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs font-medium text-heading">
       <li className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-0.5 w-4 rounded-full" style={{ backgroundColor: color }} aria-hidden />
+        <span className="inline-block h-[3px] w-4 rounded-full" style={{ backgroundColor: CURRENT_PERIOD_LINE }} aria-hidden />
         This period
       </li>
       <li className="inline-flex items-center gap-1.5">
         <span
-          className="inline-block w-4 border-t-2 border-dashed"
-          style={{ borderColor: color, opacity: 0.75 }}
+          className="inline-block w-4 border-t-[3px] border-dotted"
+          style={{ borderColor: PRIOR_YEAR_LINE }}
           aria-hidden
         />
         Prior year

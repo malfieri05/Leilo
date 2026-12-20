@@ -2,19 +2,19 @@ import { flavorColor } from "@/lib/flavor-color";
 
 /** Distinct hues so adjacent slices are easy to tell apart on the donut. */
 const CHART_COLORS = [
-  "#0d9488",
-  "#d97706",
-  "#7c3aed",
-  "#e11d48",
-  "#059669",
-  "#2563eb",
-  "#ea580c",
-  "#ca8a04",
-  "#db2777",
-  "#4f46e5",
-  "#0f766e",
-  "#b45309",
-  "#be185d",
+  "#57c3ee",
+  "#e89b5e",
+  "#9cc57a",
+  "#b9a7d6",
+  "#f3b5b0",
+  "#f2d98a",
+  "#2fa9e6",
+  "#d9b84a",
+  "#8fb7a8",
+  "#7f9fc4",
+  "#c98a6b",
+  "#a3b86c",
+  "#c9a3c0",
 ];
 
 const NEEDS_TYPE_COLOR = "#d4d4d8";

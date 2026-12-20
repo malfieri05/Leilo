@@ -65,7 +65,7 @@ export function ChartLegend({
             onKeyDown={(event) => onKeyDown(event, item.id)}
           >
             <span
-              className={`inline-block h-2.5 w-2.5 rounded-sm ${item.swatchClass ?? ""}`}
+              className={`inline-block h-2.5 w-2.5 rounded-full ${item.swatchClass ?? ""}`}
               style={item.color ? { backgroundColor: item.color } : undefined}
               aria-hidden
             />
