@@ -24,8 +24,11 @@ Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database 
 - Weston fixes data through his own HubSpot workflows and scheduled tasks.
 
 ### Git
-- Push only with `git push leilo HEAD:Weston-Branch`, and **only after asking Weston and getting a yes**. Never push without being asked. Never force-push.
-- Remote `leilo` is https://github.com/malfieri05/Leilo.git. `origin` is a different repo (`westonporter145-afk/ARK-platform---Weston-Version`): push there only if Weston names it.
+- Push only with the two commands below, and **only after asking Weston and getting a yes**. Never push without being asked. Never force-push.
+  1. `git push leilo HEAD:Weston-Branch`
+  2. `git push origin HEAD:main`
+- After every approved push to `leilo` `Weston-Branch`, also push the same commit to `origin` `main`. Ask Weston once for both. If either push is rejected, stop and tell him.
+- Remote `leilo` is https://github.com/malfieri05/Leilo.git. `origin` is a different repo (`westonporter145-afk/ARK-platform---Weston-Version`), Weston's own copy. Push there only as described above, or when Weston names it.
 - Do not commit secrets or `.env.local`. Do not commit `.neon`, `.next-start*.log` or `tmp-*` scratch files.
 
 ### Phases and approvals
