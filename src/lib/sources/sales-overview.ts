@@ -536,7 +536,7 @@ async function hubspotActiveDistributorBreakdown(sql: Sql, organizationId: strin
   const byIndustry = new Map(
     activeRows.map((row) => [String(row.industry_type ?? "").trim(), Number(row.count) || 0]),
   );
-  const industries = ACTIVE_DISTRIBUTOR_INDUSTRIES.map((industry) => ({
+  const industries: { industry: string; count: number }[] = ACTIVE_DISTRIBUTOR_INDUSTRIES.map((industry) => ({
     industry,
     count: byIndustry.get(industry) ?? 0,
   }));
