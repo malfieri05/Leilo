@@ -290,7 +290,7 @@ async function fillAddressPins(sql: Sql, partners: DsdTerritoryPartner[]) {
 const placeCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
 
 /** Fill metro circle centers. A failed lookup leaves the pin and the territory text. */
-async function fillMetroCenters(partners: DsdTerritoryPartner[]) {
+export async function fillMetroCenters(partners: Pick<DsdTerritoryPartner, "metros" | "city" | "region">[]) {
   await Promise.all(
     partners.flatMap((partner) =>
       partner.metros.map(async (metro) => {

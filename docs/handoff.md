@@ -4,7 +4,7 @@ Last updated Dec 20, 2026. Read `CLAUDE.md` first: it holds the standing rules. 
 
 ## Phase status
 
-The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3, 4 and 5 are built and waiting for browser review. Do not start Phase 6 until Weston says "continue to phase 6".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
+The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3 to 6 are built and waiting for browser review. Do not start Phase 7 until Weston says "continue to phase 7".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ The work is split into 7 phases. The owner (Weston) approves each one. **Phases 
 | 3 | `/distributors` directory: type tiles, filters, full table | **Built and committed locally. Not checked in the browser, not pushed.** See "Phase 3" below. |
 | 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 4" below. |
 | 5 | Location detail page (full spec) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 5" below. |
-| 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Not started** (basic page exists) |
+| 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 6" below. |
 | 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Not started** |
 
 The full, word-for-word Phase 2 to 7 specs are in [`docs/phase-specs.md`](phase-specs.md).
@@ -28,6 +28,44 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Fix:** `industries` is declared as `{ industry: string; count: number }[]`. Runtime behavior is unchanged.
 
 ## Done so far
+
+### Phase 6: distributor detail page `/distributors/[id]` (built, awaiting browser review)
+- Breadcrumb, tags (type, status), address, owner and first order date, the Region / Period bar, and KPI tiles: Sales to, Sales through, Accounts served, Locations served, SKUs carried ("5 of 6"), Last order, and Fill rate (only when there is data, so only KEHE).
+- Every tile opens its records in the drawer. Fill rate opens the Fill Rate page. Without sales through, those tiles show a dash and "No sales through data provided".
+- **Sales to vs sales through:** grouped monthly bars with a Chart / Table toggle, January to the end of the selected period.
+- **Territory map:** territory shading in the style of the DSD coverage map, zoomed to the territory, with the distributor's pin and a pin for each served location. "View on full map" opens the DSD map for active DSD partners and the store map for everyone else.
+- **Retailers served:** Accounts / Locations toggle, top 25 by sales through, and "See all" to `/accounts` filtered to this distributor. SKUs, contacts and activity sit beside it.
+- **SKU wording fixed, number unchanged:** distributor SKUs always counted the last 12 months (see `docs/directory-definitions.md`), but the tile and tip said 90 days. They now say 12 months. The second number adds SKUs other retailers bought from any channel in that time.
+- **Other fixes on this page:**
+  - Retailers with no order in the selected period no longer appear in the served tables.
+  - The monthly chart ignores orders dated after the selected period, so it adds up to the YTD tiles.
+  - SKU revenue for a distributor with no sales through was a 12-month figure under a period heading. It now follows the period.
+- **Not built, or limited, because of missing data:**
+  - Served locations are pinned only when the weekly address match found them (`location_geocodes`). The card says how many of the total are pinned. At most 1,000 pins are read, largest first.
+  - SKUs carried vs authorized: the app has no authorized-SKU list, so "of 6" means SKUs sold elsewhere, not authorized ones.
+  - No "Broker" type. Nothing in the data marks one.
+  - Add note: built, hidden until the write token exists.
+- **Unclear or inconsistent:**
+  - "Accounts served" uses the selected period. The "See all" list uses the Buys through filter, which covers the last 12 months, so it can be longer. The tip says so.
+  - Region changes sales through, but not sales to.
+  - Same-name HubSpot records share one page. Their orders are combined, but contacts, owner and address come from one record.
+- Code: `src/components/directory/distributor-detail.tsx`, `distributor-panels.tsx`, `distributor-territory-map.tsx`, `src/components/analytics/grouped-bar-chart.tsx`, `src/lib/directory/distributor-view.ts`, `distributor-records.ts`, `distributors.ts`, `src/app/(dashboard)/distributor-records-action.ts`.
+- Built without the live database, and checked with made-up rows as in Phases 4 and 5. On those rows every number on the `/distributors` list was the same before and after. **Still to check in the browser once the database is ready:**
+  1. Open a DSD partner, KEHE, UNFI and a past distributor from `/distributors`. Tiles match the row in that table.
+  2. Click every tile. Drawer counts and totals match the tile, and names in Accounts / Locations served open the right page.
+  3. Open a distributor with no retailer orders. Three tiles show a dash, not zero.
+  4. Fill rate shows for KEHE only, and matches the Fill Rate page it opens.
+  5. The monthly bars add up to the two YTD tiles. Hover a month, and switch to Table.
+  6. The map opens on the territory. Try one with whole states, one with counties and one with a metro area. The reset button returns to that view.
+  7. Click a store pin. Its name opens the store, and the pinned count looks reasonable.
+  8. "View on full map" opens the DSD map for a DSD partner.
+  9. Retailers served: switch Accounts / Locations, then use "See all". The list is filtered to this distributor.
+  10. SKUs carried is the same number on the tile, the card, the drawer and the `/distributors` table.
+  11. Change Region and Period. Sales to stays the same when only the region changes.
+  12. Contacts and activity load, and Open in HubSpot opens the right company.
+  13. KEHE loads at a reasonable speed, and its Sales through drawer opens.
+  14. The DSD coverage map, the Data issues page, and account and location tiles still work (shared code).
+  15. Light mode, dark mode and a phone-width screen.
 
 ### Phase 5: location detail page `/locations/[id]` (built, awaiting browser review)
 - Breadcrumb through the parent account, tags (industry, status, channels, DSD partner), address, owner and first order date, the Region / Period bar, KPI tiles, monthly revenue chart, a "Part of [account]" card, contacts, order history, SKUs and activity. A channel tag links to its distributor when there is one.
@@ -69,7 +107,7 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
   - SKUs carried vs authorized: the only authorized list found in HubSpot is `sprouts_authorized_skus` (Sprouts stores only), not synced. The page shows carried only.
 - **Unclear or inconsistent:**
   - Total locations can be higher than the rows listed when a region is chosen, because one uses the company's state and the other can also use the order's ship-to state. Penetration is capped at 100% for the same reason.
-  - The SKU card on `/distributors/[id]` says 90 days in its tip and tile, but counts the last 12 months. Left for Phase 6. The location page had a similar mismatch, fixed in Phase 5.
+  - The SKU cards on the location and distributor pages did not match their tips. Fixed in Phases 5 and 6.
   - Info tips in card titles (the shared `Panel`) open to the right on every page, so on a phone they can run off the screen. The account page stops the sideways scroll this causes. Other pages are unchanged.
 - Code: `src/components/directory/account-detail.tsx`, `account-sections.tsx`, `account-records.tsx`, `account-locations-table.tsx`, `src/lib/directory/account-view.ts`, `account-records.ts`, `src/app/(dashboard)/account-records-action.ts`.
 - Built without the live database. The page queries ran against made-up rows in an in-memory Postgres, and the page was viewed with made-up rows in light, dark and phone width. **Still to check in the browser after the Neon upgrade:**

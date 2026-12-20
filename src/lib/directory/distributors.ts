@@ -5,7 +5,7 @@ import { STATUS_RANK, pageDistributors, territoryStates } from "@/lib/directory/
 import { loadCompanySkus, loadContacts } from "@/lib/directory/extras";
 import { isUuid } from "@/lib/directory/params";
 import { statusFromKey } from "@/lib/directory/rows";
-import { buildCtes, hubspotTypeSql, industrySql, windowSql } from "@/lib/directory/sql";
+import { buildCtes, hubspotTypeSql, industrySql, windowSql, type Ctes } from "@/lib/directory/sql";
 import {
   type DirectoryScope,
   type DistributorDetail,
@@ -18,6 +18,7 @@ import {
   type ServedRetailerRow,
   type SkuRow,
 } from "@/lib/directory/types";
+import { fillMetroCenters } from "@/lib/dsd-territory-map";
 import { parseDistributorTerritory } from "@/lib/dsd/territory-states";
 import { hubspotCompanyRecordUrl } from "@/lib/hubspot-record-url";
 import { hubspotIndustryCte } from "@/lib/sources/direct-model";
@@ -28,7 +29,7 @@ import {
 } from "@/lib/sources/hubspot-sales-segment";
 import { keheFillOrderSql } from "@/lib/sources/kehe-fill";
 import { storeRegionSql } from "@/lib/sources/landed-state";
-import { addDays } from "@/lib/sources/sales-overview-model";
+import { addDays, cityFromAccountAddress } from "@/lib/sources/sales-overview-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 
 /**
@@ -39,6 +40,13 @@ import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-disp
  * label or `hs_source_store`. `src/config/dsd-partners.ts` maps that partner to the distributor's HubSpot company ID.
  * Distributors are never matched by name text.
  */
+
+/** The distributor key of a retailer order in the `paid` CTE: "kehe", "unfi", or "dsd:<partner slug>". */
+export const THROUGH_KEY_SQL = "(CASE WHEN p.channel = 'DSD' THEN 'dsd:' || p.partner ELSE lower(p.channel) END)";
+
+/** Paid orders a distributor placed with Leilo. */
+export const SALES_TO_SQL = `o.source = 'hubspot' AND o.direction = 'to'
+         AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD') AND COALESCE(o.revenue, 0) > 0`;
 
 type Input = { scope: DirectoryScope; filters: DistributorFilters };
 
@@ -75,7 +83,7 @@ export function getDistributor(id: string, scope: DirectoryScope): Promise<Loade
     if (!distributor) return { state: "not-found" };
     return {
       state: "ready",
-      data: await loadDetail(sql, organizationId, scope, distributor, all.meta.get(distributor.id)!),
+      data: await loadDetail(sql, organizationId, scope, distributor, all.meta.get(distributor.id)!, all.skuRows),
     };
   });
 }
@@ -84,9 +92,9 @@ type Meta = {
   /** Every HubSpot company id that shares this distributor's name. */
   ids: string[];
   territory: string | null;
-  lat: number | null;
-  lng: number | null;
-  geocoded: boolean;
+  state: string | null;
+  /** Stored map point: the DSD map's street pin, else the weekly address match. */
+  pin: { lat: number; lng: number } | null;
 };
 
 function mergeInvoices(parts: (Invoices | undefined)[]): Invoices {
@@ -99,7 +107,7 @@ function mergeInvoices(parts: (Invoices | undefined)[]): Invoices {
   };
 }
 
-type Loadedrows = { rows: DistributorRow[]; meta: Map<string, Meta> };
+type Loadedrows = { rows: DistributorRow[]; meta: Map<string, Meta>; skuRows: SkuLine[] };
 
 async function loadDistributors(sql: Sql, organizationId: string, scope: DirectoryScope): Promise<Loadedrows> {
   const companies = asRows(
@@ -110,8 +118,11 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
               ${industrySql("h", "a")} AS industry,
               ${hubspotTypeSql("h", "a")} AS hubspot_type,
               NULLIF(btrim(a.distributor_territory), '') AS territory,
-              a.lat, a.lng, a.geocode_query, a.updated_at::text AS updated
+              COALESCE(CASE WHEN a.geocode_query <> '' THEN a.lat END, g.lat) AS lat,
+              COALESCE(CASE WHEN a.geocode_query <> '' THEN a.lng END, g.lng) AS lng,
+              a.updated_at::text AS updated
        FROM accounts a
+       LEFT JOIN location_geocodes g ON g.organization_id = a.organization_id AND g.account_id = a.id AND g.status = 'matched'
        LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id
        WHERE a.organization_id = $1
          AND a.source = 'hubspot'
@@ -120,7 +131,7 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
     ),
   );
   const ids = companies.map((row) => str(row.id));
-  if (!ids.length) return { rows: [], meta: new Map() };
+  if (!ids.length) return { rows: [], meta: new Map(), skuRows: [] };
 
   const [through, invoicesById, skuRows] = await Promise.all([
     loadThroughStats(sql, organizationId, scope),
@@ -210,12 +221,13 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
     const state = blank(draft.row.state);
     const hubspotId = blank(draft.row.hubspot_id);
     const lastThrough = flows.map((flow) => flow.lastOrder).filter(Boolean).sort().at(-1) ?? null;
+    const lat = finite(draft.row.lat);
+    const lng = finite(draft.row.lng);
     meta.set(id, {
       ids: groupIds.get(id) ?? [id],
       territory,
-      lat: finite(draft.row.lat),
-      lng: finite(draft.row.lng),
-      geocoded: Boolean(blank(draft.row.geocode_query)),
+      state,
+      pin: lat != null && lng != null ? { lat, lng } : null,
     });
     return {
       id,
@@ -247,7 +259,7 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
       fillRatePct: keys.includes("kehe") ? fills : null,
     };
   });
-  return { rows, meta };
+  return { rows, meta, skuRows };
 }
 
 type ThroughFlow = {
@@ -268,7 +280,7 @@ async function loadThroughStats(sql: Sql, organizationId: string, scope: Directo
   const rows = asRows(
     await sql.query(
       `${ctes.text}
-       SELECT CASE WHEN p.channel = 'DSD' THEN 'dsd:' || p.partner ELSE lower(p.channel) END AS key,
+       SELECT ${THROUGH_KEY_SQL} AS key,
               COALESCE(SUM(p.revenue) FILTER (WHERE ${cur}), 0) AS revenue,
               COALESCE(SUM(p.revenue) FILTER (WHERE ${prior}), 0) AS prior,
               COUNT(DISTINCT p.loc_id) FILTER (WHERE ${cur})::int AS locations,
@@ -313,10 +325,7 @@ async function loadSalesTo(sql: Sql, organizationId: string, scope: DirectorySco
               (MAX(o.ship_date) FILTER (WHERE o.ship_date <= $3::date))::text AS last_order
        FROM orders o
        WHERE o.organization_id = $1
-         AND o.source = 'hubspot'
-         AND o.direction = 'to'
-         AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
-         AND COALESCE(o.revenue, 0) > 0
+         AND ${SALES_TO_SQL}
          AND o.ship_date IS NOT NULL
          AND o.account_id = ANY($2::uuid[])
        GROUP BY 1`,
@@ -339,13 +348,18 @@ type SkuLine = { owner: string; via: "through" | "to"; sku: string; title: strin
 
 /** Distinct SKUs per order key (through) and per distributor company (to) over the last 12 months. */
 async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectoryScope, ids: string[]): Promise<SkuLine[]> {
+  const toParams: unknown[] = [organizationId, ids, addDays(scope.asOf, -365), scope.asOf];
+  const toCur = windowSql("o.ship_date", scope.from, scope.to, (value) => {
+    toParams.push(value);
+    return `$${toParams.length}`;
+  });
   const ctes = buildCtes({ organizationId, scope });
   const t12 = ctes.bind(addDays(scope.asOf, -365));
   const cur = windowSql("p.ship_date", scope.from, scope.to, ctes.bind);
   const through = asRows(
     await sql.query(
       `${ctes.text}
-       SELECT CASE WHEN p.channel = 'DSD' THEN 'dsd:' || p.partner ELSE lower(p.channel) END AS owner,
+       SELECT ${THROUGH_KEY_SQL} AS owner,
               NULLIF(btrim(l.sku), '') AS sku,
               MAX(NULLIF(btrim(l.product_type), '')) AS title,
               COALESCE(SUM(l.revenue) FILTER (WHERE ${cur}), 0) AS period_revenue,
@@ -364,7 +378,7 @@ async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectorySco
     await sql.query(
       `SELECT o.account_id::text AS owner, NULLIF(btrim(l.sku), '') AS sku,
               MAX(NULLIF(btrim(l.product_type), '')) AS title,
-              COALESCE(SUM(l.revenue), 0) AS period_revenue,
+              COALESCE(SUM(l.revenue) FILTER (WHERE ${toCur}), 0) AS period_revenue,
               MAX(o.ship_date)::text AS last
        FROM orders o
        JOIN order_lines l ON l.order_id = o.id
@@ -376,7 +390,7 @@ async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectorySco
          AND COALESCE(l.revenue, 0) > 0
          AND NULLIF(btrim(l.sku), '') IS NOT NULL
        GROUP BY 1, 2`,
-      [organizationId, ids, addDays(scope.asOf, -365), scope.asOf],
+      toParams,
     ),
   );
   const map = (rows: Record<string, unknown>[], via: SkuLine["via"]) =>
@@ -440,15 +454,18 @@ async function loadDetail(
   scope: DirectoryScope,
   distributor: DistributorRow,
   meta: Meta,
+  skuLines: SkuLine[],
 ): Promise<DistributorDetail> {
   const names = await loadSkuDisplayMap(sql, organizationId);
   const keys = distributor.throughKeys;
-  const [monthly, served, skuLines, companySkus, contacts] = await Promise.all([
+  const parsed = parseDistributorTerritory(meta.territory);
+  const metros = parsed.metros.map((metro) => ({ place: metro.place, hint: metro.hint, lat: null, lng: null }));
+  const [monthly, served, companySkus, contacts] = await Promise.all([
     loadMonthly(sql, organizationId, scope, meta.ids, keys),
-    keys.length ? loadServed(sql, organizationId, scope, keys) : Promise.resolve(emptyServed()),
-    loadSkuRows(sql, organizationId, scope, meta.ids),
+    keys.length ? loadServed(sql, organizationId, scope, keys) : Promise.resolve({ accounts: [], locations: [], pins: [] }),
     loadCompanySkus(sql, organizationId, scope, names),
     loadContacts(sql, organizationId, distributor.hubspotId ? [distributor.hubspotId] : []),
+    fillMetroCenters([{ metros, city: cityFromAccountAddress(distributor.address), region: meta.state }]),
   ]);
   const carried =
     skuSetsByDistributor(skuLines, new Map([[distributor.id, keys]]), new Map([[distributor.id, meta.ids]])).get(
@@ -461,11 +478,13 @@ async function loadDetail(
       periodRevenue: info.periodRevenue,
       lastOrdered: info.last,
       locations: 0,
+      carried: true,
     }))
     .sort((a, b) => (b.lastOrdered ?? "").localeCompare(a.lastOrdered ?? "") || b.periodRevenue - a.periodRevenue);
-  const parsed = parseDistributorTerritory(meta.territory);
   return {
     distributor,
+    companyIds: meta.ids,
+    skusFrom: skuLines.some((line) => line.via === "through" && keys.includes(line.owner)) ? "through" : "to",
     monthly,
     skusCarried,
     skusNotCarried: companySkus.filter((entry) => !carried.has(entry.sku)),
@@ -474,25 +493,13 @@ async function loadDetail(
     territoryGeometry: {
       states: parsed.states,
       counties: parsed.counties,
-      metros: parsed.metros.map((metro) => ({ place: metro.place, hint: metro.hint })),
+      metros,
     },
-    pin: meta.geocoded && meta.lat != null && meta.lng != null ? { lat: meta.lat, lng: meta.lng } : null,
-    servedLocations: served.mapLocations,
+    pin: meta.pin,
+    servedPins: served.pins,
     retailerAccounts: served.accounts,
     retailerLocations: served.locations,
-    retailerAccountTotal: served.accountTotal,
-    retailerLocationTotal: served.locationTotal,
     scope,
-  };
-}
-
-function emptyServed() {
-  return {
-    accounts: [] as ServedRetailerRow[],
-    locations: [] as ServedRetailerRow[],
-    accountTotal: 0,
-    locationTotal: 0,
-    mapLocations: [] as { id: string; name: string; state: string | null; address: string | null }[],
   };
 }
 
@@ -504,12 +511,10 @@ async function loadMonthly(sql: Sql, organizationId: string, scope: DirectorySco
     await sql.query(
       `SELECT EXTRACT(month FROM o.ship_date)::int AS m, COALESCE(SUM(o.revenue), 0) AS revenue
        FROM orders o
-       WHERE o.organization_id = $1 AND o.source = 'hubspot' AND o.direction = 'to'
-         AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
-         AND COALESCE(o.revenue, 0) > 0 AND o.account_id = ANY($2::uuid[])
-         AND EXTRACT(year FROM o.ship_date) = $3
+       WHERE o.organization_id = $1 AND ${SALES_TO_SQL} AND o.account_id = ANY($2::uuid[])
+         AND EXTRACT(year FROM o.ship_date) = $3 AND o.ship_date <= $4::date
        GROUP BY 1`,
-      [organizationId, ids, year],
+      [organizationId, ids, year, scope.asOf],
     ),
   );
   for (const row of toRows) salesTo[num(row.m) - 1] = num(row.revenue);
@@ -522,8 +527,8 @@ async function loadMonthly(sql: Sql, organizationId: string, scope: DirectorySco
          SELECT EXTRACT(month FROM p.ship_date)::int AS m, COALESCE(SUM(p.revenue), 0) AS revenue
          FROM paid p
          WHERE p.channel <> 'Direct'
-           AND (CASE WHEN p.channel = 'DSD' THEN 'dsd:' || p.partner ELSE lower(p.channel) END) = ANY(${keySlot}::text[])
-           AND EXTRACT(year FROM p.ship_date) = ${year}
+           AND ${THROUGH_KEY_SQL} = ANY(${keySlot}::text[])
+           AND EXTRACT(year FROM p.ship_date) = ${year} AND p.ship_date <= ${ctes.asOfSlot}::date
          GROUP BY 1`,
         ctes.params,
       ),
@@ -533,75 +538,78 @@ async function loadMonthly(sql: Sql, organizationId: string, scope: DirectorySco
   return { year, salesTo, salesThrough };
 }
 
-async function loadServed(sql: Sql, organizationId: string, scope: DirectoryScope, keys: string[]) {
-  const ctes = buildCtes({ organizationId, scope });
-  const keySlot = ctes.bind(keys);
-  const cur = windowSql("s.ship_date", scope.from, scope.to, ctes.bind);
-  const prior =
-    scope.compareFrom && scope.compareTo
-      ? windowSql("s.ship_date", scope.compareFrom, scope.compareTo, ctes.bind)
-      : "FALSE";
-  const result = asRows(
-    await sql.query(
-      `${ctes.text},
-       served AS (
-         SELECT p.* FROM paid p
-         WHERE p.channel <> 'Direct'
-           AND (CASE WHEN p.channel = 'DSD' THEN 'dsd:' || p.partner ELSE lower(p.channel) END) = ANY(${keySlot}::text[])
-       ),
+/** Retailers with a paid order on these keys, per location (`by_loc`) and per account (`by_root`). */
+export function servedSql(ctes: Ctes, scope: DirectoryScope, keys: string[]) {
+  const cur = windowSql("p.ship_date", scope.from, scope.to, ctes.bind);
+  return `${ctes.text},
        by_loc AS (
-         SELECT loc_id, root_id,
-                COALESCE(SUM(revenue) FILTER (WHERE ${cur}), 0) AS rev,
-                COALESCE(SUM(revenue) FILTER (WHERE ${prior}), 0) AS prior_rev,
-                MAX(ship_date) AS last_order
-         FROM served s GROUP BY loc_id, root_id
+         SELECT p.loc_id, p.root_id,
+                COUNT(*) FILTER (WHERE ${cur})::int AS orders,
+                COALESCE(SUM(p.revenue) FILTER (WHERE ${cur}), 0) AS rev,
+                MAX(p.ship_date) FILTER (WHERE p.ship_date <= ${ctes.asOfSlot}::date) AS last_order
+         FROM paid p
+         WHERE p.channel <> 'Direct' AND ${THROUGH_KEY_SQL} = ANY(${ctes.bind(keys)}::text[])
+         GROUP BY p.loc_id, p.root_id
        ),
        by_root AS (
-         SELECT root_id, SUM(rev) AS rev, SUM(prior_rev) AS prior_rev, MAX(last_order) AS last_order
+         SELECT root_id, SUM(orders)::int AS orders, SUM(rev) AS rev, MAX(last_order) AS last_order
          FROM by_loc GROUP BY root_id
-       )
+       )`;
+}
+
+/** Table rows on the page. The drawer and the Accounts list hold the rest. */
+const SERVED_ROWS = 25;
+/** Pins on the territory map, largest first, so a KEHE page does not read thousands of coordinates. */
+const SERVED_PINS = 1000;
+
+async function loadServed(sql: Sql, organizationId: string, scope: DirectoryScope, keys: string[]) {
+  const ctes = buildCtes({ organizationId, scope });
+  const result = asRows(
+    await sql.query(
+      `${servedSql(ctes, scope, keys)}
        SELECT json_build_object(
          'accounts', (SELECT COALESCE(json_agg(row_to_json(z)), '[]'::json) FROM (
-            SELECT ar.id, ar.name, ar.industry, ar.status, b.rev, b.prior_rev, b.last_order
+            SELECT ar.id, ar.name, ar.industry, ar.status, b.rev, b.last_order
             FROM by_root b JOIN acct_rows ar ON ar.id = b.root_id
-            ORDER BY b.rev DESC, ar.name LIMIT 25) z),
+            WHERE b.orders > 0
+            ORDER BY b.rev DESC, ar.name LIMIT ${SERVED_ROWS}) z),
          'locations', (SELECT COALESCE(json_agg(row_to_json(z)), '[]'::json) FROM (
-            SELECT lr.id, lr.name, lr.account_id, lr.account_name, lr.industry, lr.status, lr.address, lr.state,
-                   b.rev, b.prior_rev, b.last_order
+            SELECT lr.id, lr.name, lr.account_id, lr.account_name, lr.industry, lr.status, b.rev, b.last_order
             FROM by_loc b JOIN loc_rows lr ON lr.id = b.loc_id
-            ORDER BY b.rev DESC, lr.name LIMIT 25) z),
-         'map', (SELECT COALESCE(json_agg(row_to_json(z)), '[]'::json) FROM (
-            SELECT lr.id, lr.name, lr.state, lr.address
-            FROM by_loc b JOIN loc_rows lr ON lr.id = b.loc_id
-            WHERE b.rev <> 0 ORDER BY lr.name LIMIT 500) z),
-         'accountTotal', (SELECT COUNT(*) FROM by_root WHERE rev <> 0),
-         'locationTotal', (SELECT COUNT(*) FROM by_loc WHERE rev <> 0)
+            WHERE b.orders > 0
+            ORDER BY b.rev DESC, lr.name LIMIT ${SERVED_ROWS}) z),
+         'pins', (SELECT COALESCE(json_agg(row_to_json(z)), '[]'::json) FROM (
+            SELECT a.id, a.name, NULLIF(a.state_code, '') AS state, g.lat, g.lng, b.rev
+            FROM by_loc b
+            JOIN accounts a ON a.id = b.loc_id
+            JOIN location_geocodes g ON g.organization_id = $1 AND g.account_id = b.loc_id
+            WHERE b.orders > 0 AND g.status = 'matched' AND g.lat IS NOT NULL AND g.lng IS NOT NULL
+            ORDER BY b.rev DESC, a.name LIMIT ${SERVED_PINS}) z)
        ) AS result`,
       ctes.params,
     ),
   )[0]?.result as Record<string, unknown> | undefined;
 
-  const retailer = (row: Record<string, unknown>, level: "account" | "location"): ServedRetailerRow => ({
+  const retailer = (row: Record<string, unknown>): ServedRetailerRow => ({
     id: str(row.id),
     name: str(row.name),
-    accountId: level === "location" ? str(row.account_id) : null,
-    accountName: level === "location" ? str(row.account_name) : null,
+    accountId: blank(row.account_id),
+    accountName: blank(row.account_name),
     industryType: blank(row.industry),
     status: statusFromKey(row.status),
     lastOrder: dateOnly(row.last_order),
     salesThrough: num(row.rev),
-    priorSalesThrough: num(row.prior_rev),
   });
   return {
-    accounts: asRows(result?.accounts).map((row) => retailer(row, "account")),
-    locations: asRows(result?.locations).map((row) => retailer(row, "location")),
-    accountTotal: num(result?.accountTotal),
-    locationTotal: num(result?.locationTotal),
-    mapLocations: asRows(result?.map).map((row) => ({
+    accounts: asRows(result?.accounts).map(retailer),
+    locations: asRows(result?.locations).map(retailer),
+    pins: asRows(result?.pins).map((row) => ({
       id: str(row.id),
       name: str(row.name),
       state: blank(row.state),
-      address: blank(row.address),
+      lat: num(row.lat),
+      lng: num(row.lng),
+      salesThrough: num(row.rev),
     })),
   };
 }

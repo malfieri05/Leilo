@@ -1,0 +1,264 @@
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
+import { AddNoteButton } from "@/components/activity/add-note-button";
+import { AccountRecordsProvider, LinkTile, RecordTile } from "@/components/directory/account-records";
+import { AccountSkuPanel } from "@/components/directory/account-sections";
+import { ContactsPanel } from "@/components/directory/detail-sections";
+import { DirectoryChrome } from "@/components/directory/directory-chrome";
+import {
+  Breadcrumb,
+  DistributorStatusBadge,
+  EmptyRows,
+  HubSpotButton,
+  Tile,
+} from "@/components/directory/directory-ui";
+import { RetailersServedPanel, SalesToThroughPanel } from "@/components/directory/distributor-panels";
+import { DistributorTerritoryMap } from "@/components/directory/distributor-territory-map";
+import {
+  formatChange,
+  formatCount,
+  formatDay,
+  formatDaysAgo,
+  formatMoney,
+  formatPct,
+} from "@/components/directory/format";
+import { InfoTip } from "@/components/info-tip";
+import { Panel } from "@/components/panel";
+import { skuList, skuRecords } from "@/lib/directory/account-view";
+import { fullMapHref, salesLabel, salesMonths, servedListHref } from "@/lib/directory/distributor-view";
+import { one, type SearchInput } from "@/lib/directory/params";
+import { changePct } from "@/lib/directory/rows";
+import { DIRECTORY_TIPS, NO_THROUGH_DATA } from "@/lib/directory/tooltips";
+import { DISTRIBUTOR_KIND_LABELS, type DistributorDetail as DistributorDetailData } from "@/lib/directory/types";
+
+export function DistributorDetail({
+  data,
+  input,
+  fillHref,
+  canAddNote,
+  activity,
+}: {
+  data: DistributorDetailData;
+  input: SearchInput;
+  /** KEHE fill on the Fill Rate page, for the same region and period. */
+  fillHref: string;
+  /** False while HubSpot writes are turned off, which hides the button. */
+  canAddNote: boolean;
+  activity: ReactNode;
+}) {
+  const { distributor, scope } = data;
+  const through = distributor.hasThroughData;
+  const skus = skuList(data.skusCarried, data.skusNotCarried);
+  const toHeader = salesLabel(scope, "to");
+  const throughHeader = salesLabel(scope, "through");
+  const salesTo = formatMoney(distributor.salesTo);
+  const salesThrough = formatMoney(distributor.salesThrough);
+  const skuCount = `${formatCount(distributor.skusCarried)} of ${formatCount(skus.length)}`;
+
+  return (
+    <AccountRecordsProvider
+      target={{ level: "distributor", ids: data.companyIds, keys: distributor.throughKeys }}
+      region={scope.region}
+      query={{ region: one(input.region), range: one(input.range), from: one(input.from), to: one(input.to) }}
+      revenueHeader={throughHeader}
+      skus={skuRecords(skus)}
+    >
+      {/* Panel tips open to the right. On a phone that would let the page scroll sideways. */}
+      <div className="flex flex-col gap-6 max-md:overflow-x-clip">
+        <header>
+          <Breadcrumb items={[{ label: "Distributors", href: "/distributors" }, { label: distributor.name }]} />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2 className="min-w-0 font-display text-[2.25rem] leading-[1.1] text-heading">{distributor.name}</h2>
+            <div className="flex items-center gap-2">
+              {canAddNote ? <AddNoteButton /> : null}
+              <HubSpotButton url={distributor.hubspotUrl} />
+            </div>
+          </div>
+          <div className="relative mt-3 flex flex-wrap items-center gap-2">
+            <span className="badge badge-neutral">{DISTRIBUTOR_KIND_LABELS[distributor.kind]}</span>
+            <DistributorStatusBadge status={distributor.status} />
+            {/* The tip opens at the start of the row, so it stays on a phone screen. */}
+            <span className="inline-flex [&>span]:static">
+              <InfoTip
+                text={`${DIRECTORY_TIPS.distributorType} Status is ${DIRECTORY_TIPS.distributorStatus.replace("From", "from")}`}
+                ariaLabel="How type and status are set"
+              />
+            </span>
+          </div>
+          {distributor.address ? <p className="mt-3 text-sm text-heading">{distributor.address}</p> : null}
+          <p className="mt-2 text-sm text-muted">
+            Owner {distributor.owner ?? "not set"} · First order date{" "}
+            {distributor.firstOrderDate ? formatDay(distributor.firstOrderDate) : "none"}
+          </p>
+        </header>
+
+        <Suspense fallback={<div className="h-[4.75rem]" aria-hidden />}>
+          <DirectoryChrome />
+        </Suspense>
+
+        <section aria-label="Key numbers" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+          <RecordTile
+            label={toHeader}
+            value={salesTo}
+            detail={changeText(distributor.salesTo, distributor.priorSalesTo)}
+            info={DIRECTORY_TIPS.salesTo}
+            records={{ set: "sales-to", title: toHeader, summary: salesTo, period: scope.periodLabel }}
+          />
+          {through ? (
+            <>
+              <RecordTile
+                label={throughHeader}
+                value={salesThrough}
+                detail={changeText(distributor.salesThrough, distributor.priorSalesThrough)}
+                info={DIRECTORY_TIPS.salesThrough}
+                records={{
+                  set: "sales-through",
+                  title: throughHeader,
+                  summary: salesThrough,
+                  period: scope.periodLabel,
+                }}
+              />
+              <RecordTile
+                label="Accounts served"
+                value={formatCount(distributor.accountsServed)}
+                detail={`Accounts ordering, ${scope.periodLabel}`}
+                info={DIRECTORY_TIPS.distributorAccounts}
+                records={{
+                  set: "served-accounts",
+                  title: "Accounts served",
+                  summary: `${formatCount(distributor.accountsServed)} accounts`,
+                  period: scope.periodLabel,
+                }}
+              />
+              <RecordTile
+                label="Locations served"
+                value={formatCount(distributor.locationsServed)}
+                detail={`Locations ordering, ${scope.periodLabel}`}
+                info={DIRECTORY_TIPS.distributorLocations}
+                records={{
+                  set: "served-locations",
+                  title: "Locations served",
+                  summary: `${formatCount(distributor.locationsServed)} locations`,
+                  period: scope.periodLabel,
+                }}
+              />
+            </>
+          ) : (
+            [throughHeader, "Accounts served", "Locations served"].map((label) => (
+              <Tile key={label} label={label} value="—" detail={NO_THROUGH_DATA} />
+            ))
+          )}
+          <RecordTile
+            label="SKUs carried"
+            value={skuCount}
+            detail="Last 12 months"
+            info={`${DIRECTORY_TIPS.distributorSkus} The second number adds the SKUs other retailers bought from any channel in that time.`}
+            records={{
+              set: "skus",
+              title: "SKUs carried",
+              summary: skuCount,
+              period: "Last 12 months",
+              revenueHeader: data.skusFrom === "through" ? throughHeader : toHeader,
+            }}
+          />
+          <RecordTile
+            label="Last order"
+            value={formatDay(distributor.lastOrder)}
+            detail={formatDaysAgo(distributor.lastOrder, scope.asOf) ?? "No orders"}
+            info={DIRECTORY_TIPS.distributorLastOrder}
+            records={{
+              set: "last-order",
+              title: "Last order",
+              summary: "Every order to or through this distributor on that date",
+              period: formatDay(distributor.lastOrder),
+            }}
+          />
+          {distributor.fillRatePct == null ? null : (
+            <LinkTile
+              label="Fill rate"
+              value={formatPct(distributor.fillRatePct)}
+              detail="Product dollars shipped / ordered"
+              info={DIRECTORY_TIPS.fillRate}
+              href={fillHref}
+            />
+          )}
+        </section>
+
+        <div className="grid items-start gap-6 min-[1100px]:grid-cols-2 [&>*]:min-w-0">
+          <SalesToThroughPanel
+            months={salesMonths(data.monthly, scope.asOf)}
+            year={data.monthly.year}
+            asOf={scope.asOf}
+            hasThroughData={through}
+          />
+          <TerritoryPanel data={data} />
+        </div>
+
+        <div className="grid items-start gap-6 min-[1100px]:grid-cols-[2fr_1fr] min-[1100px]:grid-rows-[auto_1fr] min-[1500px]:grid-cols-[2fr_1fr_1fr] min-[1500px]:grid-rows-none [&>*]:min-w-0">
+          <div className="min-[1100px]:row-span-2 min-[1500px]:row-span-1">
+            <RetailersServedPanel
+              accounts={{
+                rows: data.retailerAccounts,
+                total: distributor.accountsServed,
+                seeAllHref: servedListHref(input, distributor.throughKeys, "accounts"),
+              }}
+              locations={{
+                rows: data.retailerLocations,
+                total: distributor.locationsServed,
+                seeAllHref: servedListHref(input, distributor.throughKeys, "locations"),
+              }}
+              revenueHeader={throughHeader}
+              hasThroughData={through}
+            />
+          </div>
+          <AccountSkuPanel rows={skus} noun="distributor" />
+          <div className="flex flex-col gap-6">
+            <ContactsPanel contacts={data.contacts} />
+            <div id="activity" className="scroll-mt-24">
+              {activity}
+            </div>
+          </div>
+        </div>
+      </div>
+    </AccountRecordsProvider>
+  );
+}
+
+function changeText(current: number, prior: number) {
+  const change = changePct(current, prior);
+  return change == null ? "No prior-year sales to compare" : `${formatChange(change)} vs last year`;
+}
+
+function TerritoryPanel({ data }: { data: DistributorDetailData }) {
+  const { distributor, territoryGeometry: geometry, pin, servedPins, scope } = data;
+  const hasShape = geometry.states.length > 0 || geometry.counties.length > 0 || geometry.metros.length > 0;
+  return (
+    <Panel
+      title="Territory"
+      infoTip="Shading comes from Distributor Territory in HubSpot. Pins are locations that ordered through this distributor in the selected region and period and whose HubSpot address was matched on the map. Some pins are approximate."
+      action={
+        <Link
+          href={fullMapHref(distributor)}
+          className="text-xs font-semibold uppercase tracking-[0.08em] text-link underline-offset-2 hover:underline"
+        >
+          View on full map
+        </Link>
+      }
+    >
+      {hasShape || pin || servedPins.length ? (
+        <DistributorTerritoryMap name={distributor.name} territory={geometry} pin={pin} stores={servedPins} />
+      ) : (
+        <EmptyRows>Nothing to map yet. There is no territory or matched address for this distributor.</EmptyRows>
+      )}
+      {distributor.hasThroughData ? (
+        <p className="mt-2 text-xs text-muted">
+          {formatCount(servedPins.length)} of {formatCount(distributor.locationsServed)} locations served are pinned,{" "}
+          {scope.periodLabel}
+        </p>
+      ) : null}
+      <p className="mt-3 text-sm text-heading">
+        {distributor.territory ?? "No territory is set on this distributor in HubSpot."}
+      </p>
+    </Panel>
+  );
+}

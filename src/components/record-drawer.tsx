@@ -105,6 +105,7 @@ export function RecordDrawer({
   load,
   summary,
   revenueHeader,
+  nameHeader,
   hideColumns,
   title,
   tileValue,
@@ -117,6 +118,8 @@ export function RecordDrawer({
   title: string;
   /** Names the period on the Revenue column. */
   revenueHeader?: string;
+  /** Renames the Location column, for a list of accounts. */
+  nameHeader?: string;
   /** Column keys to leave out of the table and the download. */
   hideColumns?: string[];
   region: RegionKey;
@@ -190,9 +193,13 @@ export function RecordDrawer({
       COLUMNS[kind]
         .filter((column) => !hideColumns?.includes(column.key))
         .map((column) =>
-          revenueHeader && column.key === "revenue" ? { ...column, header: revenueHeader } : column,
+          revenueHeader && column.key === "revenue"
+            ? { ...column, header: revenueHeader }
+            : nameHeader && column.key === "name"
+              ? { ...column, header: nameHeader }
+              : column,
         ),
-    [kind, revenueHeader, hideColumns],
+    [kind, revenueHeader, nameHeader, hideColumns],
   );
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -303,7 +310,7 @@ export function RecordDrawer({
                     {columns.map((column) => (
                       <td key={column.key} className="tabular">
                         {row.kind === "location" && column.key === "name" ? (
-                          <Link href={`/locations/${row.id}`} className="name-link">
+                          <Link href={row.href ?? `/locations/${row.id}`} className="name-link">
                             {row.name}
                           </Link>
                         ) : column.kind === "money" ? (

@@ -360,7 +360,7 @@ function priorYearChangeLabel(current: number, prior: number) {
   return `${sign}${change}% vs prior year`;
 }
 
-function niceCeil(value: number, metric: ChartMetric) {
+export function niceCeil(value: number, metric: ChartMetric) {
   if (value <= 0) return 1;
   if (metric === "count" && value <= 10) return Math.max(Math.ceil(value), 1);
   const magnitude = 10 ** Math.floor(Math.log10(value));

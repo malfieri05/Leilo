@@ -5,13 +5,29 @@ import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
 import { STATUS_BADGE_TYPE } from "@/components/directory/format";
 import { dsdPartnerBySlug } from "@/config/dsd-partners";
-import type { BuysThrough, DirectoryStatus, Loaded } from "@/lib/directory/types";
+import {
+  DISTRIBUTOR_STATUS_LABELS,
+  type BuysThrough,
+  type DirectoryStatus,
+  type DistributorStatus,
+  type Loaded,
+} from "@/lib/directory/types";
 
 /** Shared Phase 1 building blocks for the directory routes. Later phases replace the pages, not the data layer. */
 
 export function StatusBadge({ status }: { status: DirectoryStatus | null }) {
   if (!status) return <span className="text-muted">—</span>;
   return <AccountStatusBadge status={STATUS_BADGE_TYPE[status]} />;
+}
+
+const DISTRIBUTOR_BADGES: Record<DistributorStatus, string> = {
+  active: "badge-good",
+  past: "badge-bad",
+  prospect: "badge-info",
+};
+
+export function DistributorStatusBadge({ status }: { status: DistributorStatus }) {
+  return <span className={`badge shrink-0 ${DISTRIBUTOR_BADGES[status]}`}>{DISTRIBUTOR_STATUS_LABELS[status]}</span>;
 }
 
 export function BuysThroughText({ value }: { value: BuysThrough }) {

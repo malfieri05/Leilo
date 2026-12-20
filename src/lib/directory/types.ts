@@ -177,7 +177,7 @@ export type SkuRow = {
   periodRevenue: number;
   lastOrdered: string | null;
   locations: number;
-  /** Ordered in the 90 days up to `asOf`, the same rule as the SKUs carried count. Account and location pages only. */
+  /** Ordered in the 90 days up to `asOf`, the same rule as the SKUs carried count. Distributors use 12 months. */
   carried?: boolean;
   /** Locations that ordered it in those 90 days. */
   carriedLocations?: number;
@@ -319,7 +319,7 @@ export type DistributorListPage = {
 };
 
 export type DistributorMonthly = {
-  /** Calendar months in the selected period's year, January to December. */
+  /** Calendar months in the selected period's year, January to December. Nothing after `asOf` is counted. */
   year: number;
   salesTo: number[];
   salesThrough: number[];
@@ -327,6 +327,10 @@ export type DistributorMonthly = {
 
 export type DistributorDetail = {
   distributor: DistributorRow;
+  /** Every HubSpot company record behind this page (same-name records share it). */
+  companyIds: string[];
+  /** Whether the SKU list comes from retailer orders through it, or from its own orders. */
+  skusFrom: "through" | "to";
   monthly: DistributorMonthly;
   skusCarried: SkuRow[];
   skusNotCarried: { sku: string; name: string }[];
@@ -336,16 +340,14 @@ export type DistributorDetail = {
   territoryGeometry: {
     states: string[];
     counties: { state: string; name: string }[];
-    metros: { place: string; hint: string }[];
+    metros: { place: string; hint: string; lat: number | null; lng: number | null }[];
   };
-  /** Cached street pin for the distributor itself, when it was geocoded for the DSD map. */
+  /** Stored map point for the distributor itself. */
   pin: { lat: number; lng: number } | null;
-  /** Locations served in the selected period. Store-level coordinates are not stored, so these carry address text only. */
-  servedLocations: { id: string; name: string; state: string | null; address: string | null }[];
+  /** Locations served in the period whose address has a stored map point, up to 1,000, largest first. */
+  servedPins: { id: string; name: string; state: string | null; lat: number; lng: number; salesThrough: number }[];
   retailerAccounts: ServedRetailerRow[];
   retailerLocations: ServedRetailerRow[];
-  retailerAccountTotal: number;
-  retailerLocationTotal: number;
   scope: DirectoryScope;
 };
 
@@ -359,5 +361,4 @@ export type ServedRetailerRow = {
   status: DirectoryStatus | null;
   lastOrder: string | null;
   salesThrough: number;
-  priorSalesThrough: number;
 };

@@ -5,6 +5,7 @@ export * from "@/components/analytics/chart-tooltip-layout";
 export { ChartCrosshair } from "@/components/analytics/chart-crosshair";
 export { ChartEmpty } from "@/components/analytics/chart-empty";
 export { ChartFrame } from "@/components/analytics/chart-frame";
+export { GroupedBarChart } from "@/components/analytics/grouped-bar-chart";
 export { HeroAreaChart } from "@/components/analytics/hero-area-chart";
 export { ChartLegend, type ChartLegendItem } from "@/components/analytics/chart-legend";
 export { ChartLoading } from "@/components/analytics/chart-loading";

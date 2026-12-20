@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { DirectoryChrome } from "@/components/directory/directory-chrome";
 import { CountTile, DirectoryPager, HubSpotLink, SortHeader } from "@/components/directory/directory-table";
 import { ColumnsMenu, DirectoryPrefsSync, type FilterChip } from "@/components/directory/directory-toolbar";
-import { DataTable, EmptyRows, NameLink, Td } from "@/components/directory/directory-ui";
+import { DataTable, DistributorStatusBadge, EmptyRows, NameLink, Td } from "@/components/directory/directory-ui";
 import { DistributorToolbar } from "@/components/directory/distributor-toolbar";
 import { formatChange, formatCount, formatDay, formatMoney, formatPct } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
@@ -21,10 +21,8 @@ import type { SearchInput } from "@/lib/directory/params";
 import { DIRECTORY_TIPS, NO_THROUGH_DATA } from "@/lib/directory/tooltips";
 import {
   DISTRIBUTOR_KIND_LABELS,
-  DISTRIBUTOR_STATUS_LABELS,
   type DistributorListPage,
   type DistributorRow,
-  type DistributorStatus,
 } from "@/lib/directory/types";
 import { stateNameFromCode } from "@/lib/dsd/territory-states";
 
@@ -38,12 +36,6 @@ const TILES: { id: DistributorTile; label: string }[] = [
   { id: "other", label: "Other distributors" },
   { id: "past", label: "Past distributors" },
 ];
-
-const STATUS_BADGES: Record<DistributorStatus, string> = {
-  active: "badge-good",
-  past: "badge-bad",
-  prospect: "badge-info",
-};
 
 const HEADER_TIPS: Record<string, string> = {
   kind: DIRECTORY_TIPS.distributorType,
@@ -253,7 +245,7 @@ function Cell({ column, row }: { column: DirectoryColumn; row: DistributorRow })
     case "status":
       return (
         <Td>
-          <span className={`badge shrink-0 ${STATUS_BADGES[row.status]}`}>{DISTRIBUTOR_STATUS_LABELS[row.status]}</span>
+          <DistributorStatusBadge status={row.status} />
         </Td>
       );
     case "accounts":

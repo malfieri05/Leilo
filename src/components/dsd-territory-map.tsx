@@ -19,10 +19,10 @@ import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-
 import "leaflet/dist/leaflet.css";
 
 const { center: USA_CENTER, zoom: USA_ZOOM } = MAP_USA_DEFAULT_VIEW;
-const GEOJSON_URL = "https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json";
-const COUNTY_GEOJSON_URL = "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json";
+export const GEOJSON_URL = "https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json";
+export const COUNTY_GEOJSON_URL = "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json";
 // shortcut: fixed 40-mile radius, replace when a real metro boundary is needed
-const METRO_RADIUS_METERS = 40 * 1609.344;
+export const METRO_RADIUS_METERS = 40 * 1609.344;
 const PIN_RADIUS = MAP_PIN_RADIUS;
 const PIN_RADIUS_SELECTED = MAP_PIN_RADIUS_SELECTED;
 const PIN_HIT_RADIUS = 12;
@@ -32,7 +32,7 @@ type GeoCollection = { type: "FeatureCollection"; features: GeoJSON.Feature[] };
 
 const geoCache = new Map<string, Promise<GeoCollection>>();
 
-function loadGeoJson(url: string) {
+export function loadGeoJson(url: string) {
   let pending = geoCache.get(url);
   if (!pending) {
     pending = fetch(url).then(async (response) => {
@@ -45,7 +45,7 @@ function loadGeoJson(url: string) {
   return pending;
 }
 
-async function loadLeaflet() {
+export async function loadLeaflet() {
   const mod = await import("leaflet");
   return mod.default ?? mod;
 }

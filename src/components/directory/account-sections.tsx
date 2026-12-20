@@ -25,6 +25,17 @@ const ORDERS_SHOWN = 15;
 /** Which page the card is on, for its wording. */
 type Noun = "account" | "location";
 
+const SKU_TIPS: Record<Noun | "distributor", string> = {
+  account: skuTip("account"),
+  location: skuTip("location"),
+  distributor:
+    "Carried means retailers ordered it through this distributor in the last 12 months. With no sales through, it means the distributor bought it from Leilo. Not carried means other retailers bought it in the last 12 months, but not here. The app has no authorized-SKU list.",
+};
+
+function skuTip(noun: Noun) {
+  return `Carried means ordered in the last 90 days, up to the end of the selected period. Not carried means this ${noun} stopped ordering it, or never bought it while other retailers did in the last 12 months. The app has no authorized-SKU list.`;
+}
+
 export function RevenueChartPanel({
   monthly,
   scope,
@@ -212,13 +223,13 @@ export function OrderHistoryPanel({
   );
 }
 
-export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun }) {
+export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun | "distributor" }) {
   const carried = rows.filter((row) => row.state === "carried").length;
   return (
     <Panel
       title="SKUs carried"
       action={`${formatCount(carried)} carried`}
-      infoTip={`Carried means ordered in the last 90 days, up to the end of the selected period. Not carried means this ${noun} stopped ordering it, or never bought it while other retailers did in the last 12 months. The app has no authorized-SKU list.`}
+      infoTip={SKU_TIPS[noun]}
     >
       {rows.length === 0 ? (
         <EmptyRows>No SKUs to show.</EmptyRows>
@@ -247,7 +258,7 @@ export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun
                       ) : null}
                     </span>
                   </Td>
-                  <Td muted>{row.lastOrdered ? formatDay(row.lastOrdered) : "Never"}</Td>
+                  <Td muted>{row.lastOrdered ? formatDay(row.lastOrdered) : noun === "distributor" ? "—" : "Never"}</Td>
                 </tr>
               ))}
             </tbody>

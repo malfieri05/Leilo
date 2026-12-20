@@ -3,29 +3,45 @@
 import Link from "next/link";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { loadAccountRecordsAction, type AccountRecordsRequest } from "@/app/(dashboard)/account-records-action";
+import {
+  loadDistributorRecordsAction,
+  type DistributorRecordsRequest,
+} from "@/app/(dashboard)/distributor-records-action";
 import { InfoTip } from "@/components/info-tip";
 import { RecordDrawer } from "@/components/record-drawer";
 import type { DrawerResult, LocationRecord, SkuRecord } from "@/lib/metric-records-model";
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
 
 export type OpenRecords = {
-  set: "locations" | "skus" | AccountRecordsRequest["set"];
+  set: "locations" | "skus" | AccountRecordsRequest["set"] | DistributorRecordsRequest["set"];
   title: string;
   /** Line under the drawer title, usually the tile's own figure. */
   summary: string;
   /** Chip naming the dates the list covers. */
   period: string;
+  /** Names the Revenue column when it differs from the rest of the page. */
+  revenueHeader?: string;
 };
 
 /** Tips on tiles open under the tile at the tile's width, so the last tile in a row does not make the page scroll sideways. */
 const TILE_TIP =
   "inline-flex [&>span]:static [&_button]:relative [&_button]:z-20 [&_[role=tooltip]]:left-0 [&_[role=tooltip]]:top-full [&_[role=tooltip]]:w-full";
 
+type Target = AccountRecordsRequest["target"] | DistributorRecordsRequest["target"];
+
+/** Columns that say nothing on this list, such as the company on a one-store page. */
+function hiddenColumns(target: Target, set: OpenRecords["set"]) {
+  if (target.level === "location") return ["company", "locations"];
+  if (target.level === "account") return undefined;
+  if (set === "skus") return ["locations"];
+  return set === "served-accounts" ? ["state", "skus"] : ["skus"];
+}
+
 const RecordsContext = createContext<((input: OpenRecords) => void) | null>(null);
 
 /**
- * Drill-down drawer for the account and location pages. Locations and SKUs are already on the page, so those lists open without
- * another query. Order lists load when opened.
+ * Drill-down drawer for the account, location, and distributor pages. Lists already on the page (SKUs, an account's
+ * locations) open without another query. The rest load when opened.
  */
 export function AccountRecordsProvider({
   target,
@@ -36,7 +52,7 @@ export function AccountRecordsProvider({
   skus,
   children,
 }: {
-  target: AccountRecordsRequest["target"];
+  target: Target;
   region: RegionKey;
   query: AccountRecordsRequest["query"];
   revenueHeader: string;
@@ -50,7 +66,10 @@ export function AccountRecordsProvider({
   async function load(set: OpenRecords["set"]): Promise<DrawerResult> {
     if (set === "locations") return { ok: true, kind: "location", rows: locations };
     if (set === "skus") return { ok: true, kind: "sku", rows: skus };
-    return loadAccountRecordsAction({ target, set, query });
+    if (target.level === "distributor") {
+      return loadDistributorRecordsAction({ target, set: set as DistributorRecordsRequest["set"], query });
+    }
+    return loadAccountRecordsAction({ target, set: set as AccountRecordsRequest["set"], query });
   }
 
   return (
@@ -65,9 +84,9 @@ export function AccountRecordsProvider({
           region={region}
           periodLabel={open.period}
           channel="all"
-          revenueHeader={revenueHeader}
-          // One store: naming it, or counting it, on every row says nothing.
-          hideColumns={target.level === "location" ? ["company", "locations"] : undefined}
+          revenueHeader={open.revenueHeader ?? revenueHeader}
+          nameHeader={open.set === "served-accounts" ? "Account" : undefined}
+          hideColumns={hiddenColumns(target, open.set)}
           onClose={() => setOpen(null)}
         />
       ) : null}

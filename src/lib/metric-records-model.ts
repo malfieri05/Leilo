@@ -64,11 +64,13 @@ export type OrderRecord = {
   hubspotId: string;
 };
 
-/** One location of an account, for the account page. */
+/** A location, or an account when `href` points to one, on the directory detail pages. */
 export type LocationRecord = {
   kind: "location";
   id: string;
   name: string;
+  /** Page the name opens. Defaults to the location page. */
+  href?: string;
   status: DirectoryStatus | null;
   state: string;
   lastOrderDate: string;

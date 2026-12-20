@@ -45,6 +45,7 @@ Shared presentation primitives live in `src/components/analytics/`. Stage 1+ wir
 
 | Export | Use |
 | --- | --- |
+| `GroupedBarChart` | Side-by-side bars per bucket for 2 series on one dollar axis (distributor page). Pair it with a Chart / Table toggle. |
 | `ChartFrame` | Bordered chart well inside a `Panel`; use `ark-surface-flat` behavior — **do not** rely on hover lift on chart shells. |
 | `ChartTooltip` | Single portaled tooltip; parent supplies formatted values and comparison strings from existing chart summaries. |
 | `ChartCrosshair` | Vertical SVG guide at bucket `centerX`. |
