@@ -1,6 +1,6 @@
 # Sign-in
 
-Leilo Sales HQ uses Neon Managed Auth on the `leilo` Neon project (`plain-grass-49295853`), branch `main` (`br-fancy-river-bc7i3ijo`). Users sign in with Google. Public sign-up is off. Email and password sign-in is off.
+Leilo Sales HQ uses Neon Managed Auth on the `leilo` Neon project (`plain-grass-49295853`), branch `main` (`br-fancy-river-bc7i3ijo`). Users sign in with Google, and only if their email is on the invite list. Email and password sign-in is off.
 
 ## App routes
 
@@ -26,16 +26,15 @@ Google currently uses Neon’s shared OAuth app, which is for development. For p
 
 ## Invite a person
 
-1. Create the user on the branch before they sign in. With the Neon CLI:
+The invite list is the `access_emails` table. Google sign-in creates a Neon Auth user for any Google account, and Neon's "disable sign-up" setting only covers email and password. So the app checks this list itself, in `src/proxy.ts` on every request and again in `getSessionUser`. There is no guest access.
 
-```bash
-neon neon-auth user create --project-id plain-grass-49295853 --email weston@leilo.com --name "Weston Porter"
+```powershell
+node --env-file=.env.local scripts/access.mjs add person@leilo.com
 ```
 
-2. They open `/login` and choose Continue with Google, using that same email.
-3. A Google account that was not created first cannot finish sign-in. The login page tells them to ask an admin.
+They open `/login` and choose Continue with Google, using that same email. Anyone else is signed out and sent back to the login page.
 
-To remove access, delete that Neon Auth user. Their next request loses the session.
+To remove access, use `remove` in place of `add`. It takes effect within a minute. `list` shows everyone who is invited.
 
 ## Rotate Google OAuth
 

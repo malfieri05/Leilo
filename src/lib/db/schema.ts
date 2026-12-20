@@ -532,6 +532,11 @@ export const schemaStatements = [
     note text,
     updated_at timestamptz NOT NULL DEFAULT now()
   )`,
+  // Who may sign in. Google creates a Neon Auth user for anyone, so the app checks this list.
+  `CREATE TABLE IF NOT EXISTS access_emails (
+    email text PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

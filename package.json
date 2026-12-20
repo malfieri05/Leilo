@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "npx --yes tsx --test src/lib/theme.test.ts src/lib/sales-channel.test.ts src/lib/ask/*.test.ts src/lib/sources/*.test.ts src/lib/directory/*.test.ts src/lib/geocode/*.test.ts src/lib/activity/*.test.ts src/config/*.test.ts src/components/analytics/*.test.ts src/components/sales-charts.test.ts"
+    "test": "npx --yes tsx --test src/lib/theme.test.ts src/lib/sales-channel.test.ts src/lib/auth/*.test.ts src/lib/ask/*.test.ts src/lib/sources/*.test.ts src/lib/directory/*.test.ts src/lib/geocode/*.test.ts src/lib/activity/*.test.ts src/config/*.test.ts src/components/analytics/*.test.ts src/components/sales-charts.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",

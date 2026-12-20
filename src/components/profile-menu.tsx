@@ -78,12 +78,9 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
               className="btn btn-secondary w-full"
               onClick={() => {
                 close();
-                void fetch("/api/auth/guest", { method: "DELETE" })
-                  .catch(() => undefined)
-                  .then(() => authClient.signOut())
-                  .finally(() => {
-                    window.location.assign("/login");
-                  });
+                void authClient.signOut().finally(() => {
+                  window.location.assign("/login");
+                });
               }}
             >
               Sign out

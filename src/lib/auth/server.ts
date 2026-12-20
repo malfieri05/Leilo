@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { createNeonAuth } from "@neon/auth/next/server";
-import { getGuestSessionUser } from "@/lib/auth/guest";
+import { isInvitedEmail } from "@/lib/auth/invited";
 import {
   NEON_SESSION_DATA_COOKIE,
   SESSION_DATA_TTL_SECONDS,
@@ -32,20 +32,26 @@ export const auth = createNeonAuth({
   },
 });
 
+/** The signed-in person, or null when signed out or not on the invite list. */
 export async function getSessionUser(): Promise<SessionUser | null> {
-  if (authConfigured()) {
-    const cached = await cachedSessionUser();
-    if (cached) return cached;
-    try {
-      const { data } = await auth.getSession();
-      const user = sessionUserFromAuthUser(data?.user);
-      if (user) return user;
-    } catch (error) {
-      if (!isCookieMutationError(error)) throw error;
-    }
-  }
+  if (!authConfigured()) return null;
+  const user = (await cachedSessionUser()) ?? (await liveSessionUser());
+  return user && (await isInvitedEmail(user.email)) ? user : null;
+}
 
-  return getGuestSessionUser();
+async function liveSessionUser() {
+  try {
+    const { data } = await auth.getSession();
+    return sessionUserFromAuthUser(data?.user);
+  } catch (error) {
+    if (!isCookieMutationError(error)) throw error;
+    return null;
+  }
+}
+
+/** Email inside a signed session cookie, or null when the signature or session is not valid. */
+export function emailFromSessionCookie(value: string | undefined) {
+  return sessionUserFromSignedCookie(value, cookieSecret(), Date.now())?.email ?? null;
 }
 
 /** Rewrite the session cache while a Server Action may still set cookies. */

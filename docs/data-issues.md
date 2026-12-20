@@ -40,7 +40,7 @@ GET /api/data-issues?type=<type>&format=csv  the same rows as CSV
 Authentication, either of:
 
 - `Authorization: Bearer <DATA_ISSUES_API_TOKEN>`. Set `DATA_ISSUES_API_TOKEN` in `.env.local` and on Vercel. Use a long random string.
-- A signed-in browser session. The guest session is rejected.
+- A signed-in browser session from someone on the invite list.
 
 With no token set and no session, the route returns 401.
 

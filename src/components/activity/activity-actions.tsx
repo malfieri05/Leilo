@@ -37,7 +37,7 @@ export function ActivityActions({
   outcomes: Option[];
   defaultOwnerId: string | null;
   openKind: Kind | null;
-  /** Why the buttons are disabled for this person (guest, no matching HubSpot owner). Null when they can write. */
+  /** Why the buttons are disabled for this person (signed out, no matching HubSpot owner). Null when they can write. */
   blockedReason: string | null;
 }) {
   const router = useRouter();

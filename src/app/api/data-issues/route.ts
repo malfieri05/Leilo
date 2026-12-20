@@ -1,5 +1,4 @@
 import { timingSafeEqual } from "node:crypto";
-import { GUEST_SESSION_USER } from "@/lib/auth/guest";
 import { getSessionUser } from "@/lib/auth/server";
 import { ISSUE_TYPE_KEYS } from "@/lib/data-issues/config";
 import { isIssueType, issueCsv, loadIssueReport } from "@/lib/data-issues/detect";
@@ -7,7 +6,7 @@ import { isIssueType, issueCsv, loadIssueReport } from "@/lib/data-issues/detect
 /**
  * Read-only data issues for scheduled tasks. Nothing here writes to HubSpot or to the database.
  *
- * Auth: `Authorization: Bearer <DATA_ISSUES_API_TOKEN>`, or a signed-in (non-guest) browser session.
+ * Auth: `Authorization: Bearer <DATA_ISSUES_API_TOKEN>`, or a signed-in browser session.
  *   GET /api/data-issues                 counts for every issue type
  *   GET /api/data-issues?type=<key>      every row of one issue type (JSON)
  *   GET /api/data-issues?type=<key>&format=csv
@@ -89,6 +88,6 @@ async function isAllowed(request: Request): Promise<"ok" | "denied" | "no-token"
     return "denied";
   }
   const user = await getSessionUser();
-  if (user && user.email !== GUEST_SESSION_USER.email) return "ok";
+  if (user) return "ok";
   return token ? "denied" : "no-token";
 }

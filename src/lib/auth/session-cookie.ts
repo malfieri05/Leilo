@@ -4,6 +4,9 @@ import type { SessionUser } from "@/lib/auth/types";
 /** Signed session cache Neon Auth stores beside the session token. */
 export const NEON_SESSION_DATA_COOKIE = "__Secure-neon-auth.local.session_data";
 
+/** Cleared when someone who is not invited is turned away. */
+export const NEON_SESSION_COOKIES = ["__Secure-neon-auth.session_token", NEON_SESSION_DATA_COOKIE];
+
 /** Long enough that a HubSpot sync can finish before this cache expires. */
 export const SESSION_DATA_TTL_SECONDS = 60 * 60;
 

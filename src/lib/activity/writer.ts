@@ -1,5 +1,4 @@
 import { readOwners, type HubSpotOwner } from "@/lib/activity/hubspot-read";
-import { GUEST_SESSION_USER } from "@/lib/auth/guest";
 import { authConfigured, getSessionUser } from "@/lib/auth/server";
 import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
 
@@ -7,11 +6,11 @@ export type Writer =
   | { ok: true; owner: HubSpotOwner; owners: HubSpotOwner[] }
   | { ok: false; reason: string };
 
-/** Who may write: a signed-in person whose email matches a HubSpot owner. Guests are read-only. */
+/** Who may write: a signed-in person whose email matches a HubSpot owner. */
 export async function currentWriter(): Promise<Writer> {
   const user = await getSessionUser();
-  if (!user || user.email === GUEST_SESSION_USER.email || !authConfigured()) {
-    return { ok: false, reason: "Sign in with Google to add notes, calls and tasks. Guests are read-only." };
+  if (!user || !authConfigured()) {
+    return { ok: false, reason: "Sign in with Google to add notes, calls and tasks." };
   }
   const token = hubspotAccessToken();
   const owners = token ? await readOwners(token) : [];
