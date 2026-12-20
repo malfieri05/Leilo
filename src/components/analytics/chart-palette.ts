@@ -56,16 +56,41 @@ export function channelColor(idOrLabel: string): string | null {
   return key ? CHANNEL_COLORS[key] : null;
 }
 
-export function seriesPaint(series: Pick<TrendSeries, "id" | "label">, index: number): SeriesPaint {
-  const status = STATUS_COLORS[series.id.trim().toLowerCase()] ?? STATUS_COLORS[series.label.trim().toLowerCase()];
-  const color =
+/** Channel, status and can colors. Null when the series has no color of its own. */
+function fixedSeriesColor(series: Pick<TrendSeries, "id" | "label">): string | null {
+  return (
     channelColor(series.id) ??
     channelColor(series.label) ??
-    status ??
+    STATUS_COLORS[series.id.trim().toLowerCase()] ??
+    STATUS_COLORS[series.label.trim().toLowerCase()] ??
     flavorColor(series.label) ??
-    flavorColor(series.id) ??
-    SERIES_COLORS[index % SERIES_COLORS.length];
+    flavorColor(series.id)
+  );
+}
+
+export function seriesPaint(series: Pick<TrendSeries, "id" | "label">, index: number): SeriesPaint {
+  const color = fixedSeriesColor(series) ?? SERIES_COLORS[index % SERIES_COLORS.length];
   return { color, fillClass: `fill-[${color}]` };
+}
+
+/**
+ * Color by series id for a whole chart. Series without a color of their own take the next palette color
+ * not already on the chart. Pass every series, hidden ones too, so colors hold still when one is toggled.
+ */
+export function seriesColors(series: Pick<TrendSeries, "id" | "label">[]): Map<string, string> {
+  const fixed = series.map(fixedSeriesColor);
+  const used = new Set(fixed.flatMap((color) => (color ? [color.toLowerCase()] : [])));
+  return new Map(
+    series.map((item, index) => {
+      const own = fixed[index];
+      if (own) return [item.id, own];
+      const start = index % SERIES_COLORS.length;
+      const ordered = [...SERIES_COLORS.slice(start), ...SERIES_COLORS.slice(0, start)];
+      const color = ordered.find((candidate) => !used.has(candidate)) ?? ordered[0];
+      used.add(color);
+      return [item.id, color];
+    }),
+  );
 }
 
 /** @deprecated Use seriesPaint().color — kept for existing fill-class call sites. */

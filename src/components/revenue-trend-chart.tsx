@@ -10,7 +10,7 @@ import {
   ChartTooltip,
   compactMetricAxis,
   formatMetricValue,
-  seriesPaint,
+  seriesColors,
   SINGLE_SERIES_COLOR,
   svgToClient,
   useChartFocus,
@@ -417,6 +417,7 @@ export function MultiSeriesTrendChart({
     () => series.filter((item) => item.points.some((point) => point.value > 0)),
     [series],
   );
+  const colors = useMemo(() => seriesColors(withData), [withData]);
   const visible = useMemo(
     () => withData.filter((item) => !hiddenIds.has(item.id)),
     [hiddenIds, withData],
@@ -448,7 +449,7 @@ export function MultiSeriesTrendChart({
     return (
       <div className="flex flex-col gap-3">
         <ChartLegend
-          items={legendItems(withData, hiddenIds, legendHoverId)}
+          items={legendItems(withData, colors, hiddenIds, legendHoverId)}
           onToggle={toggleSeries(setHiddenIds)}
           onHover={setLegendHoverId}
         />
@@ -469,15 +470,14 @@ export function MultiSeriesTrendChart({
   const tooltipSeries =
     activeIndex == null
       ? []
-      : visible.flatMap((item, index) => {
-          const paint = seriesPaint(item, index);
+      : visible.flatMap((item) => {
           const value = item.points[activeIndex]?.value ?? 0;
           if (hideZeroOnHover && value <= 0) return [];
           const prior = item.points[activeIndex]?.priorYearValue ?? 0;
           return [{
             id: item.id,
             label: item.label,
-            color: paint.color,
+            color: colors.get(item.id),
             value: format(value),
             comparison: bucketChangeLabel(value, prior),
           }];
@@ -486,7 +486,7 @@ export function MultiSeriesTrendChart({
   return (
     <div className="flex flex-col gap-3">
       <ChartLegend
-        items={legendItems(withData, hiddenIds, legendHoverId)}
+        items={legendItems(withData, colors, hiddenIds, legendHoverId)}
         onToggle={toggleSeries(setHiddenIds)}
         onHover={setLegendHoverId}
       />
@@ -546,14 +546,13 @@ export function MultiSeriesTrendChart({
                 {col.segments.map((segment) => {
                   const item = visible[segment.seriesIndex];
                   if (!item) return null;
-                  const paint = seriesPaint(item, segment.seriesIndex);
                   const emphasize = !legendHoverId || legendHoverId === item.id;
                   const opacity = idle ? (emphasize ? 0.95 : 0.28) : isActive ? (emphasize ? 1 : 0.28) : emphasize ? 0.42 : 0.22;
                   return (
                     <path
                       key={segment.key}
                       d={roundedTopRect(segment.x, segment.y, segment.width, segment.height, segment.isTop ? 6 : 0)}
-                      fill={paint.color}
+                      fill={colors.get(item.id)}
                       opacity={opacity}
                       className="transition-opacity duration-150 motion-reduce:transition-none"
                     />
@@ -589,13 +588,17 @@ export function MultiSeriesTrendChart({
   );
 }
 
-function legendItems(withData: TrendSeries[], hiddenIds: Set<string>, legendHoverId: string | null): ChartLegendItem[] {
-  return withData.map((item, index) => {
-    const paint = seriesPaint(item, index);
+function legendItems(
+  withData: TrendSeries[],
+  colors: Map<string, string>,
+  hiddenIds: Set<string>,
+  legendHoverId: string | null,
+): ChartLegendItem[] {
+  return withData.map((item) => {
     return {
       id: item.id,
       label: item.label,
-      color: paint.color,
+      color: colors.get(item.id),
       hidden: hiddenIds.has(item.id),
       muted: legendHoverId != null && legendHoverId !== item.id,
     };

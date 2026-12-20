@@ -20,10 +20,25 @@ const CHART_COLORS = [
 const NEEDS_TYPE_COLOR = "#d4d4d8";
 const OTHER_SLICE_COLOR = "#64748b";
 
-function sliceColor(label: string, index: number) {
+function fixedColor(label: string): string | null {
   if (isNeedsTypeLabel(label)) return NEEDS_TYPE_COLOR;
   if (label === "Other") return OTHER_SLICE_COLOR;
-  return flavorColor(label) ?? CHART_COLORS[index % CHART_COLORS.length];
+  return flavorColor(label);
+}
+
+/** Flavors keep their can color. Every other slice takes the next palette color not already on the chart. */
+function withColors(slices: Omit<IndustryChartSlice, "color">[]): IndustryChartSlice[] {
+  const fixed = slices.map((slice) => fixedColor(slice.label));
+  const used = new Set(fixed.flatMap((color) => (color ? [color.toLowerCase()] : [])));
+  return slices.map((slice, index) => {
+    const own = fixed[index];
+    if (own) return { ...slice, color: own };
+    const start = index % CHART_COLORS.length;
+    const ordered = [...CHART_COLORS.slice(start), ...CHART_COLORS.slice(0, start)];
+    const color = ordered.find((candidate) => !used.has(candidate)) ?? ordered[0];
+    used.add(color);
+    return { ...slice, color };
+  });
 }
 
 function isNeedsTypeLabel(label: string) {
@@ -63,20 +78,12 @@ export function industryChartSlices(
 
   const max = Math.max(2, maxSlices);
   if (sorted.length <= max) {
-    return sorted.map((slice, index) => ({ ...slice, color: sliceColor(slice.label, index) }));
+    return withColors(sorted);
   }
 
   const head = sorted.slice(0, max - 1);
   const tail = sorted.slice(max - 1);
   const otherRevenue = tail.reduce((sum, row) => sum + row.revenue, 0);
   const otherShare = tail.reduce((sum, row) => sum + row.share, 0);
-  return [
-    ...head.map((slice, index) => ({ ...slice, color: sliceColor(slice.label, index) })),
-    {
-      label: "Other",
-      revenue: otherRevenue,
-      share: otherShare,
-      color: sliceColor("Other", max - 1),
-    },
-  ];
+  return withColors([...head, { label: "Other", revenue: otherRevenue, share: otherShare }]);
 }

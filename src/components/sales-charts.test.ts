@@ -16,7 +16,7 @@ describe("industryChartSlices", () => {
     assert.ok(slices[0].color.length > 0);
   });
 
-  it("uses the can color for a flavor and leaves a mixed pack on the index palette", () => {
+  it("uses the can color for a flavor and gives a mixed pack a palette color no flavor is using", () => {
     const slices = industryChartSlices([
       { type: "Lime Margarita – Single Can", revenue: 40, share: 0.4 },
       { type: "Piña Colada – 4-Pack", revenue: 30, share: 0.3 },
@@ -24,7 +24,15 @@ describe("industryChartSlices", () => {
     ]);
     assert.equal(slices[0]?.color, "#9CC57A");
     assert.equal(slices[1]?.color, "#F2D98A");
-    assert.equal(slices[2]?.color, "#7c3aed");
+    assert.equal(slices[2]?.color, "#b9a7d6");
+  });
+
+  it("never repeats a color between a mixed pack and a flavor, whichever is larger", () => {
+    const types = ["Classic Variety", "Tropical Variety", "Lime Margarita", "Raspberry Hibiscus", "Sampler", "Blackberry Orange", "Gift Box"];
+    for (const order of [types, [...types].reverse()]) {
+      const slices = industryChartSlices(order.map((type, index) => ({ type, revenue: 100 - index, share: 0.1 })));
+      assert.equal(new Set(slices.map((slice) => slice.color.toLowerCase())).size, types.length);
+    }
   });
 
   it("keeps five extra named rows when the slice cap is raised", () => {
