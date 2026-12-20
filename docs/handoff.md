@@ -20,18 +20,12 @@ The full, word-for-word Phase 2 to 7 specs are in [`docs/phase-specs.md`](phase-
 
 Work done outside the phases, at Weston's request, is listed under "Done so far" below.
 
-## Known issue: `sales-overview.ts:545`
+## Fixed: type error in `sales-overview.ts`
 
-`npx tsc --noEmit` reports one error and nothing else:
+Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p .` now reports no errors.
 
-```
-src/lib/sources/sales-overview.ts(545,23): error TS2322: Type 'string' is not assignable to type
-'"Regional Distributor" | "Independent Distributor" | "Smoke Shop Cash and Carry/Distributor" | "Mainline Distributor"'.
-```
-
-- **Cause:** `industries` is built from `ACTIVE_DISTRIBUTOR_INDUSTRIES`, so TypeScript infers its element type as that literal union. Line 545 then pushes a plain `string` industry that is not in the list (a HubSpot value the list does not know about).
-- **Proposed fix:** declare `const industries: { industry: string; count: number }[] = ...`. The runtime behavior is unchanged.
-- **Do not change it without Weston's OK.** It was left alone on his instruction.
+- **Cause:** TypeScript limited the `industries` list to the four names in `ACTIVE_DISTRIBUTOR_INDUSTRIES`, but the code also adds other HubSpot industry values to it. The error failed the Vercel build.
+- **Fix:** `industries` is declared as `{ industry: string; count: number }[]`. Runtime behavior is unchanged.
 
 ## Done so far
 

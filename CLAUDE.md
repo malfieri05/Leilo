@@ -33,7 +33,6 @@ Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database 
 
 ### Phases and approvals
 - The feature work is split into 7 phases (see `docs/handoff.md`). **Phase 2 has NOT started. Do not start it until Weston says "continue to phase 2".** After each phase, stop, summarize, and wait.
-- Do not change `src/lib/sources/sales-overview.ts` line 545 (a known type error) without Weston's OK. The fix is proposed in `docs/handoff.md`.
 - Do not change existing dashboard numbers or calculations unless asked.
 
 ## Definitions (do not redefine)
@@ -56,7 +55,7 @@ Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database 
 
 ## Commands
 - `npm install`, then `npm run dev` (http://localhost:3000)
-- Typecheck: `npx tsc --noEmit -p .` (one known error at `sales-overview.ts:545`, see above)
+- Typecheck: `npx tsc --noEmit -p .` (should report no errors; a type error fails the Vercel build)
 - Lint: `npx eslint <paths>`
 - Tests: `npm test`. The write-token guard alone: `npx tsx --test src/lib/activity/write.test.ts`
 - Environment variables are in `.env.local` (copy from the owner; names are in `.env.example`). Never print secret values.
