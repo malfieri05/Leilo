@@ -72,7 +72,10 @@ export function previewText(html: string | null | undefined, max = 400) {
     .replace(/&#39;/g, "'")
     .replace(/\s+/g, " ")
     .trim();
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+  if (text.length <= max) return text;
+  // Do not cut an emoji (a two-part character) in half: Postgres rejects the leftover half in JSON.
+  const cut = text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "");
+  return `${cut.trimEnd()}…`;
 }
 
 function sleep(ms: number) {
