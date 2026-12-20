@@ -3,12 +3,8 @@ import { cacheLife } from "next/cache";
 import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales-overview-chrome";
 import { SalesChannelBody } from "@/components/sales-channel-body";
 import { SalesChannelFrame } from "@/components/sales-channel-frame";
-import { DataGapsCard } from "@/components/data-gaps-card";
-import { DataIssuesSummary } from "@/components/data-issues-summary";
 import { SalesMetricProvider } from "@/components/sales-metric-scope";
-import { getSessionUser } from "@/lib/auth/server";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
-import { loadSalesDataGaps } from "@/lib/sources/sales-overview";
 import { parseSalesQuery, type ChannelKey, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 const chromeFallbackQuery: SalesQuery = {
@@ -63,23 +59,8 @@ async function SalesResults({
       ? normalizePartnerName(parsed.query.partner) || null
       : null;
   const query = partner ? { ...parsed.query, partner } : parsed.query;
-  const [gaps, user] = await Promise.all([
-    query.channel === "all" ? loadSalesDataGaps(query, parsed.period) : Promise.resolve(null),
-    getSessionUser(),
-  ]);
   return (
     <SalesMetricProvider query={query} period={parsed.period} today={parsed.today}>
-      {query.channel === "all" && gaps ? (
-        <DataGapsCard
-          counts={gaps}
-          userKey={user?.email ?? "anon"}
-          extra={
-            <Suspense fallback={<p className="py-2 text-xs text-muted">Checking other data issues.</p>}>
-              <DataIssuesSummary />
-            </Suspense>
-          }
-        />
-      ) : null}
       <SalesChannelFrame channel={query.channel}>
         <SalesChannelBody query={query} period={parsed.period} today={parsed.today} partner={partner} storeId={storeId} />
       </SalesChannelFrame>

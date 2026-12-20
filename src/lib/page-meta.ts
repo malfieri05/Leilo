@@ -135,6 +135,12 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Every retail account and location that has ordered, with status, what they buy through, and revenue. An account is a chain or single store; a location is one store.",
   },
   {
+    href: "/admin/needs-attention",
+    title: "Needs attention",
+    description:
+      "Every check the app runs on HubSpot and order data: missing Industry Type, unclassified orders, mismatched account types, DSD gaps, sales follow-up, and geocoding. The app only reports these.",
+  },
+  {
     href: "/admin/data-issues",
     title: "Data issues",
     description:

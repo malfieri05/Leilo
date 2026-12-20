@@ -3,7 +3,7 @@
 The app reports records it finds inconsistent in HubSpot or in orders. It never edits HubSpot to fix them. Each issue names the HubSpot property involved and the workflow or scheduled task expected to keep that property right, so one growing count points at the task that is behind.
 
 - Page: `/admin/data-issues` (sidebar: Data issues). Grouped by expected owner. Each row has an "Open in HubSpot" link and each list has a CSV download.
-- Dashboard: the Needs attention card on Sales Overview shows the same counts and links here.
+- Needs attention: the Admin > Needs attention page (`/admin/needs-attention`) shows the same counts and links here. It is not on Sales Overview.
 - Config: `src/lib/data-issues/config.ts` is the one place to edit owners, property names, titles, and explanations.
 
 ## Issue types

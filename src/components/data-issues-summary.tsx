@@ -26,7 +26,7 @@ export async function DataIssuesSummary() {
             <p className="text-sm text-heading">
               {row.title} <span className="font-semibold tabular-nums">{row.count.toLocaleString()}</span>
             </p>
-            <p className="text-xs text-muted">Expected owner: {row.ownerLabel}</p>
+            <p className="text-xs text-muted">Expected owner: {row.type.startsWith("followup_") ? "HubSpot company owner" : row.ownerLabel}</p>
           </div>
           <Link
             href={`/admin/data-issues#${row.type}`}

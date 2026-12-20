@@ -29,19 +29,23 @@ export function DataGapsCard({
   counts,
   userKey,
   extra,
+  alwaysOpen = false,
 }: {
   counts: DataGapCounts;
   userKey: string;
+  /** Full page mode: no Collapse button, and the card is always open. */
+  alwaysOpen?: boolean;
   /** More rows rendered on the server, shown under the checks when the card is open. */
   extra?: ReactNode;
 }) {
   const sales = useSalesMetric();
   const storageKey = `ark-data-gaps:${userKey || "anon"}`;
-  const collapsed = useSyncExternalStore(
+  const storedCollapsed = useSyncExternalStore(
     subscribeCollapsed,
     () => readCollapsed(storageKey),
     () => false,
   );
+  const collapsed = alwaysOpen ? false : storedCollapsed;
 
   function toggle() {
     try {
@@ -67,14 +71,16 @@ export function DataGapsCard({
     <section className="ark-surface mb-4 border border-line/80 px-4 py-3" aria-label="Needs attention">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-base text-heading">Needs attention</h2>
-        <button
-          type="button"
-          className="rounded-[10px] px-2 py-1 text-sm text-muted outline-none hover:text-heading focus-visible:ring-2 focus-visible:ring-lime"
-          aria-expanded={!collapsed}
-          onClick={toggle}
-        >
-          {collapsed ? "Expand" : "Collapse"}
-        </button>
+        {alwaysOpen ? null : (
+          <button
+            type="button"
+            className="rounded-[10px] px-2 py-1 text-sm text-muted outline-none hover:text-heading focus-visible:ring-2 focus-visible:ring-lime"
+            aria-expanded={!collapsed}
+            onClick={toggle}
+          >
+            {collapsed ? "Expand" : "Collapse"}
+          </button>
+        )}
       </div>
       {collapsed ? null : rows.length === 0 ? (
         <p className="mt-2 flex items-center gap-2 text-sm text-heading">
