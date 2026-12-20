@@ -152,7 +152,7 @@ export function DistributorDetail({
             label="SKUs carried"
             value={skuCount}
             detail="Last 12 months"
-            info={`${DIRECTORY_TIPS.distributorSkus} The second number adds the SKUs other retailers bought from any channel in that time.`}
+            info={`${DIRECTORY_TIPS.distributorSkus} The second number is every retail SKU in the SKU info catalog.`}
             records={{
               set: "skus",
               title: "SKUs carried",
@@ -256,9 +256,26 @@ function TerritoryPanel({ data }: { data: DistributorDetailData }) {
           {scope.periodLabel}
         </p>
       ) : null}
-      <p className="mt-3 text-sm text-heading">
-        {distributor.territory ?? "No territory is set on this distributor in HubSpot."}
-      </p>
+      <TerritoryText text={distributor.territory} />
     </Panel>
+  );
+}
+
+/** Territory text from HubSpot. Long agreement text shows three lines until opened. */
+function TerritoryText({ text }: { text: string | null }) {
+  if (!text) return <p className="mt-3 text-sm text-heading">No territory is set on this distributor in HubSpot.</p>;
+  if (text.length <= 200) return <p className="mt-3 text-sm text-heading">{text}</p>;
+  return (
+    <details className="group mt-3 text-sm text-heading">
+      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        <span className="line-clamp-3 group-open:line-clamp-none">{text}</span>
+        <span className="mt-1 inline-block text-xs font-semibold uppercase tracking-[0.08em] text-link group-open:hidden">
+          Show more
+        </span>
+        <span className="mt-1 hidden text-xs font-semibold uppercase tracking-[0.08em] text-link group-open:inline-block">
+          Show less
+        </span>
+      </summary>
+    </details>
   );
 }

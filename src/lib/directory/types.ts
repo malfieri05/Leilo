@@ -196,7 +196,7 @@ export type DetailExtras = {
   orders: OrderHistoryRow[];
   orderCount: number;
   skus: SkuRow[];
-  /** SKUs that sold anywhere in the last 12 months, for "not carried" tags. Not an authorized-SKU list. */
+  /** Every retail SKU in the SKU info catalog, for "not carried" tags. Not an authorized-SKU list. */
   companySkus: { sku: string; name: string }[];
   contacts: ContactRow[];
   /** HubSpot notes are not synced. */

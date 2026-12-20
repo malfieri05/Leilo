@@ -2,7 +2,8 @@ import { DSD_PARTNER_CONFIG, dsdPartnerForCompanyId } from "@/config/dsd-partner
 import type { Sql } from "@/lib/db";
 import { asRows, blank, dateOnly, num, round1, str, withDirectoryDb } from "@/lib/directory/db-access";
 import { STATUS_RANK, pageDistributors, territoryStates } from "@/lib/directory/distributor-list";
-import { loadCompanySkus, loadContacts } from "@/lib/directory/extras";
+import { loadContacts, loadRetailCatalog } from "@/lib/directory/extras";
+import { retailSkuCtes } from "@/lib/directory/retail-skus";
 import { isUuid } from "@/lib/directory/params";
 import { statusFromKey } from "@/lib/directory/rows";
 import { buildCtes, hubspotTypeSql, industrySql, windowSql, type Ctes } from "@/lib/directory/sql";
@@ -30,7 +31,6 @@ import {
 import { keheFillOrderSql } from "@/lib/sources/kehe-fill";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { addDays, cityFromAccountAddress } from "@/lib/sources/sales-overview-model";
-import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 
 /**
  * Distributor = a HubSpot company whose Type is Active, Past, or Prospect Distributor.
@@ -360,35 +360,34 @@ async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectorySco
     await sql.query(
       `${ctes.text}
        SELECT ${THROUGH_KEY_SQL} AS owner,
-              NULLIF(btrim(l.sku), '') AS sku,
-              MAX(NULLIF(btrim(l.product_type), '')) AS title,
+              rm.sku,
               COALESCE(SUM(l.revenue) FILTER (WHERE ${cur}), 0) AS period_revenue,
               MAX(p.ship_date)::text AS last
        FROM paid p
        JOIN order_lines l ON l.order_id = p.order_id
+       JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
        WHERE p.channel <> 'Direct'
          AND p.ship_date > ${t12}::date AND p.ship_date <= ${ctes.asOfSlot}::date
          AND COALESCE(l.revenue, 0) > 0
-         AND NULLIF(btrim(l.sku), '') IS NOT NULL
        GROUP BY 1, 2`,
       ctes.params,
     ),
   );
   const to = asRows(
     await sql.query(
-      `SELECT o.account_id::text AS owner, NULLIF(btrim(l.sku), '') AS sku,
-              MAX(NULLIF(btrim(l.product_type), '')) AS title,
+      `WITH ${retailSkuCtes("$1")}
+       SELECT o.account_id::text AS owner, rm.sku,
               COALESCE(SUM(l.revenue) FILTER (WHERE ${toCur}), 0) AS period_revenue,
               MAX(o.ship_date)::text AS last
        FROM orders o
        JOIN order_lines l ON l.order_id = o.id
+       JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
        WHERE o.organization_id = $1
          AND o.source = 'hubspot' AND o.direction = 'to'
          AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
          AND o.account_id = ANY($2::uuid[])
          AND o.ship_date > $3::date AND o.ship_date <= $4::date
          AND COALESCE(l.revenue, 0) > 0
-         AND NULLIF(btrim(l.sku), '') IS NOT NULL
        GROUP BY 1, 2`,
       toParams,
     ),
@@ -398,7 +397,7 @@ async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectorySco
       owner: str(row.owner),
       via,
       sku: str(row.sku),
-      title: str(row.title),
+      title: str(row.sku),
       periodRevenue: num(row.period_revenue),
       last: dateOnly(row.last),
     }));
@@ -456,14 +455,13 @@ async function loadDetail(
   meta: Meta,
   skuLines: SkuLine[],
 ): Promise<DistributorDetail> {
-  const names = await loadSkuDisplayMap(sql, organizationId);
   const keys = distributor.throughKeys;
   const parsed = parseDistributorTerritory(meta.territory);
   const metros = parsed.metros.map((metro) => ({ place: metro.place, hint: metro.hint, lat: null, lng: null }));
   const [monthly, served, companySkus, contacts] = await Promise.all([
     loadMonthly(sql, organizationId, scope, meta.ids, keys),
     keys.length ? loadServed(sql, organizationId, scope, keys) : Promise.resolve({ accounts: [], locations: [], pins: [] }),
-    loadCompanySkus(sql, organizationId, scope, names),
+    loadRetailCatalog(sql, organizationId),
     loadContacts(sql, organizationId, distributor.hubspotId ? [distributor.hubspotId] : []),
     fillMetroCenters([{ metros, city: cityFromAccountAddress(distributor.address), region: meta.state }]),
   ]);
@@ -474,7 +472,7 @@ async function loadDetail(
   const skusCarried: SkuRow[] = [...carried.entries()]
     .map(([sku, info]) => ({
       sku,
-      name: resolveSkuDisplayName(sku, info.title, names),
+      name: info.title || sku,
       periodRevenue: info.periodRevenue,
       lastOrdered: info.last,
       locations: 0,

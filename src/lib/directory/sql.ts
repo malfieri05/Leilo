@@ -4,6 +4,7 @@ import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { overviewLandedSql, storeRegionSql } from "@/lib/sources/landed-state";
 import { addDays } from "@/lib/sources/sales-overview-model";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
+import { retailSkuCtes } from "@/lib/directory/retail-skus";
 import type { DirectoryScope } from "@/lib/directory/types";
 
 /**
@@ -94,6 +95,7 @@ export function buildCtes(options: CteOptions): Ctes {
   const status = (orders: string, last: string) => trackedTypeCase(orders, last, asOfSlot);
 
   const text = `WITH ${hubspotIndustryCte()},
+  ${retailSkuCtes("$1")},
   tree AS (
     SELECT a.id,
            CASE WHEN a.parent_account_id IS NULL THEN a.id ELSE COALESCE(account_root_id(a.id), a.id) END AS root_id
@@ -153,18 +155,20 @@ export function buildCtes(options: CteOptions): Ctes {
     FROM keyed GROUP BY root_id
   ),
   sku_loc AS (
-    SELECT p.loc_id, COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS n
+    SELECT p.loc_id, COUNT(DISTINCT rm.sku)::int AS n
     FROM paid p
     JOIN order_lines l ON l.order_id = p.order_id
+    JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
     WHERE COALESCE(l.revenue, 0) > 0
       AND p.ship_date > ${d90}::date
       AND p.ship_date <= ${asOfSlot}::date
     GROUP BY p.loc_id
   ),
   sku_root AS (
-    SELECT p.root_id, COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS n
+    SELECT p.root_id, COUNT(DISTINCT rm.sku)::int AS n
     FROM paid p
     JOIN order_lines l ON l.order_id = p.order_id
+    JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
     WHERE COALESCE(l.revenue, 0) > 0
       AND p.ship_date > ${d90}::date
       AND p.ship_date <= ${asOfSlot}::date

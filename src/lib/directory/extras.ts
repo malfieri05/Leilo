@@ -11,9 +11,8 @@ import type {
   OrderHistoryRow,
   SkuRow,
 } from "@/lib/directory/types";
-import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { addDays, shiftYears } from "@/lib/sources/sales-overview-model";
-import { loadSkuDisplayMap, resolveSkuDisplayName, type SkuDisplayMap } from "@/lib/sources/sku-display";
+import { retailSkuCtes } from "@/lib/directory/retail-skus";
 
 export type ExtrasTarget = {
   rootId?: string | null;
@@ -28,12 +27,11 @@ export async function loadExtras(
   scope: DirectoryScope,
   target: ExtrasTarget,
 ): Promise<DetailExtras> {
-  const names = await loadSkuDisplayMap(sql, organizationId);
   const [monthly, orders, skus, companySkus, contacts] = await Promise.all([
     loadMonthly(sql, organizationId, scope, target),
     loadOrders(sql, organizationId, scope, target),
-    loadSkus(sql, organizationId, scope, target, names),
-    loadCompanySkus(sql, organizationId, scope, names),
+    loadSkus(sql, organizationId, scope, target),
+    loadRetailCatalog(sql, organizationId),
     loadContacts(sql, organizationId, target.contactCompanyIds),
   ]);
   return {
@@ -128,7 +126,6 @@ async function loadSkus(
   organizationId: string,
   scope: DirectoryScope,
   target: ExtrasTarget,
-  names: SkuDisplayMap,
 ): Promise<SkuRow[]> {
   const ctes = buildCtes({ organizationId, scope, rootId: target.rootId, locationId: target.locationId });
   // Same 90-day window as the SKUs carried count in sql.ts.
@@ -136,16 +133,15 @@ async function loadSkus(
   const rows = asRows(
     await sql.query(
       `${ctes.text}
-       SELECT NULLIF(btrim(l.sku), '') AS sku,
-              MAX(NULLIF(btrim(l.product_type), '')) AS title,
+       SELECT rm.sku,
               COALESCE(SUM(l.revenue) FILTER (WHERE ${periodSql(scope, ctes.bind)}), 0) AS period_revenue,
               MAX(p.ship_date)::text AS last_ordered,
               COUNT(DISTINCT p.loc_id)::int AS locations,
               COUNT(DISTINCT p.loc_id) FILTER (WHERE ${recent})::int AS carried_locations
        FROM paid p
        JOIN order_lines l ON l.order_id = p.order_id
-       WHERE NULLIF(btrim(l.sku), '') IS NOT NULL
-         AND COALESCE(l.revenue, 0) > 0
+       JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
+       WHERE COALESCE(l.revenue, 0) > 0
        GROUP BY 1
        ORDER BY MAX(p.ship_date) DESC, 3 DESC, 1`,
       ctes.params,
@@ -153,7 +149,7 @@ async function loadSkus(
   );
   return rows.map((row) => ({
     sku: str(row.sku),
-    name: resolveSkuDisplayName(str(row.sku), str(row.title), names),
+    name: str(row.sku),
     periodRevenue: num(row.period_revenue),
     lastOrdered: dateOnly(row.last_ordered),
     locations: num(row.locations),
@@ -169,33 +165,16 @@ function periodSql(scope: DirectoryScope, bind: (value: unknown) => string) {
   return parts.length ? parts.join(" AND ") : "TRUE";
 }
 
-/** SKUs that sold to any retailer in the last 12 months. Used for "Not carried" tags. */
-export async function loadCompanySkus(
-  sql: Sql,
-  organizationId: string,
-  scope: DirectoryScope,
-  names: SkuDisplayMap,
-) {
+/** Every retail SKU in the SKU info catalog, in catalog order. Used for "X of Y" and "Not carried" tags. */
+export async function loadRetailCatalog(sql: Sql, organizationId: string) {
   const rows = asRows(
     await sql.query(
-      `SELECT NULLIF(btrim(l.sku), '') AS sku, MAX(NULLIF(btrim(l.product_type), '')) AS title
-       FROM orders o
-       JOIN order_lines l ON l.order_id = o.id
-       WHERE o.organization_id = $1
-         AND ${hubspotRetailerPaidSql("o")}
-         AND o.ship_date > $2::date AND o.ship_date <= $3::date
-         AND COALESCE(l.revenue, 0) > 0
-         AND NULLIF(btrim(l.sku), '') IS NOT NULL
-       GROUP BY 1
-       HAVING SUM(l.revenue) > 0
-       ORDER BY SUM(l.revenue) DESC, 1`,
-      [organizationId, addDays(scope.asOf, -365), scope.asOf],
+      `WITH ${retailSkuCtes("$1")}
+       SELECT sku FROM retail_catalog ORDER BY ranking NULLS LAST, format, sku`,
+      [organizationId],
     ),
   );
-  return rows.map((row) => ({
-    sku: str(row.sku),
-    name: resolveSkuDisplayName(str(row.sku), str(row.title), names),
-  }));
+  return rows.map((row) => ({ sku: str(row.sku), name: str(row.sku) }));
 }
 
 export async function loadContacts(sql: Sql, organizationId: string, companyIds: string[]): Promise<ContactRow[]> {

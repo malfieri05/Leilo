@@ -33,6 +33,14 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Browser review fixes for Phases 3 to 6 (Dec 20, 2026)
+Weston reviewed Phases 3 to 6 against real data on the new database. The checklists passed. Five fixes, approved by Weston:
+- **Retail SKUs only.** SKU counts ("SKUs carried", "X of Y") and "Not carried" lists on the Accounts, Locations and Distributors pages use only the retail SKUs in the SKU info catalog (`sku_catalog`, category "RTD cans"): each can flavor as a 12-can case and a 4-pack, 12 SKUs. HubSpot line names are matched to a catalog flavor and format ("4-pack" is the 4-pack, "Single Can" or "12oz" is the case), so "DSD – Lime Margarita 12oz Can (4-pack case)" counts as Lime Margarita 4-pack. Kava extract, kava flakes, bulk or sample items, "Assorted – Flavor Not Reported" and drink mix sticks are not counted. "Not carried" is now the catalog list, not "SKUs any retailer bought in 12 months". Revenue is unchanged. Other dashboards (Sales Overview, DSD, KEHE pages) still count raw SKU values. Rule and SQL: `src/lib/directory/retail-skus.ts`.
+- **Territory map** opens on the lower 48 when the territory or pins include Alaska, Hawaii or Puerto Rico (KEHE). Those pins are still on the map.
+- **SKU drawer** no longer shows a SKU column, which repeated the product name.
+- **Contacts with no name** show the email once instead of twice.
+- **Territory text** under the distributor map shows three lines with "Show more" when it is long.
+
 ### Invite-only sign-in and HubSpot order links (Dec 20, 2026)
 - **Guest access removed.** Only invited Google accounts can sign in. The invite list (`access_emails`) is checked on every request. See `docs/auth.md`.
 - **HubSpot order links** in the record drawers now come from the `orders` table (`hubspot_object_id`, `hubspot_order_name`), not from saved raw HubSpot data, so they keep working after raw data is cleaned up. Checked on the new database: every row in the Direct, KEHE, DSD, KEHE sales-through and DSD sales-through drawers has a link.

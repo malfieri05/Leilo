@@ -13,7 +13,7 @@ export const DIRECTORY_TIPS = {
   penetration:
     "Penetration is locations ordering divided by total locations. It is capped at 100%, because a store can order in a region that differs from the state HubSpot has on file for it.",
   skusCarried:
-    "SKUs carried is the number of distinct SKUs ordered in the last 90 days, counted up to the end of the selected period.",
+    "SKUs carried is the number of distinct SKUs ordered in the last 90 days, counted up to the end of the selected period. Only retail SKUs count: the canned drinks in the SKU info catalog, each flavor as a 12-can case and a 4-pack.",
   keheLocations:
     "The KEHE directory count excludes distributor-named companies, so it can be a few lower than the KEHE page, which counts every company on a KEHE order.",
   firstOrderDate: "The date of the first paid order Leilo sold to this distributor (the first paid invoice to them).",
@@ -31,7 +31,7 @@ export const DIRECTORY_TIPS = {
   salesTo: "Paid orders this distributor placed with Leilo in the selected period. Region does not change this number.",
   salesThrough: "Paid retailer orders that went through this distributor in the selected region and period.",
   distributorSkus:
-    "Distinct SKUs in the last 12 months: what retailers ordered through this distributor, or what it bought from Leilo when there are no sales through.",
+    "Distinct SKUs in the last 12 months: what retailers ordered through this distributor, or what it bought from Leilo when there are no sales through. Only retail SKUs count: the canned drinks in the SKU info catalog, each flavor as a 12-can case and a 4-pack.",
   distributorLastOrder: "The later of the last order this distributor placed and the last retailer order through it.",
   noThroughData:
     "No retailer orders are attributed to this distributor, so sales through, accounts served, and locations served are blank, not zero.",

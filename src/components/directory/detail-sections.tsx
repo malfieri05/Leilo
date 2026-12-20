@@ -9,12 +9,19 @@ export function ContactsPanel({ contacts }: { contacts: ContactRow[] }) {
         <EmptyRows>No contacts synced for this company.</EmptyRows>
       ) : (
         <ul className="flex flex-col gap-1.5 text-sm">
-          {contacts.map((contact) => (
+          {contacts.map((contact) => {
+            // HubSpot fills the name with the email when a contact has no name. Show the email once.
+            const name = contact.name.trim();
+            const hasName = name !== "" && name.toLowerCase() !== (contact.email ?? "").trim().toLowerCase();
+            return (
             <li key={contact.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <span className="font-medium text-heading">{contact.name}</span>
+              {hasName ? <span className="font-medium text-heading">{name}</span> : null}
               {contact.jobTitle ? <span className="text-muted">{contact.jobTitle}</span> : null}
               {contact.email ? (
-                <a href={`mailto:${contact.email}`} className="text-muted underline">
+                <a
+                  href={`mailto:${contact.email}`}
+                  className={hasName ? "text-muted underline" : "font-medium text-heading underline"}
+                >
                   {contact.email}
                 </a>
               ) : null}
@@ -24,7 +31,8 @@ export function ContactsPanel({ contacts }: { contacts: ContactRow[] }) {
                 </a>
               ) : null}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </Panel>

@@ -52,7 +52,7 @@ export function DistributorTerritoryMap({ name, territory, pin, stores }: Props)
       if (cancelled || !elementRef.current) return;
       // The reset button reads this when clicked, so it returns to the fitted view.
       const home: MapDefaultView = { ...MAP_USA_DEFAULT_VIEW };
-      map = L.map(elementRef.current, { preferCanvas: true, scrollWheelZoom: true }).setView(home.center, home.zoom);
+      map = L.map(elementRef.current, { preferCanvas: true, scrollWheelZoom: true, zoomSnap: 0.25 }).setView(home.center, home.zoom);
       baseRef.current = addMapBaseLayers(L, map, "satellite");
       addMapViewResetControl(map, L, home);
 
@@ -64,7 +64,7 @@ export function DistributorTerritoryMap({ name, territory, pin, stores }: Props)
       if (pin) bounds.extend([pin.lat, pin.lng]);
       if (!bounds.isValid()) return;
       map.invalidateSize();
-      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 10, animate: false });
+      map.fitBounds(lower48Part(L, bounds), { padding: [24, 24], maxZoom: 10, animate: false });
       const center = map.getCenter();
       home.center = [center.lat, center.lng];
       home.zoom = map.getZoom();
@@ -92,6 +92,22 @@ export function DistributorTerritoryMap({ name, territory, pin, stores }: Props)
       </ul>
     </div>
   );
+}
+
+/** The lower 48 states. A nationwide territory or one with Alaska, Hawaii or Puerto Rico pins opens on this. */
+const LOWER_48 = { south: 24.4, west: -125, north: 49.5, east: -66.9 };
+
+/**
+ * The part of the view inside the lower 48, so far-off pins do not shrink the mainland. Pins outside stay on the
+ * map, a zoom or pan away. A territory wholly outside the lower 48 keeps its own view.
+ */
+function lower48Part(L: Leaflet, bounds: LatLngBounds): LatLngBounds {
+  const south = Math.max(bounds.getSouth(), LOWER_48.south);
+  const north = Math.min(bounds.getNorth(), LOWER_48.north);
+  const west = Math.max(bounds.getWest(), LOWER_48.west);
+  const east = Math.min(bounds.getEast(), LOWER_48.east);
+  if (south >= north || west >= east) return bounds;
+  return L.latLngBounds([south, west], [north, east]);
 }
 
 function MapKey({ color, label }: { color: string; label: string }) {

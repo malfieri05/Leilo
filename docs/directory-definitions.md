@@ -31,6 +31,7 @@ Always the custom HubSpot property `industry_type`, never the standard Industry.
 - **Type**: KEHE and UNFI by company name, DSD partner when `industry_type` is Regional or Independent Distributor, otherwise Other. Nothing in the data marks a broker.
 - **Accounts served / Locations served**: accounts and locations with a paid order through the distributor in the selected region and period.
 - **SKUs carried** (distributors): distinct SKUs in the last 12 months, ordered through the distributor, or bought by it when there are no sales through. Accounts and locations use 90 days.
+- **Retail SKUs**: SKU counts and "Not carried" lists on the Accounts, Locations and Distributors pages use only the canned drinks in the SKU info catalog (`sku_catalog`, category "RTD cans"): each flavor as a 12-can case and a 4-pack. HubSpot order lines name a product, so each name is matched to a catalog flavor and format: "4-pack" is the 4-pack, "Single Can" or "12oz" is the 12-can case. Drink mix sticks, kava extract, kava flakes, bulk or sample items and "Assorted – Flavor Not Reported" are not counted. Revenue is unchanged. Rule: `src/lib/directory/retail-skus.ts`.
 - **First order date**: the date of the first paid order Leilo sold to the distributor.
 - **Fill rate**: only KEHE reports it. Everyone else shows "Not tracked".
 - **No sales through data provided**: shown for a DSD or other partner when no retailer orders are attributed to it. Partners in the DSD table are listed under `dsd_no_through` on the Data issues page.
@@ -47,4 +48,4 @@ Street addresses of locations are geocoded with the US Census batch geocoder and
 ## Not available yet
 
 - HubSpot emails: need the read token to have the email read scope. Notes, calls, meetings and tasks sync (last 12 months, read-only).
-- Authorized-SKU lists. "Not carried" means sold elsewhere in the company in the last 12 months but not here.
+- Authorized-SKU lists. "Not carried" means a retail SKU in the SKU info catalog that is not carried here.

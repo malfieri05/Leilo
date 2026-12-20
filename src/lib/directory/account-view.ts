@@ -69,8 +69,8 @@ export function locationStatusCounts(locations: AccountLocationRow[]): Record<Lo
 export type SkuListRow = SkuRow & { state: "carried" | "not-carried" };
 
 /**
- * Carried SKUs first, then the gaps: SKUs this account has dropped, then SKUs it never bought that sold to other
- * retailers in the last 12 months. There is no authorized-SKU list in the app's data.
+ * Carried SKUs first, then the gaps: SKUs this account has dropped, then retail SKUs from the SKU info catalog it
+ * never bought. There is no authorized-SKU list in the app's data.
  */
 export function skuList(skus: SkuRow[], companySkus: { sku: string; name: string }[]): SkuListRow[] {
   const bought = new Set(skus.map((row) => row.sku));

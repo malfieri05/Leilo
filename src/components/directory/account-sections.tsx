@@ -29,11 +29,11 @@ const SKU_TIPS: Record<Noun | "distributor", string> = {
   account: skuTip("account"),
   location: skuTip("location"),
   distributor:
-    "Carried means retailers ordered it through this distributor in the last 12 months. With no sales through, it means the distributor bought it from Leilo. Not carried means other retailers bought it in the last 12 months, but not here. The app has no authorized-SKU list.",
+    "Carried means retailers ordered it through this distributor in the last 12 months. With no sales through, it means the distributor bought it from Leilo. Not carried means a retail SKU in the SKU info catalog that is not carried here. The app has no authorized-SKU list.",
 };
 
 function skuTip(noun: Noun) {
-  return `Carried means ordered in the last 90 days, up to the end of the selected period. Not carried means this ${noun} stopped ordering it, or never bought it while other retailers did in the last 12 months. The app has no authorized-SKU list.`;
+  return `Carried means ordered in the last 90 days, up to the end of the selected period. Not carried means a retail SKU in the SKU info catalog that this ${noun} stopped ordering or never bought. The app has no authorized-SKU list.`;
 }
 
 export function RevenueChartPanel({

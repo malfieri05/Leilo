@@ -29,11 +29,14 @@ const TILE_TIP =
 
 type Target = AccountRecordsRequest["target"] | DistributorRecordsRequest["target"];
 
-/** Columns that say nothing on this list, such as the company on a one-store page. */
+/**
+ * Columns that say nothing on this list, such as the company on a one-store page. SKU lists hide the SKU column:
+ * retail SKUs are named after the catalog, so it would repeat the product name.
+ */
 function hiddenColumns(target: Target, set: OpenRecords["set"]) {
-  if (target.level === "location") return ["company", "locations"];
-  if (target.level === "account") return undefined;
-  if (set === "skus") return ["locations"];
+  if (target.level === "location") return set === "skus" ? ["company", "locations", "sku"] : ["company", "locations"];
+  if (target.level === "account") return set === "skus" ? ["sku"] : undefined;
+  if (set === "skus") return ["locations", "sku"];
   return set === "served-accounts" ? ["state", "skus"] : ["skus"];
 }
 
