@@ -85,10 +85,17 @@ export function Breadcrumb({ items }: { items: { label: string; href?: string }[
   );
 }
 
-export function DataTable({ children }: { children: ReactNode }) {
+export function DataTable({
+  children,
+  compact,
+}: {
+  children: ReactNode;
+  /** For two-column tables in narrow cards. */
+  compact?: boolean;
+}) {
   return (
     <div className="overflow-x-auto">
-      <table className="data-table w-full min-w-[720px] text-left text-sm">{children}</table>
+      <table className={`data-table w-full text-left text-sm ${compact ? "" : "min-w-[720px]"}`}>{children}</table>
     </div>
   );
 }

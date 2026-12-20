@@ -70,9 +70,13 @@ export function getDistributor(id: string, scope: DirectoryScope): Promise<Loade
   if (!isUuid(id)) return Promise.resolve({ state: "not-found" });
   return withDirectoryDb<DistributorDetail>(async (sql, organizationId) => {
     const all = await loadDistributors(sql, organizationId, scope);
-    const distributor = all.rows.find((row) => row.id === id);
+    // Same-name companies share one row, so a link to any of them opens that row.
+    const distributor = all.rows.find((row) => row.id === id || all.meta.get(row.id)?.ids.includes(id));
     if (!distributor) return { state: "not-found" };
-    return { state: "ready", data: await loadDetail(sql, organizationId, scope, distributor, all.meta.get(id)!) };
+    return {
+      state: "ready",
+      data: await loadDetail(sql, organizationId, scope, distributor, all.meta.get(distributor.id)!),
+    };
   });
 }
 

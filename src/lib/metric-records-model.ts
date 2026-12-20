@@ -1,3 +1,4 @@
+import type { DirectoryStatus } from "@/lib/directory/types";
 import type { ChannelKey, RegionKey } from "@/lib/sources/sales-overview-model";
 
 export const METRIC_KEYS = [
@@ -62,6 +63,40 @@ export type OrderRecord = {
   channel: string;
   hubspotId: string;
 };
+
+/** One location of an account, for the account page. */
+export type LocationRecord = {
+  kind: "location";
+  id: string;
+  name: string;
+  status: DirectoryStatus | null;
+  state: string;
+  lastOrderDate: string;
+  /** Orders and revenue in the selected period. */
+  orders: number;
+  revenue: number;
+  skus: number;
+  hasOrdered: boolean;
+  hubspotId: string;
+};
+
+export type SkuRecord = {
+  kind: "sku";
+  id: string;
+  sku: string;
+  name: string;
+  lastOrderDate: string;
+  /** Locations that ordered it in the last 90 days. */
+  locations: number;
+  revenue: number;
+};
+
+export type DrawerRecord = CompanyRecord | OrderRecord | LocationRecord | SkuRecord;
+
+/** Any list the record drawer can show. */
+export type DrawerResult =
+  | { ok: true; kind: DrawerRecord["kind"]; rows: DrawerRecord[] }
+  | { ok: false; message: string };
 
 export type MetricRecordsResult =
   | { ok: true; kind: "company" | "order"; title: string; rows: Array<CompanyRecord | OrderRecord> }

@@ -41,6 +41,7 @@ export function SalesMetricProvider({
       {children}
       {open ? (
         <RecordDrawer
+          key={[open.metric, open.segment, query.region, query.channel, query.partner, period.from, period.to].join("|")}
           request={{
             metric: open.metric,
             region: query.region,

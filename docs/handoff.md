@@ -4,14 +4,14 @@ Last updated Dec 20, 2026. Read `CLAUDE.md` first: it holds the standing rules. 
 
 ## Phase status
 
-The work is split into 7 phases. The owner (Weston) approves each one. **Phase 3 is built and waiting for browser checks and Weston's review. Do not start Phase 4 until Weston says "continue to phase 4".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
+The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3 and 4 are built and waiting for browser review. Do not start Phase 5 until Weston says "continue to phase 5".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Audit, shared data layer, routes (`/accounts`, `/accounts/[id]`, `/locations/[id]`, `/distributors`, `/distributors/[id]`) | Done. Pages exist in a basic Phase 1 form. |
 | 2 | `/accounts` directory: Accounts/Locations toggle, status tiles, filters, sortable and paginated tables, Columns menu, Export, dashboard tile relabeling, sidebar entries | Done. Approved by Weston on Dec 20, 2026. Committed (`feae893`) and pushed to both repos. |
 | 3 | `/distributors` directory: type tiles, filters, full table | **Built and committed locally. Not checked in the browser, not pushed.** See "Phase 3" below. |
-| 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Not started** (basic page exists) |
+| 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 4" below. |
 | 5 | Location detail page (full spec) | **Not started** (basic page exists) |
 | 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Not started** (basic page exists) |
 | 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Not started** |
@@ -28,6 +28,38 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Fix:** `industries` is declared as `{ industry: string; count: number }[]`. Runtime behavior is unchanged.
 
 ## Done so far
+
+### Phase 4: account detail page `/accounts/[id]` (built, awaiting browser review)
+- Header with tags, owner and first order date, the Region / Period bar, KPI tiles, monthly revenue chart, "How they buy", Locations with Chain information (multi-location accounts only), order history, SKUs, contacts and activity. A single store shows its address in the header and has no Locations section.
+- **Every number tile opens the record drawer.** Revenue and order tiles load orders. The SKU and location tiles use rows already on the page, so they run no extra query. The drawer gained location and SKU lists; the dashboard lists are unchanged.
+- **Tile labels follow the chosen period** ("YTD revenue" becomes "MTD revenue"). Region and period apply to the whole page, except that lifetime revenue and order history ignore the period and the chart always shows the calendar year.
+- **Chart:** January to the current month. The last month stops on the same day in both years, so the year adds up to the YTD tile and its prior-year figure.
+- **SKUs carried** uses the same 90-day rule as the tile. "Not carried" marks SKUs the account stopped ordering, and SKUs it never bought that other retailers bought in the last 12 months.
+- **"How they buy" links:** DSD partners match by company ID through `src/config/dsd-partners.ts`. KEHE and UNFI link to their company when there is exactly one active record, otherwise to the filtered distributor list. Distributor links now also work for the second record of a same-name pair.
+- **Add note** appears in the header only when the write token exists. It is hidden today.
+- **Not built, because the data is not in the app:**
+  - Decision level: HubSpot has `chain_decision_level`, but the sync does not read it. Chains show a line that says so.
+  - Chain status: HubSpot has `chain_status` (share of stores that ordered in the last 120 days), also not synced. Chain information shows our account status and the count of locations by status instead.
+  - SKUs carried vs authorized: the only authorized list found in HubSpot is `sprouts_authorized_skus` (Sprouts stores only), not synced. The page shows carried only.
+- **Unclear or inconsistent:**
+  - Total locations can be higher than the rows listed when a region is chosen, because one uses the company's state and the other can also use the order's ship-to state. Penetration is capped at 100% for the same reason.
+  - The SKU card on `/locations/[id]` and `/distributors/[id]` counts every SKU ever bought, while its tip says 90 days. Left for Phases 5 and 6.
+  - Info tips in card titles (the shared `Panel`) open to the right on every page, so on a phone they can run off the screen. The account page stops the sideways scroll this causes. Other pages are unchanged.
+- Code: `src/components/directory/account-detail.tsx`, `account-sections.tsx`, `account-records.tsx`, `account-locations-table.tsx`, `src/lib/directory/account-view.ts`, `account-records.ts`, `src/app/(dashboard)/account-records-action.ts`.
+- Built without the live database. The page queries ran against made-up rows in an in-memory Postgres, and the page was viewed with made-up rows in light, dark and phone width. **Still to check in the browser after the Neon upgrade:**
+  1. Open a chain from `/accounts`. Tiles match its row in the directory table.
+  2. Open a single store. Address is in the header, and there is no Locations section.
+  3. Click every tile. Row counts and totals in the drawer match the tile. Search, sort and Download work.
+  4. Change Region and Period. Tiles, "How they buy" and Locations all update.
+  5. Monthly chart: this year and last year add up to the YTD tile and its comparison.
+  6. "How they buy" links open the right distributor for a DSD, a KEHE and a UNFI account.
+  7. Locations: every column sorts, "Show all" works, and names open `/locations/[id]`.
+  8. SKUs: flavor dots, last ordered dates and "Not carried" tags look right for an account you know.
+  9. Contacts and activity load, and Open in HubSpot opens the right company.
+  10. Opening a chain store's own ID at `/accounts/[id]` goes to the chain.
+  11. Sales Overview tiles still open their drawers with the right rows (the drawer code is shared).
+  12. `/distributors/[id]` still opens, and a very large chain loads at a reasonable speed.
+  13. Light mode, dark mode and a phone-width screen.
 
 ### Phase 3: `/distributors` directory (built, awaiting browser checks and review)
 - Type tiles (All, DSD partners, KEHE, UNFI, Other distributors, Past distributors), search by name or territory, filters (Type, State / territory, Status, Owner), removable chips, sortable and paginated table, Columns menu and Export. Sort, columns and page size are remembered in a `leilo-dir-distributors` cookie.

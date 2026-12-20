@@ -1,13 +1,18 @@
+import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import type { Sql } from "@/lib/db";
-import { asRows, blank, str, withDirectoryDb } from "@/lib/directory/db-access";
+import { channelDistributor, type DistributorCompany } from "@/lib/directory/account-view";
+import { asRows, blank, dateOnly, num, str, withDirectoryDb } from "@/lib/directory/db-access";
+import { distributorStatusFromType } from "@/lib/directory/distributors";
 import { loadExtras } from "@/lib/directory/extras";
 import { isUuid } from "@/lib/directory/params";
 import { toAccountRow, toLocationRow } from "@/lib/directory/rows";
-import { buildCtes, hubspotTypeSql, industrySql, storedStatusKeySql } from "@/lib/directory/sql";
+import { buildCtes, hubspotTypeSql, industrySql, storedStatusKeySql, windowSql } from "@/lib/directory/sql";
 import type {
+  AccountChannelRow,
   AccountDetail,
   AccountLocationRow,
   AccountRow,
+  BuysThroughChannel,
   DirectoryScope,
   Loaded,
   LocationDetail,
@@ -19,7 +24,7 @@ import { storeRegionSql } from "@/lib/sources/landed-state";
 async function resolveRoot(sql: Sql, organizationId: string, id: string) {
   const rows = asRows(
     await sql.query(
-      `SELECT a.id::text AS id,
+      `SELECT a.id::text AS id, a.address,
               (CASE WHEN a.parent_account_id IS NULL THEN a.id ELSE COALESCE(account_root_id(a.id), a.id) END)::text AS root_id
        FROM accounts a
        WHERE a.id = $2::uuid AND a.organization_id = $1 AND a.source = 'hubspot'`,
@@ -27,7 +32,7 @@ async function resolveRoot(sql: Sql, organizationId: string, id: string) {
     ),
   );
   const row = rows[0];
-  return row ? { id: str(row.id), rootId: str(row.root_id) } : null;
+  return row ? { id: str(row.id), rootId: str(row.root_id), address: blank(row.address) } : null;
 }
 
 /** getAccount(id): the account with its locations, monthly revenue, orders, SKUs, and contacts. */
@@ -39,11 +44,75 @@ export function getAccount(id: string, scope: DirectoryScope): Promise<Loaded<Ac
     if (found.rootId !== found.id) return { state: "redirect", to: `/accounts/${found.rootId}` };
     const { account, locations } = await loadAccountWithLocations(sql, organizationId, scope, found.id);
     if (!account) return { state: "not-found" };
-    const extras = await loadExtras(sql, organizationId, scope, {
-      rootId: found.id,
-      contactCompanyIds: account.hubspotId ? [account.hubspotId] : [],
-    });
-    return { state: "ready", data: { account, locations, extras, scope } };
+    const [extras, channels] = await Promise.all([
+      loadExtras(sql, organizationId, scope, {
+        rootId: found.id,
+        contactCompanyIds: account.hubspotId ? [account.hubspotId] : [],
+      }),
+      loadChannels(sql, organizationId, scope, found.id),
+    ]);
+    return { state: "ready", data: { account, locations, channels, address: found.address, extras, scope } };
+  });
+}
+
+/** Every channel and DSD partner the account has bought through, with the distributor page to link to. */
+async function loadChannels(
+  sql: Sql,
+  organizationId: string,
+  scope: DirectoryScope,
+  rootId: string,
+): Promise<AccountChannelRow[]> {
+  const ctes = buildCtes({ organizationId, scope, rootId });
+  const cur = windowSql("p.ship_date", scope.from, scope.to, ctes.bind);
+  const rows = asRows(
+    await sql.query(
+      `${ctes.text}
+       SELECT p.channel, CASE WHEN p.channel = 'DSD' THEN p.partner ELSE '' END AS partner,
+              COALESCE(SUM(p.revenue) FILTER (WHERE ${cur}), 0) AS revenue,
+              COUNT(*) FILTER (WHERE ${cur})::int AS orders,
+              (MAX(p.ship_date) FILTER (WHERE p.ship_date <= ${ctes.asOfSlot}::date))::text AS last_order
+       FROM paid p
+       GROUP BY 1, 2
+       ORDER BY 3 DESC, 5 DESC NULLS LAST, 1, 2`,
+      ctes.params,
+    ),
+  );
+  const companies = rows.some((row) => str(row.channel) !== "Direct")
+    ? await loadDistributorCompanies(sql, organizationId)
+    : [];
+  return rows.map((row) => {
+    const channel = str(row.channel) as BuysThroughChannel;
+    const partner = str(row.partner);
+    return {
+      channel,
+      partner,
+      distributor: channelDistributor(channel, partner, companies),
+      revenue: num(row.revenue),
+      orders: num(row.orders),
+      lastOrder: dateOnly(row.last_order),
+    };
+  });
+}
+
+/** Distributor companies a channel can link to: the configured DSD partners, KEHE, and UNFI. */
+async function loadDistributorCompanies(sql: Sql, organizationId: string): Promise<DistributorCompany[]> {
+  const rows = asRows(
+    await sql.query(
+      `WITH ${hubspotIndustryCte()}
+       SELECT a.id::text AS id, a.name, a.external_id AS hubspot_id, ${hubspotTypeSql("h", "a")} AS hubspot_type
+       FROM accounts a
+       LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id
+       WHERE a.organization_id = $1
+         AND a.source = 'hubspot'
+         AND (a.external_id = ANY($2::text[]) OR lower(a.name) LIKE '%kehe%' OR lower(a.name) LIKE '%unfi%')
+       ORDER BY a.name, a.id`,
+      [organizationId, DSD_PARTNER_CONFIG.map((entry) => entry.companyId)],
+    ),
+  );
+  // Only companies with a distributor Type have a distributor page.
+  return rows.flatMap((row) => {
+    const status = distributorStatusFromType(blank(row.hubspot_type));
+    return status ? [{ id: str(row.id), name: str(row.name), hubspotId: str(row.hubspot_id), status }] : [];
   });
 }
 

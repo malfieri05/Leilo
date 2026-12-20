@@ -32,7 +32,7 @@ Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database 
 - Do not commit secrets or `.env.local`. Do not commit `.neon`, `.next-start*.log` or `tmp-*` scratch files.
 
 ### Phases and approvals
-- The feature work is split into 7 phases (see `docs/handoff.md`). **Phase 3 is built and awaiting Weston's review. Do not start Phase 4 until Weston says "continue to phase 4".** After each phase, stop, summarize, and wait.
+- The feature work is split into 7 phases (see `docs/handoff.md`). **Phases 3 and 4 are built and awaiting browser review. Do not start Phase 5 until Weston says "continue to phase 5".** After each phase, stop, summarize, and wait.
 - Do not change existing dashboard numbers or calculations unless asked.
 
 ## Definitions (do not redefine)

@@ -12,7 +12,7 @@ import type {
   SkuRow,
 } from "@/lib/directory/types";
 import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
-import { addDays } from "@/lib/sources/sales-overview-model";
+import { addDays, shiftYears } from "@/lib/sources/sales-overview-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName, type SkuDisplayMap } from "@/lib/sources/sku-display";
 
 export type ExtrasTarget = {
@@ -55,12 +55,16 @@ async function loadMonthly(
 ): Promise<MonthlyRevenue> {
   const year = Number(scope.asOf.slice(0, 4));
   const ctes = buildCtes({ organizationId, scope, rootId: target.rootId, locationId: target.locationId });
+  const priorAsOf = ctes.bind(shiftYears(scope.asOf, -1));
   const rows = asRows(
     await sql.query(
       `${ctes.text}
        SELECT EXTRACT(year FROM p.ship_date)::int AS y,
               EXTRACT(month FROM p.ship_date)::int AS m,
-              COALESCE(SUM(p.revenue), 0) AS revenue
+              COALESCE(SUM(p.revenue), 0) AS revenue,
+              COALESCE(SUM(p.revenue) FILTER (
+                WHERE p.ship_date <= CASE WHEN EXTRACT(year FROM p.ship_date) = ${year} THEN ${ctes.asOfSlot}::date ELSE ${priorAsOf}::date END
+              ), 0) AS to_date
        FROM paid p
        WHERE EXTRACT(year FROM p.ship_date) IN (${year}, ${year - 1})
        GROUP BY 1, 2`,
@@ -69,13 +73,16 @@ async function loadMonthly(
   );
   const current = Array<number>(12).fill(0);
   const prior = Array<number>(12).fill(0);
+  const asOfMonth = Number(scope.asOf.slice(5, 7)) - 1;
+  const toDate = { current: 0, prior: 0 };
   for (const row of rows) {
     const month = num(row.m) - 1;
     if (month < 0 || month > 11) continue;
     if (num(row.y) === year) current[month] = num(row.revenue);
     else prior[month] = num(row.revenue);
+    if (month === asOfMonth) toDate[num(row.y) === year ? "current" : "prior"] = num(row.to_date);
   }
-  return { currentYear: year, priorYear: year - 1, current, prior };
+  return { currentYear: year, priorYear: year - 1, current, prior, toDate };
 }
 
 async function loadOrders(
@@ -124,6 +131,8 @@ async function loadSkus(
   names: SkuDisplayMap,
 ): Promise<SkuRow[]> {
   const ctes = buildCtes({ organizationId, scope, rootId: target.rootId, locationId: target.locationId });
+  // Same 90-day window as the SKUs carried count in sql.ts.
+  const recent = `p.ship_date > ${ctes.bind(addDays(scope.asOf, -90))}::date AND p.ship_date <= ${ctes.asOfSlot}::date`;
   const rows = asRows(
     await sql.query(
       `${ctes.text}
@@ -131,7 +140,8 @@ async function loadSkus(
               MAX(NULLIF(btrim(l.product_type), '')) AS title,
               COALESCE(SUM(l.revenue) FILTER (WHERE ${periodSql(scope, ctes.bind)}), 0) AS period_revenue,
               MAX(p.ship_date)::text AS last_ordered,
-              COUNT(DISTINCT p.loc_id)::int AS locations
+              COUNT(DISTINCT p.loc_id)::int AS locations,
+              COUNT(DISTINCT p.loc_id) FILTER (WHERE ${recent})::int AS carried_locations
        FROM paid p
        JOIN order_lines l ON l.order_id = p.order_id
        WHERE NULLIF(btrim(l.sku), '') IS NOT NULL
@@ -147,6 +157,8 @@ async function loadSkus(
     periodRevenue: num(row.period_revenue),
     lastOrdered: dateOnly(row.last_ordered),
     locations: num(row.locations),
+    carried: num(row.carried_locations) > 0,
+    carriedLocations: num(row.carried_locations),
   }));
 }
 

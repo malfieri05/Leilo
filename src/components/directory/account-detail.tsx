@@ -1,0 +1,201 @@
+import { Suspense, type ReactNode } from "react";
+import { AddNoteButton } from "@/components/activity/add-note-button";
+import { AccountRecordsProvider, RecordTile } from "@/components/directory/account-records";
+import {
+  AccountSkuPanel,
+  ChainLocationsPanel,
+  HowTheyBuyPanel,
+  OrderHistoryPanel,
+  RevenueChartPanel,
+} from "@/components/directory/account-sections";
+import { ContactsPanel } from "@/components/directory/detail-sections";
+import { DirectoryChrome } from "@/components/directory/directory-chrome";
+import { Breadcrumb, HubSpotButton, NoParentBadge, StatusBadge } from "@/components/directory/directory-ui";
+import {
+  formatChange,
+  formatCount,
+  formatDay,
+  formatDaysAgo,
+  formatMoney,
+  formatPct,
+} from "@/components/directory/format";
+import { InfoTip } from "@/components/info-tip";
+import { channelTag, locationRecords, locationStatusCounts, skuList, skuRecords } from "@/lib/directory/account-view";
+import { NO_INDUSTRY, ordersLabel, revenueLabel } from "@/lib/directory/columns";
+import { one, type SearchInput } from "@/lib/directory/params";
+import { DIRECTORY_TIPS } from "@/lib/directory/tooltips";
+import type { AccountDetail as AccountDetailData } from "@/lib/directory/types";
+
+export function AccountDetail({
+  data,
+  input,
+  canAddNote,
+  activity,
+}: {
+  data: AccountDetailData;
+  input: SearchInput;
+  /** False while HubSpot writes are turned off, which hides the button. */
+  canAddNote: boolean;
+  activity: ReactNode;
+}) {
+  const { account, locations, extras, scope, channels, address } = data;
+  const multi = account.isMultiLocation;
+  const skus = skuList(extras.skus, extras.companySkus);
+  const places = locationRecords(locations);
+  const revenueHeader = revenueLabel(scope);
+  const ordersHeader = ordersLabel(scope);
+  const lifetime = formatMoney(account.lifetimeRevenue);
+  const revenue = formatMoney(account.periodRevenue);
+  const ordering = `${formatCount(account.orderingLocations)} of ${formatCount(account.totalLocations)} locations ordering`;
+  const storeAddress = multi ? null : (locations[0]?.address ?? address ?? locations[0]?.state ?? null);
+
+  return (
+    <AccountRecordsProvider
+      accountId={account.id}
+      region={scope.region}
+      query={{ region: one(input.region), range: one(input.range), from: one(input.from), to: one(input.to) }}
+      revenueHeader={revenueHeader}
+      locations={places}
+      skus={skuRecords(skus)}
+    >
+      {/* Panel tips open to the right. On a phone that would let the page scroll sideways. */}
+      <div className="flex flex-col gap-6 max-md:overflow-x-clip">
+        <header>
+          <Breadcrumb items={[{ label: "Accounts", href: "/accounts" }, { label: account.name }]} />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2 className="min-w-0 font-display text-[2.25rem] leading-[1.1] text-heading">{account.name}</h2>
+            <div className="flex items-center gap-2">
+              {canAddNote ? <AddNoteButton /> : null}
+              <HubSpotButton url={account.hubspotUrl} />
+            </div>
+          </div>
+          <div className="relative mt-3 flex flex-wrap items-center gap-2">
+            <span className="badge badge-neutral">{account.industryType ?? NO_INDUSTRY}</span>
+            {account.status ? <StatusBadge status={account.status} /> : null}
+            {/* The tip opens at the start of the row, so it stays on a phone screen. */}
+            <span className="inline-flex [&>span]:static">
+              <InfoTip text={DIRECTORY_TIPS.accountStatus} ariaLabel="How account status is set" />
+            </span>
+            {channels.map((row) => (
+              <span key={`${row.channel}:${row.partner}`} className="badge badge-info">
+                {channelTag(row)}
+              </span>
+            ))}
+            <span className="badge badge-neutral">
+              {multi ? `${formatCount(account.totalLocations)} locations` : "Single store"}
+            </span>
+            {account.noParentRecord ? <NoParentBadge /> : null}
+          </div>
+          {storeAddress ? <p className="mt-3 text-sm text-heading">{storeAddress}</p> : null}
+          <p className="mt-2 text-sm text-muted">
+            Owner {account.owner ?? "not set"} · First order {account.firstOrder ? formatDay(account.firstOrder) : "none yet"}
+          </p>
+        </header>
+
+        <Suspense fallback={<div className="h-[4.75rem]" aria-hidden />}>
+          <DirectoryChrome />
+        </Suspense>
+
+        <section aria-label="Key numbers" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+          <RecordTile
+            label="Lifetime revenue"
+            value={lifetime}
+            detail="All paid orders in this region"
+            records={{ set: "lifetime", title: "Lifetime revenue", summary: lifetime, period: "All time" }}
+          />
+          <RecordTile
+            label={revenueHeader}
+            value={revenue}
+            detail={
+              account.changePct == null
+                ? "No prior-year sales to compare"
+                : `${formatChange(account.changePct)} vs last year`
+            }
+            info={DIRECTORY_TIPS.vsLastYear}
+            records={{ set: "period", title: revenueHeader, summary: revenue, period: scope.periodLabel }}
+          />
+          <RecordTile
+            label={ordersHeader}
+            value={formatCount(account.periodOrders)}
+            detail={multi ? "Paid orders, all locations" : "Paid orders"}
+            records={{
+              set: "period",
+              title: ordersHeader,
+              summary: `${formatCount(account.periodOrders)} orders`,
+              period: scope.periodLabel,
+            }}
+          />
+          <RecordTile
+            label="Last order"
+            value={formatDay(account.lastOrder)}
+            detail={formatDaysAgo(account.lastOrder, scope.asOf) ?? "No orders"}
+            records={{
+              set: "last-order",
+              title: "Last order",
+              summary: "Every order on the last order date",
+              period: formatDay(account.lastOrder),
+            }}
+          />
+          <RecordTile
+            label="SKUs carried"
+            value={formatCount(account.skusCarried)}
+            detail={multi ? "Last 90 days, all locations" : "Last 90 days"}
+            info={DIRECTORY_TIPS.skusCarried}
+            records={{
+              set: "skus",
+              title: "SKUs carried",
+              summary: `${formatCount(account.skusCarried)} SKUs`,
+              period: "Last 90 days",
+            }}
+          />
+          {multi ? (
+            <>
+              <RecordTile
+                label="Locations ordering"
+                value={`${formatCount(account.orderingLocations)} / ${formatCount(account.totalLocations)}`}
+                detail={`Ordering / total, ${scope.periodLabel}`}
+                info={DIRECTORY_TIPS.locationsOrdering}
+                records={{ set: "locations", title: "Locations ordering", summary: ordering, period: scope.periodLabel }}
+              />
+              <RecordTile
+                label="Penetration"
+                value={formatPct(account.penetrationPct, 0)}
+                detail="Ordering locations / total locations"
+                info={DIRECTORY_TIPS.penetration}
+                records={{ set: "locations", title: "Penetration", summary: ordering, period: scope.periodLabel }}
+              />
+            </>
+          ) : null}
+        </section>
+
+        <div className="grid gap-6 min-[1100px]:grid-cols-[2fr_1fr] [&>*]:min-w-0">
+          <RevenueChartPanel monthly={extras.monthly} scope={scope} />
+          <HowTheyBuyPanel channels={channels} scope={scope} isChain={multi} />
+        </div>
+
+        {multi ? (
+          <ChainLocationsPanel
+            account={account}
+            records={places}
+            statusCounts={locationStatusCounts(locations)}
+            scope={scope}
+          />
+        ) : null}
+
+        {/* Two columns keep orders on the left with SKUs and contacts stacked beside them. Wide screens get three. */}
+        <div className="grid items-start gap-6 min-[1100px]:grid-cols-2 min-[1100px]:grid-rows-[auto_1fr] min-[1500px]:grid-cols-3 min-[1500px]:grid-rows-none [&>*]:min-w-0">
+          <div className="min-[1100px]:row-span-2 min-[1500px]:row-span-1">
+            <OrderHistoryPanel extras={extras} showLocation={multi} lifetimeRevenue={lifetime} />
+          </div>
+          <AccountSkuPanel rows={skus} />
+          <div className="flex flex-col gap-6">
+            <ContactsPanel contacts={extras.contacts} />
+            <div id="activity" className="scroll-mt-24">
+              {activity}
+            </div>
+          </div>
+        </div>
+      </div>
+    </AccountRecordsProvider>
+  );
+}

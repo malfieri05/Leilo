@@ -1,13 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { loadMetricRecordsAction } from "@/app/(dashboard)/metric-records-action";
 import { channelChip, regionChip } from "@/components/sales-metric-scope";
+import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
 import { downloadBlob, localDateStamp, sheetsToCsv } from "@/lib/export/format";
 import type { ExportColumn, ExportSheet } from "@/lib/export/types";
 import { formatMoney } from "@/lib/format/money";
 import { hubspotCompanyRecordUrl, hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
-import type { CompanyRecord, MetricRecordsRequest, OrderRecord } from "@/lib/metric-records-model";
+import type {
+  CompanyRecord,
+  DrawerRecord,
+  DrawerResult,
+  LocationRecord,
+  MetricRecordsRequest,
+  OrderRecord,
+  SkuRecord,
+} from "@/lib/metric-records-model";
 import type { ChannelKey, RegionKey } from "@/lib/sources/sales-overview-model";
 
 const PAGE_SIZE = 200;
@@ -30,8 +40,71 @@ const ORDER_COLUMNS: { key: keyof OrderRecord; header: string; kind: ExportColum
   { key: "channel", header: "Channel", kind: "text" },
 ];
 
+const LOCATION_COLUMNS: { key: keyof LocationRecord; header: string; kind: ExportColumn["kind"] }[] = [
+  { key: "name", header: "Location", kind: "text" },
+  { key: "status", header: "Status", kind: "text" },
+  { key: "state", header: "State", kind: "text" },
+  { key: "lastOrderDate", header: "Last order date", kind: "date" },
+  { key: "orders", header: "Orders in period", kind: "number" },
+  { key: "revenue", header: "Revenue", kind: "money" },
+  { key: "skus", header: "SKUs carried", kind: "number" },
+];
+
+const SKU_COLUMNS: { key: keyof SkuRecord; header: string; kind: ExportColumn["kind"] }[] = [
+  { key: "name", header: "Product", kind: "text" },
+  { key: "sku", header: "SKU", kind: "text" },
+  { key: "lastOrderDate", header: "Last order date", kind: "date" },
+  { key: "locations", header: "Locations carrying it", kind: "number" },
+  { key: "revenue", header: "Revenue", kind: "money" },
+];
+
+const COLUMNS: Record<DrawerRecord["kind"], { key: string; header: string; kind: ExportColumn["kind"] }[]> = {
+  company: COMPANY_COLUMNS,
+  order: ORDER_COLUMNS,
+  location: LOCATION_COLUMNS,
+  sku: SKU_COLUMNS,
+};
+
+const FIRST_SORT: Record<DrawerRecord["kind"], { key: string; dir: "asc" | "desc" }> = {
+  company: { key: "name", dir: "asc" },
+  order: { key: "date", dir: "desc" },
+  location: { key: "revenue", dir: "desc" },
+  sku: { key: "lastOrderDate", dir: "desc" },
+};
+
+/** The value as it is shown, sorted, searched, and downloaded. */
+function cellValue(row: DrawerRecord, key: string): string | number {
+  if (row.kind === "location" && key === "status") {
+    return row.status ? DIRECTORY_STATUS_LABELS[row.status] : row.hasOrdered ? "" : "Never ordered";
+  }
+  const value = (row as unknown as Record<string, string | number | null>)[key];
+  return value ?? "";
+}
+
+type DrawerSource =
+  | {
+      request: MetricRecordsRequest;
+      tileValue: number;
+      tileKind: "count" | "money";
+      load?: undefined;
+      summary?: undefined;
+    }
+  | {
+      /** Loads the rows itself. */
+      load: () => Promise<DrawerResult>;
+      /** Line under the title. */
+      summary: string;
+      request?: undefined;
+      tileValue?: undefined;
+      tileKind?: undefined;
+    };
+
+/** Shows one list for as long as it is mounted. Give it a new `key` to show another. */
 export function RecordDrawer({
   request,
+  load,
+  summary,
+  revenueHeader,
   title,
   tileValue,
   tileKind,
@@ -39,18 +112,17 @@ export function RecordDrawer({
   periodLabel,
   channel,
   onClose,
-}: {
-  request: MetricRecordsRequest;
+}: DrawerSource & {
   title: string;
-  tileValue: number;
-  tileKind: "count" | "money";
+  /** Names the period on the Revenue column. */
+  revenueHeader?: string;
   region: RegionKey;
   periodLabel: string;
   channel: ChannelKey;
   onClose: () => void;
 }) {
-  const [rows, setRows] = useState<Array<CompanyRecord | OrderRecord>>([]);
-  const [kind, setKind] = useState<"company" | "order">("company");
+  const [rows, setRows] = useState<DrawerRecord[]>([]);
+  const [kind, setKind] = useState<DrawerRecord["kind"]>("company");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -68,9 +140,8 @@ export function RecordDrawer({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    loadMetricRecordsAction(request)
+    const rowsLoading: Promise<DrawerResult> = load ? load() : loadMetricRecordsAction(request);
+    rowsLoading
       .then((result) => {
         if (cancelled) return;
         if (!result.ok) {
@@ -80,9 +151,9 @@ export function RecordDrawer({
         }
         setKind(result.kind);
         setRows(result.rows);
-        setSortKey(result.kind === "company" ? "name" : "date");
-        setSortDir(result.kind === "company" ? "asc" : "desc");
-        if (process.env.NODE_ENV === "development") {
+        setSortKey(FIRST_SORT[result.kind].key);
+        setSortDir(FIRST_SORT[result.kind].dir);
+        if (process.env.NODE_ENV === "development" && request) {
           if (tileKind === "count" && result.rows.length !== tileValue) {
             console.warn(
               `Record drawer count mismatch for ${request.metric}: tile ${tileValue}, rows ${result.rows.length}`,
@@ -107,33 +178,28 @@ export function RecordDrawer({
     return () => {
       cancelled = true;
     };
-    // Request fields are primitives; the object identity changes each render.
+    // One list per mount, so this runs once. `request` and `load` are new objects on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    request.metric,
-    request.region,
-    request.from,
-    request.to,
-    request.channel,
-    request.partner,
-    request.today,
-    request.segment,
-    tileKind,
-    tileValue,
-  ]);
+  }, []);
 
-  const columns = kind === "company" ? COMPANY_COLUMNS : ORDER_COLUMNS;
+  const columns = useMemo(
+    () =>
+      COLUMNS[kind].map((column) =>
+        revenueHeader && column.key === "revenue" ? { ...column, header: revenueHeader } : column,
+      ),
+    [kind, revenueHeader],
+  );
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const matched = needle
       ? rows.filter((row) =>
-          columns.some((column) => String(row[column.key as keyof typeof row] ?? "").toLowerCase().includes(needle)),
+          columns.some((column) => String(cellValue(row, column.key)).toLowerCase().includes(needle)),
         )
       : rows;
     const sorted = [...matched].sort((left, right) => {
-      const a = left[sortKey as keyof typeof left];
-      const b = right[sortKey as keyof typeof right];
-      const cmp = typeof a === "number" && typeof b === "number" ? a - b : String(a ?? "").localeCompare(String(b ?? ""));
+      const a = cellValue(left, sortKey);
+      const b = cellValue(right, sortKey);
+      const cmp = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b));
       return sortDir === "asc" ? cmp : -cmp;
     });
     return sorted;
@@ -157,7 +223,7 @@ export function RecordDrawer({
       columns: columns.map((column) => ({ key: column.key, header: column.header, kind: column.kind })),
       rows: filtered.map((row) => {
         const record: Record<string, string | number | null> = {};
-        for (const column of columns) record[column.key] = row[column.key as keyof typeof row] as string | number;
+        for (const column of columns) record[column.key] = cellValue(row, column.key);
         return record;
       }),
     };
@@ -181,7 +247,7 @@ export function RecordDrawer({
                 {title}
               </h2>
               <p className="mt-1 text-sm text-muted">
-                {tileKind === "money" ? formatMoney(tileValue) : tileValue.toLocaleString()}
+                {summary ?? (tileKind === "money" ? formatMoney(tileValue ?? 0) : (tileValue ?? 0).toLocaleString())}
               </p>
             </div>
             <button
@@ -223,7 +289,7 @@ export function RecordDrawer({
                       </button>
                     </th>
                   ))}
-                  <th>HubSpot</th>
+                  {kind === "sku" ? null : <th>HubSpot</th>}
                 </tr>
               </thead>
               <tbody>
@@ -231,14 +297,22 @@ export function RecordDrawer({
                   <tr key={row.id}>
                     {columns.map((column) => (
                       <td key={column.key} className="tabular">
-                        {column.kind === "money"
-                          ? formatMoney(Number(row[column.key as keyof typeof row] ?? 0))
-                          : String(row[column.key as keyof typeof row] ?? "") || "—"}
+                        {row.kind === "location" && column.key === "name" ? (
+                          <Link href={`/locations/${row.id}`} className="name-link">
+                            {row.name}
+                          </Link>
+                        ) : column.kind === "money" ? (
+                          formatMoney(Number(cellValue(row, column.key)))
+                        ) : (
+                          String(cellValue(row, column.key)) || "—"
+                        )}
                       </td>
                     ))}
-                    <td>
-                      <HubSpotLink row={row} />
-                    </td>
+                    {row.kind === "sku" ? null : (
+                      <td>
+                        <HubSpotLink row={row} />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -290,8 +364,8 @@ function Chip({ children }: { children: string }) {
   return <span className="badge badge-neutral">{children}</span>;
 }
 
-function HubSpotLink({ row }: { row: CompanyRecord | OrderRecord }) {
-  const href = row.kind === "company" ? hubspotCompanyRecordUrl(row.hubspotId) : hubspotOrderRecordUrl(row.hubspotId);
+function HubSpotLink({ row }: { row: CompanyRecord | OrderRecord | LocationRecord }) {
+  const href = row.kind === "order" ? hubspotOrderRecordUrl(row.hubspotId) : hubspotCompanyRecordUrl(row.hubspotId);
   if (!href) return <span className="text-muted">—</span>;
   return (
     <a href={href} target="_blank" rel="noreferrer" className="name-link">

@@ -1,0 +1,150 @@
+import { dsdPartnerBySlug } from "@/config/dsd-partners";
+import type {
+  AccountChannelRow,
+  AccountLocationRow,
+  BuysThroughChannel,
+  DirectoryStatus,
+  MonthlyRevenue,
+  SkuRow,
+} from "@/lib/directory/types";
+import type { LocationRecord, SkuRecord } from "@/lib/metric-records-model";
+import { isHubSpotKeheCompany, isHubSpotUnfiCompany } from "@/lib/sources/hubspot-sales-segment";
+import type { TrendPoint } from "@/lib/sources/trend-buckets";
+
+/** Shaping for the account page. No database access, so it can be tested alone. */
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * January through the month of `asOf`, against the prior year. The last month stops on the same day in both years,
+ * so the line does not fall to zero for months that have not happened and the two totals match the YTD tile.
+ */
+export function monthlyPoints(monthly: MonthlyRevenue, asOf: string): TrendPoint[] {
+  const last = Number(asOf.slice(5, 7)) - 1;
+  return MONTHS.slice(0, last + 1).map((label, index) => ({
+    label,
+    value: index === last ? monthly.toDate.current : (monthly.current[index] ?? 0),
+    priorYearValue: index === last ? monthly.toDate.prior : (monthly.prior[index] ?? 0),
+    tooltipLabel: index === last ? `${label} ${monthly.currentYear}, to date` : `${label} ${monthly.currentYear}`,
+  }));
+}
+
+export type DistributorCompany = { id: string; name: string; hubspotId: string; status: string };
+
+/**
+ * The distributor behind a channel. DSD partners match by HubSpot company ID through src/config/dsd-partners.ts.
+ * KEHE and UNFI link to their one active company. When HubSpot has several, the link goes to the filtered list.
+ */
+export function channelDistributor(
+  channel: BuysThroughChannel,
+  partner: string,
+  companies: DistributorCompany[],
+): { label: string; href: string | null } | null {
+  if (channel === "Direct") return null;
+  if (channel === "DSD") {
+    const config = partner ? dsdPartnerBySlug(partner) : null;
+    if (!config) return { label: partner || "Partner not named on the order", href: null };
+    const company = companies.find((entry) => entry.hubspotId === config.companyId);
+    return { label: company?.name ?? config.label, href: company ? `/distributors/${company.id}` : null };
+  }
+  const matches = companies.filter(
+    (entry) =>
+      entry.status === "active" &&
+      (channel === "KEHE" ? isHubSpotKeheCompany(entry.name) : isHubSpotUnfiCompany(entry.name)),
+  );
+  const names = new Set(matches.map((entry) => entry.name.trim().toLowerCase()));
+  if (names.size === 1) return { label: matches[0].name, href: `/distributors/${matches[0].id}` };
+  return { label: channel, href: `/distributors?kind=${channel.toLowerCase()}` };
+}
+
+export type LocationStatusKey = DirectoryStatus | "none" | "never";
+
+/** Locations per status. Locations that never ordered and have no status count on their own. */
+export function locationStatusCounts(locations: AccountLocationRow[]): Record<LocationStatusKey, number> {
+  const counts = { key: 0, mature: 0, new: 0, "at-risk": 0, past: 0, none: 0, never: 0 };
+  for (const row of locations) counts[row.status ?? (row.hasOrdered ? "none" : "never")] += 1;
+  return counts;
+}
+
+export type SkuListRow = SkuRow & { state: "carried" | "not-carried" };
+
+/**
+ * Carried SKUs first, then the gaps: SKUs this account has dropped, then SKUs it never bought that sold to other
+ * retailers in the last 12 months. There is no authorized-SKU list in the app's data.
+ */
+export function skuList(skus: SkuRow[], companySkus: { sku: string; name: string }[]): SkuListRow[] {
+  const bought = new Set(skus.map((row) => row.sku));
+  const carried = skus.filter((row) => row.carried).map((row) => ({ ...row, state: "carried" as const }));
+  const dropped = skus.filter((row) => !row.carried).map((row) => ({ ...row, state: "not-carried" as const }));
+  const never = companySkus
+    .filter((row) => !bought.has(row.sku))
+    .map((row) => ({
+      ...row,
+      periodRevenue: 0,
+      lastOrdered: null,
+      locations: 0,
+      carried: false,
+      carriedLocations: 0,
+      state: "not-carried" as const,
+    }));
+  return [...carried, ...dropped, ...never];
+}
+
+export function locationRecords(locations: AccountLocationRow[]): LocationRecord[] {
+  return locations.map((row) => ({
+    kind: "location",
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    state: row.state ?? "",
+    lastOrderDate: row.lastOrder ?? "",
+    orders: row.periodOrders,
+    revenue: row.periodRevenue,
+    skus: row.skusCarried,
+    hasOrdered: row.hasOrdered,
+    hubspotId: row.hubspotId ?? "",
+  }));
+}
+
+export function skuRecords(rows: SkuListRow[]): SkuRecord[] {
+  return rows
+    .filter((row) => row.state === "carried")
+    .map((row) => ({
+      kind: "sku",
+      id: row.sku,
+      sku: row.sku,
+      name: row.name,
+      lastOrderDate: row.lastOrdered ?? "",
+      locations: row.carriedLocations ?? 0,
+      revenue: row.periodRevenue,
+    }));
+}
+
+/** "Direct", "KEHE", "DSD: Gusto". One tag per channel and partner the account has bought through. */
+export function channelTag(row: Pick<AccountChannelRow, "channel" | "partner">) {
+  if (row.channel !== "DSD") return row.channel;
+  const label = row.partner ? (dsdPartnerBySlug(row.partner)?.label ?? row.partner) : null;
+  return label ? `DSD: ${label}` : "DSD";
+}
+
+export type LocationSortKey = "name" | "state" | "status" | "lastOrderDate" | "revenue" | "skus";
+
+const STATUS_ORDER: Record<DirectoryStatus, number> = { key: 0, mature: 1, new: 2, "at-risk": 3, past: 4 };
+
+/** Blank states, statuses, and dates go last in either direction. Ties sort by name. */
+export function sortLocationRecords(rows: LocationRecord[], key: LocationSortKey, dir: "asc" | "desc") {
+  const sign = dir === "asc" ? 1 : -1;
+  const value = (row: LocationRecord): string | number | null => {
+    if (key === "status") return row.status ? STATUS_ORDER[row.status] : null;
+    if (key === "name") return row.name.toLowerCase();
+    return row[key] === "" ? null : row[key];
+  };
+  return [...rows].sort((a, b) => {
+    const left = value(a);
+    const right = value(b);
+    if (left === null && right !== null) return 1;
+    if (right === null && left !== null) return -1;
+    if (left !== null && right !== null && left !== right) return (left < right ? -1 : 1) * sign;
+    return a.name.localeCompare(b.name);
+  });
+}

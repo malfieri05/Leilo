@@ -156,6 +156,8 @@ export type MonthlyRevenue = {
   /** January to December. */
   current: number[];
   prior: number[];
+  /** The month `asOf` falls in, stopped on that day in both years. */
+  toDate: { current: number; prior: number };
 };
 
 export type OrderHistoryRow = {
@@ -175,6 +177,10 @@ export type SkuRow = {
   periodRevenue: number;
   lastOrdered: string | null;
   locations: number;
+  /** Ordered in the 90 days up to `asOf`, the same rule as the SKUs carried count. Account and location pages only. */
+  carried?: boolean;
+  /** Locations that ordered it in those 90 days. */
+  carriedLocations?: number;
 };
 
 export type ContactRow = {
@@ -197,9 +203,24 @@ export type DetailExtras = {
   notes: { available: false };
 };
 
+/** One way the account buys: direct, or through a distributor. */
+export type AccountChannelRow = {
+  channel: BuysThroughChannel;
+  /** DSD partner slug. Empty for other channels and for DSD orders that name no partner. */
+  partner: string;
+  distributor: { label: string; href: string | null } | null;
+  /** Paid revenue and orders in the selected period. */
+  revenue: number;
+  orders: number;
+  lastOrder: string | null;
+};
+
 export type AccountDetail = {
   account: AccountRow;
   locations: AccountLocationRow[];
+  channels: AccountChannelRow[];
+  /** Street address of the account's own HubSpot company. */
+  address: string | null;
   extras: DetailExtras;
   scope: DirectoryScope;
 };

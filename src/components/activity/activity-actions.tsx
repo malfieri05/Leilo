@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ADD_NOTE_EVENT } from "@/components/activity/add-note-button";
 import { regenerateSummaryAction, submitActivityAction, type ActivityFormState } from "@/lib/activity/actions";
 
 type Option = { id: string; label: string };
@@ -41,6 +42,14 @@ export function ActivityActions({
 }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind | null>(blockedReason ? null : openKind);
+
+  useEffect(() => {
+    if (blockedReason) return;
+    const openNote = () => setKind("note");
+    window.addEventListener(ADD_NOTE_EVENT, openNote);
+    return () => window.removeEventListener(ADD_NOTE_EVENT, openNote);
+  }, [blockedReason]);
+
   return (
     <div className="mb-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">

@@ -11,6 +11,14 @@ export function revenueLabel(scope: Pick<DirectoryScope, "range">) {
   return "Revenue (period)";
 }
 
+/** Header for an order count, named for the same period. */
+export function ordersLabel(scope: Pick<DirectoryScope, "range">) {
+  if (scope.range === "ytd") return "Orders YTD";
+  if (scope.range === "mtd") return "Orders MTD";
+  if (scope.range === "all") return "Orders (all time)";
+  return "Orders (period)";
+}
+
 export type DirectoryColumn = {
   id: string;
   label: string;

@@ -1,0 +1,248 @@
+import type { ReactNode } from "react";
+import { HeroAreaChart } from "@/components/analytics";
+import { CURRENT_PERIOD_LINE } from "@/components/analytics/chart-palette";
+import { AccountLocationsTable } from "@/components/directory/account-locations-table";
+import { RecordsButton } from "@/components/directory/account-records";
+import { DataTable, EmptyRows, NameLink, StatusBadge, Td, Th } from "@/components/directory/directory-ui";
+import { formatCount, formatDay, formatMoney, formatPct } from "@/components/directory/format";
+import { Panel } from "@/components/panel";
+import { monthlyPoints, type LocationStatusKey, type SkuListRow } from "@/lib/directory/account-view";
+import { revenueLabel } from "@/lib/directory/columns";
+import { DIRECTORY_TIPS } from "@/lib/directory/tooltips";
+import {
+  DIRECTORY_STATUS_LABELS,
+  DIRECTORY_STATUSES,
+  type AccountChannelRow,
+  type AccountRow,
+  type DetailExtras,
+  type DirectoryScope,
+} from "@/lib/directory/types";
+import { flavorColor } from "@/lib/flavor-color";
+import type { LocationRecord } from "@/lib/metric-records-model";
+
+const ORDERS_SHOWN = 15;
+
+export function RevenueChartPanel({ monthly, scope }: { monthly: DetailExtras["monthly"]; scope: DirectoryScope }) {
+  const points = monthlyPoints(monthly, scope.asOf);
+  const hasAny = points.some((point) => point.value !== 0 || point.priorYearValue !== 0);
+  return (
+    <Panel
+      title="Monthly revenue"
+      action={`${monthly.currentYear} vs ${monthly.priorYear}`}
+      infoTip={`Paid revenue by month for every location of this account, January to ${formatDay(scope.asOf)}. The last month stops on the same day in both years.`}
+    >
+      {hasAny ? (
+        <HeroAreaChart points={points} color={CURRENT_PERIOD_LINE} />
+      ) : (
+        <EmptyRows>
+          No paid revenue in {monthly.priorYear} or {monthly.currentYear}.
+        </EmptyRows>
+      )}
+    </Panel>
+  );
+}
+
+export function HowTheyBuyPanel({
+  channels,
+  scope,
+  isChain,
+}: {
+  channels: AccountChannelRow[];
+  scope: DirectoryScope;
+  isChain: boolean;
+}) {
+  return (
+    <Panel title="How they buy">
+      {channels.length === 0 ? (
+        <EmptyRows>No paid orders in this region.</EmptyRows>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line">
+          {channels.map((row) => (
+            <li
+              key={`${row.channel}:${row.partner}`}
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 text-sm first:pt-0"
+            >
+              <div>
+                <p className="font-medium text-heading">
+                  {row.channel === "Direct" ? "Direct from Leilo" : `Through ${row.channel}`}
+                </p>
+                {row.distributor ? (
+                  <p className="text-muted">
+                    {row.distributor.href ? (
+                      <NameLink href={row.distributor.href}>{row.distributor.label}</NameLink>
+                    ) : (
+                      row.distributor.label
+                    )}
+                  </p>
+                ) : null}
+              </div>
+              <div className="text-right">
+                <p className="tabular-nums text-heading">{formatMoney(row.revenue)}</p>
+                <p className="text-xs text-muted">
+                  {formatCount(row.orders)} {row.orders === 1 ? "order" : "orders"} · {scope.periodLabel}
+                </p>
+                <p className="text-xs text-muted">Last order {formatDay(row.lastOrder)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {isChain ? (
+        <p className="mt-3 text-xs text-muted">
+          Decision level is kept in HubSpot and does not sync to this app yet. Open the account in HubSpot to see it.
+        </p>
+      ) : null}
+    </Panel>
+  );
+}
+
+export function ChainLocationsPanel({
+  account,
+  records,
+  statusCounts,
+  scope,
+}: {
+  account: AccountRow;
+  records: LocationRecord[];
+  statusCounts: Record<LocationStatusKey, number>;
+  scope: DirectoryScope;
+}) {
+  const facts: { label: string; value: ReactNode }[] = [
+    { label: "Total locations", value: formatCount(account.totalLocations) },
+    { label: `Ordering locations, ${scope.periodLabel}`, value: formatCount(account.orderingLocations) },
+    { label: "Penetration", value: formatPct(account.penetrationPct, 0) },
+    { label: "Account status", value: <StatusBadge status={account.status} /> },
+    { label: "SKUs carried, last 90 days", value: formatCount(account.skusCarried) },
+  ];
+  const breakdown = [
+    ...DIRECTORY_STATUSES.map((status) => ({ label: DIRECTORY_STATUS_LABELS[status], count: statusCounts[status] })),
+    { label: "No status", count: statusCounts.none },
+    { label: "Never ordered", count: statusCounts.never },
+  ].filter((entry) => entry.count > 0);
+
+  return (
+    <Panel
+      title="Locations"
+      titleAside={<span className="text-sm text-muted">{formatCount(records.length)} listed</span>}
+      infoTip={`${DIRECTORY_TIPS.locationsOrdering} ${DIRECTORY_TIPS.penetration}`}
+    >
+      <div className="mb-5 rounded-[14px] bg-cream p-5">
+        <h4 className="font-display text-[1.375rem] leading-tight text-heading">Chain information</h4>
+        <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4">
+          {facts.map((fact) => (
+            <div key={fact.label}>
+              <dt className="text-xs text-muted">{fact.label}</dt>
+              <dd className="mt-1 text-lg font-semibold tabular-nums text-heading">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {breakdown.length ? (
+          <p className="mt-4 text-sm text-muted">
+            Locations by status: {breakdown.map((entry) => `${entry.label} ${formatCount(entry.count)}`).join(" · ")}
+          </p>
+        ) : null}
+      </div>
+      {records.length === 0 ? (
+        <EmptyRows>No locations in this region.</EmptyRows>
+      ) : (
+        <AccountLocationsTable rows={records} revenueHeader={revenueLabel(scope)} />
+      )}
+    </Panel>
+  );
+}
+
+export function OrderHistoryPanel({
+  extras,
+  showLocation,
+  lifetimeRevenue,
+}: {
+  extras: DetailExtras;
+  showLocation: boolean;
+  lifetimeRevenue: string;
+}) {
+  const shown = extras.orders.slice(0, ORDERS_SHOWN);
+  return (
+    <Panel title="Order history" action={`${formatCount(shown.length)} of ${formatCount(extras.orderCount)} orders`}>
+      {shown.length === 0 ? (
+        <EmptyRows>No paid orders.</EmptyRows>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line">
+          {shown.map((order) => (
+            <li key={order.id} className="flex items-baseline justify-between gap-4 py-2.5 text-sm first:pt-0">
+              <div className="min-w-0">
+                <p className="text-heading">
+                  {formatDay(order.shipDate)} <span className="text-muted">· {order.reference}</span>
+                </p>
+                <p className="text-xs text-muted">
+                  {showLocation ? (
+                    <>
+                      <NameLink href={`/locations/${order.locationId}`}>{order.locationName}</NameLink>
+                      {" · "}
+                    </>
+                  ) : null}
+                  {order.channel}
+                </p>
+              </div>
+              <span className="shrink-0 tabular-nums text-heading">{formatMoney(order.revenue)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {extras.orderCount > shown.length ? (
+        <div className="mt-4">
+          <RecordsButton
+            records={{ set: "lifetime", title: "All orders", summary: lifetimeRevenue, period: "All time" }}
+          >
+            See all {formatCount(extras.orderCount)} orders
+          </RecordsButton>
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+export function AccountSkuPanel({ rows }: { rows: SkuListRow[] }) {
+  const carried = rows.filter((row) => row.state === "carried").length;
+  return (
+    <Panel
+      title="SKUs carried"
+      action={`${formatCount(carried)} carried`}
+      infoTip="Carried means ordered in the last 90 days, up to the end of the selected period. Not carried means the account stopped ordering it, or never bought it while other retailers did in the last 12 months. The app has no authorized-SKU list."
+    >
+      {rows.length === 0 ? (
+        <EmptyRows>No SKUs to show.</EmptyRows>
+      ) : (
+        <div className="max-h-[36rem] overflow-y-auto">
+          <DataTable compact>
+            <thead>
+              <tr>
+                <Th>SKU</Th>
+                <Th>Last ordered</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.sku}>
+                  <Td>
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        aria-hidden
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: flavorColor(row.name) ?? flavorColor(row.sku) ?? "var(--flavor-other)" }}
+                      />
+                      <span className={row.state === "carried" ? "text-heading" : "text-muted"}>{row.name || row.sku}</span>
+                      {row.state === "not-carried" ? (
+                        <span className="badge badge-neutral shrink-0">Not carried</span>
+                      ) : null}
+                    </span>
+                  </Td>
+                  <Td muted>{row.lastOrdered ? formatDay(row.lastOrdered) : "Never"}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </div>
+      )}
+    </Panel>
+  );
+}
