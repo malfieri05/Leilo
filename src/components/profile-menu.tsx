@@ -40,15 +40,15 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
-        className={`rounded-full p-0 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime ${
-          open ? "ring-2 ring-lime/50 ring-offset-2 ring-offset-slate-deep" : "hover:opacity-90"
+        className={`rounded-full p-0 transition-colors ${
+          open ? "ring-2 ring-sky ring-offset-2 ring-offset-canvas" : "hover:opacity-90"
         }`}
       >
         <ProfileAvatar
           name={display.name}
           imageUrl={display.imageUrl}
           size="sm"
-          className={open ? "border-lime/40" : ""}
+          className={open ? "border-sky/60" : ""}
         />
       </button>
 
@@ -57,17 +57,17 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
           id={panelId}
           role="menu"
           aria-label="Profile"
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-2rem,18.5rem)] overflow-hidden rounded-[12px] border border-white/15 bg-slate-deep text-on-chrome shadow-[0_24px_48px_rgba(0,0,0,0.35)]"
+          className="menu-surface absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-2rem,18.5rem)] overflow-hidden"
         >
-          <div className="border-b border-white/10 px-4 py-4">
+          <div className="border-b border-line px-4 py-4">
             <UserIdentity name={display.name} email={display.email} imageUrl={display.imageUrl} />
           </div>
 
-          <div className="border-b border-white/10 px-4 pt-3 pb-2">
-            <p className="text-center text-sm font-medium tracking-tight text-on-chrome/55">Internal dashboard HQ</p>
+          <div className="border-b border-line px-4 pt-3 pb-2">
+            <p className="text-center text-sm font-medium tracking-tight text-muted">Internal dashboard HQ</p>
           </div>
 
-          <div className="border-b border-white/10 px-4 py-3">
+          <div className="border-b border-line px-4 py-3">
             <ThemeSwitch />
           </div>
 
@@ -75,7 +75,7 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
             <button
               type="button"
               role="menuitem"
-              className="w-full rounded-lg border border-white/20 bg-white/[0.06] px-3 py-2.5 text-center text-sm font-medium text-on-chrome transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+              className="btn btn-secondary w-full"
               onClick={() => {
                 close();
                 void fetch("/api/auth/guest", { method: "DELETE" })
@@ -100,8 +100,8 @@ function UserIdentity({ name, email, imageUrl }: { name: string; email: string; 
     <div className="flex items-center gap-3">
       <ProfileAvatar name={name} imageUrl={imageUrl} size="md" />
       <div className="min-w-0">
-        <p className="truncate font-display text-lg leading-tight text-on-chrome">{name}</p>
-        <p className="truncate text-sm text-on-chrome/65">{email}</p>
+        <p className="truncate font-display text-lg leading-tight text-heading">{name}</p>
+        <p className="truncate text-sm text-muted">{email}</p>
       </div>
     </div>
   );

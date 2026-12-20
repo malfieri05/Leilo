@@ -73,7 +73,7 @@ async function DistributorDetailResults({
         <Breadcrumb items={[{ label: "Distributors", href: "/distributors" }, { label: distributor.name }]} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-display text-2xl text-heading">{distributor.name}</h2>
+            <h2 className="font-display text-[1.625rem] leading-[1.15] text-heading">{distributor.name}</h2>
             <span className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">
               {DISTRIBUTOR_STATUS_LABELS[distributor.status]}
             </span>
@@ -145,7 +145,8 @@ async function DistributorDetailResults({
         />
       </TileGrid>
 
-      <Panel title="Territory" action="HubSpot Distributor Territory">
+      <div className="grid gap-6 min-[1100px]:grid-cols-[2fr_1fr] [&>*]:min-w-0">
+      <Panel title="Territory" action="HubSpot Distributor Territory" className="min-[1100px]:order-2">
         {distributor.territory ? (
           <div className="flex flex-col gap-2 text-sm">
             <p>{distributor.territory}</p>
@@ -155,9 +156,9 @@ async function DistributorDetailResults({
           <EmptyRows>No territory is set on this distributor in HubSpot.</EmptyRows>
         )}
       </Panel>
-
-      <DistributorMonthlyPanel monthly={data.monthly} />
-
+      <div className="min-w-0 min-[1100px]:order-1"><DistributorMonthlyPanel monthly={data.monthly} /></div>
+      </div>
+      <div className="grid gap-6 min-[1500px]:grid-cols-3 [&>*]:min-w-0">
       <RetailerPanel
         title="Accounts served"
         unit="accounts"
@@ -174,11 +175,14 @@ async function DistributorDetailResults({
         showAccount
       />
 
+        <div className="flex flex-col gap-6">
       <SkuPanel title="SKUs" skus={data.skusCarried} notCarried={data.skusNotCarried} />
       <ContactsPanel contacts={data.contacts} />
       <Suspense fallback={<Panel title="Activity"><EmptyRows>Loading activity…</EmptyRows></Panel>}>
         <ActivityPanel type="distributor" id={id} openKind={firstParam(input.activity)} />
       </Suspense>
+        </div>
+      </div>
     </div>
   );
 }

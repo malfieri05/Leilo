@@ -73,7 +73,7 @@ async function AccountDetailResults({
         <Breadcrumb items={[{ label: "Accounts", href: "/accounts" }, { label: account.name }]} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-display text-2xl text-heading">{account.name}</h2>
+            <h2 className="font-display text-[1.625rem] leading-[1.15] text-heading">{account.name}</h2>
             <StatusBadge status={account.status} />
             <InfoTip text={DIRECTORY_TIPS.accountStatus} ariaLabel="How account status is set" />
             {account.noParentRecord ? <NoParentBadge /> : null}
@@ -117,6 +117,12 @@ async function AccountDetailResults({
         <Tile label="Contacts" value={formatCount(extras.contacts.length)} />
       </TileGrid>
 
+
+      <div className="grid gap-6 min-[1100px]:grid-cols-[2fr_1fr] [&>*]:min-w-0">
+  <MonthlyRevenuePanel monthly={extras.monthly} title="Revenue by month (all locations)" />
+        <OrdersPanel extras={extras} />
+      </div>
+      <div className="grid gap-6 min-[1500px]:grid-cols-3 [&>*]:min-w-0">
       <Panel title="Locations" action={`${formatCount(locations.length)} locations`}>
         {locations.length === 0 ? (
           <EmptyRows>This account has no locations on record.</EmptyRows>
@@ -156,19 +162,19 @@ async function AccountDetailResults({
           </DataTable>
         )}
       </Panel>
-
-      <MonthlyRevenuePanel monthly={extras.monthly} title="Revenue by month (all locations)" />
       <SkuPanel
         title="SKUs"
         skus={extras.skus}
         notCarried={notCarried(extras)}
         extra="Locations"
       />
-      <OrdersPanel extras={extras} />
-      <ContactsPanel contacts={extras.contacts} />
+        <div className="flex flex-col gap-6">
+          <ContactsPanel contacts={extras.contacts} />
       <Suspense fallback={<Panel title="Activity"><EmptyRows>Loading activity…</EmptyRows></Panel>}>
         <ActivityPanel type="account" id={id} openKind={firstParam(input.activity)} />
       </Suspense>
+        </div>
+      </div>
     </div>
   );
 }

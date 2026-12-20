@@ -34,19 +34,19 @@ export function Tile({
   info?: string;
 }) {
   return (
-    <div className="rounded-xl border border-line/80 bg-cream/30 px-3 py-2.5">
-      <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+    <div className="tile">
+      <p className="tile-label flex items-center gap-1.5">
         {label}
         {info ? <InfoTip text={info} ariaLabel={`How ${label} is counted`} /> : null}
       </p>
-      <p className="mt-1 font-display text-xl tabular-nums leading-tight text-heading">{value}</p>
+      <p className="tile-value mt-1.5">{value}</p>
       {detail ? <p className="mt-0.5 text-xs text-muted">{detail}</p> : null}
     </div>
   );
 }
 
 export function TileGrid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+  return <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">{children}</div>;
 }
 
 export function HubSpotButton({ url }: { url: string | null }) {
@@ -56,7 +56,7 @@ export function HubSpotButton({ url }: { url: string | null }) {
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center rounded-lg border border-line bg-paper px-3 py-1.5 text-sm font-medium text-heading hover:bg-cream/60"
+      className="btn btn-secondary btn-sm"
     >
       Open in HubSpot
     </a>
@@ -85,7 +85,7 @@ export function Breadcrumb({ items }: { items: { label: string; href?: string }[
 export function DataTable({ children }: { children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-sm">{children}</table>
+      <table className="data-table w-full min-w-[720px] text-left text-sm">{children}</table>
     </div>
   );
 }
@@ -93,7 +93,7 @@ export function DataTable({ children }: { children: ReactNode }) {
 export function Th({ children, right, info }: { children: ReactNode; right?: boolean; info?: string }) {
   return (
     <th
-      className={`pb-2 pr-3 text-[11px] font-medium uppercase tracking-[0.08em] text-muted ${right ? "text-right" : ""}`}
+      className={right ? "text-right" : ""}
     >
       <span className={`inline-flex items-center gap-1.5 ${right ? "justify-end" : ""}`}>
         {children}
@@ -110,7 +110,7 @@ export function NoParentBadge() {
   return (
     <span
       title="HubSpot has a chain name for this company but no parent company record."
-      className="inline-flex shrink-0 items-center rounded-full bg-sand px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-heading ring-1 ring-inset ring-line"
+      className="badge badge-neutral shrink-0"
     >
       No parent record
     </span>
@@ -119,7 +119,7 @@ export function NoParentBadge() {
 
 export function Td({ children, right, muted }: { children: ReactNode; right?: boolean; muted?: boolean }) {
   return (
-    <td className={`border-t border-line/70 py-2 pr-3 align-top ${right ? "text-right tabular-nums" : ""} ${muted ? "text-muted" : ""}`}>
+    <td className={`${right ? "text-right tabular-nums" : ""} ${muted ? "text-muted" : ""}`}>
       {children}
     </td>
   );
@@ -127,7 +127,7 @@ export function Td({ children, right, muted }: { children: ReactNode; right?: bo
 
 export function NameLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="font-medium text-heading underline decoration-line underline-offset-2 hover:decoration-heading">
+    <Link href={href} className="name-link">
       {children}
     </Link>
   );
@@ -139,7 +139,7 @@ export function DirectoryLoading({ title }: { title: string }) {
     <Panel title={title}>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-hidden>
         {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className="h-16 animate-pulse rounded-xl bg-cream/60" />
+          <div key={index} className="h-[88px] animate-pulse rounded-[14px] bg-cream" />
         ))}
       </div>
       <p className="mt-4 text-sm text-muted">Loading.</p>

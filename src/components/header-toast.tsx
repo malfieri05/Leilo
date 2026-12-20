@@ -11,13 +11,13 @@ export function HeaderToast({ toast, onDismiss }: { toast: HeaderToastState; onD
   return (
     <div
       role="status"
-      className="fixed top-[4.5rem] right-4 z-[60] flex max-w-sm items-start gap-3 rounded-[12px] border border-white/15 bg-slate-deep px-4 py-3 text-sm text-on-chrome shadow-[0_24px_48px_rgba(0,0,0,0.35)]"
+      className="menu-surface fixed top-[4.5rem] right-4 z-[60] flex max-w-sm items-start gap-3 px-4 py-3 text-sm text-heading"
     >
       <p className="min-w-0 flex-1">{toast.message}</p>
       {toast.actionLabel && toast.onAction ? (
         <button
           type="button"
-          className="shrink-0 rounded-[10px] border border-white/20 px-2.5 py-1 text-sm text-on-chrome transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+          className="btn btn-secondary btn-sm shrink-0"
           onClick={toast.onAction}
         >
           {toast.actionLabel}
@@ -26,7 +26,7 @@ export function HeaderToast({ toast, onDismiss }: { toast: HeaderToastState; onD
       <button
         type="button"
         aria-label="Dismiss"
-        className="shrink-0 text-on-chrome/70 transition-colors hover:text-on-chrome focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+        className="shrink-0 text-muted transition-colors hover:text-heading"
         onClick={onDismiss}
       >
         ×

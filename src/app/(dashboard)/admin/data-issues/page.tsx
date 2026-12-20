@@ -34,7 +34,7 @@ async function DataIssuesResults() {
       <p className="max-w-3xl text-sm text-muted">
         The app only reports these. It never edits HubSpot. Each group is the workflow or scheduled task expected to keep that
         field right, so a growing count points at the one that is behind. Scheduled tasks can read the same lists from{" "}
-        <code className="rounded bg-cream/70 px-1 py-0.5 text-xs">/api/data-issues</code>.
+        <code className="rounded bg-cream px-1 py-0.5 text-xs">/api/data-issues</code>.
       </p>
       <TileGrid>
         <Tile label="Open issues" value={formatCount(total)} detail={`${report.lists.length} checks`} />
@@ -43,9 +43,9 @@ async function DataIssuesResults() {
         ))}
       </TileGrid>
       {report.groups.map((group) => (
-        <section key={group.owner} className="flex flex-col gap-4">
+        <section key={group.owner} className="issue-group ark-surface ark-surface-flat flex flex-col gap-4 p-6 sm:p-7">
           <div>
-            <h2 className="font-display text-xl text-heading">{group.label}</h2>
+            <h2 className="font-display text-[1.625rem] leading-[1.15] text-heading">{group.label}</h2>
             <p className="text-sm text-muted">{group.note}</p>
           </div>
           {group.issues.map((list) => (
@@ -78,7 +78,7 @@ function IssuePanel({ list }: { list: IssueList }) {
         <p>
           <a
             href={`/admin/data-issues/csv?type=${list.type}`}
-            className="font-medium text-heading underline decoration-line underline-offset-2 hover:decoration-heading"
+            className="name-link"
           >
             Download CSV
           </a>
@@ -118,7 +118,7 @@ function IssuePanel({ list }: { list: IssueList }) {
                         href={row.hubspotUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="font-medium text-heading underline decoration-line underline-offset-2 hover:decoration-heading"
+                        className="name-link"
                       >
                         Open in HubSpot
                       </a>
@@ -133,7 +133,7 @@ function IssuePanel({ list }: { list: IssueList }) {
                           <a
                             key={action.label}
                             href={action.href}
-                            className="font-medium text-heading underline decoration-line underline-offset-2 hover:decoration-heading"
+                            className="name-link"
                           >
                             {action.label}
                           </a>

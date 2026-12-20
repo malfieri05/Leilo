@@ -28,13 +28,13 @@ export function Panel({
     <section
       className={`${
         refined
-          ? "ark-surface ark-surface-flat rounded-2xl p-5 sm:p-6"
-          : "ark-surface p-5"
+          ? "ark-surface ark-surface-flat p-6 sm:p-7"
+          : "ark-surface p-6 sm:p-7"
       } ${className}`.trim()}
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className={`font-display text-heading ${refined ? "text-lg sm:text-xl" : "text-xl"}`}>{title}</h3>
+          <h3 className="font-display text-[1.625rem] leading-[1.15] text-heading">{title}</h3>
           {infoTip ? (
             <InfoTip text={infoTip} title="How this is counted" ariaLabel={`How ${title} is counted`} />
           ) : null}
@@ -45,14 +45,14 @@ export function Panel({
             <p
               className={
                 refined
-                  ? "rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted"
+                  ? "badge badge-neutral"
                   : "text-xs uppercase tracking-[0.14em] text-muted"
               }
             >
               {action}
             </p>
           ) : (
-            <div className={refined ? "text-xs font-medium text-muted" : "text-xs uppercase tracking-[0.14em] text-muted"}>
+            <div className="text-xs uppercase tracking-[0.14em] text-muted">
               {action}
             </div>
           )

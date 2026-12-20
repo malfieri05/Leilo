@@ -8,9 +8,9 @@ describe("theme", () => {
     assert.equal(resolveTheme("light", true), "light");
   });
 
-  it("defaults to dark when nothing is stored", () => {
-    assert.equal(readThemeChoice(null), "dark");
-    assert.equal(readThemeChoice("nope"), "dark");
+  it("follows the operating system when nothing is stored", () => {
+    assert.equal(readThemeChoice(null), "system");
+    assert.equal(readThemeChoice("nope"), "system");
     assert.equal(resolveTheme("system", true), "dark");
     assert.equal(resolveTheme("system", false), "light");
   });

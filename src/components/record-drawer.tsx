@@ -172,12 +172,12 @@ export function RecordDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="record-drawer-title"
-        className="relative flex h-full w-full flex-col bg-paper shadow-xl sm:w-[40%]"
+        className="relative flex h-full w-full flex-col border-l border-line bg-paper shadow-[0_24px_48px_rgba(15,23,42,0.18)] sm:w-[40%]"
       >
-        <header className="border-b border-line px-4 py-3">
+        <header className="border-b border-line px-6 py-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 id="record-drawer-title" className="font-display text-lg text-heading">
+              <h2 id="record-drawer-title" className="font-display text-[1.625rem] leading-[1.15] text-heading">
                 {title}
               </h2>
               <p className="mt-1 text-sm text-muted">
@@ -187,7 +187,7 @@ export function RecordDrawer({
             <button
               type="button"
               aria-label="Close"
-              className="rounded-[10px] px-2 py-1 text-lg leading-none text-muted outline-none hover:text-heading focus-visible:ring-2 focus-visible:ring-lime"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-lg leading-none text-muted transition-colors hover:border-heading hover:text-heading"
               onClick={onClose}
             >
               ×
@@ -205,38 +205,38 @@ export function RecordDrawer({
               setPage(0);
             }}
             placeholder="Search"
-            className="mt-3 w-full rounded-[10px] border border-line bg-cream px-3 py-2 text-sm text-heading outline-none focus-visible:ring-2 focus-visible:ring-lime"
+            className="field mt-4"
           />
         </header>
-        <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
+        <div className="min-h-0 flex-1 overflow-auto px-6 py-4">
           {loading ? <p className="text-sm text-muted">Loading records…</p> : null}
-          {error ? <p className="text-sm text-sale">{error}</p> : null}
+          {error ? <p className="text-sm text-negative">{error}</p> : null}
           {!loading && !error ? (
-            <table className="sales-table w-full min-w-[36rem] text-left text-sm">
+            <table className="data-table w-full min-w-[36rem] text-left text-sm">
               <thead>
                 <tr>
                   {columns.map((column) => (
-                    <th key={column.key} className="pb-2">
-                      <button type="button" className="font-medium text-heading" onClick={() => toggleSort(column.key)}>
+                    <th key={column.key}>
+                      <button type="button" className="uppercase" onClick={() => toggleSort(column.key)}>
                         {column.header}
                         {sortKey === column.key ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
                       </button>
                     </th>
                   ))}
-                  <th className="pb-2">HubSpot</th>
+                  <th>HubSpot</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((row) => (
                   <tr key={row.id}>
                     {columns.map((column) => (
-                      <td key={column.key} className="py-2 tabular">
+                      <td key={column.key} className="tabular">
                         {column.kind === "money"
                           ? formatMoney(Number(row[column.key as keyof typeof row] ?? 0))
                           : String(row[column.key as keyof typeof row] ?? "") || "—"}
                       </td>
                     ))}
-                    <td className="py-2">
+                    <td>
                       <HubSpotLink row={row} />
                     </td>
                   </tr>
@@ -245,7 +245,7 @@ export function RecordDrawer({
             </table>
           ) : null}
         </div>
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-6 py-4">
           <p className="text-sm text-muted">
             {filtered.length.toLocaleString()} {filtered.length === 1 ? "row" : "rows"}
             {filtered.length > PAGE_SIZE ? ` · page ${safePage + 1} of ${pageCount}` : ""}
@@ -255,7 +255,7 @@ export function RecordDrawer({
               <>
                 <button
                   type="button"
-                  className="rounded-[10px] border border-line px-2 py-1 text-sm disabled:opacity-40"
+                  className="btn btn-secondary btn-sm disabled:opacity-40"
                   disabled={safePage === 0}
                   onClick={() => setPage((current) => Math.max(0, current - 1))}
                 >
@@ -263,7 +263,7 @@ export function RecordDrawer({
                 </button>
                 <button
                   type="button"
-                  className="rounded-[10px] border border-line px-2 py-1 text-sm disabled:opacity-40"
+                  className="btn btn-secondary btn-sm disabled:opacity-40"
                   disabled={safePage >= pageCount - 1}
                   onClick={() => setPage((current) => current + 1)}
                 >
@@ -273,7 +273,7 @@ export function RecordDrawer({
             ) : null}
             <button
               type="button"
-              className="rounded-[10px] bg-heading px-3 py-1.5 text-sm font-medium text-paper outline-none focus-visible:ring-2 focus-visible:ring-lime"
+              className="btn btn-primary btn-sm disabled:opacity-40"
               onClick={download}
               disabled={loading || filtered.length === 0}
             >
@@ -287,14 +287,14 @@ export function RecordDrawer({
 }
 
 function Chip({ children }: { children: string }) {
-  return <span className="rounded-full border border-line bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{children}</span>;
+  return <span className="badge badge-neutral">{children}</span>;
 }
 
 function HubSpotLink({ row }: { row: CompanyRecord | OrderRecord }) {
   const href = row.kind === "company" ? hubspotCompanyRecordUrl(row.hubspotId) : hubspotOrderRecordUrl(row.hubspotId);
   if (!href) return <span className="text-muted">—</span>;
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="font-medium text-heading underline">
+    <a href={href} target="_blank" rel="noreferrer" className="name-link">
       Open in HubSpot
     </a>
   );

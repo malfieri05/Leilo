@@ -111,10 +111,10 @@ export function ExportMenu({
             setActive(0);
           }
         }}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-sky px-3 py-1.5 text-sm font-medium text-slate transition-colors hover:bg-sky/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+        className="btn btn-primary whitespace-nowrap"
       >
         Export
-        <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <svg viewBox="0 0 16 16" aria-hidden="true" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5">
           <path d="M4 6.2 8 10l4-3.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
@@ -123,7 +123,7 @@ export function ExportMenu({
           id={menuId}
           role="menu"
           aria-label="Export"
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-2rem,20rem)] overflow-hidden rounded-[12px] border border-white/15 bg-slate-deep text-on-chrome shadow-[0_24px_48px_rgba(0,0,0,0.35)]"
+          className="menu-surface absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-2rem,20rem)] overflow-hidden"
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") {
               event.preventDefault();
@@ -153,14 +153,14 @@ export function ExportMenu({
               onClick={() => {
                 void run(item.id);
               }}
-              className="flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-lime disabled:opacity-60"
+              className="menu-item disabled:opacity-60"
             >
-              <span className="mt-0.5 text-on-chrome/80">
+              <span className="mt-0.5 text-muted">
                 {busy === item.id ? <Spinner /> : <ItemIcon kind={item.id} />}
               </span>
               <span className="min-w-0">
-                <span className="block text-sm text-on-chrome">{item.label}</span>
-                <span className="mt-0.5 block text-xs text-on-chrome/60">{item.description}</span>
+                <span className="block text-sm font-semibold text-heading">{item.label}</span>
+                <span className="mt-0.5 block text-xs text-muted">{item.description}</span>
               </span>
             </button>
           ))}

@@ -66,7 +66,7 @@ export function HubSpotSyncInfoTip() {
             role="tooltip"
             onMouseEnter={show}
             onMouseLeave={scheduleHide}
-            className="fixed w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-[color-mix(in_srgb,var(--sky)_42%,var(--line))] bg-paper px-3.5 py-3 text-left text-sm leading-relaxed text-muted shadow-[0_16px_40px_rgba(15,23,42,0.12)]"
+            className="menu-surface fixed w-[min(22rem,calc(100vw-2rem))] px-4 py-3.5 text-left text-sm leading-relaxed text-muted"
             style={{ top: coords.top, left: coords.left, zIndex: TOOLTIP_Z }}
           >
             <p className="mb-2 font-display text-sm font-semibold text-heading">How HubSpot sync works</p>
@@ -103,7 +103,7 @@ export function HubSpotSyncInfoTip() {
       <button
         ref={buttonRef}
         type="button"
-        className="inline-flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full border border-sky bg-[color-mix(in_srgb,var(--sky)_12%,var(--paper))] text-[11px] font-semibold italic leading-none text-sky transition-colors hover:border-sky hover:bg-[color-mix(in_srgb,var(--sky)_20%,var(--paper))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky"
+        className="inline-flex h-[18px] w-[18px] shrink-0 cursor-help items-center justify-center rounded-full text-muted transition-colors hover:text-heading focus-visible:text-heading"
         aria-label="How HubSpot sync works"
         aria-describedby={open ? tooltipId : undefined}
         onMouseEnter={show}
@@ -111,7 +111,11 @@ export function HubSpotSyncInfoTip() {
         onFocus={show}
         onBlur={scheduleHide}
       >
-        i
+        <svg viewBox="0 0 20 20" aria-hidden="true" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="10" cy="10" r="7.25" />
+          <path d="M10 9v4.5" />
+          <path d="M10 6.6v.01" />
+        </svg>
       </button>
       {tooltip}
     </>

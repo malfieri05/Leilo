@@ -17,8 +17,8 @@ export function InfoTip({
 }) {
   const tipId = useId();
   const triggerClass = onDark
-    ? "border-white/25 text-on-chrome/70 hover:border-lime hover:text-lime focus-visible:border-lime focus-visible:text-lime focus-visible:outline-lime"
-    : "border-line text-muted hover:border-heading hover:text-heading focus-visible:border-heading focus-visible:text-heading focus-visible:outline-sky";
+    ? "text-on-chrome/70 hover:text-sky focus-visible:text-sky"
+    : "text-muted hover:text-heading focus-visible:text-heading";
   const panelPos =
     placement === "above"
       ? "bottom-[calc(100%+0.55rem)] left-1/2 -translate-x-1/2"
@@ -31,22 +31,26 @@ export function InfoTip({
         type="button"
         aria-describedby={tipId}
         aria-label={ariaLabel}
-        className={`flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-semibold italic leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${triggerClass}`}
+        className={`flex h-[18px] w-[18px] items-center justify-center rounded-full transition-colors ${triggerClass}`}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
         }}
         onPointerDown={(event) => event.stopPropagation()}
       >
-        i
+        <svg viewBox="0 0 20 20" aria-hidden="true" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="10" cy="10" r="7.25" />
+          <path d="M10 9v4.5" />
+          <path d="M10 6.6v.01" />
+        </svg>
       </button>
       <span
         id={tipId}
         role="tooltip"
-        className={`pointer-events-none invisible absolute ${panelPos} z-50 w-[min(11rem,calc(100vw-2.5rem))] rounded-lg border border-line bg-paper px-2.5 py-2 text-left text-[11px] leading-snug font-normal normal-case tracking-normal text-muted opacity-0 shadow-[0_10px_28px_rgba(15,23,42,0.12)] transition duration-150 ease-out group-hover/tip:visible group-hover/tip:opacity-100 group-focus-within/tip:visible group-focus-within/tip:opacity-100`}
+        className={`pointer-events-none invisible absolute ${panelPos} z-50 menu-surface w-[min(14rem,calc(100vw-2.5rem))] px-3 py-2.5 text-left text-xs leading-snug font-normal normal-case tracking-normal text-muted opacity-0 transition duration-150 ease-out group-hover/tip:visible group-hover/tip:opacity-100 group-focus-within/tip:visible group-focus-within/tip:opacity-100`}
       >
         {title ? (
-          <span className="mb-1 block font-display text-[11px] font-semibold normal-case tracking-normal text-heading">
+          <span className="mb-1 block font-display text-xs font-semibold normal-case tracking-normal text-heading">
             {title}
           </span>
         ) : null}

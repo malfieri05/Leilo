@@ -104,15 +104,13 @@ export function SalesFilters({
   return (
     <div className="sticky top-[4.75rem] z-40 mb-5 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-canvas">
       <div
-        className={`ark-surface ark-surface-flat w-full rounded-[1rem] px-4 py-3 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-5 ${
-          showChannelFilter ? accent.chromePanel : "border border-line/90"
-        }`}
+        className={`ark-surface ark-surface-flat w-full px-5 py-4 sm:px-6 ${showChannelFilter ? accent.chromePanel : ""}`}
       >
         <div className="flex min-w-0 flex-col gap-2.5">
           <div className="flex min-w-0 items-center gap-x-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="flex min-w-0 flex-nowrap items-center gap-x-3">
               {showChannelFilter ? (
-                <div className="flex shrink-0 items-stretch gap-3.5 self-stretch">
+                <div className="sales-filter-title flex shrink-0 items-stretch gap-3.5 self-stretch">
                   <div className="inline-flex items-center gap-2.5">
                     {query.channel === "direct" ? (
                       <DirectLogo className="h-10 w-10" />
@@ -226,7 +224,7 @@ export function SalesFilters({
 
           {customOpen ? (
             <form
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-line/80 bg-cream/40 px-2.5 py-1.5"
+              className="flex flex-wrap items-center gap-2 rounded-[14px] bg-cream px-3 py-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (from && to) go({ range: "custom", from, to });
@@ -239,7 +237,7 @@ export function SalesFilters({
                 value={from}
                 onChange={(event) => setFrom(event.target.value)}
                 required
-                className="min-w-[9.5rem] rounded-md border border-line bg-paper px-2 py-1 text-sm text-ink"
+                className="field w-auto min-w-[9.5rem]"
               />
               <span className="text-xs text-muted">to</span>
               <input
@@ -248,9 +246,9 @@ export function SalesFilters({
                 value={to}
                 onChange={(event) => setTo(event.target.value)}
                 required
-                className="min-w-[9.5rem] rounded-md border border-line bg-paper px-2 py-1 text-sm text-ink"
+                className="field w-auto min-w-[9.5rem]"
               />
-              <button type="submit" className="rounded-md bg-heading px-2.5 py-1 text-xs font-semibold text-paper">
+              <button type="submit" className="btn btn-primary btn-sm">
                 Apply
               </button>
             </form>

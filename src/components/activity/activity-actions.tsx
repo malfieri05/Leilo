@@ -9,8 +9,8 @@ type Option = { id: string; label: string };
 type Kind = "note" | "call" | "task";
 
 const BUTTON =
-  "inline-flex items-center rounded-lg border border-line bg-paper px-3 py-1.5 text-sm font-medium text-heading hover:bg-cream/60 disabled:cursor-not-allowed disabled:opacity-60";
-const FIELD = "w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-heading";
+  "btn btn-secondary btn-sm disabled:cursor-not-allowed disabled:opacity-60";
+const FIELD = "field";
 
 const LABELS: Record<Kind, string> = { note: "Add note", call: "Log a call", task: "Create follow-up task" };
 
@@ -114,7 +114,7 @@ function ActivityForm({
 
   if (state.status === "done") {
     return (
-      <div role="status" className="rounded-lg border border-line bg-cream/50 p-3 text-sm text-heading">
+      <div role="status" className="rounded-[14px] bg-cream p-4 text-sm text-heading">
         {state.message}{" "}
         {state.url ? (
           <a href={state.url} target="_blank" rel="noreferrer" className="underline">
@@ -144,12 +144,12 @@ function ActivityForm({
         }
         action(data);
       }}
-      className="grid gap-3 rounded-lg border border-line bg-cream/30 p-4 md:grid-cols-2"
+      className="grid gap-3 rounded-[14px] bg-cream p-5 md:grid-cols-2"
     >
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="subjectType" value={subjectType} />
       <input type="hidden" name="subjectId" value={subjectId} />
-      <h4 className="font-display text-lg text-heading md:col-span-2">{LABELS[kind]}</h4>
+      <h4 className="font-display text-[1.375rem] leading-tight text-heading md:col-span-2">{LABELS[kind]}</h4>
 
       {kind === "task" ? (
         <label className="flex flex-col gap-1 text-sm md:col-span-2">
@@ -228,13 +228,13 @@ function ActivityForm({
       </label>
 
       {clientError || state.status === "error" ? (
-        <p role="alert" className="text-sm text-red-700 md:col-span-2">
+        <p role="alert" className="text-sm text-negative md:col-span-2">
           {clientError ?? (state.status === "error" ? state.message : "")}
         </p>
       ) : null}
 
       <div className="flex items-center gap-3 md:col-span-2">
-        <button type="submit" className={BUTTON} disabled={pending}>
+        <button type="submit" className="btn btn-primary btn-sm disabled:cursor-not-allowed disabled:opacity-60" disabled={pending}>
           {pending ? "Saving to HubSpot…" : "Save to HubSpot"}
         </button>
         <button type="button" className="text-sm text-muted underline" onClick={onClose} disabled={pending}>
@@ -275,7 +275,7 @@ export function RegenerateSummaryButton({
       >
         {pending ? "Working…" : label}
       </button>
-      {error ? <span className="text-xs text-red-700">{error}</span> : null}
+      {error ? <span className="text-xs text-negative">{error}</span> : null}
     </span>
   );
 }

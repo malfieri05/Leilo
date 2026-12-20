@@ -13,14 +13,11 @@ export async function DataIssuesSummary() {
   const rows = result.counts.filter((row) => row.count > 0 && !SHOWN_ELSEWHERE.has(row.type));
   if (rows.length === 0) return null;
   return (
-    <ul className="divide-y divide-line/70 border-t border-line/70">
+    <ul className="divide-y divide-line border-t border-line">
       {rows.map((row) => (
-        <li key={row.type} className="flex flex-wrap items-center gap-3 py-2.5">
-          <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-warm" aria-hidden>
-            <path
-              fill="currentColor"
-              d="M10 2.2 18.4 17H1.6L10 2.2Zm0 5.1c-.5 0-.8.3-.8.8v3.4c0 .5.3.8.8.8s.8-.3.8-.8V8.1c0-.5-.3-.8-.8-.8Zm0 7.3a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
-            />
+        <li key={row.type} className="flex flex-wrap items-center gap-3 py-3">
+          <svg viewBox="0 0 20 20" className="h-[18px] w-[18px] shrink-0 text-warm" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M10 3 18 16.5H2L10 3ZM10 8.5v3.5M10 14.2v.01" />
           </svg>
           <div className="min-w-0 flex-1">
             <p className="text-sm text-heading">
@@ -30,7 +27,7 @@ export async function DataIssuesSummary() {
           </div>
           <Link
             href={`/admin/data-issues#${row.type}`}
-            className="rounded-[10px] border border-line px-2.5 py-1 text-sm font-medium text-heading outline-none hover:border-heading/30 focus-visible:ring-2 focus-visible:ring-lime"
+            className="btn btn-secondary btn-sm"
           >
             View
           </Link>

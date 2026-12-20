@@ -39,18 +39,18 @@ function TitleRow({
   mark: SalesChannelMark | null;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-3">
       {mark === "direct" ? (
-        <DirectLogo className="h-8 w-8" />
+        <DirectLogo className="h-10 w-10" />
       ) : mark === "kehe" ? (
-        <KeheLogo className="h-8 w-8" />
+        <KeheLogo className="h-10 w-10" />
       ) : mark === "dsd" ? (
-        <DsdLogo className="h-8" />
+        <DsdLogo className="h-10" />
       ) : mark === "unfi" ? (
-        <UnfiLogo className="h-8 w-8" />
+        <UnfiLogo className="h-10 w-10" />
       ) : icon ? (
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${
             icon === "sales"
               ? onDark
                 ? salesOverviewMarkClassOnDark
@@ -65,7 +65,7 @@ function TitleRow({
         </span>
       ) : null}
       <h1
-        className={`truncate font-display text-xl tracking-tight md:text-2xl ${
+        className={`font-display text-[2.25rem] leading-[1.05] tracking-tight md:text-[3rem] ${
           onDark ? "text-on-chrome" : "text-heading"
         }`}
       >

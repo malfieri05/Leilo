@@ -83,7 +83,7 @@ export function KpiCard({
       <p className={`${className} ${valueClass}`}>{value}</p>
     );
   const toneClass = tone === "up" ? "text-up" : tone === "down" ? "text-hibiscus" : "text-muted";
-  const surface = flat ? "ark-surface ark-surface-flat" : "ark-surface";
+  const surface = flat ? "ark-surface ark-surface-flat ark-tile" : "ark-surface ark-tile";
   const hero = variant === "hero";
   const compact = variant === "compact";
   const accentTheme = accent ? channelAccent(accent) : null;
@@ -95,8 +95,8 @@ export function KpiCard({
   const dsdMark = accent === "dsd" && label.trim().toLowerCase() === "dsd";
   const unfiMark = accent === "unfi" && label.trim().toLowerCase() === "unfi";
   const methodMark = directMark || keheMark || dsdMark || unfiMark;
-  const neutralFlat = flat ? "border border-line/85" : "";
-  const neutralHero = "border border-sky/25";
+  const neutralFlat = "";
+  const neutralHero = "";
   const useSplitMeta = meta != null;
   const showShareBar = share != null && share > 0;
   const shareLabel =
@@ -105,9 +105,9 @@ export function KpiCard({
   const pinHeroMeta = hero && useSplitMeta && Boolean(meta?.corner);
 
   const defaultLabelClass = compact
-    ? "text-[11px] font-medium uppercase tracking-[0.12em] text-muted"
+    ? "text-[11px] uppercase tracking-[0.14em] text-muted"
     : hero
-      ? "text-xs font-medium uppercase tracking-[0.14em] text-muted"
+      ? "text-xs uppercase tracking-[0.14em] text-muted"
       : "text-xs uppercase tracking-[0.14em] text-muted";
 
   const renderFace = (withTip: boolean) => (
@@ -119,6 +119,20 @@ export function KpiCard({
         >
           {glyph}
         </span>
+      ) : null}
+      {onClick || valueAction ? (
+        <svg
+          viewBox="0 0 20 20"
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-3 right-4 h-[18px] w-[18px] text-muted opacity-60 transition-opacity group-hover:opacity-100"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M5 15 15 5M7.5 5H15v7.5" />
+        </svg>
       ) : null}
       {pinHeroMeta ? null : <p
         className={`${methodMark || infoTip ? "flex items-start gap-1.5 " : ""}${compact && hoverHighlight ? "min-h-[2.5rem] " : ""}${glyph ? "pr-4 " : ""}${labelClassName ?? defaultLabelClass}`}
@@ -160,7 +174,7 @@ export function KpiCard({
                   )
                 ) : null}
               </p>
-              {valueNode("mt-2 font-display text-[1.85rem] tabular-nums leading-none tracking-tight text-heading sm:text-[2.15rem]")}
+              {valueNode("mt-2 font-display text-[2.75rem] tabular-nums leading-none tracking-tight text-heading sm:text-[3.5rem]")}
             </div>
             {sideMeta ? (
               <div className="flex shrink-0 flex-col items-end gap-0.5 text-right text-xs leading-snug sm:text-[13px]">
@@ -174,7 +188,7 @@ export function KpiCard({
         </div>
       ) : useSplitMeta && hero ? (
         <div className="mt-2 flex flex-col gap-1.5">
-          {valueNode("font-display text-[1.85rem] tabular-nums leading-none text-heading sm:text-[2.15rem]")}
+          {valueNode("font-display text-[2.75rem] tabular-nums leading-none text-heading sm:text-[3.5rem]")}
           {sideMeta ? (
             <div className="flex flex-col gap-0.5 text-xs leading-snug sm:text-[13px]">{sideMeta}</div>
           ) : null}
@@ -182,7 +196,7 @@ export function KpiCard({
       ) : useSplitMeta ? (
         <div className={`mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2.5`}>
           <div className="min-w-0">
-            {valueNode(`font-display tabular-nums leading-none text-heading ${compact ? "text-lg" : "text-2xl"}`)}
+            {valueNode(`font-display tabular-nums leading-none text-heading ${compact ? "text-[1.5rem]" : "text-[1.875rem]"}`)}
             {showShareBar && share != null ? (
               <div className="mt-1.5 w-[55%]">
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-heading/[0.07]">
@@ -215,7 +229,7 @@ export function KpiCard({
         <>
           {valueNode(
             `font-display tabular-nums leading-none text-heading ${
-              hero ? "mt-2 text-[1.85rem] sm:text-[2.15rem]" : compact ? "mt-1 text-lg" : "mt-3 text-2xl"
+              hero ? "mt-2 text-[2.75rem] sm:text-[3.5rem]" : compact ? "mt-1 text-[1.5rem]" : "mt-3 text-[1.875rem]"
             }`,
           )}
           {showShareBar && share != null ? (
@@ -234,7 +248,7 @@ export function KpiCard({
   );
 
   if (revealDeltaOnHover || hoverHighlight) {
-    const pad = compact ? "px-3 py-2.5" : hero ? "p-5 sm:p-6" : "p-5";
+    const pad = compact ? "px-5 py-[18px]" : hero ? "p-5 sm:p-6" : "px-5 py-[18px]";
     const deltaPad = showShareBar || useSplitMeta ? (compact ? "mt-1.5" : "mt-2") : compact ? "mt-1" : hero ? "mt-3" : "mt-2";
     const deltaSize = compact ? "text-xs" : "text-sm";
     const deltaLock = compact && hoverHighlight ? "min-h-[2.5rem] line-clamp-2" : "";
@@ -309,11 +323,11 @@ export function KpiCard({
       }
       className={`${surface} group relative ${compact ? "h-auto" : "h-full"} ${
         hero
-          ? `${heroSkin} p-5 sm:p-6 ${chromeClass || neutralHero}`
+          ? `${heroSkin} kpi-hero p-6 sm:p-7 ${chromeClass || neutralHero}`
           : compact
-            ? `px-3 py-2 ${chromeClass || neutralFlat}`
-            : `p-5 ${chromeClass || neutralFlat}`
-      } ${plainInteractive ? "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-lime" : ""} ${className}`}
+            ? `px-5 py-[18px] ${chromeClass || neutralFlat}`
+            : `px-5 py-[18px] ${chromeClass || neutralFlat}`
+      } ${plainInteractive ? "cursor-pointer outline-none" : ""} ${className}`}
     >
       {renderFace(true)}
       {useSplitMeta ? null : (
@@ -330,7 +344,7 @@ export function KpiCard({
 function sideMetaRows(meta: KpiCardMeta, toneClass: string) {
   const rows: { key: string; text: string; className?: string }[] = [];
   if (meta.orders) rows.push({ key: "orders", text: meta.orders, className: "text-muted" });
-  if (meta.yoy) rows.push({ key: "yoy", text: meta.yoy, className: toneClass });
+  if (meta.yoy) rows.push({ key: "yoy", text: meta.yoy, className: `${toneClass} yoy-pill` });
   if (meta.prior) rows.push({ key: "prior", text: meta.prior, className: "text-muted" });
   if (rows.length === 0) return null;
   return rows.map((row) => (

@@ -26,6 +26,22 @@ function when(iso: string) {
   return Number.isNaN(date.getTime()) ? "—" : dateFormat.format(date);
 }
 
+const ICON_PATHS: Record<ActivityItem["type"], string> = {
+  note: "M6 3.5h5.5L15 7v9.5H6zM11.5 3.5V7H15M8 11h4M8 13.5h4",
+  call: "M5 3.5h2.5l1.2 3-1.6 1.1a8 8 0 0 0 4.3 4.3l1.1-1.6 3 1.2V14a1.5 1.5 0 0 1-1.6 1.5A11 11 0 0 1 3.5 5.1 1.5 1.5 0 0 1 5 3.5Z",
+  email: "M3.5 5.5h13v9h-13zM3.5 6l6.5 5 6.5-5",
+  meeting: "M4 5.5h12V16H4zM4 8.5h12M7 3.5v3M13 3.5v3",
+  task: "M4.5 4.5h11v11h-11zM7.5 10l2 2 3.5-4",
+};
+
+function TypeIcon({ type }: { type: ActivityItem["type"] }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={ICON_PATHS[type]} />
+    </svg>
+  );
+}
+
 function taskState(item: ActivityItem) {
   if (item.type !== "task") return null;
   if (item.status === "COMPLETED") return "Done";
@@ -91,21 +107,22 @@ export async function ActivityPanel({
       {feed.items.length === 0 ? (
         <p className="py-3 text-sm text-muted">No recent activity.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line/70">
+        <ul className="flex flex-col divide-y divide-line">
           {feed.items.map((item) => {
             const state = taskState(item);
             return (
-              <li key={`${item.type}:${item.id}`} className="flex flex-col gap-0.5 py-2.5 text-sm">
+              <li key={`${item.type}:${item.id}`} className="flex flex-col gap-1 py-3 text-sm">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-xs text-muted">{when(item.occurredAt)}</span>
-                  <span className="rounded-full bg-cream px-2 py-0.5 text-xs font-medium text-heading">
+                  <span className="badge badge-neutral">
+                    <TypeIcon type={item.type} />
                     {TYPE_LABEL[item.type]}
                     {item.type === "call" && item.status ? `: ${item.status}` : ""}
                   </span>
                   {state ? (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        state === "Overdue" ? "bg-red-100 text-red-800" : state === "Done" ? "bg-green-100 text-green-800" : "bg-cream text-heading"
+                      className={`badge ${
+                        state === "Overdue" ? "badge-bad" : state === "Done" ? "badge-good" : "badge-neutral"
                       }`}
                     >
                       {state}
@@ -116,9 +133,9 @@ export async function ActivityPanel({
                   {showLocation && item.companyName && item.companyName !== subject.name ? (
                     <span className="text-xs text-muted">at {item.companyName}</span>
                   ) : null}
-                  {item.fromApp ? <span className="text-xs text-muted">Logged from ARK</span> : null}
+                  {item.fromApp ? <span className="badge badge-info">Logged from ARK</span> : null}
                   {item.url ? (
-                    <a href={item.url} target="_blank" rel="noreferrer" className="ml-auto text-xs text-muted underline">
+                    <a href={item.url} target="_blank" rel="noreferrer" className="name-link ml-auto text-xs">
                       HubSpot
                     </a>
                   ) : null}
@@ -157,9 +174,9 @@ function SummaryBlock({
   if (state.kind === "no-activity") return null;
   if (state.kind === "unavailable") return null;
   return (
-    <div className="mb-4 rounded-lg border border-line bg-cream/40 p-3 text-sm">
+    <div className="mb-5 rounded-[14px] bg-cream p-4 text-sm">
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-heading px-2 py-0.5 text-xs font-medium text-paper">AI summary</span>
+        <span className="badge badge-info">AI summary</span>
         {state.kind === "ready" ? (
           <span className="text-xs text-muted">
             Generated {new Date(state.generatedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC

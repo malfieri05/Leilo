@@ -1,35 +1,109 @@
 @import "tailwindcss";
 
-/* Brand tokens from the Leilo storefront. See docs/leilo.md. */
+/* Leilo brand fonts. Files live in /public/brand (pulled once by scripts/pull-brand-assets.mjs). */
+@font-face {
+  font-family: "Univers";
+  src: url("/brand/UniversRegular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Univers";
+  src: url("/brand/UniversBold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Leilo brand tokens. Light is the default. Dark is [data-theme="dark"] on <html> (the .dark class is kept in step for older selectors). */
 :root {
+  color-scheme: light;
+
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --surface-2: #fbfaf7;
+  --sidebar: #0f172a;
+  --border: #e5e7eb;
+  --gridline: #ede8dd;
+  --row-divider: #ede8dd;
+  --heading: #0f172a;
+  --text: #1f2937;
+  --muted: #5f6e84;
+  --eyebrow: #c16e38;
+  --hero: #0f172a;
+  --primary-btn-bg: #0f172a;
+  --primary-btn-text: #fbfaf7;
+  --accent: #57c3ee;
+  --accent-deep: #2fa9e6;
+  --accent-warm: #e89b5e;
+  --accent-warm-deep: #c16e38;
+  --positive: #2f6b49;
+  --negative: #a93e3e;
+
+  --badge-info-bg: #e3f4fc;
+  --badge-info-text: #0b5e86;
+  --badge-good-bg: #e8f3ec;
+  --badge-good-text: #2f6b49;
+  --badge-bad-bg: #fbe9e9;
+  --badge-bad-text: #a93e3e;
+  --badge-neutral-bg: #f4f1ea;
+  --badge-neutral-text: #334155;
+  --badge-warning-bg: #fdf1e7;
+  --badge-warning-text: #9a5426;
+
+  /* Light cards: no border, soft shadow. Dark cards: 1px border, no shadow. */
+  --card-border: transparent;
+  --card-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  --menu-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+  --focus-ring: 0 0 0 3px rgba(87, 195, 238, 0.35);
+  --ease-brand: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur: 220ms;
+
+  /* Flavor colors are SKU data only. Channel colors are channel data only. */
+  --flavor-raspberry-hibiscus: #f3b5b0;
+  --flavor-tangerine-mango: #f0b56a;
+  --flavor-blackberry-orange: #b9a7d6;
+  --flavor-lime-margarita: #9cc57a;
+  --flavor-moscow-mule: #d98662;
+  --flavor-pina-colada: #f2d98a;
+  --flavor-lemon-lime: #c7dc7a;
+  --flavor-berry: #9d8cc0;
+  --flavor-other: #cbd5e1;
+  --channel-direct: #57c3ee;
+  --channel-dsd: #e89b5e;
+  --channel-kehe: #9cc57a;
+  --channel-unfi: #94a3b8;
+
+  /* Older names used across the app, pointed at the brand tokens. */
   --slate: #0f172a;
   --slate-deep: #0b1220;
-  --cream: #fbfaf7;
-  --sand: #f4eeda;
-  --paper: #ffffff;
-  --ink: #1f2937;
-  --heading: #0f172a;
-  --muted: #64748b;
-  --line: #e5e7eb;
-  --sky: #57c3ee;
-  --purple: #a78bfa;
+  --cream: var(--surface-2);
+  --sand: var(--badge-neutral-bg);
+  --paper: var(--surface);
+  --ink: var(--text);
+  --line: var(--border);
+  --sky: var(--accent);
+  --purple: var(--accent-deep);
   --mint: #8fbfa4;
   --gold: #f5c061;
   --silver: #c5ced6;
-  --sale: #e35c5c;
-  --background: var(--cream);
-  --canvas: var(--cream);
-  --foreground: var(--ink);
+  --sale: var(--negative);
+
+  --background: var(--bg);
+  --canvas: var(--bg);
+  --foreground: var(--text);
   --on-chrome: #f8fafc;
-  --up: #2f6b4f;
-  --warm: #9a6b1a;
+  --up: var(--positive);
+  --warm: var(--badge-warning-text);
   --kehe-ink: #b8860b;
   --unfi-ink: #5e6b76;
-  --link: #0f172a;
+  --link: var(--heading);
   --ticket: #0091ae;
+
   --app-measure: 90rem;
 
-  /* Older utility names, pointed at the storefront palette. */
   --lagoon: var(--slate);
   --lagoon-deep: var(--slate-deep);
   --foam: var(--cream);
@@ -38,23 +112,45 @@
   --hibiscus: var(--sale);
 }
 
+:root[data-theme="dark"],
 html.dark {
   color-scheme: dark;
-  --cream: #10192b;
-  /* Halfway between the old navy backdrop and the near-black mix. */
-  --canvas: color-mix(in srgb, var(--cream) 50%, color-mix(in srgb, var(--slate-deep) 40%, black));
-  --sand: #243044;
-  --paper: #1a2436;
-  --ink: #e6eaf0;
-  --heading: #f4f6f8;
-  --muted: #b4c0d0;
-  --line: #6b7c94;
-  --sale: #ef6a6a;
-  --up: #8fbfa4;
-  --warm: #e4c07a;
+
+  --bg: #0a101e;
+  --surface: #121a2c;
+  --surface-2: #0e1626;
+  --sidebar: #0f172a;
+  --border: #26324d;
+  --gridline: #1c2740;
+  --row-divider: #26324d;
+  --heading: #fbfaf7;
+  --text: #cbd5e1;
+  --muted: #94a3b8;
+  --eyebrow: #e89b5e;
+  --hero: #10263d;
+  --primary-btn-bg: #fbfaf7;
+  --primary-btn-text: #0f172a;
+  --positive: #8fd3a9;
+  --negative: #f2a3a3;
+
+  --badge-info-bg: rgba(87, 195, 238, 0.16);
+  --badge-info-text: #9fddf5;
+  --badge-good-bg: rgba(143, 211, 169, 0.14);
+  --badge-good-text: #8fd3a9;
+  --badge-bad-bg: rgba(242, 163, 163, 0.14);
+  --badge-bad-text: #f2a3a3;
+  --badge-neutral-bg: #1c2740;
+  --badge-neutral-text: #cbd5e1;
+  --badge-warning-bg: rgba(232, 155, 94, 0.16);
+  --badge-warning-text: #e89b5e;
+
+  --card-border: var(--border);
+  --card-shadow: none;
+  --menu-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  --flavor-other: #475569;
+
   --kehe-ink: #f5c061;
   --unfi-ink: #e6edf2;
-  --link: #d5deea;
   --ticket: #5ec8dc;
 }
 
@@ -62,6 +158,14 @@ html.dark {
   --color-background: var(--background);
   --color-canvas: var(--canvas);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-warm: var(--accent-warm);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
   --color-slate: var(--slate);
   --color-slate-deep: var(--slate-deep);
   --color-cream: var(--cream);
@@ -90,14 +194,19 @@ html.dark {
   --color-unfi-ink: var(--unfi-ink);
   --color-link: var(--link);
   --color-ticket: var(--ticket);
-  --font-sans: var(--font-inter);
-  --font-display: var(--font-manrope);
+  --font-sans: var(--font-montserrat);
+  --font-display: "Univers", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
 }
 
 body {
   background: var(--canvas);
-  color: var(--ink);
+  color: var(--text);
   font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
 }
 
 html.pdf-capturing #main button,
@@ -108,15 +217,373 @@ html.pdf-capturing #main .sticky {
   display: none !important;
 }
 
+/* Headings: Univers 700. Page and card titles are lowercase through CSS only. */
 h1,
 h2,
+h3,
+h4,
 .font-display {
+  font-family: "Univers", "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-weight: 700;
 }
 
+h1,
+h2,
+h3 {
+  text-transform: lowercase;
+}
+
+/* Small labels (eyebrows, KPI labels, table headers, nav items, button text, pills). */
+.uppercase {
+  letter-spacing: 0.14em;
+  font-weight: 600;
+}
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
+}
+
+.tabular,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 ::selection {
-  background: var(--sky);
+  background: var(--accent);
   color: var(--slate);
+}
+
+/* One focus ring on everything interactive. */
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *:not(.animate-spin)::before,
+  *:not(.animate-spin)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Buttons and fields that were square (10px) before the restyle are pills. */
+button.rounded-\[10px\],
+a.rounded-\[10px\],
+input.rounded-\[10px\],
+select.rounded-\[10px\],
+label.rounded-\[10px\] {
+  border-radius: 999px;
+}
+
+textarea.rounded-\[10px\] {
+  border-radius: 14px;
+}
+
+/* Shared brand components. Use these classes for new UI. */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur) var(--ease-brand),
+      color var(--dur) var(--ease-brand),
+      border-color var(--dur) var(--ease-brand),
+      box-shadow var(--dur) var(--ease-brand);
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--primary-btn-bg);
+    color: var(--primary-btn-text);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: #57c3ee;
+    color: #ffffff;
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border-color: var(--heading);
+    color: var(--heading);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--heading);
+    color: var(--bg);
+  }
+
+  .btn-sm {
+    min-height: 30px;
+    padding: 0 12px;
+    font-size: 11px;
+  }
+
+  /* Filter and segment pills. */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur) var(--ease-brand),
+      color var(--dur) var(--ease-brand),
+      border-color var(--dur) var(--ease-brand);
+  }
+
+  .pill:hover {
+    border-color: var(--heading);
+    color: var(--heading);
+  }
+
+  .pill[aria-pressed="true"],
+  .pill[aria-selected="true"],
+  .pill.is-active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #fbfaf7;
+  }
+
+  :root[data-theme="dark"] .pill[aria-pressed="true"],
+  :root[data-theme="dark"] .pill[aria-selected="true"],
+  :root[data-theme="dark"] .pill.is-active,
+  html.dark .pill[aria-pressed="true"],
+  html.dark .pill[aria-selected="true"],
+  html.dark .pill.is-active {
+    background: #57c3ee;
+    border-color: #57c3ee;
+    color: #0f172a;
+  }
+
+  /* Inputs, search boxes and selects are pills. Textareas use 14px. */
+  .field {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--heading);
+    font-size: 14px;
+    transition: border-color var(--dur) var(--ease-brand);
+  }
+
+  .field::placeholder {
+    color: var(--muted);
+  }
+
+  .field:hover {
+    border-color: color-mix(in srgb, var(--heading) 35%, var(--border));
+  }
+
+  textarea.field {
+    min-height: 96px;
+    padding: 12px 16px;
+    border-radius: 14px;
+  }
+
+  /* Status and info badges. 12px pill, weight 600. */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .badge-info {
+    background: var(--badge-info-bg);
+    color: var(--badge-info-text);
+  }
+
+  .badge-good {
+    background: var(--badge-good-bg);
+    color: var(--badge-good-text);
+  }
+
+  .badge-bad {
+    background: var(--badge-bad-bg);
+    color: var(--badge-bad-text);
+  }
+
+  .badge-neutral {
+    background: var(--badge-neutral-bg);
+    color: var(--badge-neutral-text);
+  }
+
+  .badge-warning {
+    background: var(--badge-warning-bg);
+    color: var(--badge-warning-text);
+  }
+
+  /* KPI and stat tiles. */
+  .tile {
+    border-radius: 14px;
+    padding: 18px 20px;
+    background: var(--surface);
+    border: 1px solid var(--card-border);
+    box-shadow: var(--card-shadow);
+    transition:
+      transform var(--dur) var(--ease-brand),
+      box-shadow var(--dur) var(--ease-brand),
+      background-color var(--dur) var(--ease-brand),
+      border-color var(--dur) var(--ease-brand);
+  }
+
+  .tile-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .tile-value {
+    font-family: "Univers", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 1.1;
+    color: var(--heading);
+    font-variant-numeric: tabular-nums;
+  }
+
+  a.tile,
+  button.tile,
+  .tile-link {
+    cursor: pointer;
+  }
+
+  a.tile:hover,
+  button.tile:hover,
+  .tile-link:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+  }
+
+  .tile-active,
+  a.tile.tile-active,
+  button.tile.tile-active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #fbfaf7;
+  }
+
+  .tile-active .tile-label {
+    color: #cbd5e1;
+  }
+
+  .tile-active .tile-value {
+    color: #fbfaf7;
+  }
+
+  /* Menus, drawers, modals. */
+  .menu-surface {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--menu-shadow);
+  }
+
+  .menu-item {
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 14px;
+    text-align: left;
+    color: var(--heading);
+    transition: background-color var(--dur) var(--ease-brand);
+  }
+
+  .menu-item:hover,
+  .menu-item:focus-visible {
+    background: var(--surface-2);
+  }
+
+  /* Tables: uppercase muted headers, 1px dividers, subtle hover, right-aligned numbers. */
+  .data-table th {
+    padding: 0 12px 10px 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .data-table td {
+    padding: 10px 12px 10px 0;
+    border-top: 1px solid var(--row-divider);
+    vertical-align: top;
+  }
+
+  .data-table tbody tr:first-child td {
+    border-top: 0;
+  }
+
+  .data-table tbody tr:hover td {
+    background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  }
+
+  .data-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Name links: heading color, sky on hover. */
+  .name-link {
+    font-weight: 600;
+    color: var(--heading);
+    text-decoration: none;
+    transition: color var(--dur) var(--ease-brand);
+  }
+
+  .name-link:hover {
+    color: var(--accent-deep);
+  }
 }
 
 .store-map .leaflet-interactive {
@@ -472,93 +939,138 @@ h2,
   color: #3c4043;
 }
 
-/* Shell chrome (sidebar + header). Pair with bg-slate-deep on the element for a reliable base. */
-@layer components {
-  .ark-chrome-nav {
-    background-color: var(--slate-deep);
-    background-image:
-      radial-gradient(ellipse 95% 70% at 0% 0%, color-mix(in srgb, var(--sky) 30%, transparent), transparent 58%),
-      radial-gradient(ellipse 80% 60% at 100% 40%, color-mix(in srgb, var(--sky) 18%, transparent), transparent 52%),
-      linear-gradient(180deg, #0b1220 0%, #0f172a 52%, #0b1220 100%);
-    background-repeat: no-repeat;
-    background-size: cover;
-  }
-
-  .ark-platform-header {
-    isolation: isolate;
-    background-color: var(--slate-deep);
-    background-image:
-      radial-gradient(ellipse 115% 160% at 94% -40%, color-mix(in srgb, var(--sky) 52%, transparent), transparent 62%),
-      radial-gradient(ellipse 95% 140% at 6% -25%, color-mix(in srgb, var(--sky) 36%, transparent), transparent 58%),
-      linear-gradient(
-        165deg,
-        #0b1220 0%,
-        #0f172a 40%,
-        color-mix(in srgb, #0f172a 72%, #57c3ee 28%) 72%,
-        #0f172a 100%
-      );
-    background-repeat: no-repeat;
-    background-size: cover;
-  }
+/* Sidebar: #0F172A in both modes. Items are 12px uppercase pills; the active item is a sky pill. */
+.ark-chrome-nav {
+  background-color: #0f172a;
+  color: #cbd5e1;
 }
 
-/* Raised data surfaces (Sales Overview cards, panels, KPI tiles). */
-.ark-surface {
-  background: var(--paper);
-  border: 1px solid color-mix(in srgb, var(--line) 88%, var(--heading) 4%);
-  border-radius: 10px;
-  box-shadow:
-    0 1px 1px rgba(15, 23, 42, 0.03),
-    0 4px 14px rgba(15, 23, 42, 0.055);
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.35;
+  text-align: left;
+  color: #cbd5e1;
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
+    background-color var(--dur) var(--ease-brand),
+    color var(--dur) var(--ease-brand);
 }
 
-.ark-surface:hover {
-  border-color: var(--sky);
-  box-shadow:
-    0 2px 3px rgba(15, 23, 42, 0.04),
-    0 10px 28px rgba(15, 23, 42, 0.085);
-  transform: translateY(-1px);
+.nav-item:hover {
+  background: rgba(251, 250, 247, 0.08);
+  color: #fbfaf7;
+}
+
+.nav-item.nav-item-active,
+.nav-item.nav-item-active:hover {
+  background: #57c3ee;
+  color: #0f172a;
+}
+
+.nav-item-icon {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+.nav-group-label {
+  justify-content: space-between;
+}
+
+.nav-guide {
+  margin-left: 22px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(251, 250, 247, 0.14);
+}
+
+.nav-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+}
+
+.nav-rule {
+  height: 1px;
+  background: rgba(251, 250, 247, 0.12);
+}
+
+.nav-toggle {
+  color: #cbd5e1;
+}
+
+.nav-toggle:hover {
+  background: rgba(251, 250, 247, 0.08);
+  color: #fbfaf7;
+}
+
+/* Cards: 20px radius, --surface. Light = no border + soft shadow. Dark = 1px border, no shadow. */
+.ark-surface {
+  --ark-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--ark-radius);
+  box-shadow: var(--card-shadow);
+  transition:
+    box-shadow var(--dur) var(--ease-brand),
+    transform var(--dur) var(--ease-brand),
+    background-color var(--dur) var(--ease-brand);
+}
+
+/* KPI and stat tiles are 14px and lift slightly on hover. */
+.ark-tile {
+  --ark-radius: 14px;
+}
+
+.ark-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="dark"] .ark-tile:hover,
+html.dark .ark-tile:hover {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
 .ark-surface-flat:hover {
-  border-color: color-mix(in srgb, var(--line) 88%, var(--heading) 4%);
-  box-shadow:
-    0 1px 1px rgba(15, 23, 42, 0.03),
-    0 4px 14px rgba(15, 23, 42, 0.055);
   transform: none;
 }
 
 .sales-table thead th {
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   text-align: center;
   white-space: nowrap;
+  border-bottom: 1px solid var(--border);
 }
 
 .sales-table.sales-table-strong thead th {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   color: var(--heading);
   padding-top: 0.7rem;
   padding-bottom: 0.7rem;
-  background: color-mix(in srgb, var(--purple) 34%, var(--paper));
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--purple) 48%, var(--line));
+  background: var(--surface-2);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
 
 .sales-box-toggle .ark-tabs-thumb {
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.12),
-    0 0 0 1.5px color-mix(in srgb, var(--purple) 72%, var(--line)) !important;
+  box-shadow: none !important;
 }
 
 .sales-list-box .sales-list-bleed {
@@ -602,11 +1114,15 @@ h2,
 }
 
 .sales-list-box .ark-scroll-panel.sales-list-bleed table thead th {
-  background: color-mix(in srgb, var(--purple) 34%, var(--paper));
+  background: var(--surface-2);
 }
 
 .sales-table tbody tr {
-  border-top: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  border-top: 1px solid var(--row-divider);
+}
+
+.sales-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
 }
 
 .sales-table tbody td {
@@ -622,56 +1138,39 @@ h2,
   font-variant-numeric: tabular-nums;
 }
 
+/* Cards on the sales pages use the plain surface. The hero revenue card is the one dark card (see .kpi-hero). */
 .sales-hero-all,
+.sales-hero-direct,
+.sales-hero-kehe,
+.sales-hero-dsd,
+.sales-hero-unfi,
 .sales-revenue-hero {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--paper) 92%, var(--sky) 8%) 0%,
-    color-mix(in srgb, var(--sand) 55%, var(--paper) 45%) 100%
-  );
+  background: var(--surface);
 }
 
-.sales-channel-frame[data-channel="all"] .sales-hero-all,
-.sales-channel-frame[data-channel="all"] .sales-revenue-hero {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--paper) 92%, var(--purple) 8%) 0%,
-    color-mix(in srgb, var(--sand) 55%, var(--paper) 45%) 100%
-  );
+/* Total revenue feature card: --hero background, cream text, 20px radius. */
+.ark-surface.kpi-hero {
+  --ark-radius: 20px;
+  --heading: #fbfaf7;
+  --text: #fbfaf7;
+  --ink: #fbfaf7;
+  --muted: #94a3b8;
+  --up: #8fd3a9;
+  --hibiscus: #f2a3a3;
+  --line: rgba(251, 250, 247, 0.12);
+  --border: rgba(251, 250, 247, 0.12);
+  background: var(--hero);
+  border-color: transparent;
+  color: #fbfaf7;
 }
 
-.sales-hero-direct {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--paper) 90%, var(--sky) 10%) 0%,
-    color-mix(in srgb, var(--sand) 70%, var(--paper) 30%) 100%
-  );
+.kpi-hero .yoy-pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(87, 195, 238, 0.16);
+  color: #9fddf5;
+  font-weight: 600;
 }
-
-.sales-hero-kehe {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--paper) 88%, var(--gold) 12%) 0%,
-    color-mix(in srgb, var(--sand) 60%, var(--paper) 40%) 100%
-  );
-}
-
-.sales-hero-dsd {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--paper) 92%, var(--mint) 8%) 0%,
-    color-mix(in srgb, var(--sand) 65%, var(--paper) 35%) 100%
-  );
-}
-
-.sales-hero-unfi {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--paper) 90%, var(--silver) 10%) 0%,
-    color-mix(in srgb, var(--cream) 80%, var(--paper) 20%) 100%
-  );
-}
-
 /* Sales Overview sticky filter card — full panel tint by ordering method. */
 /* Portaled analytics tooltips sit above sticky filters (z-40) and map tips. */
 .chart-analytics-tooltip {
@@ -682,14 +1181,14 @@ h2,
   min-width: min(15.525rem, calc(100vw - 1.5rem));
   max-width: min(28rem, calc(100vw - 1.5rem));
   padding: 0.945rem 1.1475rem 1.0125rem;
-  border: 1px solid color-mix(in srgb, var(--sky) 32%, var(--line));
-  border-radius: 14px;
-  background-color: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background-color: var(--surface);
   background-image: none;
+  color: var(--text);
+  font-size: 13px;
   opacity: 1;
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 12px 28px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--menu-shadow);
 }
 
 .chart-analytics-tooltip-compact {
@@ -699,110 +1198,38 @@ h2,
 }
 
 .chart-well {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--cream) 78%, var(--paper) 22%) 0%,
-    var(--paper) 42%
-  );
+  background: var(--surface);
 }
 
 /* Data Sources — HubSpot is the primary B2B feed. */
 .sources-hubspot-row > td {
-  border-top: 1px solid color-mix(in srgb, var(--sky) 48%, var(--line));
-  border-bottom: 1px solid color-mix(in srgb, var(--sky) 48%, var(--line));
-  background: color-mix(in srgb, var(--paper) 93%, var(--sky) 7%);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--badge-info-bg);
 }
 
 .sources-hubspot-row > td:first-child {
-  border-left: 2px solid var(--sky);
-  border-top-left-radius: 10px;
-  border-bottom-left-radius: 10px;
+  border-left: 1px solid var(--border);
+  border-top-left-radius: 14px;
+  border-bottom-left-radius: 14px;
 }
 
 .sources-hubspot-row > td:last-child {
-  border-right: 2px solid var(--sky);
-  border-top-right-radius: 10px;
-  border-bottom-right-radius: 10px;
+  border-right: 1px solid var(--border);
+  border-top-right-radius: 14px;
+  border-bottom-right-radius: 14px;
 }
 
-.sales-filter-chrome-all {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--paper) 82%, var(--purple) 18%) 0%,
-    color-mix(in srgb, var(--paper) 90%, var(--purple) 10%) 100%
-  );
-  border-color: color-mix(in srgb, var(--purple) 42%, var(--line));
-  border-left-width: 3px;
-  border-left-color: var(--purple);
-}
-
-.sales-filter-chrome-direct {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--paper) 78%, var(--sky) 22%) 0%,
-    color-mix(in srgb, var(--paper) 88%, var(--sky) 12%) 100%
-  );
-  border-color: color-mix(in srgb, var(--sky) 45%, var(--line));
-  border-left-width: 3px;
-  border-left-color: var(--sky);
-}
-
-.sales-filter-chrome-kehe {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--paper) 78%, var(--gold) 22%) 0%,
-    color-mix(in srgb, var(--paper) 88%, var(--gold) 12%) 100%
-  );
-  border-color: color-mix(in srgb, var(--gold) 45%, var(--line));
-  border-left-width: 3px;
-  border-left-color: var(--gold);
-}
-
-.sales-filter-chrome-dsd {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--paper) 82%, var(--mint) 18%) 0%,
-    color-mix(in srgb, var(--paper) 90%, var(--mint) 10%) 100%
-  );
-  border-color: color-mix(in srgb, var(--mint) 42%, var(--line));
-  border-left-width: 3px;
-  border-left-color: var(--mint);
-}
-
+/* The Sales Overview filter card keeps one neutral brand surface in every channel (no tint, no colored rim). */
+.sales-filter-chrome-all,
+.sales-filter-chrome-direct,
+.sales-filter-chrome-kehe,
+.sales-filter-chrome-dsd,
 .sales-filter-chrome-unfi {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--paper) 80%, var(--silver) 20%) 0%,
-    color-mix(in srgb, var(--paper) 90%, var(--silver) 10%) 100%
-  );
-  border-color: color-mix(in srgb, var(--silver) 50%, var(--line));
-  border-left-width: 3px;
-  border-left-color: var(--silver);
-}
-
-.ark-surface-flat.sales-filter-chrome-all:hover {
-  border-color: color-mix(in srgb, var(--purple) 42%, var(--line));
-  border-left-color: var(--purple);
-}
-
-.ark-surface-flat.sales-filter-chrome-direct:hover {
-  border-color: color-mix(in srgb, var(--sky) 45%, var(--line));
-  border-left-color: var(--sky);
-}
-
-.ark-surface-flat.sales-filter-chrome-kehe:hover {
-  border-color: color-mix(in srgb, var(--gold) 45%, var(--line));
-  border-left-color: var(--gold);
-}
-
-.ark-surface-flat.sales-filter-chrome-dsd:hover {
-  border-color: color-mix(in srgb, var(--mint) 42%, var(--line));
-  border-left-color: var(--mint);
-}
-
-.ark-surface-flat.sales-filter-chrome-unfi:hover {
-  border-color: color-mix(in srgb, var(--silver) 50%, var(--line));
-  border-left-color: var(--silver);
+  background: var(--surface);
+  border-color: var(--card-border);
+  border-left-width: 1px;
+  border-left-color: var(--card-border);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -856,19 +1283,6 @@ h2,
 
 .ark-scroll-panel::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--muted) 55%, transparent);
-}
-
-html.dark .ark-surface,
-html.dark .ark-surface-flat:hover {
-  box-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.28),
-    0 8px 24px rgba(0, 0, 0, 0.28);
-}
-
-html.dark .ark-surface:hover {
-  box-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.32),
-    0 12px 32px rgba(0, 0, 0, 0.36);
 }
 
 html.dark .leaflet-bar a,
@@ -936,167 +1350,259 @@ html.dark .store-map .leaflet-popup-content .door-status--unknown {
   color: var(--muted);
 }
 
-/* Sales Overview data panels — channel-colored rims (must stay last in file). */
-.sales-channel-frame[data-channel="all"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered) {
-  border: 1.5px solid color-mix(in srgb, var(--purple) 72%, var(--line)) !important;
-}
-
-.ark-surface.sales-content-chrome-all,
-.ark-surface-flat.sales-content-chrome-all,
-.sales-content-chrome-all {
-  border: 1.5px solid color-mix(in srgb, var(--sky) 72%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="direct"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
-
-.ark-surface.sales-content-chrome-direct,
-.ark-surface-flat.sales-content-chrome-direct,
-.sales-content-chrome-direct {
-  border: 1.5px solid color-mix(in srgb, var(--sky) 75%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="kehe"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
-
-.ark-surface.sales-content-chrome-kehe,
-.ark-surface-flat.sales-content-chrome-kehe,
-.sales-content-chrome-kehe {
-  border: 1.5px solid color-mix(in srgb, var(--gold) 75%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="dsd"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
-
-.ark-surface.sales-content-chrome-dsd,
-.ark-surface-flat.sales-content-chrome-dsd,
-.sales-content-chrome-dsd {
-  border: 1.5px solid color-mix(in srgb, var(--mint) 72%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="unfi"] :where(.ark-surface, .ark-surface-flat, .sales-channel-bordered),
-
-.ark-surface.sales-content-chrome-unfi,
-.ark-surface-flat.sales-content-chrome-unfi,
-.sales-content-chrome-unfi {
-  border: 1.5px solid color-mix(in srgb, var(--silver) 78%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel] :where(.ark-surface:hover, .ark-surface-flat:hover),
-.ark-surface.sales-content-chrome-all:hover,
-.ark-surface-flat.sales-content-chrome-all:hover,
-.ark-surface.sales-content-chrome-direct:hover,
-.ark-surface-flat.sales-content-chrome-direct:hover,
-.ark-surface.sales-content-chrome-kehe:hover,
-.ark-surface-flat.sales-content-chrome-kehe:hover,
-.ark-surface.sales-content-chrome-dsd:hover,
-.ark-surface-flat.sales-content-chrome-dsd:hover,
-.ark-surface.sales-content-chrome-unfi:hover,
-.ark-surface-flat.sales-content-chrome-unfi:hover {
-  transform: none;
-}
-
-.sales-channel-frame[data-channel="all"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, var(--purple) 88%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="direct"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, var(--sky) 92%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="kehe"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="dsd"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, var(--mint) 88%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="unfi"] :where(.ark-surface:hover, .ark-surface-flat:hover) {
-  border-color: color-mix(in srgb, var(--silver) 92%, var(--line)) !important;
-}
-
-.ark-surface.sales-content-chrome-all:hover,
-.ark-surface-flat.sales-content-chrome-all:hover {
-  border-color: color-mix(in srgb, var(--sky) 88%, var(--line)) !important;
-}
-
-.ark-surface.sales-content-chrome-direct:hover,
-.ark-surface-flat.sales-content-chrome-direct:hover {
-  border-color: color-mix(in srgb, var(--sky) 92%, var(--line)) !important;
-}
-
-.ark-surface.sales-content-chrome-kehe:hover,
-.ark-surface-flat.sales-content-chrome-kehe:hover {
-  border-color: color-mix(in srgb, var(--gold) 92%, var(--line)) !important;
-}
-
-.ark-surface.sales-content-chrome-dsd:hover,
-.ark-surface-flat.sales-content-chrome-dsd:hover {
-  border-color: color-mix(in srgb, var(--mint) 88%, var(--line)) !important;
-}
-
-.ark-surface.sales-content-chrome-unfi:hover,
-.ark-surface-flat.sales-content-chrome-unfi:hover {
-  border-color: color-mix(in srgb, var(--silver) 92%, var(--line)) !important;
-}
-
-.sales-channel-frame[data-channel="all"] { --kpi-hover: var(--purple); }
-.sales-channel-frame[data-channel="direct"] { --kpi-hover: var(--sky); }
-.sales-channel-frame[data-channel="kehe"] { --kpi-hover: var(--gold); }
-.sales-channel-frame[data-channel="dsd"] { --kpi-hover: var(--mint); }
-.sales-channel-frame[data-channel="unfi"] { --kpi-hover: var(--silver); }
-
+/* Sales channel context no longer adds colored rims or tints. Cards keep the standard brand surface. */
 .sales-channel-frame .group:is(:hover, :focus-visible) .kpi-hover-card {
-  background: color-mix(in srgb, var(--kpi-hover) 28%, var(--paper));
-  border-color: var(--kpi-hover) !important;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--kpi-hover) 55%, transparent),
-    0 8px 22px color-mix(in srgb, var(--kpi-hover) 34%, transparent);
+  background: var(--surface);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+  transform: translateY(-2px);
 }
 
-/* Section marks outside a sales tab use the sidebar navy. */
+:root[data-theme="dark"] .sales-channel-frame .group:is(:hover, :focus-visible) .kpi-hover-card,
+html.dark .sales-channel-frame .group:is(:hover, :focus-visible) .kpi-hover-card {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+/* Section marks: one neutral treatment. */
 .section-mark {
-  border-color: color-mix(in srgb, var(--slate-deep) 28%, var(--line));
-  background-color: color-mix(in srgb, var(--slate-deep) 8%, var(--paper));
+  border-color: var(--border);
+  background-color: var(--surface-2);
   color: var(--heading);
 }
 
-.sales-channel-frame[data-channel="all"] .section-mark {
-  border-color: color-mix(in srgb, var(--purple) 40%, var(--line));
-  background-color: color-mix(in srgb, var(--purple) 12%, var(--paper));
-  color: var(--purple);
+/* Segmented control (SlideToggle): separate pills, one sliding active fill. */
+.seg-pill {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
 }
 
-.sales-channel-frame[data-channel="all"] .sales-flow-mark {
-  color: var(--purple);
+.seg-pill:hover {
+  border-color: var(--heading);
+  color: var(--heading);
 }
 
-.sales-channel-frame[data-channel="all"] .sales-content-chrome-all {
-  border-color: color-mix(in srgb, var(--purple) 72%, var(--line)) !important;
+.seg-pill[aria-selected="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: #fbfaf7;
 }
 
-.sales-channel-frame[data-channel="all"] .sales-content-chrome-all:hover {
-  border-color: color-mix(in srgb, var(--purple) 88%, var(--line)) !important;
+.seg-thumb {
+  background: #0f172a;
 }
 
-.sales-channel-frame[data-channel="direct"] .section-mark {
-  border-color: color-mix(in srgb, var(--sky) 35%, var(--line));
-  background-color: color-mix(in srgb, var(--sky) 12%, var(--paper));
-  color: var(--sky);
+:root[data-theme="dark"] .seg-thumb,
+html.dark .seg-thumb {
+  background: #57c3ee;
 }
 
-.sales-channel-frame[data-channel="kehe"] .section-mark {
-  border-color: color-mix(in srgb, var(--gold) 35%, var(--line));
-  background-color: color-mix(in srgb, var(--gold) 15%, var(--paper));
-  color: var(--kehe-ink);
+:root[data-theme="dark"] .seg-pill[aria-selected="true"],
+html.dark .seg-pill[aria-selected="true"] {
+  color: #0f172a;
 }
 
-.sales-channel-frame[data-channel="dsd"] .section-mark {
-  border-color: color-mix(in srgb, var(--mint) 40%, var(--line));
-  background-color: color-mix(in srgb, var(--mint) 15%, var(--paper));
-  color: var(--mint);
+.theme-icon-toggle {
+  color: var(--heading);
 }
 
-.sales-channel-frame[data-channel="unfi"] .section-mark {
-  border-color: color-mix(in srgb, var(--silver) 50%, var(--line));
-  background-color: color-mix(in srgb, var(--silver) 25%, var(--paper));
-  color: var(--unfi-ink);
+.theme-icon-toggle:hover {
+  background: var(--heading);
+  color: var(--bg);
+}
+
+/* Sidebar details. */
+.nav-item.nav-item-active .nav-glyph-mark {
+  color: #0f172a;
+}
+
+.nav-group-label[data-active="true"] {
+  color: #57c3ee;
+}
+
+/* Data issues: each owner group is one card; the issue lists inside sit on the secondary surface. */
+.issue-group .ark-surface {
+  background: var(--surface-2);
+  box-shadow: none;
+  border-color: var(--border);
+}
+
+/* Total-revenue hero card: the headline number and the four channel mini-blocks share one dark card. */
+.revenue-hero-card {
+  --heading: #fbfaf7;
+  --text: #fbfaf7;
+  --ink: #fbfaf7;
+  --muted: #94a3b8;
+  --up: #8fd3a9;
+  --hibiscus: #f2a3a3;
+  --line: rgba(251, 250, 247, 0.12);
+  --border: rgba(251, 250, 247, 0.12);
+  gap: 0;
+  container-type: inline-size;
+  border-radius: 20px;
+  background: var(--hero);
+  color: #fbfaf7;
+}
+.revenue-hero-card > .ark-surface,
+.revenue-hero-card .revenue-mini-grid .ark-surface {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.revenue-mini-grid > li {
+  --dot: var(--channel-direct);
+  border-top: 1px solid rgba(251, 250, 247, 0.12);
+}
+.revenue-mini-grid > li:nth-child(even) {
+  border-left: 1px solid rgba(251, 250, 247, 0.12);
+}
+.revenue-mini-grid > li[data-channel="direct"] { --dot: var(--channel-direct); }
+.revenue-mini-grid > li[data-channel="dsd"] { --dot: var(--channel-dsd); }
+.revenue-mini-grid > li[data-channel="kehe"] { --dot: var(--channel-kehe); }
+.revenue-mini-grid > li[data-channel="unfi"] { --dot: var(--channel-unfi); }
+.revenue-mini-grid > li article > p:first-of-type {
+  color: #fbfaf7;
+  letter-spacing: 0.14em;
+}
+.revenue-mini-grid > li article > p:first-of-type::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--dot);
+}
+.revenue-mini-grid > li article > p:first-of-type > svg,
+.revenue-mini-grid > li article > p:first-of-type > img,
+.revenue-mini-grid > li article > p:first-of-type > span[class*="aspect-"] {
+  display: none;
+}
+.revenue-mini-grid > li article > p:first-of-type {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.revenue-mini-grid > li .overflow-hidden.rounded-full {
+  height: 6px;
+  background: rgba(251, 250, 247, 0.12);
+}
+.revenue-mini-grid > li .overflow-hidden.rounded-full > div {
+  background: var(--dot);
+}
+
+/* Light mode: the sky, purple and mint text utilities are fill colors, too pale to read as text on cream or white. */
+:root:not([data-theme="dark"]):not(.dark) :is(.text-purple, .text-sky):not(:is(.kpi-hero, .revenue-hero-card, .ark-chrome-nav) *) {
+  color: var(--badge-info-text);
+}
+:root:not([data-theme="dark"]):not(.dark) .text-mint:not(:is(.kpi-hero, .revenue-hero-card, .ark-chrome-nav) *) {
+  color: var(--badge-good-text);
+}
+.revenue-mini-grid > li article > p:first-of-type {
+  color: #fbfaf7 !important;
+}
+
+/* Hero card layout: every text block stacks and wraps, nothing is positioned over a number. */
+@container (min-width: 40rem) {
+  .sales-revenue-tree {
+    grid-template-columns: minmax(22rem, 1.4fr) minmax(0, 3fr);
+  }
+}
+.revenue-hero-card > article.kpi-hero > div > div.flex {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.revenue-hero-card > article.kpi-hero p.font-display {
+  font-size: clamp(2rem, 12cqw, 3.5rem);
+  overflow-wrap: anywhere;
+}
+.revenue-hero-card > article.kpi-hero > div > div.flex > div.flex {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  text-align: left;
+}
+.revenue-hero-card > article.kpi-hero .yoy-pill {
+  order: -1;
+}
+.revenue-hero-card > article.kpi-hero > div > p {
+  text-align: left;
+}
+
+/* Channel mini-blocks: label, amount, orders and change, bar, share, prior year. */
+.revenue-mini-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 28rem) {
+  .revenue-mini-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.revenue-mini-grid > li:nth-child(even) {
+  border-left: 0;
+}
+@container (min-width: 28rem) {
+  .revenue-mini-grid > li:nth-child(even) {
+    border-left: 1px solid rgba(251, 250, 247, 0.12);
+  }
+}
+.revenue-mini-grid article > .grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+.revenue-mini-grid article > .grid > div {
+  display: contents;
+}
+.revenue-mini-grid article > .grid button.font-display,
+.revenue-mini-grid article > .grid p.font-display {
+  order: 1;
+  flex: 0 0 100%;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.revenue-mini-grid article > .grid span {
+  text-align: left;
+  font-size: 12px;
+}
+.revenue-mini-grid article > .grid span:not(.yoy-pill) {
+  order: 2;
+}
+.revenue-mini-grid article > .grid .yoy-pill {
+  order: 3;
+}
+.revenue-mini-grid article > .grid .yoy-pill ~ span {
+  order: 6;
+  flex: 0 0 100%;
+}
+.revenue-mini-grid article > .grid > div > div.w-\[55\%\],
+.revenue-mini-grid article > .grid > div > p {
+  order: 4;
+  flex: 0 0 100%;
+  width: 100%;
+  margin-top: 6px;
+}
+.revenue-mini-grid article > .grid > div > div.w-\[55\%\] > p {
+  margin-top: 6px;
+  white-space: nowrap;
+}
+.revenue-mini-grid article > .grid > div > p {
+  white-space: nowrap;
+}
+
+/* The page title already names the page, so the filter card keeps only its controls. */
+.sales-filter-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }

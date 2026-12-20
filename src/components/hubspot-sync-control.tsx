@@ -92,13 +92,13 @@ export function HubSpotSyncControl({
         onClick={() => {
           void runSync();
         }}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 px-3 py-1.5 text-sm text-on-chrome transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime disabled:opacity-60"
+        className="btn btn-secondary whitespace-nowrap disabled:opacity-60"
       >
         <RefreshIcon spinning={syncing} />
         <span className="hidden sm:inline">{syncing ? "Syncing…" : "Sync HubSpot"}</span>
       </button>
       <p
-        className={`hidden max-w-[9.5rem] truncate text-xs lg:block ${stale ? "text-warm" : "text-on-chrome/65"}`}
+        className={`hidden max-w-[9.5rem] truncate text-xs lg:block ${stale ? "text-warm" : "text-muted"}`}
         title={exact}
       >
         {label}
@@ -128,10 +128,10 @@ function RefreshIcon({ spinning }: { spinning: boolean }) {
     <svg
       viewBox="0 0 20 20"
       aria-hidden="true"
-      className={`h-4 w-4 ${spinning ? "animate-spin" : ""}`}
+      className={`h-[18px] w-[18px] ${spinning ? "animate-spin" : ""}`}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
     >

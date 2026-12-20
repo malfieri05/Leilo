@@ -72,7 +72,7 @@ async function LocationDetailResults({
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-display text-2xl text-heading">{location.name}</h2>
+            <h2 className="font-display text-[1.625rem] leading-[1.15] text-heading">{location.name}</h2>
             <StatusBadge status={location.status} />
             {location.noParentRecord ? <NoParentBadge /> : null}
           </div>
@@ -118,13 +118,17 @@ async function LocationDetailResults({
         />
       </TileGrid>
 
-      <MonthlyRevenuePanel monthly={extras.monthly} title="Revenue by month" />
-      <SkuPanel title="SKUs" skus={extras.skus} notCarried={notCarried} />
-      <OrdersPanel extras={extras} />
-      <ContactsPanel contacts={extras.contacts} />
+      <div className="grid gap-6 min-[1100px]:grid-cols-[2fr_1fr] [&>*]:min-w-0">
+        <MonthlyRevenuePanel monthly={extras.monthly} title="Revenue by month" />
+        <OrdersPanel extras={extras} />
+      </div>
+      <div className="grid gap-6 min-[1500px]:grid-cols-3 [&>*]:min-w-0">
+        <SkuPanel title="SKUs" skus={extras.skus} notCarried={notCarried} />
+        <ContactsPanel contacts={extras.contacts} />
       <Suspense fallback={<Panel title="Activity"><EmptyRows>Loading activity…</EmptyRows></Panel>}>
         <ActivityPanel type="location" id={id} openKind={firstParam(input.activity)} />
       </Suspense>
+      </div>
     </div>
   );
 }

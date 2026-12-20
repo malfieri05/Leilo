@@ -107,7 +107,7 @@ export function SalesRevenueTreeLeaves({
     <ul
       className={
         stack
-          ? "flex flex-col gap-2"
+          ? "revenue-mini-grid grid grid-cols-2"
           : `grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 ${
               hasThrough ? "grid-rows-[auto_2.5rem_auto] gap-x-3 lg:gap-x-4" : ""
             }`
@@ -120,6 +120,7 @@ export function SalesRevenueTreeLeaves({
         return (
           <li
             key={metric.label}
+            data-channel={methodKey}
             className={`sales-revenue-tree__leaf min-w-0 ${stack ? "" : "col-span-1"} ${
               !stack && hasThrough ? "row-span-3 grid grid-rows-subgrid" : ""
             }`}

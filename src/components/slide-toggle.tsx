@@ -13,9 +13,6 @@ export function SlideToggle<T extends string>({
   onChange,
   onIntent,
   size = "default",
-  selectedTextClass = "text-heading",
-  selectedTextById,
-  thumbRingClass = "ring-lime",
   className = "",
 }: {
   label: string;
@@ -24,11 +21,9 @@ export function SlideToggle<T extends string>({
   onChange: (id: T) => void;
   onIntent?: (id: T) => void;
   size?: "default" | "comfortable" | "compact" | "large" | "raised";
-  /** Text color class for the active pill when no per-option override is set. */
+  /** Kept so existing callers still compile. The Leilo brand look has one active color, so these are ignored. */
   selectedTextClass?: string;
-  /** Per-option selected text (e.g. method pills tinted by channel). */
   selectedTextById?: Partial<Record<T, string>>;
-  /** Ring on the sliding paper thumb. */
   thumbRingClass?: string;
   className?: string;
 }) {
@@ -36,7 +31,6 @@ export function SlideToggle<T extends string>({
   const large = size === "large";
   const raised = size === "raised";
   const comfortable = size === "comfortable";
-  const radius = comfortable ? "rounded-2xl" : "rounded-full";
   const trackRef = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState({ left: 0, width: 0, ready: false });
 
@@ -64,29 +58,17 @@ export function SlideToggle<T extends string>({
       ref={trackRef}
       role="tablist"
       aria-label={label}
-      className={`ark-tabs relative inline-flex max-w-full items-center bg-heading/[0.06] ${radius} ${
-        compact ? "p-0.5" : raised ? "p-[3.6px]" : large || comfortable ? "p-[3px]" : "p-1"
-      } ${className}`}
+      className={`ark-tabs relative inline-flex max-w-full items-center gap-2 ${className}`}
     >
       <span
         aria-hidden
-        className={`ark-tabs-thumb absolute bg-paper shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ${radius} ${thumbRingClass} ${
-          compact ? "top-0.5 bottom-0.5" : raised ? "top-[3.6px] bottom-[3.6px]" : large || comfortable ? "top-[3px] bottom-[3px]" : "top-1 bottom-1"
-        } ${
-          thumb.ready
-            ? "transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            : ""
+        className={`ark-tabs-thumb seg-thumb absolute top-0 bottom-0 rounded-full ${
+          thumb.ready ? "transition-[left,width] duration-[220ms] ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none" : ""
         }`}
         style={{ left: thumb.left, width: thumb.width, opacity: thumb.ready ? 1 : 0 }}
       />
       {options.map((option) => {
         const selected = option.id === value;
-        const selectedText =
-          selected && selectedTextById?.[option.id]
-            ? selectedTextById[option.id]
-            : selected
-              ? selectedTextClass
-              : undefined;
         return (
           <button
             key={option.id}
@@ -97,17 +79,15 @@ export function SlideToggle<T extends string>({
             onMouseEnter={() => onIntent?.(option.id)}
             onFocus={() => onIntent?.(option.id)}
             title={option.label}
-            className={`relative z-10 font-semibold uppercase transition-colors duration-300 motion-reduce:transition-none ${radius} ${
+            className={`seg-pill relative z-10 inline-flex items-center justify-center whitespace-nowrap rounded-full border font-semibold uppercase tracking-[0.14em] transition-colors duration-[220ms] ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none ${
               compact
-                ? "px-2.5 py-1 text-[10px] tracking-[0.06em]"
+                ? "min-h-7 px-3 text-[10px]"
                 : large
-                  ? "px-[15px] py-1.5 text-[15px] tracking-[0.06em]"
-                  : raised
-                    ? "px-3 py-[7.2px] text-[13.2px] tracking-normal"
-                  : comfortable
-                    ? "px-3 py-1.5 text-[11px] tracking-[0.07em]"
-                    : "px-3.5 py-1.5 text-[11px] tracking-[0.08em]"
-            } ${selectedText ?? "text-muted hover:text-heading"}`}
+                  ? "min-h-10 px-5 text-xs"
+                  : raised || comfortable
+                    ? "min-h-9 px-4 text-xs"
+                    : "min-h-8 px-3.5 text-[11px]"
+            }`}
           >
             {option.label}
           </button>

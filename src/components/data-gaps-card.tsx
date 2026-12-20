@@ -68,13 +68,13 @@ export function DataGapsCard({
   }).filter((row) => row.count > 0);
 
   return (
-    <section className="ark-surface mb-4 border border-line/80 px-4 py-3" aria-label="Needs attention">
+    <section className="ark-surface mb-4 p-6" aria-label="Needs attention">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-base text-heading">Needs attention</h2>
+        <h2 className="font-display text-[1.625rem] leading-[1.15] text-heading">Needs attention</h2>
         {alwaysOpen ? null : (
           <button
             type="button"
-            className="rounded-[10px] px-2 py-1 text-sm text-muted outline-none hover:text-heading focus-visible:ring-2 focus-visible:ring-lime"
+            className="btn btn-secondary btn-sm"
             aria-expanded={!collapsed}
             onClick={toggle}
           >
@@ -83,14 +83,14 @@ export function DataGapsCard({
         )}
       </div>
       {collapsed ? null : rows.length === 0 ? (
-        <p className="mt-2 flex items-center gap-2 text-sm text-heading">
+        <p className="mt-3 flex items-center gap-2 text-sm text-heading">
           <CheckIcon />
           All data checks passing
         </p>
       ) : (
-        <ul className="mt-2 divide-y divide-line/70">
+        <ul className="mt-3 divide-y divide-line">
           {rows.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center gap-3 py-2.5">
+            <li key={row.id} className="flex flex-wrap items-center gap-3 py-3">
               <WarningIcon />
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-heading">
@@ -101,7 +101,7 @@ export function DataGapsCard({
               </div>
               <button
                 type="button"
-                className="rounded-[10px] border border-line px-2.5 py-1 text-sm font-medium text-heading outline-none hover:border-heading/30 focus-visible:ring-2 focus-visible:ring-lime"
+                className="btn btn-secondary btn-sm"
                 onClick={() =>
                   sales?.openMetric({
                     metric: row.metric,
@@ -120,8 +120,8 @@ export function DataGapsCard({
       {collapsed ? null : (
         <>
           {extra}
-          <p className="border-t border-line/70 pt-2 text-xs text-muted">
-            <Link href="/admin/data-issues" className="font-medium text-heading underline decoration-line underline-offset-2">
+          <p className="border-t border-line pt-3 text-xs text-muted">
+            <Link href="/admin/data-issues" className="name-link">
               See all data issues
             </Link>
           </p>
@@ -133,19 +133,17 @@ export function DataGapsCard({
 
 function WarningIcon() {
   return (
-    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-warm" aria-hidden>
-      <path
-        fill="currentColor"
-        d="M10 2.2 18.4 17H1.6L10 2.2Zm0 5.1c-.5 0-.8.3-.8.8v3.4c0 .5.3.8.8.8s.8-.3.8-.8V8.1c0-.5-.3-.8-.8-.8Zm0 7.3a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
-      />
+    <svg viewBox="0 0 20 20" className="h-[18px] w-[18px] shrink-0 text-warm" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 3 18 16.5H2L10 3ZM10 8.5v3.5M10 14.2v.01" />
     </svg>
   );
 }
 
 function CheckIcon() {
   return (
-    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-up" aria-hidden>
-      <path fill="currentColor" d="M7.6 13.4 4.2 10l-1.2 1.2 4.6 4.6 9.4-9.4L15.8 5.2z" />
+    <svg viewBox="0 0 20 20" className="h-[18px] w-[18px] shrink-0 text-up" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="10" cy="10" r="7.25" />
+      <path d="m6.8 10.2 2.2 2.2 4.2-4.4" />
     </svg>
   );
 }

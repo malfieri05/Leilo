@@ -166,9 +166,9 @@ export function SalesChannelKpiSection({
   if (!useTree && trend) return content;
 
   return (
-    <div className={`ark-surface ark-surface-flat rounded-2xl p-4 sm:p-5 ${useTree ? "sm:p-6" : ""} ${accent.contentChrome}`}>
+    <div className={`ark-surface ark-surface-flat p-6 sm:p-7 ${accent.contentChrome}`}>
       {useTree ? (
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 pb-3">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
           <div className="flex min-w-0 items-center gap-2">
             <h3 className="font-display text-lg text-heading">{sectionTitle}</h3>
             <InfoTip text={channelDescriptions.all} title="How this is counted" ariaLabel={`About ${sectionTitle}`} />
@@ -208,8 +208,8 @@ function RevenueTree({
 
   return (
     <div className="@container">
-    <div className="sales-revenue-tree grid gap-4 @min-[40rem]:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] @min-[40rem]:items-stretch">
-      <section className="flex min-w-0 flex-col gap-4">
+    <div className="sales-revenue-tree grid gap-4 @min-[40rem]:grid-cols-[minmax(16rem,1fr)_minmax(0,3fr)] @min-[40rem]:items-stretch">
+      <section className="revenue-hero-card flex min-w-0 flex-col gap-4">
         {primary.amount != null ? (
           <MetricKpiCard
             metric="total-revenue"
@@ -255,12 +255,12 @@ function RevenueTree({
             stack
           />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="revenue-mini-grid grid grid-cols-2">
             {ordered.map((metric) => {
               const methodKey = methodChannelKey[metric.label as (typeof REVENUE_TREE_ORDER)[number]] ?? "all";
               const methodAccent = channelAccent(methodKey);
               return (
-                <li key={metric.label} className="sales-revenue-tree__leaf min-w-0">
+                <li key={metric.label} data-channel={methodKey} className="sales-revenue-tree__leaf min-w-0">
                   <KpiCard
                     variant="compact"
                     flat
@@ -284,7 +284,7 @@ function RevenueTree({
         </div>
       </section>
       {trend ? (
-        <section className="flex min-h-[14rem] min-w-0 items-center justify-center rounded-xl border border-line/80 bg-cream/40 p-2 sm:p-3">
+        <section className="ark-surface ark-surface-flat flex min-h-[14rem] min-w-0 items-center justify-center p-4 sm:p-6">
           <HeroAreaChart
             points={trend}
             color={SALES_OVERVIEW_CHART_COLOR}
@@ -396,7 +396,7 @@ function HeroRevenueCard({
   const metaOrders = primaryMeta?.orders;
 
   return (
-    <article className={`ark-surface ark-surface-flat ${accent.hero} ${accent.contentChrome} border border-line/80 p-4 sm:p-5`}>
+    <article className={`ark-surface ark-surface-flat ${accent.hero} ${accent.contentChrome} p-6 sm:p-7`}>
       <div className="grid gap-4 lg:grid-cols-[minmax(14.5rem,18.5rem)_minmax(0,1fr)] lg:items-stretch">
         <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
           <div className="shrink-0 px-0.5 pb-2">

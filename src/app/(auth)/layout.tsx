@@ -4,7 +4,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-slate-deep px-4 py-12">
       <div className="absolute top-4 right-4 z-20">
-        <ThemeSwitch />
+        <ThemeSwitch onChrome />
       </div>
       <div
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_92%_68%_at_50%_-12%,rgba(87,195,238,0.26),transparent_58%)]"
