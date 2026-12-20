@@ -2,7 +2,7 @@
 
 # Leilo (ARK) Sales HQ
 
-Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database and HubSpot as the source of truth for companies, contacts and orders. Read `AGENTS.md` first: this Next.js version has breaking changes, so check `node_modules/next/dist/docs/` before writing code.
+Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database and HubSpot as the source of truth for companies, contacts and orders. The database is `ark-weston-db` on Weston's Vercel team (see `docs/database.md`). The old database (Michael's `leilo` project, `ep-floral-band`) is no longer used by this site: never write to it. Read `AGENTS.md` first: this Next.js version has breaking changes, so check `node_modules/next/dist/docs/` before writing code.
 
 **Current status and history are in [`docs/handoff.md`](docs/handoff.md). Read it before starting any work.**
 

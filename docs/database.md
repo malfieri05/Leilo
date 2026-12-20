@@ -1,0 +1,49 @@
+# Database
+
+## Where it is
+
+| | |
+| --- | --- |
+| Neon project | `ark-weston-db` (`quiet-wildflower-64243221`), org `org-wispy-mode-57757631` |
+| Branch / endpoint | `main` (`br-holy-dew-bmoussid`), `ep-morning-pine-bmvu1cub`, 0.25 to 1 CU |
+| Region / Postgres | AWS us-east-1 (Washington, D.C.), Postgres 18, database `neondb` |
+| Billing | Vercel Marketplace, Neon Launch plan, on Weston's Vercel team `weston-ark` |
+| Vercel connection | Resource `ark-weston-db` (`store_sG4rVbo7CaCGTzQy`) connected to `ark-platform-weston-version` for Production and Preview |
+
+The Neon connection sets `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, the `PG*` and `POSTGRES_*` variables, `NEON_PROJECT_ID` and `NEON_AUTH_BASE_URL` in Vercel. Do not add these by hand. `NEON_AUTH_COOKIE_SECRET` and `CRON_SECRET` are added by hand (Production only).
+
+`.env.local` points at the same database. The `.neon` file in the repo root points at an unrelated project, so pass `--project-id quiet-wildflower-64243221` to `neonctl`.
+
+## The old database
+
+Until Dec 20, 2026 this site shared Michael's `leilo` Neon project (`plain-grass-49295853`, endpoint `ep-floral-band-bc6ejax5`) with his site, `leilo-dashboard`. This site no longer uses it. Never write to it, and never run this app or `ensureSchema` against it. It still serves Michael's site.
+
+## Schema
+
+The schema is in code (`src/lib/db/schema.ts`) and applied by `ensureSchema()` in `src/lib/db.ts` on the first request after a deploy. Bump `SCHEMA_STAMP` when you change it. Stamps are written only in production.
+
+## Syncs and crons
+
+This site runs its own syncs. Cron jobs are in `vercel.json`:
+
+- `/api/cron/hubspot`: 4 times a day
+- `/api/cron/hubspot-activity`: 4 times a day
+- `/api/cron/kehe-stock`: every other day
+
+Each cron route needs `CRON_SECRET`. Turn them on or off in the Vercel project under Observability, Schedules, Cron Jobs.
+
+KEHE and DSD sales come from HubSpot orders. The old KEHE and DSD spreadsheet imports are not used and were not copied.
+
+## How the new database was filled (Dec 20, 2026)
+
+Nothing was copied from the old database except the sign-in users and the invite list (`access_emails`, 7 emails). Everything else was filled by running each sync once: SKU and promo files, Google Sheets, ARK Brain, SPINS, ZoomInfo, Shopify, HubSpot and HubSpot activity.
+
+YTD HubSpot revenue (Jan 1 to Dec 20, 2026) matched the old database: $3,822,595 in total. KEHE ($1,143,255) and DSD ($1,151,810) matched to the dollar. Direct went from $1,524,487 to $1,527,530 because 7 orders the old database had as Unclassified are now classified as Direct.
+
+Row counts that differ on purpose:
+
+- Shopify order lines: 86,830 to 44,362. The old database held each line about twice.
+- `raw_payloads`: 550,548 to 31,557. Old saved copies were not brought over.
+- `spins_rows`: 47,408 to 15,818. The old database kept repeated syncs.
+- KEHE and DSD spreadsheet orders (29,670 and 2,932) and their companies: not brought over.
+- `hubspot_industry_lookup`: empty. Current code does not use it.

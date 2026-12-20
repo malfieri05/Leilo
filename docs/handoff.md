@@ -2,6 +2,10 @@
 
 Last updated Dec 20, 2026. Read `CLAUDE.md` first: it holds the standing rules. This file holds the status and the report from the work so far.
 
+## Database (moved Dec 20, 2026)
+
+The site now uses its own Neon database, `ark-weston-db`, on Weston's Vercel team. The old database (Michael's `leilo` project, `ep-floral-band`) is no longer used by this site. It still serves Michael's site (`leilo-dashboard`). Setup, syncs, crons and how the data was refilled are in [`docs/database.md`](database.md).
+
 ## Phase status
 
 The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3 to 6 are built and waiting for browser review. Do not start Phase 7 until Weston says "continue to phase 7".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
@@ -10,10 +14,10 @@ The work is split into 7 phases. The owner (Weston) approves each one. **Phases 
 | --- | --- | --- |
 | 1 | Audit, shared data layer, routes (`/accounts`, `/accounts/[id]`, `/locations/[id]`, `/distributors`, `/distributors/[id]`) | Done. Pages exist in a basic Phase 1 form. |
 | 2 | `/accounts` directory: Accounts/Locations toggle, status tiles, filters, sortable and paginated tables, Columns menu, Export, dashboard tile relabeling, sidebar entries | Done. Approved by Weston on Dec 20, 2026. Committed (`feae893`) and pushed to both repos. |
-| 3 | `/distributors` directory: type tiles, filters, full table | **Built and committed locally. Not checked in the browser, not pushed.** See "Phase 3" below. |
-| 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 4" below. |
-| 5 | Location detail page (full spec) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 5" below. |
-| 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Built and committed locally, awaiting browser review. Not pushed.** See "Phase 6" below. |
+| 3 | `/distributors` directory: type tiles, filters, full table | **Built and deployed Dec 20, 2026 (pushed with the database move). Awaiting browser review.** See "Phase 3" below. |
+| 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 4" below. |
+| 5 | Location detail page (full spec) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 5" below. |
+| 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 6" below. |
 | 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Not started** |
 
 The full, word-for-word Phase 2 to 7 specs are in [`docs/phase-specs.md`](phase-specs.md).
@@ -28,6 +32,10 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Fix:** `industries` is declared as `{ industry: string; count: number }[]`. Runtime behavior is unchanged.
 
 ## Done so far
+
+### Invite-only sign-in and HubSpot order links (Dec 20, 2026)
+- **Guest access removed.** Only invited Google accounts can sign in. The invite list (`access_emails`) is checked on every request. See `docs/auth.md`.
+- **HubSpot order links** in the record drawers now come from the `orders` table (`hubspot_object_id`, `hubspot_order_name`), not from saved raw HubSpot data, so they keep working after raw data is cleaned up. Checked on the new database: every row in the Direct, KEHE, DSD, KEHE sales-through and DSD sales-through drawers has a link.
 
 ### Phase 6: distributor detail page `/distributors/[id]` (built, awaiting browser review)
 - Breadcrumb, tags (type, status), address, owner and first order date, the Region / Period bar, and KPI tiles: Sales to, Sales through, Accounts served, Locations served, SKUs carried ("5 of 6"), Last order, and Fill rate (only when there is data, so only KEHE).
@@ -178,7 +186,7 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Sales follow-up alerts** are report-only, owned by the HubSpot company owner. Thresholds are in `src/config/sales-follow-up.ts`. Four lists: key accounts with no contact for 30+ days, at-risk accounts with no outreach for 14+ days, new accounts with no contact since their first order, and overdue open tasks. They appear on the Needs attention page, the Data issues page, and `/api/data-issues`.
 
 ### Write buttons (built, feature flag OFF)
-- Add note, Log a call, Create follow-up task. They need a Google sign-in whose email matches a HubSpot owner, so guests are read-only.
+- Add note, Log a call, Create follow-up task. They need a Google sign-in whose email matches a HubSpot owner.
 - They use a separate token in `HUBSPOT_ACTIVITY_WRITE_TOKEN`. The buttons stay off until it exists. Scopes it needs: `crm.objects.notes.write`, `crm.objects.calls.write`, `crm.objects.tasks.write`, `crm.objects.companies.write` and `crm.objects.contacts.write`. The last two only associate the new item.
 - Created items carry a "[Logged from ARK]" marker.
 - A test (`src/lib/activity/write.test.ts`, run by `prebuild`) fails the build if anything other than the three create calls is used with the write token, or if the read token is used for a write.
@@ -192,5 +200,4 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - 1 of 344 unit tests failed in the last full run (Dec 20, 2026): the "YTD" vs "Year to date" label in `sales-overview-model.test.ts`. It is older than Phase 2.
 - `eslint` reports two `prefer-const` errors in `src/lib/sources/connectors/hubspot.ts` (lines around 555 and 904). They are older than this work.
 - `docs/dsd-partner-name-variants.csv` is obsolete since matching moved to the config table.
-- `DATA_ISSUES_API_TOKEN` is in `.env.local`. The same value must be added on Vercel.
 - Untracked and deliberately not pushed: `.neon`, `.next-start.log`, `.next-start.err.log`, `tmp-mtd-live.mjs`.

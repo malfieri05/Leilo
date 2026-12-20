@@ -1,6 +1,6 @@
 # Sign-in
 
-Leilo Sales HQ uses Neon Managed Auth on the `leilo` Neon project (`plain-grass-49295853`), branch `main` (`br-fancy-river-bc7i3ijo`). Users sign in with Google, and only if their email is on the invite list. Email and password sign-in is off.
+Leilo Sales HQ uses Neon Managed Auth on the `ark-weston-db` Neon project (`quiet-wildflower-64243221`), branch `main` (`br-holy-dew-bmoussid`). See `docs/database.md`. Users sign in with Google, and only if their email is on the invite list. Email and password sign-in is off.
 
 ## App routes
 
@@ -11,16 +11,16 @@ Leilo Sales HQ uses Neon Managed Auth on the `leilo` Neon project (`plain-grass-
 
 ## Environment
 
-Set these in `.env.local` and in the Vercel project:
+Set these in `.env.local`. On Vercel, the Neon connection sets `NEON_AUTH_BASE_URL`, and `NEON_AUTH_COOKIE_SECRET` is added by hand:
 
 ```env
-NEON_AUTH_BASE_URL=https://ep-floral-band-bc6ejax5.neonauth.c-16.us-east-1.aws.neon.tech/neondb/auth
+NEON_AUTH_BASE_URL=https://ep-morning-pine-bmvu1cub.neonauth.c-18.us-east-1.aws.neon.tech/neondb/auth
 NEON_AUTH_COOKIE_SECRET=
 ```
 
 Generate the cookie secret with `openssl rand -base64 32`. Do not commit it. Neon does not inject this value.
 
-Localhost redirects are allowed on this branch for development. Before a public launch, add the production origin as a trusted domain in Neon Auth and turn localhost off if you do not need it.
+`https://ark-platform-weston-version.vercel.app` is a trusted domain in Neon Auth. Localhost redirects are also allowed, for development.
 
 Google currently uses Neon’s shared OAuth app, which is for development. For production, create a Google Cloud OAuth client and replace the provider credentials in Neon Auth. Authorized redirect URI comes from the Neon Auth Google setup page for this branch’s auth URL.
 
@@ -34,8 +34,10 @@ node --env-file=.env.local scripts/access.mjs add person@leilo.com
 
 They open `/login` and choose Continue with Google, using that same email. Anyone else is signed out and sent back to the login page.
 
+If you create a Neon Auth user ahead of time (through the Neon API or Console), mark its email as verified (`"emailVerified" = true` in `neon_auth."user"`). Otherwise Neon Auth refuses to attach the person's Google login to it, and the login page sends them back with `error=account_not_linked` in the address. The 8 users created for the database move on Dec 20, 2026 were fixed this way.
+
 To remove access, use `remove` in place of `add`. It takes effect within a minute. `list` shows everyone who is invited.
 
 ## Rotate Google OAuth
 
-In Neon Console, open the `leilo` project, branch `main`, Auth, and replace the Google client id and secret. Update the Google Cloud redirect URI if the auth host changes. Existing sessions stay valid until they expire or the user signs out.
+In Neon Console, open the `ark-weston-db` project, branch `main`, Auth, and replace the Google client id and secret. Update the Google Cloud redirect URI if the auth host changes. Existing sessions stay valid until they expire or the user signs out.
