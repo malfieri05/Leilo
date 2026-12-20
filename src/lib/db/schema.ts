@@ -142,6 +142,12 @@ export const schemaStatements = [
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS dsd_partner_key text`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS dsd_partner_company_id text`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS dsd_read boolean NOT NULL DEFAULT false`,
+  // HubSpot record id and order name, so order drawers can link to HubSpot without raw_payloads.
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS hubspot_object_id text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS hubspot_order_name text`,
+  `CREATE INDEX IF NOT EXISTS orders_hubspot_order_name_idx
+    ON orders (organization_id, hubspot_order_name)
+    WHERE hubspot_order_name IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS orders_org_ship_state_code_idx
     ON orders (organization_id, ship_state_code)`,
   orderShipStateCodeBackfillSql,

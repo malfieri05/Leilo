@@ -199,6 +199,8 @@ export async function pullHubSpot(): Promise<PullResult> {
         shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
         shipCity: blankToNull(properties.hs_shipping_address_city),
         ...orderFillFields(properties),
+        hubspotObjectId: order.id,
+        hubspotOrderName: blankToNull(orderName),
         lines: amounts.lines,
       });
       result.raw.push({ kind: "sale", externalId: order.id, payload: order });
@@ -857,6 +859,8 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
       shipCity: blankToNull(properties.hs_shipping_address_city),
       ...orderFillFields(properties),
+      hubspotObjectId: order.id,
+      hubspotOrderName: blankToNull(orderName),
       lines: amounts.lines,
     });
   }

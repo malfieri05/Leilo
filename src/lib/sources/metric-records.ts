@@ -391,28 +391,25 @@ async function hubspotOrderIds(sql: Sql, organizationId: string, orderRows: Row[
   const externalIds = [...new Set(orderRows.map((row) => text(row.external_id)).filter(Boolean))];
   const orderNames = [...new Set(orderRows.map((row) => text(row.order_number)).filter(Boolean))];
   if (externalIds.length === 0 && orderNames.length === 0) return ids;
+  // HubSpot orders keep their record id and order name from the last sync (orders.hubspot_object_id).
   const found = rows(
     await sql.query(
-      `SELECT DISTINCT ON (COALESCE(NULLIF(payload->'properties'->>'hs_external_order_id', ''), payload->'properties'->>'hs_order_name', external_id))
-              external_id,
-              COALESCE(payload->'properties'->>'hs_external_order_id', '') AS ext,
-              COALESCE(payload->'properties'->>'hs_order_name', '') AS order_name
-       FROM raw_payloads
+      `SELECT hubspot_object_id, external_id AS ext, COALESCE(hubspot_order_name, '') AS order_name
+       FROM orders
        WHERE organization_id = $1
          AND source = 'hubspot'
-         AND kind = 'sale'
+         AND hubspot_object_id IS NOT NULL
          AND (
            external_id = ANY($2::text[])
-           OR payload->'properties'->>'hs_external_order_id' = ANY($2::text[])
-           OR payload->'properties'->>'hs_order_name' = ANY($3::text[])
+           OR hubspot_object_id = ANY($2::text[])
+           OR hubspot_order_name = ANY($3::text[])
          )
-       ORDER BY COALESCE(NULLIF(payload->'properties'->>'hs_external_order_id', ''), payload->'properties'->>'hs_order_name', external_id),
-                received_at DESC`,
+       ORDER BY updated_at`,
       [organizationId, externalIds, orderNames],
     ),
   );
   for (const row of found) {
-    const hubspotId = text(row.external_id);
+    const hubspotId = text(row.hubspot_object_id);
     if (!hubspotId) continue;
     const ext = text(row.ext);
     const orderName = text(row.order_name);

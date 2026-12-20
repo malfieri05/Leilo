@@ -112,6 +112,10 @@ export type OrderDraft = {
   dsdPartnerCompanyId?: string | null;
   /** True once the sync read these fields, so unresolved orders are still stamped. */
   dsdRead?: boolean;
+  /** HubSpot order record id. Order drawers link to HubSpot with it. HubSpot orders only. */
+  hubspotObjectId?: string | null;
+  /** HubSpot `hs_order_name`, such as #K-1234. Lets KEHE, UNFI and DSD rows find their HubSpot record. */
+  hubspotOrderName?: string | null;
   /** Shopify order name, such as #B-2586, used to join ShipStation tracking. */
   reference?: string | null;
   shipCompany?: string | null;
