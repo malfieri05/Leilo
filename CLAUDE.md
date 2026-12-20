@@ -1,0 +1,63 @@
+@AGENTS.md
+
+# Leilo (ARK) Sales HQ
+
+Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database and HubSpot as the source of truth for companies, contacts and orders. Read `AGENTS.md` first: this Next.js version has breaking changes, so check `node_modules/next/dist/docs/` before writing code.
+
+**Current status and history are in [`docs/handoff.md`](docs/handoff.md). Read it before starting any work.**
+
+## Standing rules (always apply)
+
+### HubSpot is read-only
+- Never create, update or delete HubSpot companies, contacts, deals, orders, properties, associations or lists.
+- The ONLY allowed HubSpot writes are three actions a user triggers by clicking submit in the app: create a note, log a call, create a task. Nothing writes automatically, in the background, or in bulk.
+- Do not add any other HubSpot write endpoint, even for a convenient fix.
+
+### The write token
+- Those three actions use a separate token, `HUBSPOT_ACTIVITY_WRITE_TOKEN`. The sync token (`HUBSPOT_ACCESS_TOKEN`) is read-only and must never be used for a write.
+- The write token is referenced in ONE code file, `src/lib/activity/write.ts` (the env var name is defined in `src/lib/activity/constants.ts`). Do not read it anywhere else.
+- `src/lib/activity/write.test.ts` runs on `prebuild` and fails the build if another file uses the token, if the write module touches the read token, or if any PUT/PATCH/DELETE or other write is found. Do not weaken or skip this test.
+- The write buttons stay off until the write token env var exists.
+
+### Data problems are flagged, never auto-fixed
+- When the app finds bad HubSpot or order data, report it on the Data issues / Needs attention pages (`src/lib/data-issues/`). Do not fix the data, and do not guess (for example, never match DSD partners by name text).
+- Weston fixes data through his own HubSpot workflows and scheduled tasks.
+
+### Git
+- Push only with `git push leilo HEAD:Weston-Branch`, and **only after asking Weston and getting a yes**. Never push without being asked. Never force-push.
+- Remote `leilo` is https://github.com/malfieri05/Leilo.git. `origin` is a different repo (`westonporter145-afk/ARK-platform---Weston-Version`): push there only if Weston names it.
+- Do not commit secrets or `.env.local`. Do not commit `.neon`, `.next-start*.log` or `tmp-*` scratch files.
+
+### Phases and approvals
+- The feature work is split into 7 phases (see `docs/handoff.md`). **Phase 2 has NOT started. Do not start it until Weston says "continue to phase 2".** After each phase, stop, summarize, and wait.
+- Do not change `src/lib/sources/sales-overview.ts` line 545 (a known type error) without Weston's OK. The fix is proposed in `docs/handoff.md`.
+- Do not change existing dashboard numbers or calculations unless asked.
+
+## Definitions (do not redefine)
+- Location = the HubSpot company an order is attached to. Account = a chain or single store rolled up. A parent that orders counts as a location.
+- Account status = the best status among its locations. It does not use HubSpot Type.
+- Every count, tile and table must say whether it counts ACCOUNTS or LOCATIONS.
+- Industry always uses the custom `industry_type` property, never HubSpot's standard Industry.
+- Details: `docs/directory-definitions.md`, `docs/data-issues.md`.
+
+## Config files to edit instead of code
+- `src/config/dsd-partners.ts`: DSD partner label / source store / company ID table.
+- `src/config/sales-follow-up.ts`: follow-up alert thresholds.
+- `src/lib/data-issues/config.ts`: issue owners, properties, titles.
+
+## UI rules
+- Toggles and segmented controls use the shared `SlideToggle` (`src/components/slide-toggle.tsx`). See `docs/ark-ui.md`.
+- Leaflet map views call `addMapViewResetControl`.
+- Match the existing design system (colors, fonts, spacing, light and dark mode). Reuse existing components.
+- When editing copy, follow the `unslop` skill in `.agents/skills/unslop/`.
+
+## Commands
+- `npm install`, then `npm run dev` (http://localhost:3000)
+- Typecheck: `npx tsc --noEmit -p .` (one known error at `sales-overview.ts:545`, see above)
+- Lint: `npx eslint <paths>`
+- Tests: `npm test`. The write-token guard alone: `npx tsx --test src/lib/activity/write.test.ts`
+- Environment variables are in `.env.local` (copy from the owner; names are in `.env.example`). Never print secret values.
+
+## Verifying changes
+- After UI changes, open the page in the browser and check it. After data changes, compare numbers before and after and report them.
+- Do not call something done if you did not check it.
