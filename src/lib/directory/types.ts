@@ -49,8 +49,11 @@ export type DirectoryFilters = {
   through: string[];
   state: string;
   owner: string;
-  /** Days since last order must be at most this many. Empty means any. */
+  /** Days since last order must be at most this many. Empty means any. Kept for older links. */
   lastOrderWithin: "" | "30" | "60" | "90" | "180" | "365";
+  /** Last order date range, YYYY-MM-DD. Either end can be empty. */
+  lastOrderFrom: string;
+  lastOrderTo: string;
   /** Accounts only. */
   structure: "" | "single" | "multi";
   /** Locations only: restrict to one account (chain root id). */
@@ -93,7 +96,7 @@ export type AccountRow = {
   hubspotId: string | null;
   hubspotUrl: string | null;
   industryType: string | null;
-  /** From the HubSpot company Type of the account company. */
+  /** Best status among the account's locations, computed from orders. Not the HubSpot Type. */
   status: DirectoryStatus | null;
   hubspotType: string | null;
   buysThrough: BuysThrough;

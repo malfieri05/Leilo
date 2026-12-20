@@ -150,7 +150,7 @@ describe("DSD map partners", () => {
     assert.ok(Math.abs(hit.lng + 73.873) < 0.01);
   });
 
-  it("shows sales to, sales through, accounts, and SKUs on the pin", () => {
+  it("shows sales to, sales through, locations served, and SKUs on the pin", () => {
     const partners = buildDsdMapPartners([row()]);
     partners[0]!.stats = {
       salesTo: 500,
@@ -166,7 +166,7 @@ describe("DSD map partners", () => {
     assert.match(html, /\$500/);
     assert.match(html, /Sales through/);
     assert.match(html, /\$1,200/);
-    assert.match(html, /Total accounts/);
+    assert.match(html, /Locations served \(all time\)/);
     assert.match(html, />4</);
     assert.match(html, /First order date/);
     assert.match(html, /Feb 1, 2024/);

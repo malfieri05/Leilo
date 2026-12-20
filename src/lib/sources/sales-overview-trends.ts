@@ -81,13 +81,13 @@ export async function loadSalesTrends(
 }
 
 const CUSTOMER_TYPE_SERIES = [
-  { id: "lifetime", label: "Lifetime accounts", key: "lifetime" },
-  { id: "total", label: "Total customers", key: "total" },
-  { id: "key", label: "Key customers", key: "key" },
-  { id: "mature", label: "Mature customers", key: "mature" },
-  { id: "new", label: "New customers", key: "new" },
-  { id: "at-risk", label: "At-risk customers", key: "at_risk" },
-  { id: "past", label: "Past customers", key: "past" },
+  { id: "lifetime", label: "Lifetime locations", key: "lifetime" },
+  { id: "total", label: "Total customer locations", key: "total" },
+  { id: "key", label: "Key locations", key: "key" },
+  { id: "mature", label: "Mature locations", key: "mature" },
+  { id: "new", label: "New locations", key: "new" },
+  { id: "at-risk", label: "At-risk locations", key: "at_risk" },
+  { id: "past", label: "Past customer locations", key: "past" },
 ] as const;
 
 /** Last day of each month in range, clipped to the period end. */

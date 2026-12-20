@@ -215,7 +215,7 @@ export function dsdPartnerPopupHtml(partner: DsdTerritoryPartner) {
         <p class="door-commerce-total">${escapeHtml(money(partner.stats.salesTo))}</p>
         <p class="door-commerce-heading door-commerce-heading--skus">Sales through</p>
         <p class="door-commerce-total">${escapeHtml(money(partner.stats.salesThrough))}</p>
-        <p class="door-commerce-heading door-commerce-heading--skus">Total accounts</p>
+        <p class="door-commerce-heading door-commerce-heading--skus">Locations served (all time)</p>
         <p class="door-commerce-value">${partner.stats.accountCount.toLocaleString()}</p>
         <p class="door-commerce-heading door-commerce-heading--skus">First order date</p>
         <p class="door-commerce-value">${escapeHtml(onboarded)}</p>

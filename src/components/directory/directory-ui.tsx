@@ -4,6 +4,7 @@ import { AccountStatusBadge } from "@/components/account-status-badge";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
 import { STATUS_BADGE_TYPE } from "@/components/directory/format";
+import { dsdPartnerBySlug } from "@/config/dsd-partners";
 import type { BuysThrough, DirectoryStatus, Loaded } from "@/lib/directory/types";
 
 /** Shared Phase 1 building blocks for the directory routes. Later phases replace the pages, not the data layer. */
@@ -16,7 +17,9 @@ export function StatusBadge({ status }: { status: DirectoryStatus | null }) {
 export function BuysThroughText({ value }: { value: BuysThrough }) {
   if (!value.channels.length) return <span className="text-muted">—</span>;
   const parts = value.channels.map((channel) =>
-    channel === "DSD" && value.dsdPartners.length ? `DSD (${value.dsdPartners.join(", ")})` : channel,
+    channel === "DSD" && value.dsdPartners.length
+      ? `DSD (${value.dsdPartners.map((slug) => dsdPartnerBySlug(slug)?.label ?? slug).join(", ")})`
+      : channel,
   );
   return <span>{parts.join(", ")}</span>;
 }

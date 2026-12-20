@@ -18,7 +18,7 @@ export function ChannelCustomerTypeTrend({
       <CustomerTypeTrendChart series={series} />
       <p className="mt-3 text-xs text-muted">
         Month-end counts for companies whose HubSpot ordering method includes {method}. Key, Mature, New, and At Risk
-        come from paid order count and recency on {method} orders. Total customers is those four combined. Past customers
+        come from paid order count and recency on {method} orders. Total customer locations is those four combined. Past customer locations
         use the current HubSpot Type, counted once the company has ordered on {method}.
       </p>
     </Panel>

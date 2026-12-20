@@ -93,8 +93,8 @@ function orderTitle(request: MetricRecordsRequest) {
 }
 
 function companyTitle(request: MetricRecordsRequest) {
-  if (request.metric === "lifetime") return "Lifetime accounts";
-  if (request.metric === "total-customers") return "Total customers";
+  if (request.metric === "lifetime") return "Lifetime locations";
+  if (request.metric === "total-customers") return "Total customer locations";
   if (request.metric === "past-customer") return "Past Customer";
   if (request.metric === "industry-accounts") return request.segment?.trim() || "Industry accounts";
   if (request.metric === "health-type") return request.segment?.trim() || "Customer type";

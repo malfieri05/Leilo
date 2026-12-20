@@ -124,6 +124,8 @@ export function parseDirectoryFilters(input: SearchInput, level: DirectoryLevel)
     lastOrderWithin: (["30", "60", "90", "180", "365"] as const).includes(lastOrder as never)
       ? (lastOrder as DirectoryFilters["lastOrderWithin"])
       : "",
+    lastOrderFrom: isoDate(one(input.lastFrom)),
+    lastOrderTo: isoDate(one(input.lastTo)),
     structure: level === "accounts" && (structure === "single" || structure === "multi") ? structure : "",
     accountId: isUuid(accountId) ? accountId : null,
     sort,
@@ -131,6 +133,10 @@ export function parseDirectoryFilters(input: SearchInput, level: DirectoryLevel)
     page: Number.isFinite(page) && page > 0 ? page : 1,
     pageSize: (PAGE_SIZES as readonly number[]).includes(size) ? size : 50,
   };
+}
+
+function isoDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ? value : "";
 }
 
 export function parseDistributorFilters(input: SearchInput): DistributorFilters {
@@ -182,6 +188,8 @@ export function directoryQueryString(
     if (filters.state) params.set("state", filters.state);
     if (filters.owner) params.set("owner", filters.owner);
     if (filters.lastOrderWithin) params.set("lastOrder", filters.lastOrderWithin);
+    if (filters.lastOrderFrom) params.set("lastFrom", filters.lastOrderFrom);
+    if (filters.lastOrderTo) params.set("lastTo", filters.lastOrderTo);
     if (filters.structure) params.set("structure", filters.structure);
     if (filters.accountId) params.set("account", filters.accountId);
     if (filters.sort && filters.sort !== "revenue") params.set("sort", filters.sort);

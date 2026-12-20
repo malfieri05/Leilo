@@ -86,8 +86,8 @@ test("healthMetricInfo covers total, tracked types, and stored Type", () => {
 });
 
 test("customerCountDelta names the prior-year count", () => {
-  assert.equal(customerCountDelta(10, null), "Accounts");
-  assert.equal(customerCountDelta(10, 0), "No accounts last year");
+  assert.equal(customerCountDelta(10, null), "Locations");
+  assert.equal(customerCountDelta(10, 0), "No locations last year");
   assert.equal(customerCountDelta(12, 10), "+20% vs last year (10)");
   assert.equal(customerCountDelta(8, 10), "-20% vs last year (10)");
   assert.equal(customerCountTone(12, 10), "up");

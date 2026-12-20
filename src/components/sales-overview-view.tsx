@@ -161,8 +161,8 @@ export function SalesOverviewTrendsView({
             panelTitle="Revenue by Industry Type"
             periodLabel={periodLabel}
             rows={band.industry}
-            countLabel="Accounts"
-            emptyMessage="No accounts in this view."
+            countLabel="Locations"
+            emptyMessage="No locations in this view."
             infoTip={OVERVIEW_INDUSTRY_TIP}
             renderTypeExtras={(row) => industryTypeExtras(row as IndustryRow)}
           />
@@ -191,8 +191,8 @@ export function SalesOverviewTrendsView({
             <CustomerTypeTrendChart series={band.trends.customerTypes} />
             <p className="mt-3 text-xs text-muted">
               Month-end counts using the Location snapshot rules. Key, Mature, New, and At Risk come from paid order
-              count and recency. Total customers is those four combined. Past customers use the current HubSpot Type,
-              counted once the account has ordered.
+              count and recency. Total customer locations is those four combined. Past customer locations use the current
+              HubSpot Type, counted once the location has ordered.
             </p>
           </Panel>
         </div>
@@ -233,7 +233,7 @@ export function SalesOverviewBelowView({
         {query.cohort && below.cohort ? (
           <Panel
             title={cohortTitle(query.cohort)}
-            action={`${below.cohort.total.toLocaleString()} accounts`}
+            action={`${below.cohort.total.toLocaleString()} locations`}
             variant="refined"
             infoTip={OVERVIEW_COHORT_TIP}
           >
@@ -266,19 +266,19 @@ function LifetimeSnapshotCard({ value }: { value: number }) {
   return (
     <MetricKpiCard
       metric="lifetime"
-      title="Lifetime accounts"
+      title="Lifetime locations"
       tileValue={value}
       tileKind="count"
-      label="Lifetime accounts"
+      label="Lifetime locations"
       value={value.toLocaleString()}
-      delta="Ever ordered"
+      delta="Locations that have ordered"
       tone="flat"
       flat
       glyph="∞"
       accent="all"
       variant="compact"
       hoverHighlight
-      infoTip={healthMetricInfo("Lifetime accounts")}
+      infoTip={healthMetricInfo("Lifetime locations")}
     />
   );
 }
@@ -288,7 +288,7 @@ function industryTypeExtras(row: IndustryRow) {
   return (
     <div className="mt-2 font-normal">
       <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-        Accounts missing a type ({row.blankTotal.toLocaleString()})
+        Locations missing a type ({row.blankTotal.toLocaleString()})
       </p>
       <ScrollRegion compact className="mt-1">
         <AccountList names={row.blankNames} total={row.blankTotal} />

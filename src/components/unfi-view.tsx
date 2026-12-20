@@ -259,7 +259,7 @@ export function UnfiRestView({ report, period }: { report: UnfiRest; period: Res
             panelTitle="Revenue by Industry Type"
             periodLabel={period.label}
             rows={report.industry}
-            countLabel="Accounts"
+            countLabel="Locations"
             emptyMessage="No UNFI revenue in this period."
             infoTip={UNFI_INDUSTRY_TIP}
           />

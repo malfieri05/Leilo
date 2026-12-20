@@ -121,8 +121,8 @@ export function mergeHealthTypes(
 }
 
 export function customerCountDelta(current: number, prior: number | null) {
-  if (prior == null) return "Accounts";
-  if (prior === 0) return "No accounts last year";
+  if (prior == null) return "Locations";
+  if (prior === 0) return "No locations last year";
   const change = Math.round(((current - prior) / prior) * 100);
   const sign = change > 0 ? "+" : "";
   return `${sign}${change}% vs last year (${prior.toLocaleString()})`;
@@ -148,11 +148,11 @@ const TRACKED_TYPE_INFO: Record<TrackedCustomerType, string> = {
 
 /** Channel customer cards. Same order rules as Sales Overview, limited to this tab's ordering method. */
 export function channelHealthMetricInfo(label: string, method: string) {
-  if (label === "Lifetime" || label === "Lifetime accounts") {
+  if (label === "Lifetime" || label === "Lifetime locations" || label === "Lifetime accounts") {
     return healthMetricInfo(label);
   }
-  if (label === "Total customers") {
-    return `Sum of Key, Mature, New, and At Risk companies whose HubSpot ordering method includes ${method}. Those four come from paid ${method} order count and recency as of the period end. The percent is versus the same total at the prior-year comparison date.`;
+  if (label === TOTAL_CUSTOMER_LOCATIONS || label === "Total customers") {
+    return `Sum of Key, Mature, New, and At Risk locations (HubSpot companies) whose HubSpot ordering method includes ${method}. Those four come from paid ${method} order count and recency as of the period end. The percent is versus the same total at the prior-year comparison date.`;
   }
   if (label === "Key Customer") {
     return `Paid ${method} orders: 16 or more, with the last paid ship date fewer than 120 days before the period end. The company ordering method includes ${method}. The percent compares the same rules at the prior-year comparison date.`;
@@ -173,13 +173,16 @@ export function channelHealthMetricInfo(label: string, method: string) {
   return `Companies whose HubSpot ordering method includes ${method} and whose company Type is ${name}. The count uses the current HubSpot Type.`;
 }
 
+/** Label of the Location snapshot tile that adds up Key, Mature, New, and At Risk. */
+export const TOTAL_CUSTOMER_LOCATIONS = "Total customer locations";
+
 /** Tooltip copy for health snapshot KPI labels. */
 export function healthMetricInfo(label: string) {
-  if (label === "Total customers") {
-    return "Sum of Key, Mature, New, and At Risk accounts in this sales view. ARK classifies those four from paid order count and recency as of the period end, not from the HubSpot Type field. The percent is versus the same total at the prior-year comparison date.";
+  if (label === TOTAL_CUSTOMER_LOCATIONS || label === "Total customers") {
+    return "Sum of Key, Mature, New, and At Risk locations in this sales view. A location is the HubSpot company an order is attached to. ARK classifies those four from paid order count and recency as of the period end, not from the HubSpot Type field. The percent is versus the same total at the prior-year comparison date.";
   }
-  if (label === "Lifetime" || label === "Lifetime accounts") {
-    return "Distinct accounts in this sales view with at least one shipped order in scope. Each account is counted once.";
+  if (label === "Lifetime" || label === "Lifetime locations" || label === "Lifetime accounts") {
+    return "Distinct locations in this sales view with at least one shipped order in scope. A location is the HubSpot company an order is attached to, so a chain with many stores counts once per store. Each location is counted once.";
   }
   if ((TRACKED_CUSTOMER_TYPES as readonly string[]).includes(label)) {
     return TRACKED_TYPE_INFO[label as TrackedCustomerType];
@@ -189,7 +192,7 @@ export function healthMetricInfo(label: string) {
     return "Locations whose HubSpot company Type is Past Customer and that are not currently Key, Mature, New, or At Risk by order count and recency. Each location is counted once, in one tile.";
   }
   if (name === "No type") {
-    return "Accounts in this view whose HubSpot company Type is blank.";
+    return "Locations in this view whose HubSpot company Type is blank.";
   }
   if (label === "Active distributors" || name === "Active Distributor") {
     return "HubSpot companies with company Type Active Distributor. Counts come from the daily HubSpot company sync (one company per name), not from order history.";
@@ -197,7 +200,7 @@ export function healthMetricInfo(label: string) {
   if ((ACTIVE_DISTRIBUTOR_INDUSTRIES as readonly string[]).includes(label)) {
     return `HubSpot companies with Type Active Distributor and Industry Type ${label}. Counts come from the daily HubSpot company sync.`;
   }
-  return `Accounts in this view with HubSpot company Type ${name}. ARK uses the value stored in HubSpot and does not recompute Type from ship dates.`;
+  return `Locations in this view with HubSpot company Type ${name}. ARK uses the value stored in HubSpot and does not recompute Type from ship dates.`;
 }
 
 export const loadAccountStatusLookup = cache(async function loadAccountStatusLookup(

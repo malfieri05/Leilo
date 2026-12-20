@@ -298,7 +298,7 @@ export function segmentOptions(accounts: TierAccount[], segment: SalesQuery["seg
 export function cohortTitle(id: CohortId) {
   switch (id) {
     case "lifetime":
-      return "Lifetime accounts";
+      return "Lifetime locations";
     case "active":
       return "Active accounts";
     case "at-risk":

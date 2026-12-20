@@ -56,6 +56,7 @@ export function SalesFilters({
   showChannelFilter = false,
   showMethodToggle = false,
   pathMode = "sales",
+  hrefBuilder,
 }: {
   query: SalesQuery;
   periodLabel: string;
@@ -66,6 +67,8 @@ export function SalesFilters({
   showMethodToggle?: boolean;
   /** Stay on Fill Rate / Inventory when changing period or region. */
   pathMode?: "sales" | "fill-inventory";
+  /** Pages that are not Sales pages (the Accounts directory) build their own links so Region and Period stay on the page. */
+  hrefBuilder?: (patch: Partial<SalesQuery>) => string;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -80,6 +83,7 @@ export function SalesFilters({
   }, [query.from, query.range, query.to]);
 
   function hrefFor(patch: Partial<SalesQuery>) {
+    if (hrefBuilder) return hrefBuilder(patch);
     return pathMode === "fill-inventory" ? fillInventoryHrefLive(query, patch) : salesHrefLive(query, patch);
   }
 

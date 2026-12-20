@@ -260,7 +260,7 @@ export function KeheRestView({ report, period }: { report: KeheSalesRest; period
             panelTitle="KEHE Revenue by Industry Type"
             periodLabel={period.label}
             rows={report.industry}
-            countLabel="Accounts"
+            countLabel="Locations"
             emptyMessage="No KEHE revenue in this period."
             infoTip={KEHE_INDUSTRY_TIP}
           />

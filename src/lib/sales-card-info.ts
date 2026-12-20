@@ -21,7 +21,7 @@ export const OVERVIEW_CHANNEL_TREND_TIP =
   "Direct, KEHE, DSD, and UNFI revenue over time, using the same sales-to rules as the method cards. Unclassified revenue is not its own line.";
 
 export const OVERVIEW_INDUSTRY_TIP =
-  "Retailer revenue and account counts by HubSpot industry type for orders in this period. Nationwide uses Direct orders plus KEHE, DSD, and UNFI sales through. A blank industry is Needs a type, kept at the bottom of the list.";
+  "Retailer revenue and location counts by HubSpot industry type for orders in this period. The count is LOCATIONS: each HubSpot company an order is attached to, counted once. Nationwide uses Direct orders plus KEHE, DSD, and UNFI sales through. A blank industry is Needs a type, kept at the bottom of the list.";
 
 export const OVERVIEW_SKU_TIP =
   "Line-item revenue by SKU for orders in this period. Nationwide uses the same sales-to orders as the revenue cards. California and the Southeast use retailer orders that landed in the region, including sales through. Lines with no amount are left out.";
@@ -36,10 +36,10 @@ export const OVERVIEW_MONTHLY_LOCATION_TIP =
   "For each industry type, locations with revenue above $0 in this period. Per month averages each location's period revenue divided by the months it ordered. AOV is period revenue divided by order count.";
 
 export const OVERVIEW_CUSTOMER_TYPE_TREND_TIP =
-  "Month-end counts using the Location snapshot rules. Key, Mature, New, and At Risk come from paid order count and recency. Total customers is those four combined. Past customers use the current HubSpot Type, counted once the account has ordered.";
+  "Month-end counts using the Location snapshot rules. Key, Mature, New, and At Risk come from paid order count and recency. Total customer locations is those four combined. Past customer locations use the current HubSpot Type, counted once the location has ordered. Every count is LOCATIONS: HubSpot companies an order is attached to.";
 
 export function channelCustomerTypeTrendTip(method: string) {
-  return `Month-end counts for companies whose HubSpot ordering method includes ${method}. Key, Mature, New, and At Risk come from paid order count and recency on ${method} orders. Total customers is those four combined. Past customers use the current HubSpot Type, counted once the company has ordered on ${method}.`;
+  return `Month-end counts for companies whose HubSpot ordering method includes ${method}. Key, Mature, New, and At Risk come from paid order count and recency on ${method} orders. Total customer locations is those four combined. Past customer locations use the current HubSpot Type, counted once the company has ordered on ${method}. Every count is LOCATIONS.`;
 }
 
 export const OVERVIEW_ACCOUNT_DETAILS_TIP =
@@ -81,7 +81,7 @@ export const DIRECT_PRODUCT_TYPE_TIP =
   "Direct line-item revenue in this period, grouped into product families.";
 
 export const DIRECT_INDUSTRY_TIP =
-  "Direct revenue and account counts by HubSpot industry type for Direct orders in this period.";
+  "Direct revenue and location counts by HubSpot industry type for Direct orders in this period. The count is LOCATIONS, not parent accounts.";
 
 export const DIRECT_PODS_BY_PRODUCT_TIP =
   "For each product, distinct Direct locations that ordered that SKU in this period, with the line revenue beside it.";
@@ -133,7 +133,7 @@ export const KEHE_PODS_BY_SKU_TIP =
   "For each SKU, distinct KEHE retailer locations that ordered it in this period, with the line revenue beside it.";
 
 export const KEHE_INDUSTRY_TIP =
-  "KEHE through revenue and account counts by the retailer HubSpot industry type in this period.";
+  "KEHE through revenue and location counts by the retailer HubSpot industry type in this period. The count is LOCATIONS, not parent accounts.";
 
 export const KEHE_NEW_RETAILERS_TIP =
   "Retailers whose first KEHE #K- ship date falls in this period. The list shows up to 40 names.";
@@ -157,7 +157,7 @@ export const DSD_PODS_TIP =
   "Distinct retailer and SKU pairs on DSD through orders in this period.";
 
 export const DSD_TERRITORY_TIP =
-  "HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. A pin is the Census match for that company's HubSpot street, city, state, and postal code. A company with no match stays in the list and is not pinned. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A shared state is filled more lightly. Hover a pin or a shaded territory for industry type, sales to, sales through, total accounts, first order date, and SKUs. First order date is the date of the first paid order from Leilo to that distributor. SKUs are sales through when the partner has through lines, otherwise the SKUs on that distributor's orders from Leilo. This map is coverage, not period revenue.";
+  "HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. A pin is the Census match for that company's HubSpot street, city, state, and postal code. A company with no match stays in the list and is not pinned. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A shared state is filled more lightly. Hover a pin or a shaded territory for industry type, sales to, sales through, locations served (all time), first order date, and SKUs. First order date is the date of the first paid order from Leilo to that distributor. SKUs are sales through when the partner has through lines, otherwise the SKUs on that distributor's orders from Leilo. This map is coverage, not period revenue.";
 
 export const DSD_REVENUE_TREND_TIP =
   "Sales through DSD partners to retailers by ship date in this period.";
@@ -181,7 +181,7 @@ export const DSD_PODS_BY_SKU_TIP =
   "For each SKU, distinct DSD retailer locations that ordered it in this period, with the line revenue beside it.";
 
 export const DSD_INDUSTRY_TIP =
-  "DSD through revenue and account counts by the retailer HubSpot industry type in this period.";
+  "DSD through revenue and location counts by the retailer HubSpot industry type in this period. The count is LOCATIONS, not parent accounts.";
 
 export const DSD_INTAKE_TIP =
   "How each DSD partner file is collected. This is a reference list, not a period revenue total.";
@@ -232,7 +232,7 @@ export const UNFI_PODS_BY_SKU_TIP =
   "For each SKU, distinct UNFI retailer locations that ordered it in this period, with the line revenue beside it.";
 
 export const UNFI_INDUSTRY_TIP =
-  "UNFI through revenue and account counts by the retailer HubSpot industry type in this period.";
+  "UNFI through revenue and location counts by the retailer HubSpot industry type in this period. The count is LOCATIONS, not parent accounts.";
 
 export const FILL_RATE_TIP =
   "Dollars shipped divided by dollars ordered on HubSpot #K- orders. An order needs a report week and product ordered above $0. Weeks that shipped $0 stay in the total.";

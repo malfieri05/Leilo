@@ -516,6 +516,24 @@ textarea.rounded-\[10px\] {
   .tile-active .tile-value {
     color: #fbfaf7;
   }
+  /* On the dark canvas an ink tile disappears, so the selected tile uses the sky accent. */
+  :root[data-theme="dark"] .tile-active,
+  :root[data-theme="dark"] a.tile.tile-active,
+  :root[data-theme="dark"] button.tile.tile-active,
+  html.dark .tile-active,
+  html.dark a.tile.tile-active,
+  html.dark button.tile.tile-active {
+    background: #57c3ee;
+    border-color: #57c3ee;
+    color: #0f172a;
+  }
+
+  :root[data-theme="dark"] .tile-active .tile-label,
+  :root[data-theme="dark"] .tile-active .tile-value,
+  html.dark .tile-active .tile-label,
+  html.dark .tile-active .tile-value {
+    color: #0f172a;
+  }
 
   /* Menus, drawers, modals. */
   .menu-surface {

@@ -22,6 +22,18 @@ export const salesNavGroup: NavItem & { children: NavItem[] } = {
 
 export const primaryNav: NavItem[] = [
   {
+    href: "/accounts",
+    label: "Accounts",
+    hint: "Every account and location that has ordered",
+    icon: "accounts",
+  },
+  {
+    href: "/distributors",
+    label: "Distributors",
+    hint: "DSD partners, KEHE, and UNFI",
+    icon: "distributors",
+  },
+  {
     href: "/fill-inventory",
     label: "Fill Rate",
     hint: "KEHE fill rate and DC stock",
@@ -55,6 +67,8 @@ export const workspaceNav: NavItem[] = [
 const allNav = [salesNavGroup, ...salesNavGroup.children, ...primaryNav, ...workspaceNav];
 
 export function navIconForPath(pathname: string): NavIconId | null {
+  // A location page sits under the Accounts entry in the sidebar.
+  if (pathname === "/locations" || pathname.startsWith("/locations/")) return "accounts";
   const match = [...allNav]
     .sort((a, b) => b.href.length - a.href.length)
     .find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));

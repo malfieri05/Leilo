@@ -26,6 +26,8 @@ const SIDEBAR_WORDMARK_SRC = "/brand/logo-wordmark-cream.png";
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   if (href === "/sales") return pathname === "/sales";
+  // Location pages open from the Accounts directory, so Accounts stays lit.
+  if (href === "/accounts" && (pathname === "/locations" || pathname.startsWith("/locations/"))) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

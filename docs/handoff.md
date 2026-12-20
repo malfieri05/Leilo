@@ -1,15 +1,15 @@
 # Handoff
 
-Last updated Dec 19, 2026. Read `CLAUDE.md` first: it holds the standing rules. This file holds the status and the report from the work so far.
+Last updated Dec 20, 2026. Read `CLAUDE.md` first: it holds the standing rules. This file holds the status and the report from the work so far.
 
 ## Phase status
 
-The work is split into 7 phases. The owner (Weston) approves each one. **Phase 2 has NOT started. Do not start it until Weston says "continue to phase 2".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
+The work is split into 7 phases. The owner (Weston) approves each one. **Phase 2 is built and waiting for Weston's review. Do not start Phase 3 until Weston says "continue to phase 3".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Audit, shared data layer, routes (`/accounts`, `/accounts/[id]`, `/locations/[id]`, `/distributors`, `/distributors/[id]`) | Done. Pages exist in a basic Phase 1 form. |
-| 2 | `/accounts` directory: Accounts/Locations toggle, status tiles, filters, sortable and paginated tables, Columns menu, Export, dashboard tile relabeling, sidebar entries | **Not started** |
+| 2 | `/accounts` directory: Accounts/Locations toggle, status tiles, filters, sortable and paginated tables, Columns menu, Export, dashboard tile relabeling, sidebar entries | **Built, awaiting review.** Not committed or pushed. |
 | 3 | `/distributors` directory: type tiles, filters, full table | **Not started** |
 | 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Not started** (basic page exists) |
 | 5 | Location detail page (full spec) | **Not started** (basic page exists) |
@@ -29,6 +29,11 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Phase 2: `/accounts` directory and dashboard labels (built, not committed)
+- `/accounts` has an Accounts / Locations toggle (`level` in the URL), status tiles, search, filters (Industry type, Buys through, State, Owner, Last order date range, Single vs Multi-location), removable chips, sortable and paginated tables, a Columns menu and Export. Sort, columns and page size are remembered in a `leilo-dir-{level}` cookie. The URL wins over the cookie.
+- Sidebar has Accounts and Distributors (including the collapsed rail). `/locations/*` keeps Accounts lit.
+- Dashboard labels now say LOCATIONS where they count locations: Location snapshot tiles ("Lifetime locations", "Total customer locations", "Key locations" and so on), industry tables on Sales overview and the four channel pages, the cohort panel, record drawer titles, tooltips, and the DSD map popup ("Locations served (all time)"). No numbers changed.
+- Code: `src/lib/directory/columns.ts`, `links.ts`, `src/components/directory/`, `src/lib/export/directory-export.ts`.
 ### Phase 1: audit, data layer, routes
 - **Definitions kept as they were.** Location = the HubSpot company an order is attached to. Account = the rollup of a chain or single store. A parent that orders counts as a location. Account status = the best status among its locations (Key, Mature, New, At Risk, Past Customer), not the HubSpot Type. Full definitions are in `docs/directory-definitions.md`.
 - **Data layer:** `src/lib/directory/` has `getAccounts`, `getAccount`, `getLocations`, `getLocation`, `getDistributors`, `getDistributor`. Each returns a `Loaded<T>`.

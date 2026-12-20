@@ -35,8 +35,8 @@ export function slugPart(value: string) {
 }
 
 export function viewExportParts(pathname: string, search: string) {
-  const page = pageMetaFor(pathname).title;
   const input = searchRecord(search);
+  const page = pathname === "/accounts" && input.level === "locations" ? "Locations" : pageMetaFor(pathname).title;
   if (pathname === "/spins") {
     const query = parseSpinsQuery(input);
     return { page, region: query.scope, period: `${query.weeks}w` };
@@ -101,6 +101,13 @@ export function viewFilterSummary(pathname: string, search: string) {
     if (input.leadIndustry) bits.push(`Industry ${input.leadIndustry}`);
     return bits.join(" · ");
   }
+  if (pathname === "/accounts") {
+    const { query, period } = parseSalesQuery(input);
+    const level = input.level === "locations" ? "locations" : "accounts";
+    bits.push(level === "locations" ? "Locations" : "Accounts", REGION_LABEL[query.region] ?? query.region, period.label);
+    for (const bit of directoryFilterBits(input, level)) bits.push(`${bit.label} ${bit.value}`);
+    return bits.join(" · ");
+  }
   if (usesSalesFilters(pathname)) {
     const { query, period } = parseSalesQuery(input);
     bits.push(REGION_LABEL[query.region] ?? query.region, period.label);
@@ -116,11 +123,37 @@ export function viewFilterSummary(pathname: string, search: string) {
   return "Current view";
 }
 
+/** Readable list of the active directory filters, from the raw URL params. */
+export function directoryFilterBits(input: Record<string, string | string[] | undefined>, level: "accounts" | "locations") {
+  const text = (key: string) => {
+    const value = input[key];
+    return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+  };
+  const bits: { label: string; value: string }[] = [];
+  if (text("q")) bits.push({ label: "Search", value: text("q") });
+  if (text("status")) bits.push({ label: "Status", value: text("status").split(",").join(", ") });
+  if (text("industry")) bits.push({ label: "Industry type", value: text("industry").split(",").join(", ") });
+  if (text("through")) bits.push({ label: "Buys through", value: text("through").split(",").join(", ") });
+  if (text("state")) bits.push({ label: "State", value: text("state").toUpperCase() });
+  if (text("owner")) bits.push({ label: "Owner", value: text("owner") });
+  if (text("lastOrder")) bits.push({ label: "Last order within", value: `${text("lastOrder")} days` });
+  if (text("lastFrom") || text("lastTo")) {
+    bits.push({ label: "Last order", value: `${text("lastFrom") || "any"} to ${text("lastTo") || "any"}` });
+  }
+  if (level === "accounts" && text("structure")) {
+    bits.push({ label: "Structure", value: text("structure") === "multi" ? "Multi-location" : "Single store" });
+  }
+  if (level === "locations" && text("account")) bits.push({ label: "Account", value: "One account" });
+  return bits;
+}
+
 function usesSalesFilters(pathname: string) {
   return (
     pathname === "/sales" ||
     pathname.startsWith("/sales/") ||
     pathname === "/fill-inventory" ||
+    pathname === "/accounts" ||
+    pathname === "/distributors" ||
     pathname === "/leads" ||
     pathname === "/finance"
   );

@@ -5,6 +5,7 @@ import {
   ACTIVE_DISTRIBUTOR_INDUSTRIES,
   HEALTH_HIDDEN_TYPES,
   HEALTH_STORED_SLOTS,
+  TOTAL_CUSTOMER_LOCATIONS,
   TRACKED_CUSTOMER_TYPES,
   customerCountDelta,
   customerCountTone,
@@ -18,7 +19,7 @@ import type { ChannelOrderingMethod } from "@/lib/sources/channel-trends";
 import type { ActiveDistributorBreakdown } from "@/lib/sources/channel-trends";
 
 export function lifetimeTypeCard(lifetime: number) {
-  const label = "Lifetime accounts";
+  const label = "Lifetime locations";
   return (
     <MetricKpiCard
       metric="lifetime"
@@ -27,7 +28,7 @@ export function lifetimeTypeCard(lifetime: number) {
       tileKind="count"
       label={label}
       value={lifetime.toLocaleString()}
-      delta="Ever ordered"
+      delta="Locations that have ordered"
       tone="flat"
       flat
       variant="compact"
@@ -113,7 +114,7 @@ export function CustomerTypeCounts({
     return true;
   });
   if (!leading && types.length === 0 && total === 0 && !activeDistributors) {
-    return <p className="text-sm text-muted">No accounts in this view.</p>;
+    return <p className="text-sm text-muted">No locations in this view.</p>;
   }
   return (
     <div className="space-y-3">
@@ -121,17 +122,17 @@ export function CustomerTypeCounts({
         {leading}
         <MetricKpiCard
           metric="total-customers"
-          title="Total customers"
+          title={TOTAL_CUSTOMER_LOCATIONS}
           tileValue={total}
           tileKind="count"
-          label="Total customers"
+          label={TOTAL_CUSTOMER_LOCATIONS}
           value={total.toLocaleString()}
           delta={customerCountDelta(total, priorTotal)}
           tone={customerCountTone(total, priorTotal)}
           flat
           variant="compact"
           hoverHighlight
-          infoTip={metricInfo("Total customers")}
+          infoTip={metricInfo(TOTAL_CUSTOMER_LOCATIONS)}
         />
         {tracked.map((row) => (
           <MetricKpiCard
@@ -179,7 +180,7 @@ export function CustomerTypeCounts({
               segment={label}
               label={label}
               value={row.count.toLocaleString()}
-              delta="Accounts"
+              delta="Locations"
               tone="flat"
               flat
               variant="compact"
@@ -281,10 +282,10 @@ function trackedMetric(type: string): MetricKey {
 }
 
 function shortHealthLabel(type: string) {
-  if (type === "Key Customer") return "Key";
-  if (type === "Mature Customer") return "Mature";
-  if (type === "New Customer") return "New";
-  if (type === "At Risk Customer") return "At Risk";
-  if (type === "Past Customer") return "Past Customer";
+  if (type === "Key Customer") return "Key locations";
+  if (type === "Mature Customer") return "Mature locations";
+  if (type === "New Customer") return "New locations";
+  if (type === "At Risk Customer") return "At Risk locations";
+  if (type === "Past Customer") return "Past customer locations";
   return type;
 }

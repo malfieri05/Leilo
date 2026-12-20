@@ -95,6 +95,12 @@ async function runList<Row>(
   if (filters.lastOrderWithin) {
     conditions.push(`last_order IS NOT NULL AND (${asOfSlot}::date - last_order) <= ${Number(filters.lastOrderWithin)}`);
   }
+  if (filters.lastOrderFrom) {
+    conditions.push(`last_order IS NOT NULL AND last_order >= ${bind(filters.lastOrderFrom)}::date`);
+  }
+  if (filters.lastOrderTo) {
+    conditions.push(`last_order IS NOT NULL AND last_order <= ${bind(filters.lastOrderTo)}::date`);
+  }
   if (level === "accounts" && filters.structure) {
     conditions.push(filters.structure === "multi" ? `total_locations > 1` : `total_locations <= 1`);
   }

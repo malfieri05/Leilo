@@ -206,7 +206,7 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
           panelTitle="Revenue by Industry Type"
           periodLabel={period.label}
           rows={report.industry}
-          countLabel="Accounts"
+          countLabel="Locations"
           emptyMessage="No Direct wholesale orders in this period."
           infoTip={DIRECT_INDUSTRY_TIP}
           maxSlices={13}

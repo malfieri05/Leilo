@@ -262,7 +262,7 @@ export function DsdRestView({
             panelTitle="Revenue by Industry Type"
             periodLabel={period.label}
             rows={report.industry}
-            countLabel="Accounts"
+            countLabel="Locations"
             emptyMessage="No DSD revenue in this period."
             infoTip={DSD_INDUSTRY_TIP}
           />
