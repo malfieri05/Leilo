@@ -16,7 +16,7 @@ The work is split into 7 phases. The owner (Weston) approves each one. **Phase 2
 | 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Not started** (basic page exists) |
 | 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Not started** |
 
-The full phase 2 to 7 specs are in the first request of the original chat. Ask Weston to paste them again if needed.
+The full, word-for-word Phase 2 to 7 specs are in [`docs/phase-specs.md`](phase-specs.md).
 
 Work done outside the phases, at Weston's request, is listed under "Done so far" below.
 
