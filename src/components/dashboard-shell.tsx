@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
 import { AskChat } from "@/components/ask-chat";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
 import { DsdLogo } from "@/components/dsd-logo";
@@ -14,7 +14,7 @@ import { GlobalSearch } from "@/components/global-search";
 import { ProfileMenu } from "@/components/profile-menu";
 import { salesSiblingHrefs, salesTabHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import { primaryNav, salesNavGroup, workspaceNav } from "@/lib/nav";
+import { salesNavGroup, sidebarNav, type NavGroup } from "@/lib/nav";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 import type { SessionUser } from "@/lib/auth/types";
 import type { SyncStatus } from "@/lib/sync-status";
@@ -29,13 +29,114 @@ const SIDEBAR_WORDMARK_SRC = "/brand/logo-wordmark-cream.png";
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   if (href === "/sales") return pathname === "/sales";
-  // Location pages open from the Accounts directory, so Accounts stays lit.
+  // Location pages open from the All Accounts directory, so All Accounts stays lit.
   if (href === "/accounts" && (pathname === "/locations" || pathname.startsWith("/locations/"))) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function salesSectionActive(pathname: string) {
   return pathname === "/sales" || pathname.startsWith("/sales/");
+}
+
+const NAV_GROUPS_KEY = "leilo-nav-groups";
+
+/** The open or closed state of each sidebar dropdown, as last left. */
+function readSavedGroups(): Record<string, boolean> | null {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(NAV_GROUPS_KEY) ?? "null");
+    if (!parsed || typeof parsed !== "object") return null;
+    return Object.fromEntries(
+      Object.entries(parsed).filter((pair): pair is [string, boolean] => typeof pair[1] === "boolean"),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** The dropdown that holds this page ("sales" for Sales Overview), if any. */
+function activeNavGroup(pathname: string): string | null {
+  if (salesSectionActive(pathname)) return "sales";
+  for (const entry of sidebarNav) {
+    if (entry.kind === "group" && entry.group.items.some((item) => isActive(pathname, item.href))) {
+      return entry.group.id;
+    }
+  }
+  return null;
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}
+    >
+      <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** A dropdown like Sales Overview: opens on its own pages, lights the current page, remembers open or closed. */
+function NavGroupMenu({
+  group,
+  pathname,
+  collapsed,
+  open,
+  onToggle,
+  onNavigate,
+}: {
+  group: NavGroup;
+  pathname: string;
+  collapsed: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+}) {
+  const links = (collapsedLinks: boolean) =>
+    group.items.map((item) => (
+      <NavLink
+        key={item.href}
+        href={item.href}
+        label={item.label}
+        icon={item.icon}
+        active={isActive(pathname, item.href)}
+        collapsed={collapsedLinks}
+        bare={!collapsedLinks}
+        onNavigate={onNavigate}
+      />
+    ));
+
+  // The collapsed rail shows every page as an icon, so there is nothing to open.
+  if (collapsed) return <>{links(true)}</>;
+
+  const holdsPage = group.items.some((item) => isActive(pathname, item.href));
+  const panelId = `${group.id}-nav`;
+  return (
+    <div>
+      <button
+        type="button"
+        className="nav-item nav-group-label"
+        data-active={holdsPage && !open ? "true" : "false"}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <NavIcon id={group.icon} className="h-[18px] w-[18px] shrink-0" />
+          <span className="min-w-0 leading-snug">{group.label}</span>
+        </span>
+        <Chevron open={open} />
+      </button>
+      <div
+        id={panelId}
+        className={`grid transition-[grid-template-rows] duration-200 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="overflow-hidden" inert={!open}>
+          <div className="nav-guide mt-1 flex flex-col gap-1">{links(false)}</div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function SidebarToggle({
@@ -138,6 +239,7 @@ function NavLink({
   collapsed,
   onNavigate,
   warmOnHover = false,
+  bare = false,
 }: {
   href: string;
   label: string;
@@ -150,6 +252,8 @@ function NavLink({
   onNavigate: () => void;
   /** Prefetch this sales route on pointer enter instead of when the link is on screen. */
   warmOnHover?: boolean;
+  /** Text only, for a page inside an open dropdown (the guide line shows where it belongs). */
+  bare?: boolean;
 }) {
   const router = useRouter();
   const warm = warmOnHover
@@ -184,7 +288,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       {...warm}
     >
-      {glyph}
+      {bare ? null : glyph}
       <span className="min-w-0 leading-snug">{label}</span>
     </Link>
   );
@@ -308,6 +412,7 @@ function SalesNavLinks({
       <button
         type="button"
         className="nav-item nav-group-label"
+        data-active={salesSectionActive(pathname) && !open ? "true" : "false"}
         aria-expanded={open}
         aria-controls="sales-nav"
         onClick={onToggle}
@@ -335,7 +440,7 @@ function SalesNavLinks({
         id="sales-nav"
         className={`grid transition-[grid-template-rows] duration-200 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
       >
-        <div className="overflow-hidden">
+        <div className="overflow-hidden" inert={!open}>
           <div className="nav-guide mt-1 flex flex-col gap-1">
             <Link
               href={hrefFor("all")}
@@ -346,7 +451,7 @@ function SalesNavLinks({
               className={`nav-item ${parentActive ? "nav-item-active" : ""}`}
             >
               <span className="nav-dot" style={{ background: "#fbfaf7" }} aria-hidden />
-              <span className="min-w-0 leading-snug">All channels</span>
+              <span className="min-w-0 leading-snug">All Channels</span>
             </Link>
             {salesNavGroup.children.map((item) => {
               const channel = salesChildChannel[item.href];
@@ -386,14 +491,25 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [ready, setReady] = useState(false);
-  const workspaceActive = workspaceNav.some((item) => isActive(pathname, item.href));
-  const salesActive = salesSectionActive(pathname);
-  const [workspaceOpen, setWorkspaceOpen] = useState(workspaceActive);
-  const [salesOpen, setSalesOpen] = useState(salesActive);
+  const activeGroup = activeNavGroup(pathname);
+  // Before the saved state loads, only the group holding this page is open.
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+    activeGroup ? { [activeGroup]: true } : {},
+  );
 
-  useEffect(() => {
-    if (salesActive) setSalesOpen(true);
-  }, [salesActive]);
+  const setGroupOpen = useCallback((id: string, open: boolean | ((current: boolean) => boolean)) => {
+    setOpenGroups((current) => {
+      const value = typeof open === "function" ? open(current[id] === true) : open;
+      if (current[id] === value) return current;
+      const next = { ...current, [id]: value };
+      try {
+        window.localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -402,8 +518,24 @@ export function DashboardShell({
     } catch {
       /* ignore */
     }
+    const saved = readSavedGroups() ?? {};
+    // The group holding this page stays open, and is saved as open.
+    setOpenGroups((current) => {
+      const next = { ...saved, ...current };
+      try {
+        window.localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
     setReady(true);
   }, []);
+
+  // Opening a page opens the group it sits in.
+  useEffect(() => {
+    if (activeGroup) setGroupOpen(activeGroup, true);
+  }, [activeGroup, setGroupOpen]);
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((current) => {
@@ -436,14 +568,14 @@ export function DashboardShell({
       {mobileOpen ? (
         <button
           type="button"
-          className="fixed inset-0 z-30 bg-lagoon-deep/40 md:hidden"
+          className="fixed inset-0 z-[55] bg-lagoon-deep/40 md:hidden"
           aria-label="Close navigation"
           onClick={() => setMobileOpen(false)}
         />
       ) : null}
 
       <aside
-        className={`ark-chrome-nav fixed inset-y-0 left-0 z-40 flex w-[var(--sidebar-width)] flex-col overflow-hidden transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:translate-x-0 ${
+        className={`ark-chrome-nav fixed inset-y-0 left-0 z-[60] md:z-40 flex w-[var(--sidebar-width)] flex-col overflow-hidden transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         aria-label="Main navigation"
@@ -488,100 +620,53 @@ export function DashboardShell({
           aria-label="Primary"
         >
           <div className={desktopCollapsed ? "flex flex-col items-center gap-1" : "flex flex-col gap-1"}>
-            <SalesNavGroup
-              pathname={pathname}
-              collapsed={desktopCollapsed}
-              open={salesOpen}
-              onToggle={() => setSalesOpen((current) => !current)}
-              onNavigate={() => setMobileOpen(false)}
-            />
-            {primaryNav.map((item) => (
-              <NavLink
-                key={item.href}
-                href={item.href}
-                label={item.label}
-                icon={item.icon}
-                active={isActive(pathname, item.href)}
-                collapsed={desktopCollapsed}
-                onNavigate={() => setMobileOpen(false)}
-              />
-            ))}
-          </div>
-
-          {desktopCollapsed ? (
-            <>
-              <div className="nav-rule my-2 w-8" role="separator" />
-              <div className="flex flex-col items-center gap-1">
-                {workspaceNav.map((item) => (
+            {sidebarNav.map((entry, index) => {
+              const rule =
+                desktopCollapsed && index > 0 ? <div className="nav-rule my-1.5 w-8" role="separator" /> : null;
+              if (entry.kind === "sales") {
+                return (
+                  <Fragment key="sales">
+                    {rule}
+                    <SalesNavGroup
+                      pathname={pathname}
+                      collapsed={desktopCollapsed}
+                      open={openGroups.sales === true}
+                      onToggle={() => setGroupOpen("sales", (current) => !current)}
+                      onNavigate={() => setMobileOpen(false)}
+                    />
+                  </Fragment>
+                );
+              }
+              if (entry.kind === "group") {
+                return (
+                  <Fragment key={entry.group.id}>
+                    {rule}
+                    <NavGroupMenu
+                      group={entry.group}
+                      pathname={pathname}
+                      collapsed={desktopCollapsed}
+                      open={openGroups[entry.group.id] === true}
+                      onToggle={() => setGroupOpen(entry.group.id, (current) => !current)}
+                      onNavigate={() => setMobileOpen(false)}
+                    />
+                  </Fragment>
+                );
+              }
+              return (
+                <Fragment key={entry.item.href}>
+                  {rule}
                   <NavLink
-                    key={item.href}
-                    href={item.href}
-                    label={item.label}
-                    icon={item.icon}
-                    active={isActive(pathname, item.href)}
-                    collapsed
+                    href={entry.item.href}
+                    label={entry.item.label}
+                    icon={entry.item.icon}
+                    active={isActive(pathname, entry.item.href)}
+                    collapsed={desktopCollapsed}
                     onNavigate={() => setMobileOpen(false)}
                   />
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="nav-rule mx-2 my-3" role="separator" />
-
-              <div>
-                <button
-                  type="button"
-                  className="nav-item nav-group-label"
-                  data-active={workspaceActive ? "true" : "false"}
-                  aria-expanded={workspaceOpen}
-                  aria-controls="workspace-nav"
-                  onClick={() => setWorkspaceOpen((current) => !current)}
-                >
-                  Admin
-                  <svg
-                    viewBox="0 0 20 20"
-                    aria-hidden="true"
-                    className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 ease-out ${
-                      workspaceOpen ? "rotate-180" : ""
-                    }`}
-                  >
-                    <path
-                      d="M5 8l5 5 5-5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-
-                <div
-                  id="workspace-nav"
-                  className={`grid transition-[grid-template-rows] duration-200 ease-out ${
-                    workspaceOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <div className="flex flex-col gap-1 pt-1">
-                      {workspaceNav.map((item) => (
-                        <NavLink
-                          key={item.href}
-                          href={item.href}
-                          label={item.label}
-                          icon={item.icon}
-                          active={isActive(pathname, item.href)}
-                          collapsed={false}
-                          onNavigate={() => setMobileOpen(false)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
+                </Fragment>
+              );
+            })}
+          </div>
         </nav>
       </aside>
 

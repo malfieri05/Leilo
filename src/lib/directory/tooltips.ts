@@ -25,7 +25,7 @@ export const DIRECTORY_TIPS = {
   firstOrderDate: "The date of the first paid order Leilo sold to this distributor (the first paid invoice to them).",
   fillRate: "Fill rate is product dollars shipped divided by dollars ordered. Only KEHE reports it. Other distributors show Not tracked.",
   locationFillRate:
-    "Product dollars KEHE shipped to this store divided by dollars it ordered, by KEHE report week in the selected period. Only KEHE reports it. Opens the Fill Rate page for this store.",
+    "Product dollars KEHE shipped to this store divided by dollars it ordered, by KEHE report week in the selected period. Only KEHE reports it. Opens the Stock Status / Fill Rates page for this store.",
   distributorType:
     "DSD partners have the HubSpot industry_type Regional or Independent Distributor. KEHE and UNFI are recognized by company name. Every other distributor company is Other.",
   distributorStatus: "From the HubSpot Type: Active, Past, or Prospect Distributor.",

@@ -33,8 +33,8 @@ const pages: ({ href: string } & PageMeta)[] = [
     description: channelDescriptions.unfi,
   },
   {
-    href: "/fill-inventory",
-    title: "Fill Rate",
+    href: "/stock-status",
+    title: "Stock Status / Fill Rates",
     description:
       "KEHE fill rate (latest week, last 13 weeks, YTD, all time), weekly fill, and DC stock status from the latest Stock Status report.",
   },
@@ -45,14 +45,14 @@ const pages: ({ href: string } & PageMeta)[] = [
       "HubSpot parent companies with total and YTD revenue, prior-90-day revenue, average monthly revenue per location, customer type, child locations, prior-30-day KEHE fill rate, and YTD vs prior year.",
   },
   {
-    href: "/leads",
-    title: "New Business",
+    href: "/lead-gen",
+    title: "Lead Gen",
     description:
       "At Risk and Past company lists by KEHE, Direct, and DSD (full-width charts). Shipper and upsell use past-6-month SKUs against the 6 cans and 3 powders. HeyReach and Symbo sit at the bottom of the tab.",
   },
   {
     href: "/spins",
-    title: "Competition",
+    title: "SPINS",
     infoTitle: "SPINS Data",
     description:
       "Category scan dollars from Brand Rank, Item Rank, and the Sprouts item matrix. Sync from the SPINS Data Google Drive folder on Sources, or upload extracts. 4-packs and items under $2,000 stay out of the view.",
@@ -65,13 +65,13 @@ const pages: ({ href: string } & PageMeta)[] = [
   },
   {
     href: "/skus",
-    title: "SKU info",
+    title: "SKU Info",
     description:
       "The B2B master price list: pack counts, UPCs, and FOB, delivered, and DSD prices. Supplement facts panels come later.",
   },
   {
-    href: "/promos",
-    title: "Marketing",
+    href: "/promo-calendar",
+    title: "Promo Calendar",
     description:
       "Promotion calendar for KEHE, UNFI, DSD, and Direct in calendar, agenda, or matrix view. The legend, promotion forms, and sampling files sit at the top.",
   },
@@ -82,20 +82,20 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Grocery ROI parameters workbook and placeholders for DSD promotion inputs, Glimpse billbacks, and QuickBooks. Retailer grocery spend calculator is planned.",
   },
   {
-    href: "/tracking",
-    title: "Sample / Order Tracking",
+    href: "/order-tracking",
+    title: "Order Tracking",
     description:
       "Sample, POS or merch, and B2B LTL tracking. Samples and LTL orders stay when the ship date is within the last two months. POS rows leave 21 days after delivery.",
   },
   {
     href: "/customer-service",
-    title: "Customer service",
+    title: "Customer Service",
     description:
       "HubSpot ticket boards for DTC Support and B2B Support — name, status, owner, priority, and description. Sync tickets from HubSpot on Data Sources.",
   },
   {
     href: "/locator",
-    title: "Store list",
+    title: "Store List",
     description:
       "Master door list from the Leilo locations Google Sheet, with active-door counts and manual publish to the Find Us export tab.",
   },
@@ -113,7 +113,7 @@ const pages: ({ href: string } & PageMeta)[] = [
   },
   {
     href: "/sources",
-    title: "Sources",
+    title: "Data Sources",
     description:
       "Each system, how it connects, and the last time a sync succeeded. Credentials are created in the vendor admin and kept in environment variables. Staff portal passwords are not used.",
   },
@@ -150,13 +150,13 @@ const pages: ({ href: string } & PageMeta)[] = [
   },
   {
     href: "/admin/needs-attention",
-    title: "Needs attention",
+    title: "Needs Attention",
     description:
       "Every check the app runs on HubSpot and order data: missing Industry Type, unclassified orders, mismatched account types, DSD gaps, sales follow-up, and geocoding. The app only reports these.",
   },
   {
     href: "/admin/data-issues",
-    title: "Data issues",
+    title: "Data Issues",
     description:
       "Records the app found inconsistent in HubSpot or in orders, grouped by the workflow or scheduled task expected to keep that field right. The app only reports these. Fix them in HubSpot.",
   },

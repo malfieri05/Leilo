@@ -5,7 +5,7 @@ import { Panel } from "@/components/panel";
 import { TrackingView } from "@/components/tracking-view";
 import { loadTrackingOverview } from "@/lib/sources/tracking-overview";
 
-export const metadata: Metadata = { title: "Sample / order tracking" };
+export const metadata: Metadata = { title: "Order Tracking" };
 
 export default function TrackingPage() {
   return (
@@ -20,14 +20,14 @@ async function TrackingBody() {
   const report = await loadTrackingOverview();
   if (report.state === "no-database") {
     return (
-      <Panel title="Tracking">
+      <Panel title="Order Tracking">
         <p className="text-sm text-muted">The database is not connected.</p>
       </Panel>
     );
   }
   if (report.state === "error") {
     return (
-      <Panel title="Tracking">
+      <Panel title="Order Tracking">
         <p className="text-sm text-hibiscus">{report.message}</p>
       </Panel>
     );

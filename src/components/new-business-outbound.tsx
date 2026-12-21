@@ -1,7 +1,7 @@
 import { Panel } from "@/components/panel";
 import { LEADS_CALLS_TIP, LEADS_LINKEDIN_TIP } from "@/lib/sales-card-info";
 import { SymboCallWindow } from "@/components/symbo-call-window";
-import { sendHeyreachReplyAction } from "@/app/(dashboard)/leads/actions";
+import { sendHeyreachReplyAction } from "@/app/(dashboard)/lead-gen/actions";
 import type { HeyreachConversation } from "@/lib/heyreach/client";
 import { loadHeyreachOutboundOverview } from "@/lib/heyreach/outbound-overview";
 import type { HeyreachReply } from "@/lib/heyreach/replies";

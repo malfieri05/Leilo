@@ -67,13 +67,13 @@ export function KeheHeroView({
         HubSpot sales {when(report.salesSyncedAt)}.{" "}
         <Link href="/sources">Data Sources</Link>
         . Total revenue is #B- invoices to KEHE. Sales through is #K- orders. Fill rate and DC stock live on{" "}
-        <Link href="/fill-inventory">Fill Rate</Link>
+        <Link href="/stock-status">Stock Status / Fill Rates</Link>
         .
         {fileNote(report.latestShip, period.to)}{" "}
         SKU columns use names from the{" "}
         <Link href="/skus">master SKU list</Link>{" "}
         when UPC or KEHE codes match. Upload the pricelist on Data Sources if you still see raw codes. Upsell gaps live on{" "}
-        <Link href="/leads">New Business</Link>
+        <Link href="/lead-gen">Lead Gen</Link>
         .
       </PageNote>
 

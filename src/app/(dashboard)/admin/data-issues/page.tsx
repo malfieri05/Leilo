@@ -7,13 +7,13 @@ import { DataTable, DirectoryLoading, EmptyRows, Td, Th, Tile, TileGrid } from "
 import { formatCount } from "@/components/directory/format";
 import { loadIssueReport, type IssueList } from "@/lib/data-issues/detect";
 
-export const metadata: Metadata = { title: "Data issues" };
+export const metadata: Metadata = { title: "Data Issues" };
 
 const PREVIEW_ROWS = 50;
 
 export default function DataIssuesPage() {
   return (
-    <Suspense fallback={<DirectoryLoading title="Data issues" />}>
+    <Suspense fallback={<DirectoryLoading title="Data Issues" />}>
       <DataIssuesResults />
     </Suspense>
   );

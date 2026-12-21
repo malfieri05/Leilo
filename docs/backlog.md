@@ -9,8 +9,8 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 3 | POD gaps / white space | Not started |
 | 4 | Velocity: dollars and units per POD per week | Done |
 | 5 | Rep scorecard / My Accounts | Done |
-| 6 | Distributor weeks of supply | Not started |
-| 7 | Promo tracker: its own tab, plus a promo summary on each account with a promo | Not started |
+| 6 | Distributor weeks of supply (goes on Stock Status / Fill Rates, `/stock-status`) | Not started |
+| 7 | Promo tracker: on Promo Calendar (`/promo-calendar`), plus a promo summary on each account with a promo | Not started |
 | 8 | Charts: new vs lost locations waterfall, POD growth over time, state heat map, cohort chart | Done |
 | 9 | Last-synced badge | Done |
 | 10 | Monday email digest | Not started |

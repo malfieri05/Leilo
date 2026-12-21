@@ -42,7 +42,7 @@ export function SalesFilters({
   query: SalesQuery;
   periodLabel: string;
   compareLabel: string | null;
-  /** Stay on Fill Rate / Inventory when changing period or region. */
+  /** Stay on Stock Status / Fill Rates when changing period or region. */
   pathMode?: "sales" | "fill-inventory";
   /** Pages that are not Sales pages (the Accounts directory) build their own links so Region and Period stay on the page. */
   hrefBuilder?: (patch: Partial<SalesQuery>) => string;

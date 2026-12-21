@@ -7,7 +7,7 @@ import { Panel } from "@/components/panel";
 import { ResultsFade } from "@/components/results-fade";
 import { loadCustomerServiceBoard } from "@/lib/sources/customer-service-overview";
 
-export const metadata: Metadata = { title: "Customer service" };
+export const metadata: Metadata = { title: "Customer Service" };
 
 const defaultPipelineLabels = { dtc: "DTC Support", b2b: "B2B Support" };
 

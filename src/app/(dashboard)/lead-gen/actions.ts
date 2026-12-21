@@ -26,7 +26,7 @@ export async function addCompetitorAction(_previous: CompetitorState, formData: 
     const rows = Array.isArray(existing) ? existing : [];
     if (rows.length > 0) return { error: `${name} is already on the list.` };
     await sql.query(`INSERT INTO lead_competitors (organization_id, name) VALUES ($1, $2)`, [organizationId, name]);
-    revalidatePath("/leads");
+    revalidatePath("/lead-gen");
     return { added: name };
   } catch (error) {
     return { error: publicError(error) };
@@ -42,5 +42,5 @@ export async function sendHeyreachReplyAction(formData: FormData) {
   const accountId = Number(formData.get("linkedInAccountId"));
   if (!conversationId || !message || !Number.isFinite(accountId)) return;
   const ok = await sendHeyreachMessage({ conversationId, message, linkedInAccountId: accountId });
-  if (ok) revalidatePath("/leads");
+  if (ok) revalidatePath("/lead-gen");
 }

@@ -48,7 +48,7 @@ Recognized headers:
 
 A row with a DC and no UPC is stored as a DC subtotal. In the grouped export the DC name is only on that subtotal line (`Aurora, CO`), and the SKU lines under it leave DC blank. Those SKU lines keep the DC above them. City names map onto the DC codes below.
 
-Fill rate and DC stock status live on **Fill Rate / Inventory** (`/fill-inventory`). Automated stock pulls come from the dated Google Drive folder (`GOOGLE_DRIVE_KEHE_STOCK_FOLDER_ID`, default Stock Status Reporting folder). Sync picks the newest dated spreadsheet and reads only the **Inventory Stock Status** tab. An every-other-day Vercel cron and Sources → Sync Google Sheets both refresh it. CSV upload and `GOOGLE_SHEET_KEHE_STOCK_*` remain as fallbacks.
+Fill rate and DC stock status live on **Stock Status / Fill Rates** (`/stock-status`). Automated stock pulls come from the dated Google Drive folder (`GOOGLE_DRIVE_KEHE_STOCK_FOLDER_ID`, default Stock Status Reporting folder). Sync picks the newest dated spreadsheet and reads only the **Inventory Stock Status** tab. An every-other-day Vercel cron and Sources → Sync Google Sheets both refresh it. CSV upload and `GOOGLE_SHEET_KEHE_STOCK_*` remain as fallbacks.
 
 Each matrix cell shows quantity on hand, quantity on purchase order, and those two combined, with micro-labels (OH / PO / Tot). Color still uses combined weeks: red under 3 combined weeks, orange under 5, yellow under 7, green when a weeks figure is above 8 and the sales order is more than twice implied weekly demand. If a SKU is not stocked at a DC, the cell says **inactive DC**.
 

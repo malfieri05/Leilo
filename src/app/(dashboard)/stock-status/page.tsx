@@ -8,7 +8,7 @@ import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales
 import { loadKeheOverview } from "@/lib/sources/kehe-overview";
 import { parseSalesQuery, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
-export const metadata: Metadata = { title: "Fill Rate" };
+export const metadata: Metadata = { title: "Stock Status / Fill Rates" };
 
 const chromeFallbackQuery: SalesQuery = {
   channel: "kehe",
@@ -62,12 +62,12 @@ async function FillInventoryResults({
   return (
     <SalesChannelFrame channel="kehe">
       {report.state === "no-database" ? (
-        <Panel title="Fill Rate">
+        <Panel title="Stock Status / Fill Rates">
           <p className="text-sm text-muted">The database is not connected.</p>
         </Panel>
       ) : null}
       {report.state === "error" ? (
-        <Panel title="Fill Rate">
+        <Panel title="Stock Status / Fill Rates">
           <p className="text-sm text-hibiscus">{report.message}</p>
         </Panel>
       ) : null}

@@ -22,16 +22,16 @@ export async function syncSourceAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/sales/dsd");
   revalidatePath("/sales/kehe");
   revalidatePath("/sales/unfi");
-  revalidatePath("/fill-inventory");
+  revalidatePath("/stock-status");
   revalidatePath("/chain-accounts");
   revalidatePath("/customer-service");
   revalidatePath("/finance");
   revalidatePath("/spins");
-  revalidatePath("/tracking");
-  revalidatePath("/leads");
+  revalidatePath("/order-tracking");
+  revalidatePath("/lead-gen");
   revalidatePath("/accounts");
   revalidatePath("/accounts/enrichment");
-  revalidatePath("/promos");
+  revalidatePath("/promo-calendar");
   revalidatePath("/locator");
   revalidatePath("/map");
   // Also after a failure, which can have saved some rows.
@@ -69,10 +69,10 @@ export async function importFileAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/dsd");
   revalidatePath("/spins");
   revalidatePath("/skus");
-  revalidatePath("/promos");
+  revalidatePath("/promo-calendar");
   revalidatePath("/locator");
   revalidatePath("/map");
-  revalidatePath("/tracking");
+  revalidatePath("/order-tracking");
   // Also after a failure, which can have saved some rows.
   updateTag(SALES_REPORTS_TAG);
   return result;

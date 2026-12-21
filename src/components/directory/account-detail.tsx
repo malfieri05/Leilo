@@ -74,7 +74,7 @@ export function AccountDetail({
 
         <header>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Breadcrumb items={[{ label: "Accounts", href: "/accounts" }, { label: account.name }]} />
+            <Breadcrumb items={[{ label: "All Accounts", href: "/accounts" }, { label: account.name }]} />
             <div className="flex items-center gap-2">
               {canAddNote ? <AddNoteButton /> : null}
               <HubSpotButton url={account.hubspotUrl} />

@@ -34,7 +34,7 @@ test("sales tab href keeps a DSD partner on DSD", () => {
 test("fill store href keeps region and range and names the store", () => {
   const { query } = parseSalesQuery({ region: "california", range: "mtd" });
   const url = new URL(fillStoreHref(query, "abc"), "http://x");
-  assert.equal(url.pathname, "/fill-inventory");
+  assert.equal(url.pathname, "/stock-status");
   assert.equal(url.searchParams.get("region"), "california");
   assert.equal(url.searchParams.get("range"), "mtd");
   assert.equal(url.searchParams.get("store"), "abc");

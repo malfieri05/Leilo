@@ -10,7 +10,7 @@ import { listAccounts } from "@/lib/sources/accounts";
 import { loadCompetitorDoors, loadLeads } from "@/lib/sources/leads-overview";
 import { parseSalesQuery, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
-export const metadata: Metadata = { title: "New Business" };
+export const metadata: Metadata = { title: "Lead Gen" };
 
 const chromeFallbackQuery: SalesQuery = {
   channel: "all",
@@ -25,7 +25,7 @@ const chromeFallbackQuery: SalesQuery = {
   partner: null,
 };
 
-export default function LeadsPage({ searchParams }: PageProps<"/leads">) {
+export default function LeadsPage({ searchParams }: PageProps<"/lead-gen">) {
   return (
     <>
       <Suspense fallback={<LeadsChrome query={chromeFallbackQuery} periodLabel="Year to date" compareLabel={null} />}>

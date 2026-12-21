@@ -45,7 +45,7 @@ export const GOOGLE_SHEET_FEEDS: GoogleSheetFeed[] = [
     syncLabel: "KEHE stock status",
     sheetEnv: "GOOGLE_SHEET_KEHE_STOCK_ID",
     gidEnv: "GOOGLE_SHEET_KEHE_STOCK_GID",
-    method: "Optional sheet fallback; primary pull is the dated Drive folder for Fill Rate / Inventory",
+    method: "Optional sheet fallback; primary pull is the dated Drive folder for Stock Status / Fill Rates",
   },
 ];
 

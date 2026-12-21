@@ -146,7 +146,7 @@ export function getLocation(id: string, scope: DirectoryScope): Promise<Loaded<L
   });
 }
 
-/** KEHE fill for one store: the same orders, region, and report weeks as the Fill Rate page. */
+/** KEHE fill for one store: the same orders, region, and report weeks as the Stock Status / Fill Rates page. */
 async function loadStoreFill(
   sql: Sql,
   organizationId: string,

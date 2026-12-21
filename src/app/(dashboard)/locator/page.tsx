@@ -7,7 +7,7 @@ import { loadLocatorTable } from "@/lib/store-locations";
 import { feedSheetUrl, GOOGLE_SHEET_FEEDS } from "@/lib/sources/google-sheet-feeds";
 import { locatorPublishTabHint } from "@/lib/sources/locator/config";
 
-export const metadata: Metadata = { title: "Store list" };
+export const metadata: Metadata = { title: "Store List" };
 
 export default function LocatorPage() {
   return (

@@ -131,11 +131,11 @@ async function sheetsFor(
     const [sales, velocity] = await Promise.all([salesSheets(input, channel), velocitySheets(input, channel)]);
     return sales.ok ? { ok: true, sheets: [...sales.sheets, ...velocity] } : sales;
   }
-  if (pathname === "/fill-inventory") return fillSheets(input);
+  if (pathname === "/stock-status") return fillSheets(input);
   if (pathname === "/chain-accounts") return chainSheets(input);
   if (pathname === "/spins") return spinsSheets(input);
-  if (pathname === "/leads") return leadsSheets(input);
-  if (pathname === "/promos") return promoSheets(input);
+  if (pathname === "/lead-gen") return leadsSheets(input);
+  if (pathname === "/promo-calendar") return promoSheets(input);
   if (pathname === "/finance") return financeSheets(input);
   if (pathname === "/map") return mapSheets(input);
   if (pathname === "/customer-service") return ticketSheets(input);
@@ -144,7 +144,7 @@ async function sheetsFor(
   if (pathname === "/distributors") return distributorSheets(input);
   if (pathname === "/reorder-radar") return reorderSheets(input);
   if (pathname === "/my-accounts") return repSheets(input);
-  if (pathname === "/tracking") return trackingSheets();
+  if (pathname === "/order-tracking") return trackingSheets();
   if (pathname === "/locator") return locatorSheets();
   if (pathname === "/skus") return skuSheets();
   if (pathname === "/sources") return sourceSheets();

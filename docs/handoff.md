@@ -33,6 +33,29 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Sidebar reorganized (Dec 21, 2026)
+Navigation and labels only; no data or numbers changed. The sidebar is defined in one place, `sidebarNav` in `src/lib/nav.ts`, in this order:
+
+1. My Accounts
+2. Sales Overview ▾ (All Channels, Direct, DSD, KEHE, UNFI)
+3. Accounts ▾ (All Accounts, Chain Accounts, Reorder Radar)
+4. Distribution ▾ (Distributors, Stock Status / Fill Rates, Map)
+5. Lead Gen
+6. Resources ▾ (ARK Brain, SKU Info, SPINS, Promo Calendar, Sales Assets, Order Tracking, Customer Service)
+7. Finance
+8. Admin ▾ (Data Sources, Store List, Needs Attention, Data Issues)
+
+- Every dropdown works like Sales Overview: it opens when you are on one of its pages, the current page is highlighted, and the open or closed state of each dropdown is saved in the browser (`leilo-nav-groups`). A closed dropdown that holds the current page shows its name in blue. The collapsed rail shows every page as an icon, with a line between groups.
+- Renamed pages, with new URLs. The old URL redirects to the new one and keeps its query string (`renamedRoutes` in `src/lib/nav.ts`, applied in `next.config.ts`):
+  - Fill Rate → Stock Status / Fill Rates: `/fill-inventory` (and the older `/sales/fill-inventory`) → `/stock-status`
+  - New Business → Lead Gen: `/leads` → `/lead-gen`
+  - Marketing → Promo Calendar: `/promos` → `/promo-calendar`
+  - Tracking → Order Tracking: `/tracking` → `/order-tracking`
+- Competition → SPINS keeps its URL, `/spins`. Accounts is "All Accounts" in the menu and the breadcrumbs; the page title stays "Accounts".
+- Title case for Store List, SKU Info, Needs Attention, Data Issues, Customer Service and Data Sources, in the menu and page titles.
+- ARK Brain and SKU Info moved from Admin to Resources. No page checks an admin flag (only My Accounts reads one, for its rep picker), so every invited user can open them.
+- Where new work goes: weeks of supply goes on Stock Status / Fill Rates; the promo tracker goes on Promo Calendar (backlog items 6 and 7).
+
 ### Five fixes (Dec 21, 2026)
 One commit each.
 
@@ -135,7 +158,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 
 ### Phase 6: distributor detail page `/distributors/[id]` (done, approved Dec 20, 2026)
 - Breadcrumb, tags (type, status), address, owner and first order date, the Region / Period bar, and KPI tiles: Sales to, Sales through, Accounts served, Locations served, PODs ("5 of 6" flavors), Last order, and Fill rate (only when there is data, so only KEHE).
-- Every tile opens its records in the drawer. Fill rate opens the Fill Rate page. Without sales through, those tiles show a dash and "No sales through data provided".
+- Every tile opens its records in the drawer. Fill rate opens the Stock Status / Fill Rates page. Without sales through, those tiles show a dash and "No sales through data provided".
 - **Sales to vs sales through:** grouped monthly bars with a Chart / Table toggle, January to the end of the selected period.
 - **Territory map:** territory shading in the style of the DSD coverage map, zoomed to the territory, with the distributor's pin and a pin for each served location. "View on full map" opens the DSD map for active DSD partners and the store map for everyone else.
 - **Retailers served:** Accounts / Locations toggle, top 25 by sales through, and "See all" to `/accounts` filtered to this distributor. SKUs, contacts and activity sit beside it.
@@ -158,7 +181,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
   1. Open a DSD partner, KEHE, UNFI and a past distributor from `/distributors`. Tiles match the row in that table.
   2. Click every tile. Drawer counts and totals match the tile, and names in Accounts / Locations served open the right page.
   3. Open a distributor with no retailer orders. Three tiles show a dash, not zero.
-  4. Fill rate shows for KEHE only, and matches the Fill Rate page it opens.
+  4. Fill rate shows for KEHE only, and matches the Stock Status / Fill Rates page it opens.
   5. The monthly bars add up to the two YTD tiles. Hover a month, and switch to Table.
   6. The map opens on the territory. Try one with whole states, one with counties and one with a metro area. The reset button returns to that view.
   7. Click a store pin. Its name opens the store, and the pinned count looks reasonable.
@@ -175,7 +198,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 - Breadcrumb through the parent account, tags (industry, status, channels, DSD partner), address, owner and first order date, the Region / Period bar, KPI tiles, monthly revenue chart, a "Part of [account]" card, contacts, order history, SKUs and activity. A channel tag links to its distributor when there is one.
 - It shares the chart, order, SKU and drawer parts with the account page. Revenue, order and SKU tiles open the drawer for this store only.
 - **SKU card fixed:** the tile, card and drawer all use the 90-day rule, same as accounts. Older SKUs stay listed with a "Not carried" tag.
-- **Fill rate is available per store for KEHE.** It uses the same orders and report weeks as the Fill Rate page, and the tile opens that page for the store. The tile is hidden when KEHE reported nothing for the store in the period.
+- **Fill rate is available per store for KEHE.** It uses the same orders and report weeks as the Stock Status / Fill Rates page, and the tile opens that page for the store. The tile is hidden when KEHE reported nothing for the store in the period.
 - The "Part of" card is hidden for a store that is its own account.
 - With a region selected, a store with no orders there says "No orders in this region", not "Never ordered".
 - **Not built, because the data is not in the app:**
@@ -189,7 +212,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
   3. Open a single store. There is no "Part of" card.
   4. Click every tile. Drawer rows belong to this store only, and their count and total match the tile.
   5. SKUs carried is the same number on the tile, the card and in the drawer.
-  6. Open a KEHE store. Fill rate matches its weekly history on the Fill Rate page, which the tile opens. A store KEHE does not serve has no Fill rate tile.
+  6. Open a KEHE store. Fill rate matches its weekly history on the Stock Status / Fill Rates page, which the tile opens. A store KEHE does not serve has no Fill rate tile.
   7. DSD, KEHE and UNFI tags open the right distributor.
   8. Change Region and Period. Tiles update, and a region the store is not in says "No orders in this region".
   9. Monthly chart: both years add up to the YTD tile and its comparison.
@@ -251,7 +274,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 
 ### Phase 2: `/accounts` directory and dashboard labels (done, approved Dec 20, 2026)
 - `/accounts` has an Accounts / Locations toggle (`level` in the URL), status tiles, search, filters (Industry type, Buys through, State, Owner, Last order date range, Single vs Multi-location), removable chips, sortable and paginated tables, a Columns menu and Export. Sort, columns and page size are remembered in a `leilo-dir-{level}` cookie. The URL wins over the cookie.
-- Sidebar has Accounts and Distributors (including the collapsed rail). `/locations/*` keeps Accounts lit.
+- Sidebar has Accounts and Distributors (including the collapsed rail). `/locations/*` keeps Accounts lit. (Reorganized Dec 21, 2026: see "Sidebar reorganized" above.)
 - Dashboard labels now say LOCATIONS where they count locations: Location snapshot tiles ("Lifetime locations", "Total customer locations", "Key locations" and so on), industry tables on Sales overview and the four channel pages, the cohort panel, record drawer titles, tooltips, and the DSD map popup ("Locations served (all time)"). No numbers changed.
 - Code: `src/lib/directory/columns.ts`, `links.ts`, `src/components/directory/`, `src/lib/export/directory-export.ts`.
 ### Phase 1: audit, data layer, routes

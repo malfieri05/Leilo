@@ -45,7 +45,7 @@ export function viewExportParts(pathname: string, search: string) {
     const query = parseSpinsQuery(input);
     return { page, region: query.scope, period: `${query.weeks}w` };
   }
-  if (pathname === "/promos") {
+  if (pathname === "/promo-calendar") {
     const query = parsePromoQuery(input);
     const period = query.month === "all" ? String(query.year) : `${query.year}-${String(query.month).padStart(2, "0")}`;
     return { page, region: query.channel, period };
@@ -81,7 +81,7 @@ export function viewFilterSummary(pathname: string, search: string) {
     bits.push(`Report ${query.report}`, `${query.weeks} weeks`, `Scope ${query.scope}`);
     return bits.join(" · ");
   }
-  if (pathname === "/promos") {
+  if (pathname === "/promo-calendar") {
     const query = parsePromoQuery(input);
     bits.push(`Year ${query.year}`, query.month === "all" ? "All months" : `Month ${query.month}`, `Channel ${query.channel}`);
     return bits.join(" · ");
@@ -98,7 +98,7 @@ export function viewFilterSummary(pathname: string, search: string) {
     bits.push(input.pipeline === "dtc" ? "DTC Support" : "B2B Support");
     return bits.join(" · ");
   }
-  if (pathname === "/leads") {
+  if (pathname === "/lead-gen") {
     const { query } = parseSalesQuery(input);
     bits.push(REGION_LABEL[query.region] ?? query.region, RANGE_LABEL[query.range] ?? query.range);
     if (input.competitor) bits.push(`Competitor ${input.competitor}`);
@@ -189,11 +189,11 @@ function usesSalesFilters(pathname: string) {
   return (
     pathname === "/sales" ||
     pathname.startsWith("/sales/") ||
-    pathname === "/fill-inventory" ||
+    pathname === "/stock-status" ||
     pathname === "/accounts" ||
     pathname === "/distributors" ||
     pathname === "/my-accounts" ||
-    pathname === "/leads" ||
+    pathname === "/lead-gen" ||
     pathname === "/finance"
   );
 }

@@ -13,7 +13,7 @@ export const channelDescriptions: Record<ChannelKey, string> = {
   all: "HubSpot #B- orders, plus orders tagged RepRally or Faire. Total revenue includes unclassified orders. Direct, KEHE, DSD, and UNFI split those invoices by company. California and the Southeast use the shipping address. Sales through (#K-, #DSD-, #U-) stays on the channel tabs.",
   direct:
     "HubSpot #B- retailer orders, plus RepRally and Faire tags. Excludes invoices to KEHE and UNFI, and companies whose industry is Regional Distributor, Independent Distributor, Smoke Shop Cash and Carry/Distributor, or Mainline Distributor. A region uses the shipping address.",
-  kehe: "Total revenue is HubSpot #B- invoices to KEHE Distributors, LLC. Sales through KEHE to retailers is #K- orders, by the retailer company state. Fill rate and DC stock status live on Fill Rate.",
+  kehe: "Total revenue is HubSpot #B- invoices to KEHE Distributors, LLC. Sales through KEHE to retailers is #K- orders, by the retailer company state. Fill rate and DC stock status live on Stock Status / Fill Rates.",
   dsd: "Total revenue is HubSpot #B- invoices whose company industry is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor. Sales through DSD to retailers is #DSD- orders, by the retailer company state.",
   unfi: "HubSpot #U- orders. Sales through UNFI to retailers. Not Leilo's invoice to UNFI. Those #B- invoices stay on Sales Overview and are not added here.",
 };
@@ -59,13 +59,13 @@ export function salesHref(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
   return `${salesPath(next.channel)}${salesQueryString(next)}`;
 }
 
-/** Fill Rate / Inventory keeps KEHE fill math but stays on its own route. */
+/** Stock Status / Fill Rates keeps KEHE fill math but stays on its own route. */
 export function fillInventoryHref(query: SalesQuery, patch: Partial<SalesQuery> = {}) {
   const next: SalesQuery = { ...query, ...patch, channel: "kehe" };
-  return `/fill-inventory${salesQueryString(next)}`;
+  return `/stock-status${salesQueryString(next)}`;
 }
 
-/** One store's weekly fill history on the Fill Rate page. */
+/** One store's weekly fill history on the Stock Status / Fill Rates page. */
 export function fillStoreHref(query: SalesQuery, accountId: string) {
   const href = fillInventoryHref(query);
   return `${href}${href.includes("?") ? "&" : "?"}store=${encodeURIComponent(accountId)}#kehe-fill-store`;

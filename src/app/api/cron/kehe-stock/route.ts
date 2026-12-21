@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     await ensureSchema();
     const result = await syncKeheStockStatus();
     if (result?.ok) {
-      revalidatePath("/fill-inventory");
+      revalidatePath("/stock-status");
     }
     if (!result) {
       return Response.json(

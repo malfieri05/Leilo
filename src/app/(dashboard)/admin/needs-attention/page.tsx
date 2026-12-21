@@ -10,7 +10,7 @@ import { getSessionUser } from "@/lib/auth/server";
 import { loadSalesDataGaps } from "@/lib/sources/sales-overview";
 import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
 
-export const metadata: Metadata = { title: "Needs attention" };
+export const metadata: Metadata = { title: "Needs Attention" };
 
 /** The Needs attention checks, as an Admin page. Defaults to nationwide, year to date. */
 export default function NeedsAttentionPage({
@@ -19,7 +19,7 @@ export default function NeedsAttentionPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<DirectoryLoading title="Needs attention" />}>
+    <Suspense fallback={<DirectoryLoading title="Needs Attention" />}>
       <NeedsAttentionResults searchParams={searchParams} />
     </Suspense>
   );

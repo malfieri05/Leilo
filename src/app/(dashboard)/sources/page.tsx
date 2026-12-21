@@ -7,7 +7,7 @@ import { ImportForm, SyncAllButton, SyncButton } from "@/components/source-actio
 import { fileSources } from "@/lib/sources/catalog";
 import { listSources } from "@/lib/sources/status";
 
-export const metadata = { title: "Sources" };
+export const metadata = { title: "Data Sources" };
 
 /** HubSpot sync can approach Vercel Hobby’s 300s function cap; Pro allows higher. */
 export const maxDuration = 300;

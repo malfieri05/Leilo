@@ -42,7 +42,7 @@ export function LocationDetail({
 }: {
   data: LocationDetailData;
   input: SearchInput;
-  /** This store's weekly history on the Fill Rate page, for the same region and period. */
+  /** This store's weekly history on the Stock Status / Fill Rates page, for the same region and period. */
   fillHref: string;
   /** False while HubSpot writes are turned off, which hides the button. */
   canAddNote: boolean;
@@ -78,7 +78,7 @@ export function LocationDetail({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Breadcrumb
               items={[
-                { label: "Accounts", href: "/accounts" },
+                { label: "All Accounts", href: "/accounts" },
                 ...(parent ? [{ label: parent.name, href: `/accounts/${parent.id}` }] : []),
                 { label: location.name },
               ]}

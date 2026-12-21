@@ -47,7 +47,7 @@ export function DistributorDetail({
 }: {
   data: DistributorDetailData;
   input: SearchInput;
-  /** KEHE fill on the Fill Rate page, for the same region and period. */
+  /** KEHE fill on the Stock Status / Fill Rates page, for the same region and period. */
   fillHref: string;
   /** False while HubSpot writes are turned off, which hides the button. */
   canAddNote: boolean;
