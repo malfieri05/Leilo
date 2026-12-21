@@ -2,8 +2,8 @@ import { accountRollupKey } from "@/lib/sources/account-hierarchy";
 import { fillRate, industryBucket } from "@/lib/sources/kehe-model";
 import { normalizeStateCode, stateDisplayName } from "@/lib/sources/landed-state";
 
-/** One store, one KEHE report week. Dollars already summed if two orders share that week. */
-export type KeheStoreWeek = {
+/** One store's fill over the period, totaled in the database. */
+export type KeheStoreTotals = {
   accountId: string;
   externalId: string;
   name: string;
@@ -13,9 +13,23 @@ export type KeheStoreWeek = {
   parentAccountId: string | null;
   chainName: string | null;
   parentName: string | null;
-  reportWeek: string;
   ordered: number;
   shipped: number;
+  /** Weeks in the period with an order and nothing shipped. */
+  zeroWeeks: number;
+  /** Two of those weeks came one after the other. */
+  zeroStreak: boolean;
+};
+
+export type KeheWeekTotals = { week: string; ordered: number; shipped: number };
+
+export type KeheFillTotals = {
+  /** Every report week, not only the period, oldest first. */
+  weeks: KeheWeekTotals[];
+  /** Stores with an order in the period. */
+  stores: KeheStoreTotals[];
+  /** The store picked on the page and its weeks in the period. */
+  store: { accountId: string; name: string; externalId: string; weeks: KeheWeekTotals[] } | null;
 };
 
 export type FillWindow = {
@@ -71,46 +85,42 @@ export type KeheFillReport = {
 
 const LOWEST_CAP = 100; // shortcut: 100 lowest stores, raise if the full list is needed
 const STREAK_CAP = 100; // shortcut: 100 streak stores, raise if the full list is needed
-const STREAK_GAP_DAYS = 8;
+/** Weekly reports can land a day apart, so 8 days still counts as the next week. */
+export const STREAK_GAP_DAYS = 8;
+/** Shipped dollars at or under this count as nothing shipped. */
+export const ZERO_SHIPPED = 0.0001;
 
 export function buildKeheFill(
-  rows: KeheStoreWeek[],
+  totals: KeheFillTotals,
   period: { from: string | null; to: string | null },
   today: string,
-  storeId: string | null,
 ): KeheFillReport {
-  const all = collapse(rows);
-  const weeks = uniqueWeeks(all);
-  const latestWeek = weeks.at(-1) ?? null;
-  const last13 = new Set(weeks.slice(-13));
+  const { weeks: all, stores } = totals;
+  const latestWeek = all.at(-1)?.week ?? null;
+  const last13 = all.slice(-13);
   const yearStart = `${today.slice(0, 4)}-01-01`;
-  const periodRows = all.filter((row) => inSpan(row.reportWeek, period.from, period.to));
+  const periodWeeks = all.filter((row) => inSpan(row.week, period.from, period.to));
   const headlines = {
-    latest: headline("latest", all.filter((row) => row.reportWeek === latestWeek), latestWeek, latestWeek),
-    weeks13: headline(
-      "weeks13",
-      all.filter((row) => last13.has(row.reportWeek)),
-      weeks.slice(-13)[0] ?? null,
-      latestWeek,
-    ),
+    latest: headline("latest", all.slice(-1), latestWeek, latestWeek),
+    weeks13: headline("weeks13", last13, last13[0]?.week ?? null, latestWeek),
     ytd: headline(
       "ytd",
-      all.filter((row) => latestWeek != null && row.reportWeek >= yearStart && row.reportWeek <= latestWeek),
+      all.filter((row) => row.week >= yearStart),
       yearStart,
       latestWeek,
     ),
     allTime: headline("all", all, null, null),
   };
-  const storeWeeks = groupBy(periodRows, (row) => row.accountId);
-  const stores = [...storeWeeks.values()].map(storeRow);
-  const parents = parentIds(periodRows);
+  const storeRows = stores.map(storeRow);
+  const streaks = new Set(stores.filter((row) => row.zeroStreak).map((row) => row.accountId));
+  const parents = parentIds(stores);
   return {
     latestWeek,
-    period: sumFill(periodRows),
+    period: sumFill(periodWeeks),
     headlines,
-    weeks: weekPoints(periodRows),
+    weeks: periodWeeks.map(weekPoint),
     chains: breakdown(
-      periodRows.filter((row) => !parents.has(row.accountId)),
+      stores.filter((row) => !parents.has(row.accountId)),
       (row) => ({
         key: accountRollupKey({
           id: row.accountId,
@@ -120,24 +130,24 @@ export function buildKeheFill(
         label: row.parentName?.trim() || row.chainName?.trim() || row.name,
       }),
     ),
-    industries: breakdown(periodRows, (row) => {
+    industries: breakdown(stores, (row) => {
       const label = industryBucket(row.industryType);
       return { key: label, label };
     }),
-    owners: breakdown(periodRows, (row) => {
+    owners: breakdown(stores, (row) => {
       const label = salesTerritory(row.ownerName);
       return { key: label, label };
     }),
-    states: breakdown(periodRows, (row) => fillState(row.state), "fill"),
-    lowest: stores
+    states: breakdown(stores, (row) => fillState(row.state), "fill"),
+    lowest: storeRows
       .filter((row) => row.ordered >= 100 && row.fill != null)
       .sort((a, b) => (a.fill ?? 1) - (b.fill ?? 1) || b.ordered - a.ordered || a.name.localeCompare(b.name))
       .slice(0, LOWEST_CAP),
-    streaks: stores
-      .filter((row) => hasZeroStreak(storeWeeks.get(row.accountId) ?? []))
+    streaks: storeRows
+      .filter((row) => streaks.has(row.accountId))
       .sort((a, b) => b.zeroWeeks - a.zeroWeeks || a.name.localeCompare(b.name))
       .slice(0, STREAK_CAP),
-    store: storeHistory(all, periodRows, storeId),
+    store: totals.store && { ...totals.store, weeks: totals.store.weeks.map(weekPoint) },
   };
 }
 
@@ -153,39 +163,25 @@ export function sumFill(rows: { ordered: number; shipped: number }[]): FillWindo
   return { ordered, shipped, fill: fillRate(shipped, ordered) };
 }
 
-export function hasZeroStreak(weeks: { reportWeek: string; ordered: number; shipped: number }[]) {
-  const zeros = weeks
-    .filter((week) => isZeroFill(week.ordered, week.shipped))
-    .map((week) => week.reportWeek)
-    .sort();
-  for (let index = 1; index < zeros.length; index += 1) {
-    if (daysBetween(zeros[index - 1]!, zeros[index]!) <= STREAK_GAP_DAYS) return true;
-  }
-  return false;
-}
-
 function headline(
   key: FillHeadline["key"],
-  rows: KeheStoreWeek[],
+  rows: KeheWeekTotals[],
   from: string | null,
   to: string | null,
 ): FillHeadline {
   return { key, ...sumFill(rows), from, to };
 }
 
-function weekPoints(rows: KeheStoreWeek[]): FillWeekPoint[] {
-  return uniqueWeeks(rows).map((week) => ({
-    week,
-    ...sumFill(rows.filter((row) => row.reportWeek === week)),
-  }));
+function weekPoint(row: KeheWeekTotals): FillWeekPoint {
+  return { week: row.week, ...sumFill([row]) };
 }
 
 function breakdown(
-  rows: KeheStoreWeek[],
-  keyOf: (row: KeheStoreWeek) => { key: string; label: string },
+  rows: KeheStoreTotals[],
+  keyOf: (row: KeheStoreTotals) => { key: string; label: string },
   sort: "ordered" | "fill" = "ordered",
 ): FillBreakdownRow[] {
-  const groups = new Map<string, { label: string; rows: KeheStoreWeek[] }>();
+  const groups = new Map<string, { label: string; rows: KeheStoreTotals[] }>();
   for (const row of rows) {
     const { key, label } = keyOf(row);
     const group = groups.get(key) ?? { label, rows: [] };
@@ -197,7 +193,7 @@ function breakdown(
       key,
       label: group.label,
       ...sumFill(group.rows),
-      zeroWeeks: group.rows.filter((row) => isZeroFill(row.ordered, row.shipped)).length,
+      zeroWeeks: group.rows.reduce((total, row) => total + row.zeroWeeks, 0),
     }))
     .sort((a, b) =>
       sort === "fill"
@@ -225,80 +221,25 @@ export function salesTerritory(ownerName: string | null | undefined) {
   return owner;
 }
 
-function storeRow(list: KeheStoreWeek[]): FillStoreRow {
-  const first = list[0]!;
+function storeRow(row: KeheStoreTotals): FillStoreRow {
   return {
-    accountId: first.accountId,
-    externalId: first.externalId,
-    name: first.name,
-    ...sumFill(list),
-    zeroWeeks: list.filter((row) => isZeroFill(row.ordered, row.shipped)).length,
-  };
-}
-
-function groupBy<T>(rows: T[], keyOf: (row: T) => string) {
-  const groups = new Map<string, T[]>();
-  for (const row of rows) {
-    const key = keyOf(row);
-    const list = groups.get(key) ?? [];
-    list.push(row);
-    groups.set(key, list);
-  }
-  return groups;
-}
-
-function storeHistory(all: KeheStoreWeek[], periodRows: KeheStoreWeek[], storeId: string | null) {
-  if (!storeId) return null;
-  const known = all.filter((row) => row.accountId === storeId);
-  const inPeriod = periodRows.filter((row) => row.accountId === storeId);
-  const sample = inPeriod[0] ?? known[0];
-  if (!sample) return null;
-  return {
-    accountId: storeId,
-    name: sample.name,
-    externalId: sample.externalId,
-    weeks: weekPoints(inPeriod),
+    accountId: row.accountId,
+    externalId: row.externalId,
+    name: row.name,
+    ...sumFill([row]),
+    zeroWeeks: row.zeroWeeks,
   };
 }
 
 /** Chain rollup is stores only. An order sitting on the parent company is not added again. */
-function parentIds(rows: KeheStoreWeek[]) {
+function parentIds(rows: KeheStoreTotals[]) {
   return new Set(rows.map((row) => row.parentAccountId).filter((id): id is string => Boolean(id)));
-}
-
-function collapse(rows: KeheStoreWeek[]) {
-  const map = new Map<string, KeheStoreWeek>();
-  for (const row of rows) {
-    const key = `${row.accountId}|${row.reportWeek}`;
-    const prev = map.get(key);
-    if (!prev) {
-      map.set(key, { ...row, ordered: roundMoney(row.ordered), shipped: roundMoney(row.shipped) });
-      continue;
-    }
-    prev.ordered = roundMoney(prev.ordered + row.ordered);
-    prev.shipped = roundMoney(prev.shipped + row.shipped);
-  }
-  return [...map.values()];
-}
-
-function uniqueWeeks(rows: KeheStoreWeek[]) {
-  return [...new Set(rows.map((row) => row.reportWeek))].sort();
 }
 
 function inSpan(week: string, from: string | null, to: string | null) {
   if (from && week < from) return false;
   if (to && week > to) return false;
   return true;
-}
-
-function isZeroFill(ordered: number, shipped: number) {
-  return ordered > 0 && shipped <= 0.0001;
-}
-
-function daysBetween(earlier: string, later: string) {
-  const [ay, am, ad] = earlier.split("-").map(Number);
-  const [by, bm, bd] = later.split("-").map(Number);
-  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86_400_000);
 }
 
 function roundMoney(value: number) {
