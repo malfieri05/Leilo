@@ -1,11 +1,12 @@
 import { PRODUCT_PODS } from "@/config/sku-pods";
 import { canPodText, formatCount, mixPodText } from "@/components/directory/format";
+import type { Sql } from "@/lib/db";
 import { asRows, num, str, withDirectoryDb } from "@/lib/directory/db-access";
 import { getDistributors } from "@/lib/directory/distributors";
-import { getAccounts, getLocations } from "@/lib/directory/list";
 import { accountHref, distributorHref, locationHref } from "@/lib/directory/links";
-import { parseDirectoryFilters, parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
-import { buildCtes } from "@/lib/directory/sql";
+import { parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
+import { toAccountRow, toLocationRow } from "@/lib/directory/rows";
+import { buildCtes, hasTextSql } from "@/lib/directory/sql";
 import {
   DIRECTORY_STATUS_LABELS,
   DISTRIBUTOR_KIND_LABELS,
@@ -20,7 +21,6 @@ import { addDays } from "@/lib/sources/sales-overview-model";
 import {
   SEARCH_GROUP_LABELS,
   SEARCH_GROUP_LIMIT,
-  SEARCH_MIN_LENGTH,
   SEARCH_ORDER,
   rankByName,
   type SearchGroup,
@@ -35,59 +35,123 @@ const NON_PRODUCT = "Non-product";
 /** A result plus the text it is matched on (lower case), the same fields its full list searches. */
 export type IndexEntry = SearchHit & { text: string };
 
-export type SearchIndex = Record<SearchKind, IndexEntry[]>;
+/** Distributors and Master SKUs are short lists, so they are kept whole. Accounts and locations are queried by match. */
+export type SearchShortLists = Record<"distributor" | "sku", IndexEntry[]>;
+
+/** Every match of one kind, and the facts for the few that are shown. */
+export type Matches = { total: number; hits: SearchHit[] };
+
+export type CompanyMatches = Record<"account" | "location", Matches>;
 
 /**
- * Every account, location and distributor from the same loaders as their lists (nationwide, year to date), so status
- * and PODs match the lists, plus the Master SKUs on the SKU crosswalk sheet. Cached by the caller.
+ * Every distributor from the same loader as its list (nationwide, year to date), so status and PODs match the list, plus
+ * the Master SKUs on the SKU crosswalk sheet. Cached by the caller.
  */
-export async function buildSearchIndex(now = new Date()): Promise<Loaded<SearchIndex>> {
+export async function buildShortLists(now = new Date()): Promise<Loaded<SearchShortLists>> {
   const { scope } = parseDirectoryScope({}, now);
-  const all = 1_000_000;
-  const [accounts, locations, distributors, skus] = await Promise.all([
-    getAccounts({ scope, filters: { ...parseDirectoryFilters({}, "accounts"), pageSize: all } }),
-    getLocations({ scope, filters: { ...parseDirectoryFilters({}, "locations"), pageSize: all } }),
-    getDistributors({ scope, filters: { ...parseDistributorFilters({}), pageSize: all } }),
+  const [distributors, skus] = await Promise.all([
+    getDistributors({ scope, filters: { ...parseDistributorFilters({}), pageSize: 1_000_000 } }),
     loadSkus(scope),
   ]);
-  for (const result of [accounts, locations, distributors, skus]) {
-    if (result.state === "no-database") return { state: "no-database" };
-    if (result.state === "error") return { state: "error", message: result.message };
-  }
-  if (accounts.state !== "ready" || locations.state !== "ready" || distributors.state !== "ready" || skus.state !== "ready") {
-    return { state: "error", message: "Search could not load." };
-  }
+  if (distributors.state !== "ready") return failed(distributors);
+  if (skus.state !== "ready") return failed(skus);
   return {
     state: "ready",
     data: {
-      account: accounts.data.rows.map((row) => ({ ...accountHit(row), text: lower(row.name) })),
-      location: locations.data.rows.map((row) => ({
-        ...locationHit(row),
-        text: lower(row.name, row.accountName, row.address),
-      })),
       distributor: distributors.data.rows.map((row) => ({ ...distributorHit(row), text: lower(row.name, row.territory) })),
       sku: skus.data,
     },
   };
 }
 
-/** Matches like each list's own search (the whole query as typed, anywhere in the text), best name matches first. */
-export function searchIndex(index: SearchIndex, raw: string): SearchResult {
-  const query = raw.trim().slice(0, 100);
-  if (query.length < SEARCH_MIN_LENGTH) return { ok: true, query, groups: [] };
-  const needle = query.toLowerCase();
-  const groups = SEARCH_ORDER.map((kind): SearchGroup => {
-    const matches = index[kind].filter((entry) => entry.text.includes(needle));
+/**
+ * Accounts and locations that have ordered and match, in their lists' default order (year-to-date revenue, then name).
+ * Reads names first, then works out status and PODs, with the lists' own SQL, only for the rows that are shown.
+ * `query` is trimmed and at least `SEARCH_MIN_LENGTH` long.
+ */
+export function findCompanies(query: string, now = new Date()): Promise<Loaded<CompanyMatches>> {
+  const { scope } = parseDirectoryScope({}, now);
+  return withDirectoryDb(async (sql, organizationId) => {
+    const found = await matchCompanies(sql, organizationId, scope, query);
+    const top = (rows: NameMatch[]) => rankByName(rows, query).slice(0, SEARCH_GROUP_LIMIT).map((row) => row.id);
+    const rootIds = top(found.account);
+    const locationIds = top(found.location);
+    const facts = await companyFacts(sql, organizationId, scope, rootIds, locationIds);
     return {
-      kind,
-      label: SEARCH_GROUP_LABELS[kind],
-      total: matches.length,
-      hits: rankByName(matches, query)
-        .slice(0, SEARCH_GROUP_LIMIT)
-        .map(toHit),
-      moreHref: moreHref(kind, query),
+      state: "ready",
+      data: {
+        account: { total: found.account.length, hits: inOrder(rootIds, facts.accounts.map(accountHit)) },
+        location: { total: found.location.length, hits: inOrder(locationIds, facts.locations.map(locationHit)) },
+      },
     };
   });
+}
+
+type NameMatch = { id: string; title: string };
+
+async function matchCompanies(sql: Sql, organizationId: string, scope: DirectoryScope, query: string) {
+  const ctes = buildCtes({ organizationId, scope, matching: query.toLowerCase() });
+  const slot = ctes.bind(query.toLowerCase());
+  const list = (from: string, where: string) =>
+    `(SELECT COALESCE(json_agg(json_build_array(x.id, x.name) ORDER BY x.revenue DESC NULLS LAST, lower(x.name), x.id), '[]'::json)
+      FROM (${from}) x ${where})`;
+  const row = asRows(
+    await sql.query(
+      `${ctes.text}
+       SELECT ${list(
+         `SELECT r.id, r.name, SUM(l.period_revenue) AS revenue
+           FROM loc l JOIN accounts r ON r.id = l.root_id GROUP BY r.id, r.name`,
+         `WHERE ${hasTextSql("x.name", slot, "Unnamed account")}`,
+       )} AS account,
+       ${list(`SELECT a.id, a.name, l.period_revenue AS revenue FROM loc l JOIN accounts a ON a.id = l.loc_id`, "")} AS location`,
+      ctes.params,
+    ),
+  )[0];
+  const named = (value: unknown, blank: string): NameMatch[] =>
+    Array.isArray(value) ? value.map(([id, name]) => ({ id: str(id), title: str(name) || blank })) : [];
+  return { account: named(row?.account, "Unnamed account"), location: named(row?.location, "Unnamed location") };
+}
+
+async function companyFacts(sql: Sql, organizationId: string, scope: DirectoryScope, rootIds: string[], locationIds: string[]) {
+  if (!rootIds.length && !locationIds.length) return { accounts: [], locations: [] };
+  const ctes = buildCtes({ organizationId, scope, only: { rootIds, locationIds } });
+  const row = asRows(
+    await sql.query(
+      `${ctes.text}
+       SELECT (SELECT json_agg(row_to_json(x)) FROM acct_rows x WHERE x.id = ANY(${ctes.bind(rootIds)}::uuid[])) AS accounts,
+              (SELECT json_agg(row_to_json(x)) FROM loc_rows x WHERE x.id = ANY(${ctes.bind(locationIds)}::uuid[])) AS locations`,
+      ctes.params,
+    ),
+  )[0];
+  return { accounts: asRows(row?.accounts).map(toAccountRow), locations: asRows(row?.locations).map(toLocationRow) };
+}
+
+function inOrder(ids: string[], hits: SearchHit[]) {
+  const byId = new Map(hits.map((hit) => [hit.id, hit]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+function failed(result: Loaded<unknown>): Loaded<never> {
+  if (result.state === "no-database") return { state: "no-database" };
+  return { state: "error", message: result.state === "error" ? result.message : "Search could not load." };
+}
+
+/** What a search runs on: trimmed, at most 100 letters. */
+export function searchQuery(raw: string) {
+  return raw.trim().slice(0, 100);
+}
+
+/** Matches like each list's own search (the whole query as typed, anywhere in the text), best name matches first. */
+export function matchEntries(entries: IndexEntry[], query: string): Matches {
+  const needle = query.toLowerCase();
+  const matches = entries.filter((entry) => entry.text.includes(needle));
+  return { total: matches.length, hits: rankByName(matches, query).slice(0, SEARCH_GROUP_LIMIT).map(toHit) };
+}
+
+export function searchResult(query: string, matches: Record<SearchKind, Matches>): SearchResult {
+  const groups = SEARCH_ORDER.map(
+    (kind): SearchGroup => ({ kind, label: SEARCH_GROUP_LABELS[kind], ...matches[kind], moreHref: moreHref(kind, query) }),
+  );
   return { ok: true, query, groups: groups.filter((group) => group.total > 0) };
 }
 

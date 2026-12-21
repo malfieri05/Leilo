@@ -1,42 +1,70 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { getSql, hasDatabase, publicError } from "@/lib/db";
-import { packJson, unpackJson, type Packed } from "@/lib/packed-json";
-import { buildSearchIndex, searchIndex, type SearchIndex } from "@/lib/search/global-search";
-import type { SearchResult } from "@/lib/search/model";
+import type { Loaded } from "@/lib/directory/types";
+import {
+  buildShortLists,
+  findCompanies,
+  matchEntries,
+  searchQuery,
+  searchResult,
+  type CompanyMatches,
+  type SearchShortLists,
+} from "@/lib/search/global-search";
+import { SEARCH_MIN_LENGTH, type SearchResult } from "@/lib/search/model";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 
 /**
- * Global search over a cached index. The index is built once per day (its key) and again after each sync,
- * which clears the shared sales results.
+ * Global search. Accounts and locations are queried by match; the short distributor and SKU lists are loaded whole. Both
+ * are cached for the day (part of the key) and built again after each sync, which clears the shared sales results.
  */
-export async function runGlobalSearch(query: string): Promise<SearchResult> {
-  if (!hasDatabase() || !getSql()) return { ok: false, query, message: "The database is not connected." };
+export async function runGlobalSearch(raw: string): Promise<SearchResult> {
+  if (!hasDatabase() || !getSql()) return { ok: false, query: raw, message: "The database is not connected." };
+  const query = searchQuery(raw);
+  if (query.length < SEARCH_MIN_LENGTH) return { ok: true, query, groups: [] };
   try {
-    return searchIndex(unpackJson(await cachedSearchIndex(todayIso())), query);
+    const day = todayIso();
+    const [companies, lists] = await Promise.all([cachedCompanies(day, query), cachedShortLists(day)]);
+    return searchResult(query, {
+      ...companies,
+      distributor: matchEntries(lists.distributor, query),
+      sku: matchEntries(lists.sku, query),
+    });
   } catch (error) {
-    return { ok: false, query, message: publicError(error) };
+    return { ok: false, query: raw, message: publicError(error) };
   }
 }
 
-/** Builds the day's search index if it is not saved yet. */
-export async function warmSearchIndex(): Promise<{ state: "ready" } | { state: "error"; message: string }> {
+/** Builds the day's distributor and SKU lists if they are not saved yet. */
+export async function warmSearch(): Promise<{ state: "ready" } | { state: "error"; message: string }> {
   if (!hasDatabase() || !getSql()) return { state: "error", message: "The database is not connected." };
   try {
-    await cachedSearchIndex(todayIso());
+    await cachedShortLists(todayIso());
     return { state: "ready" };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
 }
 
-async function cachedSearchIndex(day: string): Promise<Packed<SearchIndex>> {
+async function cachedShortLists(day: string): Promise<SearchShortLists> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
-  const index = await buildSearchIndex(new Date(`${day}T12:00:00`));
-  if (index.state !== "ready") {
-    throw new Error(index.state === "error" ? index.message : "The database is not connected.");
-  }
-  return packJson(index.data);
+  return ready(await buildShortLists(noon(day)));
+}
+
+async function cachedCompanies(day: string, query: string): Promise<CompanyMatches> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
+  return ready(await findCompanies(query, noon(day)));
+}
+
+function noon(day: string) {
+  return new Date(`${day}T12:00:00`);
+}
+
+function ready<T>(result: Loaded<T>): T {
+  if (result.state === "ready") return result.data;
+  throw new Error(result.state === "error" ? result.message : "The database is not connected.");
 }

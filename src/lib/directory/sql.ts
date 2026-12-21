@@ -65,7 +65,24 @@ export type CteOptions = {
   rootId?: string | null;
   /** Limit to one location. */
   locationId?: string | null;
+  /** Search: limit to accounts whose name has this lower-case text, and locations whose name, account or address does. */
+  matching?: string | null;
+  /** Limit to these accounts (with all their locations) plus these locations. */
+  only?: { rootIds: string[]; locationIds: string[] } | null;
 };
+
+/** Search text of a company name, with the label the lists show for a blank one. */
+export function hasTextSql(name: string, slot: string, blankLabel: string) {
+  return `strpos(lower(COALESCE(NULLIF(${name}, ''), '${blankLabel}')), ${slot}) > 0`;
+}
+
+function matchingSql(slot: string) {
+  return `AND (
+      ${hasTextSql("a.name", slot, "Unnamed location")}
+      OR strpos(lower(COALESCE(a.address, '')), ${slot}) > 0
+      OR t.root_id IN (SELECT m.id FROM accounts m WHERE m.organization_id = $1 AND ${hasTextSql("m.name", slot, "Unnamed account")})
+    )`;
+}
 
 export type Ctes = {
   /** Starts with `WITH`; the caller appends more CTEs or a SELECT. */
@@ -92,6 +109,10 @@ export function buildCtes(options: CteOptions): Ctes {
   const scopeFilter = [
     options.rootId ? `AND t.root_id = ${bind(options.rootId)}::uuid` : "",
     options.locationId ? `AND a.id = ${bind(options.locationId)}::uuid` : "",
+    options.matching ? matchingSql(bind(options.matching)) : "",
+    options.only
+      ? `AND (t.root_id = ANY(${bind(options.only.rootIds)}::uuid[]) OR a.id = ANY(${bind(options.only.locationIds)}::uuid[]))`
+      : "",
   ].join("\n    ");
   const status = (orders: string, last: string) => trackedTypeCase(orders, last, asOfSlot);
 

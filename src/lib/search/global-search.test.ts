@@ -1,13 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { searchIndex, skuSearchTerm, type IndexEntry, type SearchIndex } from "@/lib/search/global-search";
-import { matchRank, SEARCH_GROUP_LIMIT } from "@/lib/search/model";
+import { buildCtes } from "@/lib/directory/sql";
+import { parseDirectoryScope } from "@/lib/directory/params";
+import { matchEntries, searchQuery, searchResult, skuSearchTerm, type IndexEntry } from "@/lib/search/global-search";
+import { runGlobalSearch } from "@/lib/search/global-search-load";
+import { matchRank, SEARCH_GROUP_LIMIT, type SearchKind } from "@/lib/search/model";
 
 function entry(kind: IndexEntry["kind"], title: string, text = title.toLowerCase()): IndexEntry {
   return { kind, id: `${kind}-${title}`, title, href: `/${kind}/${title}`, detail: [], pods: [], text };
 }
 
-const index: SearchIndex = {
+const index: Record<SearchKind, IndexEntry[]> = {
   account: [entry("account", "Natural Grocers"), entry("account", "Sprouts Farmers Market"), entry("account", "Sprouts")],
   location: [
     entry("location", "Store #1", "store #1 \n sprouts farmers market \n 1 main st"),
@@ -17,9 +20,35 @@ const index: SearchIndex = {
   sku: [entry("sku", "Drink Mix Berry – Single Stick", "drink mix berry – single stick \n berry \n kava powders")],
 };
 
+function searchIndex(entries: Record<SearchKind, IndexEntry[]>, raw: string) {
+  const query = searchQuery(raw);
+  return searchResult(query, {
+    account: matchEntries(entries.account, query),
+    location: matchEntries(entries.location, query),
+    distributor: matchEntries(entries.distributor, query),
+    sku: matchEntries(entries.sku, query),
+  });
+}
+
 describe("global search", () => {
-  it("needs at least two letters", () => {
-    assert.deepEqual(searchIndex(index, " s "), { ok: true, query: "s", groups: [] });
+  it("trims what was typed", () => {
+    assert.equal(searchQuery("  Sprouts "), "Sprouts");
+    assert.equal(searchQuery("x".repeat(200)).length, 100);
+  });
+
+  it("needs at least two letters", async () => {
+    const result = await runGlobalSearch(" s ");
+    assert.deepEqual(result.ok ? result.groups : [], []);
+  });
+
+  it("limits the order scan to matching companies, or to the rows shown, only when asked", () => {
+    const { scope } = parseDirectoryScope({});
+    const matching = buildCtes({ organizationId: "org", scope, matching: "sprouts" });
+    assert.equal(matching.params.includes("sprouts"), true);
+    assert.match(matching.text, /strpos\(lower\(COALESCE\(NULLIF\(a\.name/);
+    const only = buildCtes({ organizationId: "org", scope, only: { rootIds: ["r"], locationIds: ["l"] } });
+    assert.match(only.text, /t\.root_id = ANY\(\$\d+::uuid\[\]\) OR a\.id = ANY/);
+    assert.doesNotMatch(buildCtes({ organizationId: "org", scope }).text, /strpos|OR a\.id = ANY/);
   });
 
   it("groups matches by type in a fixed order and keeps the match count", () => {
@@ -53,7 +82,7 @@ describe("global search", () => {
   });
 
   it("shows at most the group limit", () => {
-    const many: SearchIndex = { ...index, account: Array.from({ length: 12 }, (_, at) => entry("account", `Kava ${at}`)) };
+    const many = { ...index, account: Array.from({ length: 12 }, (_, at) => entry("account", `Kava ${at}`)) };
     const result = searchIndex(many, "kava");
     assert.ok(result.ok);
     assert.equal(result.groups[0]!.total, 12);
