@@ -29,6 +29,8 @@ export type DirectoryColumn = {
   right?: boolean;
   /** Off until the user turns it on in the Columns menu. */
   optional?: boolean;
+  /** COLUMNS_VERSION that added this column. Lists saved before it get the column once. */
+  since?: number;
 };
 
 /** A directory table with its own columns and remembered choices. */
@@ -82,6 +84,8 @@ export const DISTRIBUTOR_COLUMNS: readonly DirectoryColumn[] = [
   { id: "mixPods", label: "Kava powder PODs", sort: "mixPods", right: true },
   { id: "extractPods", label: "Kava extract PODs", sort: "extractPods", right: true },
   { id: "flakesPods", label: "Kava flakes PODs", sort: "flakesPods", right: true },
+  { id: "canVelocity", label: "Can velocity", sort: "canVelocity", right: true, since: 2 },
+  { id: "powderVelocity", label: "Kava powder velocity", sort: "powderVelocity", right: true, optional: true },
   { id: "fillRate", label: "Fill rate", sort: "fillRate", right: true, optional: true },
   { id: "firstOrder", label: "First order date", sort: "firstOrder", optional: true },
   { id: "lastOrder", label: "Last order", sort: "lastOrder" },
@@ -120,7 +124,12 @@ export function prefsCookieName(table: DirectoryTable) {
   return `leilo-dir-${table}`;
 }
 
+/** Raise this and set `since` on a new default column, so people with a saved column list still see it once. */
+export const COLUMNS_VERSION = 2;
+
 export type DirectoryPrefs = {
+  /** COLUMNS_VERSION when `cols` was saved. */
+  v?: number;
   sort?: string;
   dir?: "asc" | "desc";
   size?: number;
@@ -146,7 +155,10 @@ export function parsePrefsCookie(raw: string | null | undefined, table: Director
     prefs.size = record.size;
   }
   if (Array.isArray(record.cols)) {
-    prefs.cols = sanitizeColumns(record.cols.map(String), table);
+    const saved = typeof record.v === "number" ? record.v : 1;
+    const added = columnsFor(table).filter((column) => !column.optional && (column.since ?? 1) > saved);
+    prefs.v = saved;
+    prefs.cols = sanitizeColumns([...record.cols.map(String), ...added.map((column) => column.id)], table);
   }
   return prefs;
 }

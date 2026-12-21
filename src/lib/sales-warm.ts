@@ -3,7 +3,9 @@ import { after } from "next/server";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { warmSearch } from "@/lib/search/global-search-load";
+import { distributorVelocityScope } from "@/lib/directory/distributors";
 import { parseDirectoryScope } from "@/lib/directory/params";
+import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { loadRepSnapshot } from "@/lib/reps/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
@@ -37,6 +39,10 @@ function warmViews(now: Date): WarmView[] {
     ...pages("ytd"),
     { name: "reorder radar", load: async () => [await loadReorderSnapshot(todayIso(now))] },
     { name: "my accounts ytd", load: async () => [await loadRepSnapshot(parseDirectoryScope({}, now).scope)] },
+    {
+      name: "distributor velocity ytd",
+      load: async () => [await loadVelocity(distributorVelocityScope(parseDirectoryScope({}, now).scope))],
+    },
     { name: "search", load: async () => [await warmSearch()] },
     ...pages("mtd"),
     { name: "my accounts mtd", load: async () => [await loadRepSnapshot(parseDirectoryScope({ range: "mtd" }, now).scope)] },
@@ -46,25 +52,40 @@ function warmViews(now: Date): WarmView[] {
 function loadPage(channel: ChannelKey, range: WarmRange, now: Date): Promise<Loadable[]> {
   const { query, period, today } = parseSalesQuery({ channel, range }, now);
   const utcDay = now.toISOString().slice(0, 10);
+  const velocity = () => loadVelocity(velocityScope({ region: query.region, channel, period, today }));
   switch (channel) {
     case "all":
       return Promise.all([
         loadSalesOverviewHero(query, period, today),
         loadSalesOverviewTrends(query, period, today),
         loadSalesOverviewBelow(query, period, today),
+        velocity(),
       ]);
     case "direct":
-      return Promise.all([loadDirectHero(query.region, period, today), loadDirectRest(query.region, period, today)]);
+      return Promise.all([
+        loadDirectHero(query.region, period, today),
+        loadDirectRest(query.region, period, today),
+        velocity(),
+      ]);
     case "dsd":
       return Promise.all([
         loadDsdHero(query.region, period, null, utcDay),
         loadDsdRest(query.region, period, null, utcDay),
         loadDsdTerritoryMap(),
+        velocity(),
       ]);
     case "kehe":
-      return Promise.all([loadKeheSalesHero(query.region, period, today), loadKeheSalesRest(query.region, period, today)]);
+      return Promise.all([
+        loadKeheSalesHero(query.region, period, today),
+        loadKeheSalesRest(query.region, period, today),
+        velocity(),
+      ]);
     case "unfi":
-      return Promise.all([loadUnfiHero(query.region, period, today), loadUnfiRest(query.region, period, utcDay)]);
+      return Promise.all([
+        loadUnfiHero(query.region, period, today),
+        loadUnfiRest(query.region, period, utcDay),
+        velocity(),
+      ]);
   }
 }
 

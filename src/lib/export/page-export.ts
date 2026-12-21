@@ -12,7 +12,7 @@ import { loadCompetitorDoors, loadLeads } from "@/lib/sources/leads-overview";
 import { loadPromos } from "@/lib/sources/promo-overview";
 import { parsePromoQuery } from "@/lib/sources/promo-model";
 import { loadSalesOverview } from "@/lib/sources/sales-overview";
-import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
+import { parseSalesQuery, type ChannelKey } from "@/lib/sources/sales-overview-model";
 import { loadSkuCatalog } from "@/lib/sources/sku-overview";
 import { loadSpins } from "@/lib/sources/spins-overview";
 import { parseSpinsQuery } from "@/lib/sources/spins-model";
@@ -24,6 +24,7 @@ import type { ExportCell, ExportColumn, ExportPayload, ExportSheet } from "@/lib
 import { directorySheets } from "@/lib/export/directory-export";
 import { distributorSheets } from "@/lib/export/distributor-export";
 import { reorderSheets } from "@/lib/export/reorder-export";
+import { velocitySheets } from "@/lib/export/velocity-export";
 import { repSheets } from "@/lib/export/rep-export";
 import { searchRecord, viewExportParts } from "@/lib/export/view-context";
 import type { TopAccountRow } from "@/lib/sources/channel-trends";
@@ -113,15 +114,23 @@ export async function loadPageExport(pathname: string, search: string): Promise<
   }
 }
 
+const SALES_PATHS: Record<string, ChannelKey> = {
+  "/sales": "all",
+  "/sales/direct": "direct",
+  "/sales/dsd": "dsd",
+  "/sales/kehe": "kehe",
+  "/sales/unfi": "unfi",
+};
+
 async function sheetsFor(
   pathname: string,
   input: Record<string, string>,
 ): Promise<{ ok: true; sheets: ExportSheet[] } | { ok: false; message: string }> {
-  if (pathname === "/sales") return salesSheets(input, "all");
-  if (pathname === "/sales/direct") return salesSheets(input, "direct");
-  if (pathname === "/sales/dsd") return salesSheets(input, "dsd");
-  if (pathname === "/sales/kehe") return salesSheets(input, "kehe");
-  if (pathname === "/sales/unfi") return salesSheets(input, "unfi");
+  const channel = SALES_PATHS[pathname];
+  if (channel) {
+    const [sales, velocity] = await Promise.all([salesSheets(input, channel), velocitySheets(input, channel)]);
+    return sales.ok ? { ok: true, sheets: [...sales.sheets, ...velocity] } : sales;
+  }
   if (pathname === "/fill-inventory") return fillSheets(input);
   if (pathname === "/chain-accounts") return chainSheets(input);
   if (pathname === "/spins") return spinsSheets(input);

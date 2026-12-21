@@ -19,6 +19,8 @@ import {
 import { directoryHref } from "@/lib/directory/links";
 import type { SearchInput } from "@/lib/directory/params";
 import { DIRECTORY_TIPS, NO_THROUGH_DATA } from "@/lib/directory/tooltips";
+import { velocityOf, velocityText } from "@/lib/pods/velocity-model";
+import { VELOCITY_TIPS } from "@/lib/pods/velocity-tips";
 import {
   DISTRIBUTOR_KIND_LABELS,
   type DistributorListPage,
@@ -47,6 +49,8 @@ const HEADER_TIPS: Record<string, string> = {
   salesThrough: DIRECTORY_TIPS.salesThrough,
   change: DIRECTORY_TIPS.vsLastYear,
   skus: DIRECTORY_TIPS.distributorSkus,
+  canVelocity: VELOCITY_TIPS.distributorCan,
+  powderVelocity: VELOCITY_TIPS.distributorPowder,
   fillRate: DIRECTORY_TIPS.fillRate,
   firstOrder: DIRECTORY_TIPS.firstOrderDate,
   lastOrder: DIRECTORY_TIPS.distributorLastOrder,
@@ -224,6 +228,36 @@ function NoThrough() {
   );
 }
 
+/** Dollars per POD per week, with units under it. */
+function VelocityCellText({ row, kind, unit }: { row: DistributorRow; kind: "can" | "powder"; unit: string }) {
+  const cell = row.velocity?.[kind];
+  const dollars = cell ? velocityOf(cell, "dollars") : null;
+  const units = cell ? velocityOf(cell, "units") : null;
+  if (dollars == null) {
+    return (
+      <Td right>
+        <span className="text-muted" title={
+            cell
+              ? "No active PODs in this period."
+              : row.hasThroughData
+                ? "Velocity could not be loaded. Reload the page to try again."
+                : DIRECTORY_TIPS.noThroughData
+          }>
+          —
+        </span>
+      </Td>
+    );
+  }
+  return (
+    <Td right>
+      {velocityText(dollars, "dollars")}
+      <span className="block text-xs font-normal text-muted">
+        {velocityText(units, "units")} {unit}
+      </span>
+    </Td>
+  );
+}
+
 function Cell({ column, row }: { column: DirectoryColumn; row: DistributorRow }) {
   switch (column.id) {
     case "name":
@@ -284,6 +318,10 @@ function Cell({ column, row }: { column: DirectoryColumn; row: DistributorRow })
       return <Td right>{formatCount(row.extractPods)}</Td>;
     case "flakesPods":
       return <Td right>{formatCount(row.flakesPods)}</Td>;
+    case "canVelocity":
+      return <VelocityCellText row={row} kind="can" unit="cans" />;
+    case "powderVelocity":
+      return <VelocityCellText row={row} kind="powder" unit="units" />;
     case "fillRate":
       return <Td right>{row.fillRatePct == null ? "Not tracked" : formatPct(row.fillRatePct)}</Td>;
     case "firstOrder":

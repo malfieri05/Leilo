@@ -33,6 +33,9 @@ import { fullMapHref, salesLabel, salesMonths, servedListHref } from "@/lib/dire
 import { one, type SearchInput } from "@/lib/directory/params";
 import { changePct } from "@/lib/directory/rows";
 import { DIRECTORY_TIPS, NO_THROUGH_DATA } from "@/lib/directory/tooltips";
+import { POD_KIND_LABELS } from "@/lib/pods/events";
+import { velocityOf, velocityText } from "@/lib/pods/velocity-model";
+import { VELOCITY_TIPS } from "@/lib/pods/velocity-tips";
 import { DISTRIBUTOR_KIND_LABELS, type DistributorDetail as DistributorDetailData } from "@/lib/directory/types";
 
 export function DistributorDetail({
@@ -201,6 +204,26 @@ export function DistributorDetail({
               revenueHeader: data.skusFrom === "through" ? throughHeader : toHeader,
             }}
           />
+          {through
+            ? (["can", "powder"] as const).map((kind) => {
+                const cell = distributor.velocity?.[kind];
+                // Kava powder only shows where the distributor has carried it.
+                if (!cell || (kind === "powder" && cell.podDays <= 0)) return null;
+                return (
+                  <Tile
+                    key={kind}
+                    label={`${POD_KIND_LABELS[kind]} velocity`}
+                    value={velocityText(velocityOf(cell, "dollars"), "dollars")}
+                    detail={
+                      cell.podDays > 0
+                        ? `per POD per week · ${velocityText(velocityOf(cell, "units"), "units")} ${kind === "can" ? "cans" : "units"}, ${scope.periodLabel}`
+                        : "No active PODs in this period"
+                    }
+                    info={kind === "can" ? VELOCITY_TIPS.distributorCan : VELOCITY_TIPS.distributorPowder}
+                  />
+                );
+              })
+            : null}
           <RecordTile
             label="Last order"
             value={formatDay(distributor.lastOrder)}

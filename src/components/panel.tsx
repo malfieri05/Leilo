@@ -64,7 +64,7 @@ export function Panel({
               {action}
             </p>
           ) : (
-            <div className="text-xs uppercase tracking-[0.14em] text-muted">
+            <div className="min-w-0 max-w-full text-xs uppercase tracking-[0.14em] text-muted">
               {action}
             </div>
           )

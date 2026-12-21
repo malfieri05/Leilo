@@ -64,4 +64,11 @@ describe("last order date range", () => {
     assert.equal(filters.lastOrderFrom, "");
     assert.equal(filters.lastOrderTo, "");
   });
+
+  it("shows a new default column once to someone with a saved list, then respects hiding it", () => {
+    const old = parsePrefsCookie(cookie({ cols: ["name", "salesTo"] }), "distributors");
+    assert.deepEqual(old.cols, ["name", "salesTo", "canVelocity"]);
+    const hidden = parsePrefsCookie(cookie({ v: 2, cols: ["name", "salesTo"] }), "distributors");
+    assert.deepEqual(hidden.cols, ["name", "salesTo"]);
+  });
 });

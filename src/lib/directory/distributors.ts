@@ -1,3 +1,5 @@
+import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
+import { addCells } from "@/lib/pods/velocity-model";
 import { DSD_PARTNER_CONFIG, dsdPartnerForCompanyId } from "@/config/dsd-partners";
 import { PRODUCT_PODS } from "@/config/sku-pods";
 import type { Sql } from "@/lib/db";
@@ -79,7 +81,7 @@ export function distributorKind(name: string, industry: string | null): Distribu
 
 export function getDistributors({ scope, filters }: Input): Promise<Loaded<DistributorListPage>> {
   return withDirectoryDb(async (sql, organizationId) => {
-    const all = await loadDistributors(sql, organizationId, scope);
+    const all = await loadDistributorsWithVelocity(sql, organizationId, scope);
     return { state: "ready", data: pageDistributors(all.rows, scope, filters) };
   });
 }
@@ -87,7 +89,7 @@ export function getDistributors({ scope, filters }: Input): Promise<Loaded<Distr
 export function getDistributor(id: string, scope: DirectoryScope): Promise<Loaded<DistributorDetail>> {
   if (!isUuid(id)) return Promise.resolve({ state: "not-found" });
   return withDirectoryDb<DistributorDetail>(async (sql, organizationId) => {
-    const all = await loadDistributors(sql, organizationId, scope);
+    const all = await loadDistributorsWithVelocity(sql, organizationId, scope);
     // Same-name companies share one row, so a link to any of them opens that row.
     const distributor = all.rows.find((row) => row.id === id || all.meta.get(row.id)?.ids.includes(id));
     if (!distributor) return { state: "not-found" };
@@ -118,6 +120,36 @@ function mergeInvoices(parts: (Invoices | undefined)[]): Invoices {
 }
 
 type Loadedrows = { rows: DistributorRow[]; meta: Map<string, Meta>; skuRows: SkuLine[] };
+
+/** Velocity comes from the shared cache, matched to each distributor by its order keys. */
+async function loadDistributorsWithVelocity(sql: Sql, organizationId: string, scope: DirectoryScope): Promise<Loadedrows> {
+  const [all, velocity] = await Promise.all([
+    loadDistributors(sql, organizationId, scope),
+    loadVelocity(distributorVelocityScope(scope)),
+  ]);
+  // The rest of the page still works without it. The velocity cells then say it could not be loaded.
+  if (velocity.state !== "ready") return all;
+  const cells = velocity.data.rows;
+  const of = (keys: string[], kind: "can" | "powder") =>
+    addCells(cells.filter((cell) => cell.kind === kind && keys.includes(cell.group)));
+  return {
+    ...all,
+    rows: all.rows.map((row) => ({
+      ...row,
+      velocity: row.hasThroughData ? { can: of(row.throughKeys, "can"), powder: of(row.throughKeys, "powder") } : null,
+    })),
+  };
+}
+
+export function distributorVelocityScope(scope: Pick<DirectoryScope, "region" | "from" | "asOf" | "today">) {
+  return velocityScope({
+    region: scope.region,
+    channel: "all",
+    period: { from: scope.from, to: scope.asOf },
+    today: scope.today,
+    grouping: "distributor",
+  });
+}
 
 async function loadDistributors(sql: Sql, organizationId: string, scope: DirectoryScope): Promise<Loadedrows> {
   const companies = asRows(

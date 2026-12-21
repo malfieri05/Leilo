@@ -6,6 +6,7 @@ import { parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/pa
 import { NO_THROUGH_DATA } from "@/lib/directory/tooltips";
 import { DISTRIBUTOR_KIND_LABELS, DISTRIBUTOR_STATUS_LABELS, type DistributorRow } from "@/lib/directory/types";
 import type { ExportCell, ExportColumn, ExportKind, ExportSheet } from "@/lib/export/types";
+import { velocityOf } from "@/lib/pods/velocity-model";
 import { distributorFilterBits } from "@/lib/export/view-context";
 
 const KINDS: Record<string, ExportKind> = {
@@ -18,10 +19,14 @@ const KINDS: Record<string, ExportKind> = {
   mixPods: "number",
   extractPods: "number",
   flakesPods: "number",
+  canVelocity: "number",
+  powderVelocity: "number",
   fillRate: "percent",
   firstOrder: "date",
   lastOrder: "date",
 };
+
+const round2 = (value: number | null) => (value == null ? null : Math.round(value * 100) / 100);
 
 /** Columns and rows for the distributors showing in the table. Cells without data stay blank, never zero. */
 export function distributorSheet(rows: DistributorRow[], visible: string[]): ExportSheet {
@@ -29,7 +34,12 @@ export function distributorSheet(rows: DistributorRow[], visible: string[]): Exp
     .filter((column) => visible.includes(column.id))
     .map((column) => ({
       key: column.id,
-      header: column.id === "hubspot" ? "HubSpot link" : column.label,
+      header:
+        column.id === "hubspot"
+          ? "HubSpot link"
+          : column.id === "canVelocity" || column.id === "powderVelocity"
+            ? `${column.label} ($ per POD per week)`
+            : column.label,
       kind: KINDS[column.id] ?? "text",
     }));
   return {
@@ -51,6 +61,8 @@ export function distributorSheet(rows: DistributorRow[], visible: string[]): Exp
         mixPods: row.mixPods,
         extractPods: row.extractPods,
         flakesPods: row.flakesPods,
+        canVelocity: round2(row.velocity ? velocityOf(row.velocity.can, "dollars") : null),
+        powderVelocity: round2(row.velocity ? velocityOf(row.velocity.powder, "dollars") : null),
         fillRate: row.fillRatePct == null ? null : row.fillRatePct / 100,
         firstOrder: row.firstOrderDate,
         lastOrder: row.lastOrder,

@@ -5,6 +5,8 @@ export * from "@/components/analytics/chart-tooltip-layout";
 export { ChartCrosshair } from "@/components/analytics/chart-crosshair";
 export { ChartEmpty } from "@/components/analytics/chart-empty";
 export { ChartFrame } from "@/components/analytics/chart-frame";
+export { MonthLineChart, type MonthPoint } from "@/components/analytics/month-line-chart";
+export { niceTicks } from "@/components/analytics/nice-ticks";
 export { GroupedBarChart } from "@/components/analytics/grouped-bar-chart";
 export { HeroAreaChart } from "@/components/analytics/hero-area-chart";
 export { ChartLegend, type ChartLegendItem } from "@/components/analytics/chart-legend";

@@ -1,3 +1,4 @@
+import { velocityOf } from "@/lib/pods/velocity-model";
 import type { ParsedTerritory } from "@/lib/dsd/territory-states";
 import {
   DISTRIBUTOR_KIND_LABELS,
@@ -120,6 +121,10 @@ export function distributorComparator(filters: Pick<DistributorFilters, "sort" |
         return row.extractPods;
       case "flakesPods":
         return row.flakesPods;
+      case "canVelocity":
+        return row.velocity ? velocityOf(row.velocity.can, "dollars") : null;
+      case "powderVelocity":
+        return row.velocity ? velocityOf(row.velocity.powder, "dollars") : null;
       case "fillRate":
         return row.fillRatePct;
       case "firstOrder":

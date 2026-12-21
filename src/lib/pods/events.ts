@@ -18,30 +18,35 @@ export const POD_KIND_LABELS: Record<PodKind, string> = {
   flakes: "Kava flakes",
 };
 
+/** Which of the four a pod line belongs to, and whether it is a POD at all. */
+export const POD_KIND_SQL = `CASE WHEN flavor IS NULL THEN CASE product_type WHEN '${PRODUCT_PODS.extract}' THEN 'extract' ELSE 'flakes' END
+                  WHEN pod_type = '${POD_TYPES.drinkMix}' THEN 'powder' ELSE 'can' END`;
+export const CREDITS_POD_SQL = `(flavor IS NOT NULL OR product_type IN ('${PRODUCT_PODS.extract}', '${PRODUCT_PODS.flakes}'))`;
+
 /**
  * CTEs `pod_days` (one row per POD per order day: loc_id, kind, item, day) and `pod_spells` (one row per unbroken
  * stretch of carrying it: loc_id, kind, item, gained, lost, where `lost` can be in the future) from the pod-line CTE
- * named `lines`, which needs loc_id and ship_date.
+ * named `lines`, which needs loc_id and ship_date. `group` is one more column of `lines` to keep apart, such as a channel.
  */
-export function podSpellCtes(lines: string) {
+export function podSpellCtes(lines: string, group?: string) {
+  const g = group ? `${group}, ` : "";
   return `pod_days AS (
-      SELECT DISTINCT loc_id, ship_date AS day,
-             CASE WHEN flavor IS NULL THEN CASE product_type WHEN '${PRODUCT_PODS.extract}' THEN 'extract' ELSE 'flakes' END
-                  WHEN pod_type = '${POD_TYPES.drinkMix}' THEN 'powder' ELSE 'can' END AS kind,
+      SELECT DISTINCT ${g}loc_id, ship_date AS day,
+             ${POD_KIND_SQL} AS kind,
              COALESCE(flavor, '') AS item
       FROM ${lines}
-      WHERE flavor IS NOT NULL OR product_type IN ('${PRODUCT_PODS.extract}', '${PRODUCT_PODS.flakes}')
+      WHERE ${CREDITS_POD_SQL}
     ),
     pod_gaps AS (
-      SELECT *, LAG(day) OVER w AS prev FROM pod_days WINDOW w AS (PARTITION BY loc_id, kind, item ORDER BY day)
+      SELECT *, LAG(day) OVER w AS prev FROM pod_days WINDOW w AS (PARTITION BY ${g}loc_id, kind, item ORDER BY day)
     ),
     pod_runs AS (
       SELECT *, COUNT(*) FILTER (WHERE prev IS NULL OR day - prev > ${POD_ACTIVE_DAYS})
-                  OVER (PARTITION BY loc_id, kind, item ORDER BY day) AS run
+                  OVER (PARTITION BY ${g}loc_id, kind, item ORDER BY day) AS run
       FROM pod_gaps
     ),
     pod_spells AS (
-      SELECT loc_id, kind, item, MIN(day) AS gained, MAX(day) + ${POD_ACTIVE_DAYS} AS lost
-      FROM pod_runs GROUP BY loc_id, kind, item, run
+      SELECT ${g}loc_id, kind, item, MIN(day) AS gained, MAX(day) + ${POD_ACTIVE_DAYS} AS lost
+      FROM pod_runs GROUP BY ${g}loc_id, kind, item, run
     )`;
 }

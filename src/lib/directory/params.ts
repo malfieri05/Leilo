@@ -63,6 +63,8 @@ export const DISTRIBUTOR_SORTS = [
   "mixPods",
   "extractPods",
   "flakesPods",
+  "canVelocity",
+  "powderVelocity",
   "fillRate",
   "firstOrder",
   "lastOrder",

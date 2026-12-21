@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
-import { columnsFor, prefsCookieName, sanitizeColumns, type DirectoryTable } from "@/lib/directory/columns";
+import { COLUMNS_VERSION, columnsFor, prefsCookieName, sanitizeColumns, type DirectoryTable } from "@/lib/directory/columns";
 import type { DirectoryLevel } from "@/lib/directory/types";
 import { REORDER_TIP } from "@/lib/reorder/tips";
 
@@ -516,6 +516,7 @@ export function DirectoryPrefsSync({ level }: { level: DirectoryTable }) {
       // Missing means the default columns, so "all" is only left out when the default is every column.
       if (cols === "all" && !all.some((column) => column.optional)) delete prefs.cols;
       else prefs.cols = cols === "all" ? all.map((column) => column.id) : sanitizeColumns(cols.split(","), level);
+      prefs.v = COLUMNS_VERSION;
     }
     document.cookie = `${name}=${encodeURIComponent(JSON.stringify(prefs))}; path=/; max-age=31536000; samesite=lax`;
   }, [level, sort, dir, size, cols]);

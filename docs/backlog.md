@@ -7,7 +7,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 1 | Reorder Radar: locations that are late for their usual reorder | Done |
 | 2 | Cut the dead space at the top of tabs | In progress |
 | 3 | POD gaps / white space | Not started |
-| 4 | Velocity: dollars and units per POD per week | In progress |
+| 4 | Velocity: dollars and units per POD per week | Done |
 | 5 | Rep scorecard / My Accounts | Done |
 | 6 | Distributor weeks of supply | Not started |
 | 7 | Promo tracker: its own tab, plus a promo summary on each account with a promo | Not started |

@@ -69,13 +69,19 @@ export function lineKeySql(column: string) {
  * flavor its stored SKU names, when the pack contains it. A pack stored as one line credits all of the pack's flavors,
  * its revenue shared between them. `first` marks one row per stored line, for formats and other products.
  * Lines with no line name, a name missing from the crosswalk, a $0 amount, or a sample line type count for nothing here
- * (revenue is unaffected). `orders` must have order_id and the columns listed in `keep`.
+ * (revenue is unaffected). `orders` must have order_id and the columns listed in `keep`. `units` adds the units sold
+ * (cans, sticks or bags), shared between a pack's flavors like its revenue, and 0 when the crosswalk has no unit count.
  */
-export function podLineSql(input: { orders: string; orgSlot: string; keep: string[]; where?: string }) {
+export function podLineSql(input: { orders: string; orgSlot: string; keep: string[]; where?: string; units?: boolean }) {
   const keep = input.keep.map((column) => `p.${column}`).join(", ");
   return `SELECT ${keep}, l.line_pipeline AS pipeline, r.master_sku, r.product_type, r.format_label, r.other_type, r.unreported_cans,
          r.pod_type, fx.flavor, (fx.n IS NULL OR fx.n = 1) AS first,
-         CASE WHEN fx.flavor IS NULL THEN l.revenue ELSE l.revenue / GREATEST(fx.shares, 1) END AS revenue
+         CASE WHEN fx.flavor IS NULL THEN l.revenue ELSE l.revenue / GREATEST(fx.shares, 1) END AS revenue${
+           input.units
+             ? `,
+         CASE WHEN fx.flavor IS NULL THEN COALESCE(l.quantity, 0) ELSE COALESCE(l.quantity, 0)::numeric / GREATEST(fx.shares, 1) END AS units`
+             : ""
+         }
     FROM ${input.orders} p
     JOIN order_lines l ON l.order_id = p.order_id
     JOIN sku_crosswalk_lines cl ON cl.organization_id = ${input.orgSlot} AND cl.pipeline = l.line_pipeline

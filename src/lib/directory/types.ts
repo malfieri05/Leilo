@@ -1,3 +1,4 @@
+import type { VelocityCell } from "@/lib/pods/velocity-model";
 import type { RangeKey, RegionKey } from "@/lib/sources/sales-overview-model";
 
 /**
@@ -359,6 +360,8 @@ export type DistributorRow = {
   otherProducts: string[];
   /** Product dollars shipped / ordered. KEHE only; null elsewhere. */
   fillRatePct: number | null;
+  /** Sales per POD per week through this distributor in the period. Null without retailer orders. */
+  velocity?: { can: VelocityCell; powder: VelocityCell } | null;
 };
 
 export type DistributorListPage = {

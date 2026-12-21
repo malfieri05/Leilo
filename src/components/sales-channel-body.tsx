@@ -11,6 +11,8 @@ import {
   compareLabel,
 } from "@/components/sales-overview-view";
 import { UnfiHeroView, UnfiRestView } from "@/components/unfi-view";
+import { VelocitySection } from "@/components/velocity/velocity-section";
+import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
@@ -52,6 +54,9 @@ export async function SalesChannelBody({
           <OverviewTrends query={query} period={period} today={today} />
         </Suspense>
       ) : null}
+      <Suspense fallback={<BandPlaceholder rows={2} />}>
+        <VelocityBand query={query} period={period} today={today} partner={partner} />
+      </Suspense>
       <Suspense fallback={<BandPlaceholder rows={2} />}>
         <ChannelRest query={query} period={period} today={today} partner={partner} />
       </Suspense>
@@ -118,6 +123,22 @@ async function OverviewTrends({
   const report = await loadSalesOverviewTrends(query, period, today);
   if (report.state !== "ready") return <DataNotice title="Sales Overview" report={report} />;
   return <SalesOverviewTrendsView periodLabel={period.label} band={report} />;
+}
+
+async function VelocityBand({
+  query,
+  period,
+  today,
+  partner,
+}: {
+  query: SalesQuery;
+  period: ResolvedPeriod;
+  today: string;
+  partner: string | null;
+}) {
+  const report = await loadVelocity(velocityScope({ region: query.region, channel: query.channel, partner, period, today }));
+  if (report.state !== "ready") return <DataNotice title="Velocity" report={report} />;
+  return <VelocitySection data={report.data} channel={query.channel} periodLabel={period.label} />;
 }
 
 async function ChannelRest({

@@ -148,7 +148,7 @@ describe("distributor columns", () => {
     assert.deepEqual(all, columnsFor("distributors").map((column) => column.id));
   });
 
-  it("shows the Phase 3 columns in order", () => {
+  it("shows the default columns in order", () => {
     const labels = columnsFor("distributors").filter((column) => !column.optional).map((column) => column.label);
     assert.deepEqual(labels, [
       "Distributor",
@@ -163,6 +163,7 @@ describe("distributor columns", () => {
       "Kava powder PODs",
       "Kava extract PODs",
       "Kava flakes PODs",
+      "Can velocity",
       "Last order",
       "Open in HubSpot",
     ]);
