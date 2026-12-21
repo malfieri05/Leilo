@@ -3,30 +3,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { syncSourceAction } from "@/app/(dashboard)/sources/actions";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { SyncBadge } from "@/components/sync-badge";
+import type { SyncStatus } from "@/lib/sync-status";
 
 export function HubSpotSyncControl({
-  initialSyncedAt,
+  status: loaded,
   onToast,
 }: {
-  initialSyncedAt: string | null;
+  status: SyncStatus | null;
   onToast: (toast: { message: string; actionLabel?: string; onAction?: () => void }) => void;
 }) {
   const router = useRouter();
-  const [syncedAt, setSyncedAt] = useState(initialSyncedAt);
+  const [status, setStatus] = useState(loaded);
   const [syncing, setSyncing] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
   const lock = useRef(false);
 
   useEffect(() => {
-    setSyncedAt(initialSyncedAt);
-  }, [initialSyncedAt]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+    setStatus(loaded);
+  }, [loaded]);
 
   async function runSync() {
     if (lock.current) return;
@@ -47,6 +41,7 @@ export function HubSpotSyncControl({
             void runSync();
           },
         });
+        router.refresh();
         return;
       }
       if (result.continue) {
@@ -59,7 +54,10 @@ export function HubSpotSyncControl({
         });
         return;
       }
-      setSyncedAt(new Date().toISOString());
+      const now = new Date().toISOString();
+      setStatus((current) =>
+        current && { ...current, hubspotAt: now, hubspotCompleteAt: now, hubspotFailedAt: null, hubspotError: null },
+      );
       onToast({ message: "HubSpot synced" });
       router.refresh();
     } catch {
@@ -76,18 +74,12 @@ export function HubSpotSyncControl({
     }
   }
 
-  const stamp = syncedAt ? Date.parse(syncedAt) : NaN;
-  const stale = Number.isFinite(stamp) && now - stamp > DAY_MS;
-  const label = syncedAt && Number.isFinite(stamp) ? `Synced ${relativeTime(stamp, now)}` : "Not synced yet";
-  const exact = syncedAt && Number.isFinite(stamp) ? new Date(stamp).toLocaleString() : undefined;
-
   return (
     <div className="flex min-w-0 items-center gap-2">
       <button
         type="button"
         aria-label={syncing ? "Syncing HubSpot" : "Sync HubSpot"}
         aria-busy={syncing}
-        title={exact}
         disabled={syncing}
         onClick={() => {
           void runSync();
@@ -97,12 +89,7 @@ export function HubSpotSyncControl({
         <RefreshIcon spinning={syncing} />
         <span className="hidden sm:inline">{syncing ? "Syncing…" : "Sync HubSpot"}</span>
       </button>
-      <p
-        className={`hidden max-w-[9.5rem] truncate text-xs lg:block ${stale ? "text-warm" : "text-muted"}`}
-        title={exact}
-      >
-        {label}
-      </p>
+      <SyncBadge status={status} />
     </div>
   );
 }
@@ -111,16 +98,6 @@ async function callSync() {
   const form = new FormData();
   form.set("source", "hubspot");
   return syncSourceAction(null, form);
-}
-
-function relativeTime(stamp: number, now: number) {
-  const minutes = Math.max(0, Math.round((now - stamp) / 60_000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours} hr ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
 function RefreshIcon({ spinning }: { spinning: boolean }) {

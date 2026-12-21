@@ -17,6 +17,7 @@ import { channelAccent } from "@/lib/sales-channel-theme";
 import { primaryNav, salesNavGroup, workspaceNav } from "@/lib/nav";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 import type { SessionUser } from "@/lib/auth/types";
+import type { SyncStatus } from "@/lib/sync-status";
 import { firstNameFromSession } from "@/lib/auth/user-display";
 
 const STORAGE_KEY = "leilo-sidebar-collapsed";
@@ -375,11 +376,11 @@ function SalesNavLinks({
 export function DashboardShell({
   children,
   user,
-  hubspotSyncedAt,
+  syncStatus,
 }: {
   children: React.ReactNode;
   user: SessionUser | null;
-  hubspotSyncedAt: string | null;
+  syncStatus: SyncStatus | null;
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -602,7 +603,7 @@ export function DashboardShell({
             <GlobalSearch />
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <DashboardHeaderActions hubspotSyncedAt={hubspotSyncedAt} />
+            <DashboardHeaderActions syncStatus={syncStatus} />
             {user ? (
               <p className="hidden whitespace-nowrap text-sm text-muted lg:block">
                 Hi, {firstNameFromSession(user.name, user.email)}!

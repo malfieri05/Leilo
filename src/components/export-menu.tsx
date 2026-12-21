@@ -111,10 +111,13 @@ export function ExportMenu({
             setActive(0);
           }
         }}
-        className="btn btn-primary whitespace-nowrap max-sm:!px-3"
+        className="btn btn-primary whitespace-nowrap max-sm:h-9 max-sm:w-9 max-sm:!p-0"
       >
-        Export
-        <svg viewBox="0 0 16 16" aria-hidden="true" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <svg viewBox="0 0 16 16" aria-hidden="true" className="h-[18px] w-[18px] sm:hidden" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8 2.5v7.2M5 7l3 3 3-3M3 13h10" />
+        </svg>
+        <span className="max-sm:hidden">Export</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true" className="h-[18px] w-[18px] max-sm:hidden" fill="none" stroke="currentColor" strokeWidth="1.5">
           <path d="M4 6.2 8 10l4-3.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
@@ -123,7 +126,7 @@ export function ExportMenu({
           id={menuId}
           role="menu"
           aria-label="Export"
-          className="menu-surface absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-2rem,20rem)] overflow-hidden"
+          className="menu-surface absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-2rem,20rem)] overflow-hidden max-sm:fixed max-sm:right-4 max-sm:top-[4.25rem]"
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") {
               event.preventDefault();

@@ -12,7 +12,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 6 | Distributor weeks of supply | Not started |
 | 7 | Promo tracker: its own tab, plus a promo summary on each account with a promo | Not started |
 | 8 | Charts: new vs lost locations waterfall, POD growth over time, state heat map, cohort chart | Done |
-| 9 | Last-synced badge | In progress |
+| 9 | Last-synced badge | Done |
 | 10 | Monday email digest | Not started |
 | 11 | CSV export on every table | In progress |
 | 12 | Goals tab in the sidebar (after 2027 goals are set) | Not started |

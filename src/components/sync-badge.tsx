@@ -1,0 +1,90 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { FloatingTip, useTipDismiss } from "@/components/floating-tip";
+import { SYNC_LATE_HOURS, SYNC_STALE_HOURS, syncAge, syncLevel, type SyncLevel, type SyncStatus } from "@/lib/sync-status";
+
+const LEVEL_CLASS: Record<SyncLevel, string> = {
+  fresh: "badge-info",
+  late: "badge-warning",
+  stale: "badge-bad",
+};
+
+/** When the numbers were last refreshed. Hover, focus or tap for every source. */
+export function SyncBadge({ status }: { status: SyncStatus | null }) {
+  const tipId = useId();
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const close = useCallback(() => setOpen(false), []);
+  useTipDismiss(open, close, anchorRef);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  if (!status) return null;
+  const level = syncLevel(status, now);
+  const failed = status.hubspotFailedAt != null;
+  const text = failed ? "Sync failed" : status.hubspotAt ? `Synced ${syncAge(status.hubspotAt, now)}` : "Not synced yet";
+
+  return (
+    <span className="relative inline-flex shrink-0">
+      <button
+        ref={anchorRef}
+        type="button"
+        aria-describedby={open ? tipId : undefined}
+        aria-label={`${text}. Show every sync time.`}
+        data-level={level}
+        className={`badge ${LEVEL_CLASS[level]} !min-h-8 cursor-default gap-1.5 whitespace-nowrap max-sm:!px-2`}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={close}
+        onFocus={() => setOpen(true)}
+        onBlur={close}
+        onClick={() => setOpen(true)}
+        suppressHydrationWarning
+      >
+        <span className="h-2 w-2 shrink-0 rounded-full bg-current" aria-hidden />
+        <span className="hidden xl:inline" suppressHydrationWarning>
+          {text}
+        </span>
+        <span className="xl:hidden" suppressHydrationWarning>
+          {failed ? "Failed" : syncAge(status.hubspotAt, now, true)}
+        </span>
+      </button>
+      {open ? (
+        <FloatingTip id={tipId} anchorRef={anchorRef} placement="below-end" className="w-[20rem] px-4 py-3 text-xs leading-relaxed text-ink">
+          <span className="mb-2 block font-display text-xs font-semibold text-heading">Last synced</span>
+          <TimeRow label="HubSpot" at={status.hubspotAt} now={now} />
+          <TimeRow label="All HubSpot records" at={status.hubspotCompleteAt} now={now} />
+          <TimeRow label="Activities" at={status.activityAt} now={now} />
+          <TimeRow label="KEHE stock" at={status.stockAt} now={now} />
+          {failed ? (
+            <span className="mt-2 block border-t border-line pt-2 text-[color:var(--badge-bad-text)]">
+              The last HubSpot sync failed {syncAge(status.hubspotFailedAt, now)}. {status.hubspotError}
+            </span>
+          ) : null}
+          <span className="mt-2 block border-t border-line pt-2 text-muted">
+            A long HubSpot sync stops partway and carries on in the next one. &ldquo;All HubSpot records&rdquo; is the last
+            time one reached the end. Amber means no HubSpot sync in {SYNC_LATE_HOURS} hours. Red means none in{" "}
+            {SYNC_STALE_HOURS} hours, or the last one failed.
+          </span>
+        </FloatingTip>
+      ) : null}
+    </span>
+  );
+}
+
+function TimeRow({ label, at, now }: { label: string; at: string | null; now: number }) {
+  return (
+    <span className="flex items-baseline justify-between gap-3 py-0.5">
+      <span className="text-muted">{label}</span>
+      <span className="text-right text-heading">
+        {at
+          ? `${new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${syncAge(at, now)})`
+          : "Never"}
+      </span>
+    </span>
+  );
+}
