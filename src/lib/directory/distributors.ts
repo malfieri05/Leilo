@@ -143,13 +143,16 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
   const ids = companies.map((row) => str(row.id));
   if (!ids.length) return { rows: [], meta: new Map(), skuRows: [] };
 
-  const [through, invoicesById, skuRows, catalog, productPodLines] = await Promise.all([
-    loadThroughStats(sql, organizationId, scope),
+  const [throughData, toData, invoicesById, catalog, fills] = await Promise.all([
+    loadThrough(sql, organizationId, scope),
+    loadToLines(sql, organizationId, scope, ids),
     loadSalesTo(sql, organizationId, scope, ids),
-    loadSkuRows(sql, organizationId, scope, ids),
     loadPodCatalog(sql, organizationId),
-    loadProductPodLines(sql, organizationId, scope, ids),
+    loadKeheFill(sql, organizationId, scope),
   ]);
+  const through = throughData.flows;
+  const skuRows = [...throughData.skus, ...toData.skus];
+  const productPodLines = [...throughData.productPods, ...toData.productPods];
 
   // One distributor per company name, as the dashboard's Active Distributor card counts them. HubSpot has several
   // companies with the same name; the one with the most invoices (then the latest edit) represents the name, and the
@@ -221,7 +224,6 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
 
   const skuByOwner = skuSetsByDistributor(skuRows, keysFor, groupIds);
   const productPodsByOwner = productPodsByDistributor(productPodLines, keysFor, groupIds, skuByOwner);
-  const fills = await loadKeheFill(sql, organizationId, scope);
   const meta = new Map<string, Meta>();
   const rows = drafts.map((draft): DistributorRow => {
     const id = str(draft.row.id);
@@ -293,39 +295,70 @@ type ThroughFlow = {
   lastOrder: string | null;
 };
 
-async function loadThroughStats(sql: Sql, organizationId: string, scope: DirectoryScope) {
+/**
+ * Everything that comes from retailer orders shipped through a distributor, per order key. One query, so the order scope
+ * and the pod lines (src/lib/directory/sku-pods.ts) are worked out once:
+ * - flows: sales, accounts and locations in the period.
+ * - skus: flavors, formats and other products over the last 12 months.
+ * - productPods: the locations that bought Kava extract and Kava flakes, same 12 months.
+ */
+async function loadThrough(sql: Sql, organizationId: string, scope: DirectoryScope) {
   const ctes = buildCtes({ organizationId, scope });
   const cur = windowSql("p.ship_date", scope.from, scope.to, ctes.bind);
   const prior =
     scope.compareFrom && scope.compareTo
       ? windowSql("p.ship_date", scope.compareFrom, scope.compareTo, ctes.bind)
       : "FALSE";
-  const rows = asRows(
+  const recent = `p.ship_date > ${ctes.bind(addDays(scope.asOf, -365))}::date AND p.ship_date <= ${ctes.asOfSlot}::date`;
+  const extract = ctes.bind(PRODUCT_PODS.extract);
+  const flakes = ctes.bind(PRODUCT_PODS.flakes);
+  const row = asRows(
     await sql.query(
-      `${ctes.text}
-       SELECT ${THROUGH_KEY_SQL} AS key,
-              COALESCE(SUM(p.revenue) FILTER (WHERE ${cur}), 0) AS revenue,
-              COALESCE(SUM(p.revenue) FILTER (WHERE ${prior}), 0) AS prior,
-              COUNT(DISTINCT p.loc_id) FILTER (WHERE ${cur})::int AS locations,
-              COUNT(DISTINCT p.root_id) FILTER (WHERE ${cur})::int AS accounts,
-              (MAX(p.ship_date) FILTER (WHERE p.ship_date <= ${ctes.asOfSlot}::date))::text AS last_order
-       FROM paid p
-       WHERE p.channel <> 'Direct'
-       GROUP BY 1`,
+      `${ctes.text},
+       flows AS (
+         SELECT ${THROUGH_KEY_SQL} AS key,
+                COALESCE(SUM(p.revenue) FILTER (WHERE ${cur}), 0) AS revenue,
+                COALESCE(SUM(p.revenue) FILTER (WHERE ${prior}), 0) AS prior,
+                COUNT(DISTINCT p.loc_id) FILTER (WHERE ${cur})::int AS locations,
+                COUNT(DISTINCT p.root_id) FILTER (WHERE ${cur})::int AS accounts,
+                (MAX(p.ship_date) FILTER (WHERE p.ship_date <= ${ctes.asOfSlot}::date))::text AS last_order
+         FROM paid p
+         WHERE p.channel <> 'Direct'
+         GROUP BY 1
+       ),
+       skus AS (
+         SELECT ${THROUGH_KEY_SQL} AS owner, p.kind, p.item, p.grp, p.pipeline,
+                COALESCE(SUM(p.revenue) FILTER (WHERE ${cur}), 0) AS period_revenue,
+                MAX(p.ship_date)::text AS last
+         FROM (${podItemsSql("pod_line", ["channel", "partner", "pipeline"])}) p
+         WHERE p.channel <> 'Direct' AND ${recent}
+         GROUP BY 1, 2, 3, 4, 5
+       ),
+       product_pods AS (
+         SELECT ${THROUGH_KEY_SQL} AS owner,
+                ARRAY_AGG(DISTINCT p.loc_id::text) FILTER (WHERE p.product_type = ${extract}) AS extract,
+                ARRAY_AGG(DISTINCT p.loc_id::text) FILTER (WHERE p.product_type = ${flakes}) AS flakes
+         FROM pod_line p
+         WHERE p.channel <> 'Direct' AND p.product_type IN (${extract}, ${flakes}) AND ${recent}
+         GROUP BY 1
+       )
+       SELECT (SELECT json_agg(row_to_json(f)) FROM flows f) AS flows,
+              (SELECT json_agg(row_to_json(s)) FROM skus s) AS skus,
+              (SELECT json_agg(row_to_json(k)) FROM product_pods k) AS product_pods`,
       ctes.params,
     ),
-  );
-  const map = new Map<string, ThroughFlow>();
-  for (const row of rows) {
-    map.set(str(row.key), {
-      revenue: num(row.revenue),
-      prior: num(row.prior),
-      locations: num(row.locations),
-      accounts: num(row.accounts),
-      lastOrder: dateOnly(row.last_order),
+  )[0];
+  const flows = new Map<string, ThroughFlow>();
+  for (const flow of asRows(row?.flows)) {
+    flows.set(str(flow.key), {
+      revenue: num(flow.revenue),
+      prior: num(flow.prior),
+      locations: num(flow.locations),
+      accounts: num(flow.accounts),
+      lastOrder: dateOnly(flow.last_order),
     });
   }
-  return map;
+  return { flows, skus: toSkuLines(row?.skus, "through"), productPods: toProductPodLines(row?.product_pods, "through") };
 }
 
 type Invoices = { salesTo: number; priorSalesTo: number; firstOrder: string | null; lastOrder: string | null };
@@ -381,33 +414,14 @@ type SkuLine = {
 
 type SkuInfo = { kind: SkuKind; item: string; group: string; periodRevenue: number; last: string | null };
 
-/**
- * Flavors, formats and other products per order key (through) and per distributor company (to) over the last 12
- * months, from paid line items mapped through the SKU crosswalk (src/lib/directory/sku-pods.ts).
- */
-async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectoryScope, ids: string[]): Promise<SkuLine[]> {
-  const ctes = buildCtes({ organizationId, scope });
-  const t12 = ctes.bind(addDays(scope.asOf, -365));
-  const cur = windowSql("ship_date", scope.from, scope.to, ctes.bind);
-  const through = asRows(
-    await sql.query(
-      `${ctes.text}
-       SELECT ${THROUGH_KEY_SQL} AS owner, p.kind, p.item, p.grp, p.pipeline,
-              COALESCE(SUM(p.revenue) FILTER (WHERE ${cur.replace(/ship_date/g, "p.ship_date")}), 0) AS period_revenue,
-              MAX(p.ship_date)::text AS last
-       FROM (${podItemsSql("pod_line", ["channel", "partner", "pipeline"])}) p
-       WHERE p.channel <> 'Direct'
-         AND p.ship_date > ${t12}::date AND p.ship_date <= ${ctes.asOfSlot}::date
-       GROUP BY 1, 2, 3, 4, 5`,
-      ctes.params,
-    ),
-  );
-  const toParams: unknown[] = [organizationId, ids, addDays(scope.asOf, -365), scope.asOf];
-  const toCur = windowSql("ship_date", scope.from, scope.to, (value) => {
-    toParams.push(value);
-    return `$${toParams.length}`;
+/** The same products and Kava extract / Kava flakes, from what each distributor company bought from Leilo itself. */
+async function loadToLines(sql: Sql, organizationId: string, scope: DirectoryScope, ids: string[]) {
+  const params: unknown[] = [organizationId, ids, addDays(scope.asOf, -365), scope.asOf, PRODUCT_PODS.extract, PRODUCT_PODS.flakes];
+  const cur = windowSql("ship_date", scope.from, scope.to, (value) => {
+    params.push(value);
+    return `$${params.length}`;
   });
-  const to = asRows(
+  const row = asRows(
     await sql.query(
       `WITH to_orders AS (
          SELECT o.id AS order_id, o.account_id::text AS owner, o.ship_date
@@ -418,28 +432,42 @@ async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectorySco
            AND o.account_id = ANY($2::uuid[])
            AND o.ship_date > $3::date AND o.ship_date <= $4::date
        ),
-       to_line AS (${podLineSql({ orders: "to_orders", orgSlot: "$1", keep: ["owner", "ship_date"] })})
-       SELECT owner, kind, item, grp, pipeline,
-              COALESCE(SUM(revenue) FILTER (WHERE ${toCur}), 0) AS period_revenue,
-              MAX(ship_date)::text AS last
-       FROM (${podItemsSql("to_line", ["owner", "pipeline"])}) x
-       GROUP BY 1, 2, 3, 4, 5`,
-      toParams,
+       to_line AS (${podLineSql({ orders: "to_orders", orgSlot: "$1", keep: ["owner", "ship_date"] })}),
+       skus AS (
+         SELECT owner, kind, item, grp, pipeline,
+                COALESCE(SUM(revenue) FILTER (WHERE ${cur}), 0) AS period_revenue,
+                MAX(ship_date)::text AS last
+         FROM (${podItemsSql("to_line", ["owner", "pipeline"])}) x
+         GROUP BY 1, 2, 3, 4, 5
+       ),
+       product_pods AS (
+         SELECT owner,
+                ARRAY_AGG(DISTINCT owner) FILTER (WHERE product_type = $5) AS extract,
+                ARRAY_AGG(DISTINCT owner) FILTER (WHERE product_type = $6) AS flakes
+         FROM to_line
+         WHERE product_type IN ($5, $6)
+         GROUP BY owner
+       )
+       SELECT (SELECT json_agg(row_to_json(s)) FROM skus s) AS skus,
+              (SELECT json_agg(row_to_json(k)) FROM product_pods k) AS product_pods`,
+      params,
     ),
-  );
-  const map = (rows: Record<string, unknown>[], via: SkuLine["via"]) =>
-    rows.map((row) => ({
-      owner: str(row.owner),
-      via,
-      key: itemKey(str(row.kind), str(row.item)),
-      kind: str(row.kind) as SkuKind,
-      item: str(row.item),
-      group: str(row.grp),
-      pipeline: str(row.pipeline),
-      periodRevenue: num(row.period_revenue),
-      last: dateOnly(row.last),
-    }));
-  return [...map(through, "through"), ...map(to, "to")];
+  )[0];
+  return { skus: toSkuLines(row?.skus, "to"), productPods: toProductPodLines(row?.product_pods, "to") };
+}
+
+function toSkuLines(value: unknown, via: SkuLine["via"]): SkuLine[] {
+  return asRows(value).map((row) => ({
+    owner: str(row.owner),
+    via,
+    key: itemKey(str(row.kind), str(row.item)),
+    kind: str(row.kind) as SkuKind,
+    item: str(row.item),
+    group: str(row.grp),
+    pipeline: str(row.pipeline),
+    periodRevenue: num(row.period_revenue),
+    last: dateOnly(row.last),
+  }));
 }
 
 /** What it carries: what ships through the distributor, else what it buys direct from Leilo. Same rule as the DSD map popup. */
@@ -471,55 +499,9 @@ type ProductPodLine = { owner: string; via: SkuLine["via"]; extract: string[]; f
  * Kava extract and Kava flakes PODs, 12 months: the locations that bought each product type through an order key, or
  * the distributor company itself when it bought it from Leilo. Same window and rules as the other distributor PODs.
  */
-async function loadProductPodLines(
-  sql: Sql,
-  organizationId: string,
-  scope: DirectoryScope,
-  ids: string[],
-): Promise<ProductPodLine[]> {
-  const ctes = buildCtes({ organizationId, scope });
-  const t12 = ctes.bind(addDays(scope.asOf, -365));
-  const extract = ctes.bind(PRODUCT_PODS.extract);
-  const flakes = ctes.bind(PRODUCT_PODS.flakes);
-  const through = asRows(
-    await sql.query(
-      `${ctes.text}
-       SELECT ${THROUGH_KEY_SQL} AS owner,
-              ARRAY_AGG(DISTINCT p.loc_id::text) FILTER (WHERE p.product_type = ${extract}) AS extract,
-              ARRAY_AGG(DISTINCT p.loc_id::text) FILTER (WHERE p.product_type = ${flakes}) AS flakes
-       FROM pod_line p
-       WHERE p.channel <> 'Direct'
-         AND p.product_type IN (${extract}, ${flakes})
-         AND p.ship_date > ${t12}::date AND p.ship_date <= ${ctes.asOfSlot}::date
-       GROUP BY 1`,
-      ctes.params,
-    ),
-  );
-  const to = asRows(
-    await sql.query(
-      `WITH to_orders AS (
-         SELECT o.id AS order_id, o.account_id::text AS owner, o.ship_date
-         FROM orders o
-         WHERE o.organization_id = $1
-           AND o.source = 'hubspot' AND o.direction = 'to'
-           AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
-           AND o.account_id = ANY($2::uuid[])
-           AND o.ship_date > $3::date AND o.ship_date <= $4::date
-       ),
-       to_line AS (${podLineSql({ orders: "to_orders", orgSlot: "$1", keep: ["owner", "ship_date"] })})
-       SELECT owner,
-              ARRAY_AGG(DISTINCT owner) FILTER (WHERE product_type = $5) AS extract,
-              ARRAY_AGG(DISTINCT owner) FILTER (WHERE product_type = $6) AS flakes
-       FROM to_line
-       WHERE product_type IN ($5, $6)
-       GROUP BY owner`,
-      [organizationId, ids, addDays(scope.asOf, -365), scope.asOf, PRODUCT_PODS.extract, PRODUCT_PODS.flakes],
-    ),
-  );
-  const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
-  const map = (rows: Record<string, unknown>[], via: SkuLine["via"]) =>
-    rows.map((row) => ({ owner: str(row.owner), via, extract: list(row.extract), flakes: list(row.flakes) }));
-  return [...map(through, "through"), ...map(to, "to")];
+function toProductPodLines(value: unknown, via: SkuLine["via"]): ProductPodLine[] {
+  const list = (ids: unknown) => (Array.isArray(ids) ? ids.map(String) : []);
+  return asRows(value).map((row) => ({ owner: str(row.owner), via, extract: list(row.extract), flakes: list(row.flakes) }));
 }
 
 /** Distinct locations per distributor, from the same source (through or its own orders) its other PODs use. */
@@ -582,9 +564,9 @@ async function loadDetail(
   const set = skuSetsByDistributor(skuLines, new Map([[distributor.id, keys]]), new Map([[distributor.id, meta.ids]])).get(
     distributor.id,
   );
-  const [monthly, served, companySkus, contacts] = await Promise.all([
-    loadMonthly(sql, organizationId, scope, meta.ids, keys),
-    keys.length ? loadServed(sql, organizationId, scope, keys) : Promise.resolve({ accounts: [], locations: [], pins: [] }),
+  const [salesTo, served, companySkus, contacts] = await Promise.all([
+    loadMonthlyTo(sql, organizationId, scope, meta.ids),
+    keys.length ? loadServed(sql, organizationId, scope, keys) : NOTHING_SERVED,
     loadUpsellItems(sql, organizationId, set?.pipelines ?? []),
     loadContacts(sql, organizationId, distributor.hubspotId ? [distributor.hubspotId] : []),
     fillMetroCenters([{ metros, city: cityFromAccountAddress(distributor.address), region: meta.state }]),
@@ -603,7 +585,7 @@ async function loadDetail(
     distributor,
     companyIds: meta.ids,
     skusFrom: set?.via ?? "to",
-    monthly,
+    monthly: { year: monthlyYear(scope), salesTo, salesThrough: served.salesThrough },
     skusCarried,
     skusNotCarried: companySkus,
     contacts,
@@ -621,39 +603,28 @@ async function loadDetail(
   };
 }
 
-async function loadMonthly(sql: Sql, organizationId: string, scope: DirectoryScope, ids: string[], keys: string[]) {
-  const year = Number(scope.asOf.slice(0, 4));
-  const salesTo = Array<number>(12).fill(0);
-  const salesThrough = Array<number>(12).fill(0);
-  const toRows = asRows(
+function monthlyYear(scope: DirectoryScope) {
+  return Number(scope.asOf.slice(0, 4));
+}
+
+/** Twelve months from rows of { m, revenue }. */
+function byMonth(value: unknown) {
+  const months = Array<number>(12).fill(0);
+  for (const row of asRows(value)) months[num(row.m) - 1] = num(row.revenue);
+  return months;
+}
+
+async function loadMonthlyTo(sql: Sql, organizationId: string, scope: DirectoryScope, ids: string[]) {
+  return byMonth(
     await sql.query(
       `SELECT EXTRACT(month FROM o.ship_date)::int AS m, COALESCE(SUM(o.revenue), 0) AS revenue
        FROM orders o
        WHERE o.organization_id = $1 AND ${SALES_TO_SQL} AND o.account_id = ANY($2::uuid[])
          AND EXTRACT(year FROM o.ship_date) = $3 AND o.ship_date <= $4::date
        GROUP BY 1`,
-      [organizationId, ids, year, scope.asOf],
+      [organizationId, ids, monthlyYear(scope), scope.asOf],
     ),
   );
-  for (const row of toRows) salesTo[num(row.m) - 1] = num(row.revenue);
-  if (keys.length) {
-    const ctes = buildCtes({ organizationId, scope });
-    const keySlot = ctes.bind(keys);
-    const throughRows = asRows(
-      await sql.query(
-        `${ctes.text}
-         SELECT EXTRACT(month FROM p.ship_date)::int AS m, COALESCE(SUM(p.revenue), 0) AS revenue
-         FROM paid p
-         WHERE p.channel <> 'Direct'
-           AND ${THROUGH_KEY_SQL} = ANY(${keySlot}::text[])
-           AND EXTRACT(year FROM p.ship_date) = ${year} AND p.ship_date <= ${ctes.asOfSlot}::date
-         GROUP BY 1`,
-        ctes.params,
-      ),
-    );
-    for (const row of throughRows) salesThrough[num(row.m) - 1] = num(row.revenue);
-  }
-  return { year, salesTo, salesThrough };
 }
 
 /** Retailers with a paid order on these keys, per location (`by_loc`) and per account (`by_root`). */
@@ -680,12 +651,22 @@ const SERVED_ROWS = 25;
 /** Pins on the territory map, largest first, so a KEHE page does not read thousands of coordinates. */
 const SERVED_PINS = 1000;
 
+const NOTHING_SERVED = { salesThrough: byMonth([]), accounts: [], locations: [], pins: [] };
+
+/** Sales through by month, and the retailers served, from one pass over the orders on these keys. */
 async function loadServed(sql: Sql, organizationId: string, scope: DirectoryScope, keys: string[]) {
   const ctes = buildCtes({ organizationId, scope });
   const result = asRows(
     await sql.query(
       `${servedSql(ctes, scope, keys)}
        SELECT json_build_object(
+         'monthly', (SELECT COALESCE(json_agg(row_to_json(z)), '[]'::json) FROM (
+            SELECT EXTRACT(month FROM p.ship_date)::int AS m, COALESCE(SUM(p.revenue), 0) AS revenue
+            FROM paid p
+            WHERE p.channel <> 'Direct'
+              AND ${THROUGH_KEY_SQL} = ANY(${ctes.bind(keys)}::text[])
+              AND EXTRACT(year FROM p.ship_date) = ${monthlyYear(scope)} AND p.ship_date <= ${ctes.asOfSlot}::date
+            GROUP BY 1) z),
          'accounts', (SELECT COALESCE(json_agg(row_to_json(z)), '[]'::json) FROM (
             SELECT ar.id, ar.name, ar.industry, ar.status, b.rev, b.last_order
             FROM by_root b JOIN acct_rows ar ON ar.id = b.root_id
@@ -719,6 +700,7 @@ async function loadServed(sql: Sql, organizationId: string, scope: DirectoryScop
     salesThrough: num(row.rev),
   });
   return {
+    salesThrough: byMonth(result?.monthly),
     accounts: asRows(result?.accounts).map(retailer),
     locations: asRows(result?.locations).map(retailer),
     pins: asRows(result?.pins).map((row) => ({
