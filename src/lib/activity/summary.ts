@@ -72,15 +72,16 @@ async function cached(sql: Sql, organizationId: string, subject: Subject) {
   return rows[0] ?? null;
 }
 
-export async function loadSummaryState(sql: Sql, organizationId: string, subject: Subject): Promise<SummaryState> {
-  const feed = await loadActivityFeed(
-    sql,
-    organizationId,
-    subject.companies.map((company) => company.hubspotId),
-    SUMMARY_ACTIVITY_LIMIT,
-  );
-  if (feed.items.length === 0) return { kind: "no-activity" };
-  const hash = hashOf(subject, feed.items);
+/** `feed` is the subject's activity, newest first, with at least SUMMARY_ACTIVITY_LIMIT items when there are that many. */
+export async function loadSummaryState(
+  sql: Sql,
+  organizationId: string,
+  subject: Subject,
+  feed: ActivityItem[],
+): Promise<SummaryState> {
+  const items = feed.slice(0, SUMMARY_ACTIVITY_LIMIT);
+  if (items.length === 0) return { kind: "no-activity" };
+  const hash = hashOf(subject, items);
   const row = await cached(sql, organizationId, subject);
   const generatedAt = row ? new Date(row.generated_at).toISOString() : null;
   if (row && row.input_hash === hash) return { kind: "ready", summary: row.summary, generatedAt: generatedAt!, stale: false };

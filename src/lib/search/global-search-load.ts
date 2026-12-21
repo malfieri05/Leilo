@@ -17,16 +17,6 @@ export async function runGlobalSearch(query: string): Promise<SearchResult> {
   }
 }
 
-/** Builds (or reuses) the day's index. Errors are left for the search itself to report. */
-export async function warmGlobalSearch() {
-  if (!hasDatabase() || !getSql()) return;
-  try {
-    await cachedSearchIndex(todayIso());
-  } catch {
-    // The search shows the error.
-  }
-}
-
 async function cachedSearchIndex(day: string): Promise<SearchIndex> {
   "use cache";
   cacheLife("hours");

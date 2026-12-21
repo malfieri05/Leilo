@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { globalSearchAction, warmGlobalSearchAction } from "@/app/(dashboard)/search-action";
+import { globalSearchAction } from "@/app/(dashboard)/search-action";
 import {
   SEARCH_LEVEL_LABELS,
   SEARCH_MIN_LENGTH,
@@ -32,12 +32,7 @@ export function GlobalSearch() {
       }
     };
     window.addEventListener("keydown", onKey);
-    // Build the day's index in the background so the first search is quick.
-    const idle = window.setTimeout(() => void warmGlobalSearchAction().catch(() => undefined), 1500);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.clearTimeout(idle);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   return (

@@ -71,10 +71,8 @@ export async function ActivityPanel({
   const subject = await resolveSubject(sql, organizationId, type, id);
   if (!subject) return null;
   const companyIds = subject.companies.map((company) => company.hubspotId);
-  const [feed, summary] = await Promise.all([
-    loadActivityFeed(sql, organizationId, companyIds, 60),
-    loadSummaryState(sql, organizationId, subject),
-  ]);
+  const feed = await loadActivityFeed(sql, organizationId, companyIds, 60);
+  const summary = await loadSummaryState(sql, organizationId, subject, feed.items);
 
   const writesOn = activityWritesEnabled();
   const writer = writesOn ? await currentWriter() : null;

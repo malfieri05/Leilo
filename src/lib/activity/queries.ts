@@ -46,20 +46,22 @@ export async function loadActivityFeed(
   if (!ids.length) return { items: [], total: 0, emailsSynced: false, lastSyncedAt: null };
   const [rows, meta] = await Promise.all([
     sql.query(
-      `SELECT a.activity_type, a.external_id, a.occurred_at, a.owner_name, a.title, a.body_preview, a.status,
+      // Start from the companies' own links. Checking every activity in the account for a link took 6 s on big chains.
+      `WITH linked AS MATERIALIZED (
+         SELECT l.activity_type, l.external_id, MIN(l.company_external_id) AS company_external_id
+           FROM hubspot_activity_companies l
+          WHERE l.organization_id = $1 AND l.company_external_id = ANY($2::text[])
+          GROUP BY l.activity_type, l.external_id
+       )
+       SELECT a.activity_type, a.external_id, a.occurred_at, a.owner_name, a.title, a.body_preview, a.status,
               a.direction, a.due_at, a.created_by_app, c.company_external_id, acc.name AS company_name,
               (a.activity_type = 'task' AND COALESCE(a.status, '') <> 'COMPLETED' AND a.due_at < now()) AS overdue
-         FROM hubspot_activities a
-         JOIN LATERAL (
-           SELECT l.company_external_id FROM hubspot_activity_companies l
-            WHERE l.organization_id = a.organization_id AND l.activity_type = a.activity_type
-              AND l.external_id = a.external_id AND l.company_external_id = ANY($2::text[])
-            ORDER BY l.company_external_id LIMIT 1
-         ) c ON true
+         FROM linked c
+         JOIN hubspot_activities a ON a.organization_id = $1 AND a.activity_type = c.activity_type
+                                  AND a.external_id = c.external_id
          LEFT JOIN accounts acc ON acc.organization_id = a.organization_id AND acc.source = 'hubspot'
                                AND acc.external_id = c.company_external_id
-        WHERE a.organization_id = $1
-        ORDER BY a.occurred_at DESC
+        ORDER BY a.occurred_at DESC, a.activity_type, a.external_id
         LIMIT $3`,
       [organizationId, ids, limit],
     ),
