@@ -3,7 +3,9 @@ import { after } from "next/server";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { warmSearch } from "@/lib/search/global-search-load";
+import { parseDirectoryScope } from "@/lib/directory/params";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
+import { loadRepSnapshot } from "@/lib/reps/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
 import { loadKeheSalesHero, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
@@ -34,8 +36,10 @@ function warmViews(now: Date): WarmView[] {
   return [
     ...pages("ytd"),
     { name: "reorder radar", load: async () => [await loadReorderSnapshot(todayIso(now))] },
+    { name: "my accounts ytd", load: async () => [await loadRepSnapshot(parseDirectoryScope({}, now).scope)] },
     { name: "search", load: async () => [await warmSearch()] },
     ...pages("mtd"),
+    { name: "my accounts mtd", load: async () => [await loadRepSnapshot(parseDirectoryScope({ range: "mtd" }, now).scope)] },
   ];
 }
 

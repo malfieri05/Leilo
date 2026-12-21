@@ -1,0 +1,16 @@
+import { REP_ACTIVITY_DAYS, REP_NO_CONTACT_DAYS } from "@/config/sales-reps";
+import { POD_ACTIVE_DAYS } from "@/config/sku-pods";
+
+export const REP_TIPS = {
+  revenue:
+    "Paid retailer orders in the period from the locations this rep owns in HubSpot. It counts sales to stores, direct or through a distributor, so it is not the same as Total revenue on Sales overview, which counts what distributors bought from Leilo.",
+  accounts: "Accounts this rep owns in HubSpot that have ever placed a paid order in this region. A chain counts once.",
+  locations: "Locations this rep owns in HubSpot that have ever placed a paid order in this region. A location can have a different owner from its account.",
+  newLocations: "Locations whose first paid order falls in the period.",
+  pods: `A POD is one location carrying one flavor, or one location carrying Kava extract or Kava flakes. It is gained on the first order, or on an order after more than ${POD_ACTIVE_DAYS} days without one. It is lost ${POD_ACTIVE_DAYS} days after the last order. The four kinds are never added together.`,
+  overdue: "Locations the Reorder Radar flags as of today: more than 1.5 times their usual gap since the last order.",
+  activities: `Notes, calls, emails and meetings this person logged in HubSpot in the last ${REP_ACTIVITY_DAYS} days. Region and period do not change it.`,
+  noContact: `Accounts this rep owns with no note, call, email or meeting logged by anyone in the last ${REP_NO_CONTACT_DAYS} days, on the account or any location under it. HubSpot activity is loaded for the last 12 months.`,
+  atRisk: "Locations 120 to 179 days since their last paid order, as of the end of the period.",
+  newest: "Every location the rep owns, newest first order first.",
+} as const;

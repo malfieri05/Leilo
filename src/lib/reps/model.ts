@@ -1,0 +1,186 @@
+import { REP_NO_CONTACT_DAYS } from "@/config/sales-reps";
+import type { DirectoryStatus } from "@/lib/directory/types";
+import { POD_KINDS, type PodKind } from "@/lib/pods/events";
+import { NO_OWNER, isOverdue, type ReorderRow } from "@/lib/reorder/model";
+
+/**
+ * My Accounts: a rep's book of business. A location belongs to the HubSpot owner of that location, and an account to
+ * the owner of the account, the same as the Accounts page. Revenue follows the location, so the reps add up to the
+ * total. Records with no HubSpot owner go to Unassigned.
+ */
+
+export type RepLocation = {
+  id: string;
+  name: string;
+  state: string | null;
+  accountId: string;
+  accountName: string;
+  hasParent: boolean;
+  owner: string | null;
+  status: DirectoryStatus | null;
+  firstOrder: string | null;
+  lastOrder: string | null;
+  revenue: number;
+  prior: number;
+};
+
+export type RepAccount = {
+  id: string;
+  name: string;
+  owner: string | null;
+  status: DirectoryStatus | null;
+  locations: number;
+  lastOrder: string | null;
+  /** Newest logged note, call, email or meeting on the account or any location under it. */
+  lastContact: string | null;
+  revenue: number;
+};
+
+export type PodMoves = Record<PodKind, { gained: number; lost: number }>;
+
+export type RepSnapshot = {
+  today: string;
+  /** The day the lists and statuses are as of: the end of the period, or today. */
+  asOf: string;
+  locations: RepLocation[];
+  accounts: RepAccount[];
+  pods: { owner: string | null; kind: PodKind; gained: number; lost: number }[];
+  activities: { owner: string | null; count: number }[];
+};
+
+export type RepNumbers = {
+  owner: string;
+  revenue: number;
+  prior: number;
+  accounts: number;
+  locations: number;
+  newLocations: number;
+  pods: PodMoves;
+  overdue: number;
+  activities: number;
+  noContact: number;
+};
+
+export const ALL_REPS = "all";
+
+export function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** 60 days or more since the last logged contact, or none on record. */
+export function needsContact(account: Pick<RepAccount, "lastContact">, today: string) {
+  return !account.lastContact || daysBetween(account.lastContact, today) >= REP_NO_CONTACT_DAYS;
+}
+
+/** First paid order inside the period. All time has no start, so every location counts. */
+export function isNewLocation(location: Pick<RepLocation, "firstOrder">, from: string | null, to: string) {
+  return location.firstOrder != null && location.firstOrder <= to && (!from || location.firstOrder >= from);
+}
+
+function emptyNumbers(owner: string): RepNumbers {
+  return {
+    owner,
+    revenue: 0,
+    prior: 0,
+    accounts: 0,
+    locations: 0,
+    newLocations: 0,
+    pods: Object.fromEntries(POD_KINDS.map((kind) => [kind, { gained: 0, lost: 0 }])) as PodMoves,
+    overdue: 0,
+    activities: 0,
+    noContact: 0,
+  };
+}
+
+/** One row per owner (Unassigned last) and their total. */
+export function repTable(snapshot: RepSnapshot, overdue: readonly ReorderRow[], from: string | null) {
+  const rows = new Map<string, RepNumbers>();
+  const total = emptyNumbers("All reps");
+  const add = (owner: string | null, apply: (row: RepNumbers) => void) => {
+    const key = owner ?? NO_OWNER;
+    if (!rows.has(key)) rows.set(key, emptyNumbers(key));
+    apply(rows.get(key)!);
+    apply(total);
+  };
+  for (const location of snapshot.locations) {
+    add(location.owner, (row) => {
+      row.locations += 1;
+      row.revenue += location.revenue;
+      row.prior += location.prior;
+      if (isNewLocation(location, from, snapshot.asOf)) row.newLocations += 1;
+    });
+  }
+  for (const account of snapshot.accounts) {
+    add(account.owner, (row) => {
+      row.accounts += 1;
+      if (needsContact(account, snapshot.today)) row.noContact += 1;
+    });
+  }
+  for (const item of snapshot.pods) {
+    add(item.owner, (row) => {
+      row.pods[item.kind].gained += item.gained;
+      row.pods[item.kind].lost += item.lost;
+    });
+  }
+  for (const item of overdue) add(item.owner, (row) => (row.overdue += 1));
+  for (const item of snapshot.activities) add(item.owner, (row) => (row.activities += item.count));
+  const list = [...rows.values()].sort(
+    (a, b) =>
+      Number(a.owner === NO_OWNER) - Number(b.owner === NO_OWNER) || b.revenue - a.revenue || a.owner.localeCompare(b.owner),
+  );
+  return { rows: list, total };
+}
+
+export type RepLists = {
+  overdue: ReorderRow[];
+  atRisk: RepLocation[];
+  newest: RepLocation[];
+  noContact: RepAccount[];
+};
+
+const byText = (a: { name: string; id: string }, b: { name: string; id: string }) =>
+  a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1);
+
+/** The lists under a rep's numbers, or everyone's for `null`. */
+export function repLists(snapshot: RepSnapshot, overdue: readonly ReorderRow[], rep: string | null): RepLists {
+  const mine = <Row extends { owner: string | null }>(rows: readonly Row[]) =>
+    rows.filter((row) => rep == null || (row.owner ?? NO_OWNER) === rep);
+  return {
+    overdue: mine(overdue).sort((a, b) => b.times - a.times || byText(a, b)),
+    atRisk: mine(snapshot.locations)
+      .filter((row) => row.status === "at-risk")
+      .sort((a, b) => b.revenue - a.revenue || byText(a, b)),
+    newest: mine(snapshot.locations)
+      .filter((row) => row.firstOrder != null && row.firstOrder <= snapshot.asOf)
+      .sort((a, b) => (a.firstOrder === b.firstOrder ? byText(a, b) : a.firstOrder! < b.firstOrder! ? 1 : -1)),
+    noContact: mine(snapshot.accounts)
+      .filter((row) => needsContact(row, snapshot.today))
+      .sort((a, b) => b.revenue - a.revenue || byText(a, b)),
+  };
+}
+
+/** Overdue rows in the region the page is on. */
+export function overdueInRegion(rows: readonly ReorderRow[], states: readonly string[] | null) {
+  return rows.filter((row) => isOverdue(row) && (!states || (row.state != null && states.includes(row.state))));
+}
+
+export type RepAccess = {
+  /** The signed-in person's HubSpot owner name, or null when there is none. */
+  me: string | null;
+  admin: boolean;
+};
+
+/** Whose book the page shows. `null` is every rep. Only admins can pick someone else. */
+export function resolveRep(access: RepAccess, asked: string, known: readonly string[]): string | null {
+  if (!access.me) return null;
+  if (!access.admin) return access.me;
+  if (asked === ALL_REPS) return null;
+  return known.includes(asked) ? asked : access.me;
+}
+
+export const REP_LISTS = ["overdue", "risk", "new", "contact"] as const;
+export type RepListKey = (typeof REP_LISTS)[number];
+
+export function changePct(current: number, prior: number) {
+  return prior > 0 ? ((current - prior) / prior) * 100 : null;
+}

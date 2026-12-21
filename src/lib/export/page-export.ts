@@ -24,6 +24,7 @@ import type { ExportCell, ExportColumn, ExportPayload, ExportSheet } from "@/lib
 import { directorySheets } from "@/lib/export/directory-export";
 import { distributorSheets } from "@/lib/export/distributor-export";
 import { reorderSheets } from "@/lib/export/reorder-export";
+import { repSheets } from "@/lib/export/rep-export";
 import { searchRecord, viewExportParts } from "@/lib/export/view-context";
 import type { TopAccountRow } from "@/lib/sources/channel-trends";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
@@ -133,6 +134,7 @@ async function sheetsFor(
   if (pathname === "/accounts") return directorySheets(input);
   if (pathname === "/distributors") return distributorSheets(input);
   if (pathname === "/reorder-radar") return reorderSheets(input);
+  if (pathname === "/my-accounts") return repSheets(input);
   if (pathname === "/tracking") return trackingSheets();
   if (pathname === "/locator") return locatorSheets();
   if (pathname === "/skus") return skuSheets();

@@ -34,6 +34,12 @@ export const primaryNav: NavItem[] = [
     icon: "reorder",
   },
   {
+    href: "/my-accounts",
+    label: "My Accounts",
+    hint: "A rep's own book of business",
+    icon: "rep",
+  },
+  {
     href: "/distributors",
     label: "Distributors",
     hint: "DSD partners, KEHE, and UNFI",

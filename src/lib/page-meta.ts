@@ -142,6 +142,13 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Locations late for their usual reorder, as of today. The typical gap is the middle number of days between a location's paid orders. A location is overdue once the days since its last order pass 1.5 times that gap. Locations with fewer than 3 orders are not scored. Orders on the same day count once, and credits are left out.",
   },
   {
+    href: "/my-accounts",
+    title: "My Accounts",
+    infoTitle: "How this is counted",
+    description:
+      "One rep's book of business. Your sign-in email is matched to your HubSpot owner. Revenue, locations and PODs follow the owner of each location. Accounts follow the owner of the account. The reps and Unassigned add up to the total. Sales are paid retailer orders, direct or through a distributor.",
+  },
+  {
     href: "/admin/needs-attention",
     title: "Needs attention",
     description:

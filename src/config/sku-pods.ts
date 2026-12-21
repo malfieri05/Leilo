@@ -38,3 +38,6 @@ export const FOUR_PACKS = "4-packs";
 
 /** Formats are listed in this order; any other label follows, A to Z. */
 export const FORMAT_ORDER = ["Single cans", "4-packs", "Classic Variety", "Mocktail Variety", "Kava powder sticks", "Drink Mix Variety (60-pack)"];
+
+/** Velocity, POD growth and PODs gained or lost: a POD stays active this many days after its last paid order, like customer status. */
+export const POD_ACTIVE_DAYS = 180;

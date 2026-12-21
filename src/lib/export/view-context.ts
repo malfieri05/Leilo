@@ -137,6 +137,7 @@ export function viewFilterSummary(pathname: string, search: string) {
     if (pathname === "/sales/dsd" && query.partner) bits.push(`Partner ${query.partner}`);
     if (query.segmentValue) bits.push(`${query.segment} ${query.segmentValue}`);
     if (input.store) bits.push("One store");
+    if (pathname === "/my-accounts" && input.rep) bits.push(input.rep === "all" ? "All reps" : `Rep ${input.rep}`);
     return bits.join(" · ");
   }
   if (pathname === "/accounts/enrichment" && (input.filter || input.view)) {
@@ -191,6 +192,7 @@ function usesSalesFilters(pathname: string) {
     pathname === "/fill-inventory" ||
     pathname === "/accounts" ||
     pathname === "/distributors" ||
+    pathname === "/my-accounts" ||
     pathname === "/leads" ||
     pathname === "/finance"
   );

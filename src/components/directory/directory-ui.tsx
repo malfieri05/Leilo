@@ -45,22 +45,33 @@ export function Tile({
   value,
   detail,
   info,
+  href,
 }: {
   label: string;
   value: ReactNode;
   detail?: ReactNode;
   /** Hover explanation of how the number is counted. */
   info?: string;
+  /** Makes the whole tile a link. */
+  href?: string | null;
 }) {
-  return (
-    <div className="tile">
+  const body = (
+    <>
       <p className="tile-label flex items-center gap-1.5">
         {label}
         {info ? <InfoTip text={info} ariaLabel={`How ${label} is counted`} /> : null}
       </p>
       <p className="tile-value mt-1.5">{value}</p>
       {detail ? <p className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{detail}</p> : null}
-    </div>
+    </>
+  );
+  // The link is the tile itself, so it lines up with the others in a tile grid.
+  return href ? (
+    <Link href={href} className="tile">
+      {body}
+    </Link>
+  ) : (
+    <div className="tile">{body}</div>
   );
 }
 

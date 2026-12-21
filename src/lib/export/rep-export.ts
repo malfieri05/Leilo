@@ -1,0 +1,129 @@
+import { REP_ACTIVITY_DAYS, REP_NO_CONTACT_DAYS } from "@/config/sales-reps";
+import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
+import { REORDER_EXPORT_COLUMNS, reorderExportRow } from "@/lib/export/reorder-export";
+import type { ExportColumn, ExportSheet } from "@/lib/export/types";
+import { POD_KINDS, POD_KIND_LABELS } from "@/lib/pods/events";
+import { NO_OWNER } from "@/lib/reorder/model";
+import { changePct, daysBetween, type RepAccount, type RepLocation, type RepNumbers } from "@/lib/reps/model";
+import { loadMyAccounts } from "@/lib/reps/view";
+
+/** Percent cells hold a fraction: 0.085 is written as 8.5%. */
+const fraction = (value: number | null) => (value == null ? null : value / 100);
+
+function repColumns(period: string): ExportColumn[] {
+  return [
+    { key: "owner", header: "Rep", kind: "text" },
+    { key: "revenue", header: `${period} revenue`, kind: "money" },
+    { key: "prior", header: "Last year revenue", kind: "money" },
+    { key: "change", header: "vs last year", kind: "percent" },
+    { key: "accounts", header: "Accounts", kind: "number" },
+    { key: "locations", header: "Locations", kind: "number" },
+    { key: "newLocations", header: "New locations", kind: "number" },
+    ...POD_KINDS.flatMap((kind): ExportColumn[] => [
+      { key: `${kind}Gained`, header: `${POD_KIND_LABELS[kind]} PODs gained`, kind: "number" },
+      { key: `${kind}Lost`, header: `${POD_KIND_LABELS[kind]} PODs lost`, kind: "number" },
+    ]),
+    { key: "overdue", header: "Overdue locations", kind: "number" },
+    { key: "activities", header: `Activities, ${REP_ACTIVITY_DAYS} days`, kind: "number" },
+    { key: "noContact", header: `Accounts with no contact in ${REP_NO_CONTACT_DAYS}+ days`, kind: "number" },
+  ];
+}
+
+function repRow(row: RepNumbers) {
+  return {
+    ...Object.fromEntries(
+      POD_KINDS.flatMap((kind) => [
+        [`${kind}Gained`, row.pods[kind].gained],
+        [`${kind}Lost`, row.pods[kind].lost],
+      ]),
+    ),
+    owner: row.owner,
+    revenue: row.revenue,
+    prior: row.prior,
+    change: fraction(changePct(row.revenue, row.prior)),
+    accounts: row.accounts,
+    locations: row.locations,
+    newLocations: row.newLocations,
+    overdue: row.overdue,
+    activities: row.activities,
+    noContact: row.noContact,
+  };
+}
+
+function locationSheet(name: string, rows: RepLocation[], period: string, asOf: string): ExportSheet {
+  return {
+    name,
+    columns: [
+      { key: "name", header: "Location", kind: "text" },
+      { key: "account", header: "Account", kind: "text" },
+      { key: "state", header: "State", kind: "text" },
+      { key: "owner", header: "Owner", kind: "text" },
+      { key: "status", header: "Status", kind: "text" },
+      { key: "firstOrder", header: "First order", kind: "date" },
+      { key: "lastOrder", header: "Last order", kind: "date" },
+      { key: "days", header: "Days since last order", kind: "number" },
+      { key: "revenue", header: `${period} revenue`, kind: "money" },
+    ],
+    rows: rows.map((row) => ({
+      name: row.name,
+      account: row.hasParent ? row.accountName : "Stands alone",
+      state: row.state,
+      owner: row.owner ?? NO_OWNER,
+      status: row.status ? DIRECTORY_STATUS_LABELS[row.status] : null,
+      firstOrder: row.firstOrder,
+      lastOrder: row.lastOrder,
+      days: row.lastOrder ? daysBetween(row.lastOrder, asOf) : null,
+      revenue: row.revenue,
+    })),
+  };
+}
+
+function contactSheet(rows: RepAccount[], period: string, today: string): ExportSheet {
+  return {
+    name: "No recent contact",
+    columns: [
+      { key: "name", header: "Account", kind: "text" },
+      { key: "owner", header: "Owner", kind: "text" },
+      { key: "status", header: "Status", kind: "text" },
+      { key: "locations", header: "Locations", kind: "number" },
+      { key: "lastContact", header: "Last contact", kind: "date" },
+      { key: "days", header: "Days since contact", kind: "number" },
+      { key: "lastOrder", header: "Last order", kind: "date" },
+      { key: "revenue", header: `${period} revenue`, kind: "money" },
+    ],
+    rows: rows.map((row) => ({
+      name: row.name,
+      owner: row.owner ?? NO_OWNER,
+      status: row.status ? DIRECTORY_STATUS_LABELS[row.status] : null,
+      locations: row.locations,
+      lastContact: row.lastContact,
+      days: row.lastContact ? daysBetween(row.lastContact, today) : null,
+      lastOrder: row.lastOrder,
+      revenue: row.revenue,
+    })),
+  };
+}
+
+/** The scorecard and the lists, or only the list that is open. Every matching row, not just the page shown. */
+export async function repSheets(
+  input: Record<string, string>,
+): Promise<{ ok: true; sheets: ExportSheet[] } | { ok: false; message: string }> {
+  const view = await loadMyAccounts(input);
+  if (view.state === "no-database") return { ok: false, message: "The database is not connected." };
+  if (view.state === "error") return { ok: false, message: view.message };
+  const { lists, scope, open } = view;
+  const period = scope.periodLabel;
+  const sheets: Record<"overdue" | "risk" | "new" | "contact", ExportSheet> = {
+    overdue: { name: "Overdue reorders", columns: REORDER_EXPORT_COLUMNS, rows: lists.overdue.map(reorderExportRow) },
+    risk: locationSheet("At-risk locations", lists.atRisk, period, scope.asOf),
+    new: locationSheet("Newest locations", lists.newest, period, scope.asOf),
+    contact: contactSheet(lists.noContact, period, scope.today),
+  };
+  if (open) return { ok: true, sheets: [sheets[open]] };
+  const scorecard: ExportSheet = {
+    name: "Scorecard",
+    columns: repColumns(period),
+    rows: view.table ? [...view.table.rows, { ...view.table.total, owner: "Total" }].map(repRow) : [repRow(view.numbers)],
+  };
+  return { ok: true, sheets: [scorecard, sheets.overdue, sheets.risk, sheets.new, sheets.contact] };
+}
