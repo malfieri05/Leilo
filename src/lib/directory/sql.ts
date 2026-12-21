@@ -1,3 +1,4 @@
+import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { trackedTypeCase } from "@/lib/sources/channel-trends";
 import { hubspotIndustryCte } from "@/lib/sources/direct-model";
 import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
@@ -17,7 +18,7 @@ import type { DirectoryScope } from "@/lib/directory/types";
  * Invoices to distributors are not retailer revenue.
  *
  * LOCATION = `orders.account_id` (the HubSpot company on the order).
- * ACCOUNT  = `account_root_id(location)`, the top of the HubSpot parent chain. Orders are only ever read at the
+ * ACCOUNT  = the `tree` root of the location, the top of the HubSpot parent chain. Orders are only ever read at the
  * location row and rolled up by root id, so revenue is never counted at both levels.
  */
 
@@ -116,10 +117,10 @@ export function buildCtes(options: CteOptions): Ctes {
   ].join("\n    ");
   const status = (orders: string, last: string) => trackedTypeCase(orders, last, asOfSlot);
 
-  const text = `WITH ${hubspotIndustryCte()},
+  const text = `WITH ${accountRootsCte()},
+  ${hubspotIndustryCte()},
   tree AS (
-    SELECT a.id,
-           CASE WHEN a.parent_account_id IS NULL THEN a.id ELSE COALESCE(account_root_id(a.id), a.id) END AS root_id
+    SELECT a.id, ${accountRootSql("a")} AS root_id
     FROM accounts a
     WHERE a.organization_id = $1 AND a.source = 'hubspot'
   ),

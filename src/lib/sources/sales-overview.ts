@@ -33,7 +33,7 @@ import {
   type RetentionBreakout,
   type RetentionChannel,
 } from "@/lib/sources/cohort-retention";
-import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import {
   HUBSPOT_ORDER_SOURCE,
   hubspotOverviewChannelSql,
@@ -681,11 +681,12 @@ async function tierAccounts(
          ${NOT_DISTRIBUTOR_INDUSTRY}
        GROUP BY a.id, a.name, a.address, a.region, 5, 6
        HAVING COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) > 0`
-        : `WITH ${hubspotIndustryCte()},
+        : `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()},
        ${podCountCteSql({
          name: "sku_90",
          key: rollup,
-         from: "orders o JOIN accounts a ON a.id = o.account_id",
+         from: `orders o JOIN accounts a ON a.id = o.account_id`,
          where: `o.organization_id = $1 AND ${directOrder} AND ${rolling90} ${region} ${NOT_DISTRIBUTOR_ACCOUNT}`,
        })}
        SELECT
@@ -1038,7 +1039,8 @@ async function loadAccountDetailGrain(
   const rollup = accountRollupKeySql("a");
   return rows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()},
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()},
        paid AS (
          SELECT
            ${rollup} AS rollup_key,

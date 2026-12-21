@@ -41,9 +41,39 @@ export function accountRollupKey(row: {
   return `id:${row.id}`;
 }
 
-/** Postgres expression. `alias` is the location (order company). Walks to the chain parent. */
+/**
+ * Chain parent of every company that has a parent, worked out once for the whole query. Same walk and limits as the
+ * `account_root_id` function in the schema, which runs again for every row it is called on.
+ *
+ * Start the query with `WITH ${accountRootsCte()}`; {@link accountRootSql} and {@link accountRollupKeySql} read it. It is
+ * one JSON value (company id to parent id), not a table to join: Postgres cannot guess the size of a recursive table,
+ * and its wrong guess led to plans several times slower.
+ */
+export function accountRootsCte() {
+  return `account_roots AS MATERIALIZED (
+         WITH RECURSIVE chain AS (
+           SELECT start.id AS start_id, start.id, start.parent_account_id, 0 AS n, ARRAY[start.id] AS path
+           FROM accounts AS start
+           WHERE start.parent_account_id IS NOT NULL
+           UNION ALL
+           SELECT chain.start_id, up.id, up.parent_account_id, chain.n + 1, chain.path || up.id
+           FROM accounts AS up
+           JOIN chain ON up.id = chain.parent_account_id
+           WHERE chain.n < 8 AND NOT up.id = ANY (chain.path)
+         )
+         SELECT jsonb_object_agg(start_id, root_id) AS roots
+         FROM (SELECT DISTINCT ON (start_id) start_id, id AS root_id FROM chain ORDER BY start_id, n DESC) roots
+       )`;
+}
+
+/** The chain parent's id, or the company's own id when it has none. Needs {@link accountRootsCte}. */
+export function accountRootSql(alias = "a") {
+  return `COALESCE(((SELECT roots FROM account_roots) ->> ${alias}.id::text)::uuid, ${alias}.id)`;
+}
+
+/** Postgres expression. `alias` is the location (order company). Needs {@link accountRootsCte}. */
 export function accountRollupKeySql(alias = "a") {
-  const root = `account_root_id(${alias}.id)`;
+  const root = accountRootSql(alias);
   return `CASE
     WHEN ${root} IS DISTINCT FROM ${alias}.id THEN 'id:' || ${root}::text
     WHEN NULLIF(btrim(${alias}.chain_name), '') IS NOT NULL THEN 'chain:' || lower(btrim(${alias}.chain_name))
@@ -51,9 +81,12 @@ export function accountRollupKeySql(alias = "a") {
   END`;
 }
 
-/** Join the chain parent. A company with no parent does not match, so the name stays the chain or the store. */
+/**
+ * Join the chain parent. Needs {@link accountRootsCte}. A company with no parent does not match, so the name stays
+ * the chain or the store.
+ */
 export function accountRootJoinSql(alias = "a", parentAlias = "parent") {
-  return `LEFT JOIN accounts ${parentAlias} ON ${parentAlias}.id = account_root_id(${alias}.id) AND ${parentAlias}.id <> ${alias}.id`;
+  return `LEFT JOIN accounts ${parentAlias} ON ${parentAlias}.id = ${accountRootSql(alias)} AND ${parentAlias}.id <> ${alias}.id`;
 }
 
 export type RollupLocation = {

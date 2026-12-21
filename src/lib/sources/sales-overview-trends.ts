@@ -7,7 +7,7 @@ import {
   resolvedCustomerSql,
 } from "@/lib/sources/direct-model";
 import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
-import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { overviewLandedSql, shipStateRegionSql } from "@/lib/sources/landed-state";
 import {
   productFamilies,
@@ -258,7 +258,8 @@ async function retailerPresenceCounts(
          ${excludeDistributorAccountSql("a.name")}`;
   const rows = asRows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()}
        SELECT date_trunc('${fetchRange.grain}', o.ship_date::timestamp)::date AS bucket,
               COUNT(DISTINCT o.account_id)::int AS locations,
               COUNT(DISTINCT o.account_id) FILTER (WHERE ${clip})::int AS locations_yoy,
@@ -283,7 +284,8 @@ async function retailerPresenceCounts(
   const periodScope = retailerPresenceScope(query, periodParams);
   const periodRow = asRows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()}
        SELECT COUNT(DISTINCT o.account_id)::int AS locations,
               COUNT(DISTINCT ${accountKey})::int AS accounts
        FROM orders o

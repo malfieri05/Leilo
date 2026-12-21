@@ -45,8 +45,7 @@ export async function loadFollowUps(sql: Sql, organizationId: string): Promise<F
        member AS (
          SELECT t.root_id, a.external_id
            FROM accounts a JOIN (
-             SELECT a2.id, CASE WHEN a2.parent_account_id IS NULL THEN a2.id ELSE COALESCE(account_root_id(a2.id), a2.id) END AS root_id
-               FROM accounts a2 WHERE a2.organization_id = $1 AND a2.source = 'hubspot'
+             SELECT id, root_id FROM tree
            ) t ON t.id = a.id
           WHERE a.organization_id = $1 AND a.source = 'hubspot'
        ),

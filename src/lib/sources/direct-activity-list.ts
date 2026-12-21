@@ -1,4 +1,4 @@
-import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import type { Sql } from "@/lib/db";
 import { hubspotIndustryCte, hubspotIndustryJoin } from "@/lib/sources/direct-model";
 import { hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
@@ -43,7 +43,8 @@ export function directActivityStatement(
            AND ${where}
          GROUP BY o.account_id
          ORDER BY revenue DESC, 1`
-      : `WITH ${hubspotIndustryCte()}
+      : `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()}
          SELECT
            COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), NULLIF(btrim(MAX(a.name)), ''), 'Unnamed account') AS name,
            COUNT(DISTINCT a.id)::int AS location_count,

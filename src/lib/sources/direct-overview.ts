@@ -5,7 +5,7 @@ import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, ty
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
-import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { shipStateRegionSql } from "@/lib/sources/landed-state";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import {
@@ -331,7 +331,8 @@ async function activityWindows(sql: Sql, organizationId: string, region: RegionK
   const where = scope(region, params);
   const row = first(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()}
        SELECT
          COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $2::date)::int AS d30,
          COUNT(DISTINCT o.account_id) FILTER (WHERE o.ship_date >= $3::date)::int AS d60,

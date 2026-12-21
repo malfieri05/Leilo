@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   accountRollupKey,
   accountRollupKeySql,
+  accountRootJoinSql,
+  accountRootsCte,
   chainNameLinkSql,
   linkParentAccountId,
   parentExternalLinkSql,
@@ -136,7 +138,9 @@ describe("parent resolve", () => {
     assert.match(chainNameLinkSql, /lower\(btrim\(parent\.name\)\) = lower\(btrim\(child\.chain_name\)\)/);
     assert.match(chainNameLinkSql, /picked\.matches = 1/);
     assert.doesNotMatch(chainNameLinkSql, /LIKE/i);
-    assert.match(accountRollupKeySql("a"), /account_root_id\(a\.id\)/);
+    assert.match(accountRollupKeySql("a"), /COALESCE\(\(\(SELECT roots FROM account_roots\) ->> a\.id::text\)::uuid, a\.id\)/);
+    assert.match(accountRootsCte(), /^account_roots AS MATERIALIZED[\s\S]*WITH RECURSIVE chain/);
+    assert.match(accountRootJoinSql("a"), /^LEFT JOIN accounts parent ON parent\.id = COALESCE\(.*account_roots/);
     assert.match(accountRollupKeySql("a"), /a\.chain_name/);
   });
 });

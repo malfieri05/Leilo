@@ -1,4 +1,4 @@
-import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import type { Sql } from "@/lib/db";
 import { partnerFilterSql } from "@/lib/sources/dsd-model";
 import { dateWindow } from "@/lib/sources/distributor-through-queries";
@@ -26,7 +26,8 @@ export function channelAccountStatement(
   const regionSql = storeRegionSql(region, params);
   const partnerSql = channel === "DSD" ? partnerFilterSql(partner, params) : "";
   const current = dateWindow("o.ship_date", from, to, params);
-  const text = `SELECT
+  const text = `WITH ${accountRootsCte()}
+       SELECT
          COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), NULLIF(btrim(MAX(a.name)), ''), 'Unnamed account') AS name,
          COUNT(DISTINCT a.id)::int AS location_count,
          COALESCE(SUM(o.revenue), 0) AS revenue

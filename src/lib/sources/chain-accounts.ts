@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError } from "@/lib/db";
+import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { fillRate } from "@/lib/sources/kehe-model";
 import { keheFillOrderSql } from "@/lib/sources/kehe-fill";
 import { shiftYears } from "@/lib/sources/sales-overview-model";
@@ -64,7 +65,8 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
   const [revenueRows, fillRows] = await Promise.all([
     asRows(
       await sql.query(
-        `WITH parents AS (
+        `WITH ${accountRootsCte()},
+         parents AS (
            SELECT
              p.id,
              p.name,
@@ -101,7 +103,7 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
            FROM parents p
            JOIN accounts c
              ON c.organization_id = $1
-            AND account_root_id(c.id) = p.id
+            AND ${accountRootSql("c")} = p.id
             AND c.id <> p.id
            GROUP BY p.id
          ),
@@ -117,7 +119,7 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
            FROM parents p
            JOIN accounts a
              ON a.organization_id = $1
-            AND account_root_id(a.id) = p.id
+            AND ${accountRootSql("a")} = p.id
            JOIN orders o ON o.account_id = a.id AND o.organization_id = $1
            WHERE ${CHAIN_PAID}
            GROUP BY p.id
@@ -144,8 +146,9 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
     ),
     asRows(
       await sql.query(
-        `SELECT
-           account_root_id(a.id)::text AS parent_id,
+        `WITH ${accountRootsCte()}
+       SELECT
+           ${accountRootSql("a")}::text AS parent_id,
            SUM(o.product_ordered)::float8 AS ordered,
            SUM(COALESCE(o.product_shipped, 0))::float8 AS shipped
          FROM orders o
@@ -154,8 +157,8 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
            AND ${keheFillOrderSql()}
            AND o.report_week >= $2::date
            AND o.report_week <= $3::date
-           AND account_root_id(a.id) IS DISTINCT FROM a.id
-         GROUP BY account_root_id(a.id)`,
+           AND ${accountRootSql("a")} IS DISTINCT FROM a.id
+         GROUP BY ${accountRootSql("a")}`,
         [organizationId, fillFrom, today],
       ),
     ),

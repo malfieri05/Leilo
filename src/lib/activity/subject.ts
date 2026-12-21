@@ -1,3 +1,4 @@
+import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import type { Sql } from "@/lib/db";
 import { isUuid } from "@/lib/directory/params";
@@ -41,9 +42,10 @@ export async function resolveSubject(sql: Sql, organizationId: string, type: Sub
   if (type === "account") {
     members = rowsOf(
       await sql.query(
-        `SELECT a.id::text AS id, a.name, a.external_id FROM accounts a
+        `WITH ${accountRootsCte()}
+       SELECT a.id::text AS id, a.name, a.external_id FROM accounts a
           WHERE a.organization_id = $1 AND a.source = 'hubspot'
-            AND (a.id = $2::uuid OR (a.parent_account_id IS NOT NULL AND account_root_id(a.id) = $2::uuid))`,
+            AND (a.id = $2::uuid OR ${accountRootSql("a")} = $2::uuid)`,
         [organizationId, id],
       ),
     );

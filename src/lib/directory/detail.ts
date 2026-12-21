@@ -17,6 +17,7 @@ import type {
   Loaded,
   LocationDetail,
 } from "@/lib/directory/types";
+import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { hubspotIndustryCte } from "@/lib/sources/direct-model";
 import { keheFillOrderSql } from "@/lib/sources/kehe-fill";
 import { storeRegionSql } from "@/lib/sources/landed-state";
@@ -213,7 +214,8 @@ async function loadChildren(
   const region = storeRegionSql(scope.region, params, "c");
   const rows = asRows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()}
        SELECT c.id::text AS id, c.name, c.address, NULLIF(c.state_code, '') AS state, c.external_id AS hubspot_id,
               NULLIF(btrim(c.owner_name), '') AS owner,
               ${industrySql("h", "c")} AS industry,
@@ -227,7 +229,7 @@ async function loadChildren(
        WHERE c.organization_id = $1
          AND c.source = 'hubspot'
          AND c.parent_account_id IS NOT NULL
-         AND account_root_id(c.id) = $2::uuid
+         AND ${accountRootSql("c")} = $2::uuid
          AND c.id <> $2::uuid
          ${region}
        ORDER BY c.name`,
@@ -247,7 +249,8 @@ async function loadUnorderedAccount(
   const region = storeRegionSql(scope.region, params, "c");
   const rows = asRows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()}
        SELECT r.id::text AS id, r.name, r.external_id AS hubspot_id,
               ${industrySql("h", "r")} AS industry,
               ${hubspotTypeSql("h", "r")} AS hubspot_type,
@@ -256,7 +259,7 @@ async function loadUnorderedAccount(
               NULLIF(r.state_code, '') AS state_code,
               (SELECT COUNT(*) FROM accounts c
                 WHERE c.organization_id = $1 AND c.parent_account_id IS NOT NULL
-                  AND account_root_id(c.id) = r.id AND c.id <> r.id ${region})::int AS child_locations
+                  AND ${accountRootSql("c")} = r.id AND c.id <> r.id ${region})::int AS child_locations
        FROM accounts r
        LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || r.external_id
        WHERE r.id = $2::uuid AND r.organization_id = $1 AND r.source = 'hubspot'`,

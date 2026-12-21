@@ -33,6 +33,9 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Database speed fixes (Dec 21, 2026)
+- **Parent accounts:** queries work out every chain parent once instead of calling `account_root_id()` for every order row. Any query that uses `accountRollupKeySql`, `accountRootSql` or `accountRootJoinSql` must start with `WITH ${accountRootsCte()}` (`src/lib/sources/account-hierarchy.ts`). Do not turn it into a joined table: that made Postgres pick much slower plans. The database function is still there, and both give the same parent for all 14,915 companies.
+
 ### Sales pages load ahead of time after each sync and deploy (Dec 20, 2026)
 - `src/lib/sales-warm.ts` loads Sales overview, Direct, DSD, KEHE and UNFI (Nationwide, YTD and MTD), the DSD map and search's distributor and SKU lists into the shared cache. It calls the pages' own loaders with the same inputs, so no calculation is repeated or changed. It takes about 45 to 50 seconds.
 - **After a sync:** each sync cron calls `warmAfterSync(startedAt)` right after `clearSalesReports()`. It runs in the same function, after the response. No new view starts later than 255 seconds in, so it stays under the 300-second limit.

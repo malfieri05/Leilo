@@ -1,7 +1,7 @@
 import { podCountColumnsSql, podCountCteSql } from "@/lib/sources/channel-pods";
 import { companyLocationHref, rollupHref } from "@/lib/directory/links";
 import type { Sql } from "@/lib/db";
-import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { customerTypeLabel, mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
 import {
   companyOrderingMethodSql,
@@ -138,7 +138,8 @@ export async function accountsTrendBuckets(
          ${excludeDistributorAccountSql("a.name")}`;
   const rows = asRows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()}
        SELECT date_trunc('${range.grain}', o.ship_date::timestamp)::date AS bucket,
               COUNT(DISTINCT o.account_id)::int AS locations,
               COUNT(DISTINCT o.account_id) FILTER (WHERE ${clip})::int AS locations_yoy,
@@ -164,7 +165,8 @@ export async function accountsTrendBuckets(
   const periodTo = `$${periodParams.length}`;
   const periodRow = asRows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()}
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()}
        SELECT COUNT(DISTINCT o.account_id)::int AS locations,
               COUNT(DISTINCT ${accountKey})::int AS accounts
        FROM orders o
@@ -533,7 +535,8 @@ export async function topAccountLeaders(
   const rollup = accountRollupKeySql("a");
   const rows = asRows(
     await sql.query(
-      `WITH ${hubspotIndustryCte()},
+      `WITH ${accountRootsCte()},
+       ${hubspotIndustryCte()},
        ${podCountCteSql({
          name: "sku_counts",
          key: rollup,

@@ -9,7 +9,7 @@ import { loadKeheFill } from "@/lib/sources/kehe-fill";
 import type { KeheFillReport } from "@/lib/sources/kehe-fill-model";
 import { classifyKeheStockRow, stockIntegrityWarnings, type StockFlag } from "@/lib/sources/kehe-stock-flags";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
-import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoice-channel";
 import { salesToDcTrends } from "@/lib/sources/sales-to-dc-trends";
@@ -569,7 +569,8 @@ async function keheLeaders(
            HAVING COALESCE(SUM(o.revenue), 0) > 0
            ORDER BY revenue DESC, a.name
            LIMIT 40`
-        : `SELECT
+        : `WITH ${accountRootsCte()}
+       SELECT
              ${rollup} AS rollup_key,
              COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), MAX(a.name)) AS name,
              COUNT(DISTINCT a.id)::int AS location_count,

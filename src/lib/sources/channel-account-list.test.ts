@@ -7,7 +7,7 @@ describe("channel account list", () => {
     const kehe = channelAccountStatement("org", "KEHE", "nationwide", "2026-01-01", "2026-12-10", null);
     assert.match(kehe.text, /ordering_method = 'KEHE'/);
     assert.match(kehe.text, /GROUP BY CASE/);
-    assert.match(kehe.text, /account_root_id\(a\.id\)/);
+    assert.match(kehe.text, /^WITH account_roots[\s\S]*FROM account_roots\) ->> a\.id/);
     assert.match(kehe.text, /COUNT\(DISTINCT a\.id\)/);
     assert.doesNotMatch(kehe.text, /LIMIT/);
     assert.equal(kehe.params[0], "org");

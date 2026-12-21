@@ -15,7 +15,7 @@ import {
   type RegionKey,
   type ResolvedPeriod,
 } from "@/lib/sources/sales-overview-model";
-import { accountRollupKeySql } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import {
   accountRegionSql,
   accountsTrendBuckets,
@@ -246,7 +246,8 @@ async function salesTotals(
   const prior = between("o.ship_date", period.compareFrom, period.compareTo, params);
   const money = first(
     await sql.query(
-      `SELECT
+      `WITH ${accountRootsCte()}
+       SELECT
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${prior}), 0) AS prior_revenue,
          COUNT(DISTINCT o.account_id) FILTER (
