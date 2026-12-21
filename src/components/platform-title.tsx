@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
+import { usePageNote } from "@/components/page-note";
 import { DirectLogo } from "@/components/direct-logo";
 import { DsdLogo } from "@/components/dsd-logo";
 import { KeheLogo } from "@/components/kehe-logo";
@@ -9,7 +10,7 @@ import { UnfiLogo } from "@/components/unfi-logo";
 import { NavIcon } from "@/components/nav-icon";
 import { navIconForPath } from "@/lib/nav";
 import { pageMetaFor, type PageMeta } from "@/lib/page-meta";
-import { salesOverviewMarkClass, salesOverviewMarkClassOnDark } from "@/lib/sales-channel-theme";
+import { salesOverviewMarkClass } from "@/lib/sales-channel-theme";
 
 type SalesChannelMark = "direct" | "kehe" | "dsd" | "unfi";
 
@@ -21,58 +22,51 @@ function salesChannelMark(pathname: string): SalesChannelMark | null {
   return null;
 }
 
-export function PlatformTitle({ onDark = false }: { onDark?: boolean }) {
+export function PlatformTitle({ title }: { title?: string }) {
   const pathname = usePathname();
   const mark = salesChannelMark(pathname);
-  return <TitleRow meta={pageMetaFor(pathname)} icon={navIconForPath(pathname)} onDark={onDark} mark={mark} />;
+  return <TitleRow meta={pageMetaFor(pathname)} title={title} icon={navIconForPath(pathname)} mark={mark} />;
 }
 
 function TitleRow({
   meta,
+  title,
   icon,
-  onDark,
   mark,
 }: {
   meta: PageMeta;
+  title?: string;
   icon: ReturnType<typeof navIconForPath>;
-  onDark: boolean;
   mark: SalesChannelMark | null;
 }) {
+  const note = usePageNote();
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-3">
+    <div className="flex min-h-8 min-w-0 max-w-full items-center gap-2.5">
       {mark === "direct" ? (
-        <DirectLogo className="h-10 w-10" />
+        <DirectLogo className="h-8 w-8" />
       ) : mark === "kehe" ? (
-        <KeheLogo className="h-10 w-10" />
+        <KeheLogo className="h-8 w-8" />
       ) : mark === "dsd" ? (
-        <DsdLogo className="h-10" />
+        <DsdLogo className="h-8" />
       ) : mark === "unfi" ? (
-        <UnfiLogo className="h-10 w-10" />
+        <UnfiLogo className="h-8 w-8" />
       ) : icon ? (
         <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${
-            icon === "sales"
-              ? onDark
-                ? salesOverviewMarkClassOnDark
-                : salesOverviewMarkClass
-              : onDark
-                ? "bg-white/10 text-lime"
-                : "bg-heading/[0.06] text-heading"
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
+            icon === "sales" ? salesOverviewMarkClass : "bg-heading/[0.06] text-heading"
           }`}
           aria-hidden
         >
           <NavIcon id={icon} className="h-[18px] w-[18px]" />
         </span>
       ) : null}
-      <h1
-        className={`font-display text-[2.25rem] leading-[1.05] tracking-tight md:text-[3rem] ${
-          onDark ? "text-on-chrome" : "text-heading"
-        }`}
-      >
-        {meta.title}
+      <h1 className="min-w-0 font-display text-[1.625rem] leading-[1.15] tracking-tight text-heading md:text-[1.75rem]">
+        {title ?? meta.title}
       </h1>
-      {meta.description ? (
-        <InfoTip text={meta.description} title={meta.infoTitle} onDark={onDark} />
+      {meta.description && !title ? (
+        <InfoTip text={meta.description} title={meta.infoTitle} ariaLabel={`About ${meta.title}`}>
+          {note}
+        </InfoTip>
       ) : null}
     </div>
   );

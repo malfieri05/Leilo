@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { SalesFilters } from "@/components/sales-filters";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
@@ -15,11 +16,11 @@ import {
 export function SalesOverviewChromeLive({
   defaultChannel,
   pathMode = "sales",
-  showChannelFilter = true,
+  extra,
 }: {
   defaultChannel: ChannelKey;
   pathMode?: "sales" | "fill-inventory";
-  showChannelFilter?: boolean;
+  extra?: ReactNode;
 }) {
   const search = useSearchParams();
   const input: Record<string, string> = {};
@@ -39,7 +40,7 @@ export function SalesOverviewChromeLive({
       periodLabel={headerPeriodLabel(parsed.period)}
       compareLabel={compareText(parsed.period)}
       pathMode={pathMode}
-      showChannelFilter={showChannelFilter}
+      extra={extra}
     />
   );
 }
@@ -49,20 +50,20 @@ export function SalesOverviewChrome({
   periodLabel,
   compareLabel,
   pathMode = "sales",
-  showChannelFilter = true,
+  extra,
 }: {
   query: SalesQuery;
   periodLabel: string;
   compareLabel: string | null;
   pathMode?: "sales" | "fill-inventory";
-  showChannelFilter?: boolean;
+  extra?: ReactNode;
 }) {
   return (
     <SalesFilters
       query={query}
       periodLabel={periodLabel}
       compareLabel={compareLabel}
-      showChannelFilter={showChannelFilter}
+      extra={extra}
       pathMode={pathMode}
     />
   );

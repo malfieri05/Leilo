@@ -9,7 +9,7 @@ import { TrendTrackPanel } from "@/components/trend-track-panel";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { podMetrics } from "@/lib/pod-metrics";
-import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { PageNote } from "@/components/page-note";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { RetailerPresenceTrendPanel } from "@/components/retailer-presence-trend-panel";
@@ -65,25 +65,14 @@ export function UnfiHeroView({
 }) {
   return (
     <div className="flex flex-col gap-10">
-      <SalesChannelSynopsis
-        channel="unfi"
-        meta={
-          <>
-            HubSpot sales {when(report.salesSyncedAt)}.{" "}
-            <Link href="/sources" className="font-medium text-heading underline">
-              Sync HubSpot on Data Sources
-            </Link>
-            . Total revenue is #B- invoices to UNFI. Sales through is #U- orders.
-            {fileNote(report.latestShip, period.to)}
-          </>
-        }
-      />
+      <PageNote>
+        HubSpot sales {when(report.salesSyncedAt)}.{" "}
+        <Link href="/sources">Sync HubSpot on Data Sources</Link>
+        . Total revenue is #B- invoices to UNFI. Sales through is #U- orders.
+        {fileNote(report.latestShip, period.to)}
+      </PageNote>
 
-      <SalesSection
-        title="UNFI revenue"
-        channel="unfi"
-        description="Total revenue is #B- invoices to UNFI. Sales through is #U- orders to retailers."
-      >
+      <SalesSection title="UNFI revenue" titleHidden>
         <SalesChannelKpiSection
           channel="unfi"
           primary={{

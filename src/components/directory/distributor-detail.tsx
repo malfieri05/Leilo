@@ -71,17 +71,20 @@ export function DistributorDetail({
       revenueHeader={throughHeader}
       skus={skuRecords(skus)}
     >
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
+        <Suspense fallback={null}>
+          <DirectoryChrome title={distributor.name} />
+        </Suspense>
+
         <header>
-          <Breadcrumb items={[{ label: "Distributors", href: "/distributors" }, { label: distributor.name }]} />
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <h2 className="min-w-0 font-display text-[2.25rem] leading-[1.1] text-heading">{distributor.name}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Breadcrumb items={[{ label: "Distributors", href: "/distributors" }, { label: distributor.name }]} />
             <div className="flex items-center gap-2">
               {canAddNote ? <AddNoteButton /> : null}
               <HubSpotButton url={distributor.hubspotUrl} />
             </div>
           </div>
-          <div className="relative mt-3 flex flex-wrap items-center gap-2">
+          <div className="relative mt-2.5 flex flex-wrap items-center gap-2">
             <span className="badge badge-neutral">{DISTRIBUTOR_KIND_LABELS[distributor.kind]}</span>
             <DistributorStatusBadge status={distributor.status} />
             <InfoTip
@@ -95,10 +98,6 @@ export function DistributorDetail({
             {distributor.firstOrderDate ? formatDay(distributor.firstOrderDate) : "none"}
           </p>
         </header>
-
-        <Suspense fallback={<div className="h-[4.75rem]" aria-hidden />}>
-          <DirectoryChrome />
-        </Suspense>
 
         <section aria-label="Key numbers" className="tile-grid grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
           <RecordTile

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { DsdTerritoryMap } from "@/components/dsd-territory-map";
 import { StoreMap } from "@/components/store-map";
+import { PageHead } from "@/components/page-head";
 import { SlideToggle } from "@/components/slide-toggle";
 import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
 import type { StoreLocationBundle } from "@/lib/store-location-types";
@@ -25,8 +26,8 @@ export function MapPageView({
   const router = useRouter();
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-line bg-paper px-4 py-3 sm:px-5 sm:py-4">
+    <div className="flex flex-col gap-4">
+      <PageHead>
         <SlideToggle
           label="Map view"
           value={view}
@@ -39,7 +40,7 @@ export function MapPageView({
             router.push(value === "dsd" ? "/map?view=dsd" : "/map");
           }}
         />
-      </div>
+      </PageHead>
 
       {view === "retail" && retail ? (
         <StoreMap

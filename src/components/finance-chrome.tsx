@@ -30,5 +30,5 @@ export function FinanceChrome({
   periodLabel: string;
   compareLabel: string | null;
 }) {
-  return <SalesFilters query={query} periodLabel={periodLabel} compareLabel={compare} showChannelFilter={false} />;
+  return <SalesFilters query={query} periodLabel={periodLabel} compareLabel={compare} />;
 }

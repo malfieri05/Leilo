@@ -95,7 +95,7 @@ export function HubSpotButton({ url }: { url: string | null }) {
 
 export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted">
+    <nav aria-label="Breadcrumb" className="text-sm text-muted">
       {items.map((item, index) => (
         <span key={`${item.label}-${index}`}>
           {index > 0 ? <span className="px-1.5">/</span> : null}

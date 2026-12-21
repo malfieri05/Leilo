@@ -15,11 +15,7 @@ export default function CustomerServicePage({ searchParams }: PageProps<"/custom
   return (
   <>
       <Suspense
-        fallback={
-          <div className="rounded-2xl border border-line bg-paper px-5 py-4">
-            <p className="text-sm text-muted">Loading pipelines</p>
-          </div>
-        }
+        fallback={null}
       >
         <PipelineChrome />
       </Suspense>

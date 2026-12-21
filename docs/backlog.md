@@ -5,7 +5,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | # | Item | Status |
 |---|---|---|
 | 1 | Reorder Radar: locations that are late for their usual reorder | Done |
-| 2 | Cut the dead space at the top of tabs | In progress |
+| 2 | Cut the dead space at the top of tabs | Done |
 | 3 | POD gaps / white space | Not started |
 | 4 | Velocity: dollars and units per POD per week | Done |
 | 5 | Rep scorecard / My Accounts | Done |

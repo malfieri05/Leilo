@@ -4,7 +4,9 @@ import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales
 import { SalesChannelBody } from "@/components/sales-channel-body";
 import { SalesChannelFrame } from "@/components/sales-channel-frame";
 import { SalesMetricProvider } from "@/components/sales-metric-scope";
-import { normalizePartnerName } from "@/lib/sources/dsd/partners";
+import { DsdPartnerFilter } from "@/components/dsd-partner-filter";
+import { loadDsdHero } from "@/lib/sources/dsd-overview";
+import { DSD_PARTNERS, normalizePartnerName } from "@/lib/sources/dsd/partners";
 import { parseSalesQuery, type ChannelKey, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 const chromeFallbackQuery: SalesQuery = {
@@ -35,7 +37,16 @@ export function SalesPage({
           <SalesOverviewChrome query={fallbackQuery} periodLabel="Year to date" compareLabel={null} />
         }
       >
-        <SalesOverviewChromeLive defaultChannel={defaultChannel} />
+        <SalesOverviewChromeLive
+          defaultChannel={defaultChannel}
+          extra={
+            defaultChannel === "dsd" ? (
+              <Suspense fallback={<DsdPartnerFilter query={fallbackQuery} options={DSD_PARTNERS} />}>
+                <DsdPartners searchParams={searchParams} />
+              </Suspense>
+            ) : null
+          }
+        />
       </Suspense>
       <Suspense fallback={<ResultsPlaceholder />}>
         <SalesResults searchParams={searchParams} defaultChannel={defaultChannel} />
@@ -52,13 +63,8 @@ async function SalesResults({
   defaultChannel: ChannelKey;
 }) {
   const params = await searchParams;
-  const parsed = parseSalesQuery({ ...params, channel: defaultChannel }, await salesNow());
+  const { parsed, query, partner } = await salesQuery(params, defaultChannel);
   const storeId = storeParam(params.store);
-  const partner =
-    parsed.query.channel === "dsd" && parsed.query.partner
-      ? normalizePartnerName(parsed.query.partner) || null
-      : null;
-  const query = partner ? { ...parsed.query, partner } : parsed.query;
   return (
     <SalesMetricProvider query={query} period={parsed.period} today={parsed.today}>
       <SalesChannelFrame channel={query.channel}>
@@ -66,6 +72,22 @@ async function SalesResults({
       </SalesChannelFrame>
     </SalesMetricProvider>
   );
+}
+
+async function salesQuery(params: Record<string, string | string[] | undefined>, defaultChannel: ChannelKey) {
+  const parsed = parseSalesQuery({ ...params, channel: defaultChannel }, await salesNow());
+  const partner =
+    parsed.query.channel === "dsd" && parsed.query.partner
+      ? normalizePartnerName(parsed.query.partner) || null
+      : null;
+  return { parsed, partner, query: partner ? { ...parsed.query, partner } : parsed.query };
+}
+
+/** The Distributor dropdown. Same cached load as the DSD numbers, which knows partners that only appear on orders. */
+async function DsdPartners({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { parsed, query, partner } = await salesQuery(await searchParams, "dsd");
+  const report = await loadDsdHero(query.region, parsed.period, partner);
+  return <DsdPartnerFilter query={query} options={report.state === "ready" ? report.knownPartners : DSD_PARTNERS} />;
 }
 
 async function salesNow() {

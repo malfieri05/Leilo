@@ -1,5 +1,6 @@
 "use client";
 
+import { PageNote } from "@/components/page-note";
 import { useEffect, useMemo, useState } from "react";
 import { restoredView, saveView } from "@/lib/view-restore";
 import Link from "next/link";
@@ -47,21 +48,21 @@ export function SkusView({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted">
+      <PageNote>
         {report.effectiveDate ? `Pricelist effective ${report.effectiveDate}. ` : "No effective date on the latest file. "}
         Upload a new CSV on{" "}
-        <Link href="/sources" className="font-semibold text-heading underline">
+        <Link href="/sources">
           Sources
         </Link>
         .{" "}
         {report.sheetLink ? (
-          <a href={report.sheetLink} className="font-semibold text-heading underline">
+          <a href={report.sheetLink}>
             Open the master sheet
           </a>
         ) : (
           "The Google Sheet id is not set, so this tab reads the uploaded file."
         )}
-      </p>
+      </PageNote>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="SKUs" value={String(report.summary.total)} />

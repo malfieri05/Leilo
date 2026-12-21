@@ -22,6 +22,7 @@ export function SalesSection({
   description,
   symbol,
   channel,
+  titleHidden = false,
   children,
   id,
 }: {
@@ -30,9 +31,18 @@ export function SalesSection({
   symbol?: SectionMarkId;
   /** Direct, DSD, KEHE, or UNFI. Keeps that method's mark and color. */
   channel?: MethodChannel;
+  /** For a section that would only repeat the page title. Screen readers still get the name. */
+  titleHidden?: boolean;
   children: ReactNode;
   id?: string;
 }) {
+  if (titleHidden) {
+    return (
+      <section id={id} className="flex flex-col gap-4" aria-label={title}>
+        {children}
+      </section>
+    );
+  }
   return (
     <section id={id} className="flex flex-col gap-4" aria-labelledby={id ? `${id}-heading` : undefined}>
       <header className="flex items-center gap-2.5">

@@ -8,7 +8,7 @@ import { ChannelCustomerTypeTrend } from "@/components/channel-customer-type-tre
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { podMetrics } from "@/lib/pod-metrics";
-import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { PageNote } from "@/components/page-note";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
@@ -75,24 +75,13 @@ export function DsdHeroView({
   const hasSales = report.revenue > 0;
   return (
     <div className="flex flex-col gap-10">
-      <SalesChannelSynopsis
-        channel="dsd"
-        meta={
-          <>
-            {hasSales ? "Sales to DSD is #B- invoices in this period." : "No sales-to DSD invoices in this period."}{" "}
-            <Link href="/sources" className="font-medium text-hibiscus underline">
-              Sync HubSpot on Data Sources
-            </Link>
-            . Sales through is #DSD- orders. Partner comes from the order DSD partner property, then the company DSD Partner.
-          </>
-        }
-      />
+      <PageNote>
+        {hasSales ? "Sales to DSD is #B- invoices in this period." : "No sales-to DSD invoices in this period."}{" "}
+        <Link href="/sources">Sync HubSpot on Data Sources</Link>
+        . Sales through is #DSD- orders. Partner comes from the order DSD partner property, then the company DSD Partner.
+      </PageNote>
 
-      <SalesSection
-        title="DSD revenue"
-        channel="dsd"
-        description="Total revenue is #B- invoices to Regional, Independent, or Smoke Shop Cash and Carry/Distributor companies. Sales through is #DSD- orders to retailers."
-      >
+      <SalesSection title="DSD revenue" titleHidden>
         <SalesChannelKpiSection
           channel="dsd"
           primary={{

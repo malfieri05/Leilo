@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Panel } from "@/components/panel";
@@ -27,16 +28,16 @@ export function TrackingView({ report }: { report: Extract<TrackingOverview, { s
           names.
         </span>
       </div>
-      <p className="text-sm text-muted">
+      <PageNote>
         Shopify {when(report.shopifySyncedAt)}. ShipStation {when(report.shipstationSyncedAt)}. LTL sheet{" "}
         {when(report.sheetsSyncedAt)}.{" "}
-        <Link href="/sources" className="font-semibold text-heading underline">
+        <Link href="/sources">
           Sync on Sources
         </Link>
         . Sample and POS or merch tracking come from ShipStation when it matches the Shopify order name. Samples and LTL
         orders stay on this page when the ship date is within the last two months. POS rows leave 21 days after
         delivery.
-      </p>
+      </PageNote>
       <TrackingPanel
         title="POS tracking"
         lane={report.pos}

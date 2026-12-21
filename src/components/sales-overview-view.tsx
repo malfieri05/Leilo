@@ -98,7 +98,6 @@ export function SalesOverviewHeroView({
           layout="revenue-tree"
           query={query}
           period={period}
-          sectionTitle="Revenue"
           trend={trend}
           trendEmptyMessage="No method revenue in this period."
           primary={{

@@ -1330,16 +1330,44 @@ html.dark .ark-tile:hover {
   border-bottom-right-radius: 14px;
 }
 
-/* The Sales Overview filter card keeps one neutral brand surface in every channel (no tint, no colored rim). */
-.sales-filter-chrome-all,
-.sales-filter-chrome-direct,
-.sales-filter-chrome-kehe,
-.sales-filter-chrome-dsd,
-.sales-filter-chrome-unfi {
-  background: var(--surface);
-  border-color: var(--card-border);
-  border-left-width: 1px;
-  border-left-color: var(--card-border);
+/* Pages with filters draw their own title row (PageHead), so the layout's plain title steps aside. */
+main:has([data-own-head]) > .shell-head {
+  display: none;
+}
+
+.page-head {
+  margin-bottom: 0.375rem;
+}
+
+/* In a column with a gap, the gap already spaces the row. */
+.flex-col > .page-head {
+  margin-bottom: -0.625rem;
+}
+
+/* On a laptop screen the title, a dropdown, Region and Period only fit one row with tighter pills. */
+@media (width >= 48rem) and (width < 96rem) {
+  .page-head h1 {
+    font-size: 1.5rem;
+  }
+
+  .page-head .page-controls {
+    column-gap: 0.5rem;
+  }
+
+  .page-head .ark-tabs {
+    gap: 0.375rem;
+  }
+
+  .page-head .seg-pill {
+    padding-inline: 0.6875rem;
+    letter-spacing: 0.07em;
+  }
+
+  .page-head select.field {
+    max-width: 9.5rem;
+    padding-left: 0.875rem;
+    padding-right: 2rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1702,19 +1730,6 @@ html.dark .seg-pill[aria-selected="true"] {
 }
 .revenue-mini-grid article > .grid > div > p {
   white-space: nowrap;
-}
-
-/* The page title already names the page, so the filter card keeps only its controls. */
-.sales-filter-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 /* ---------- Stage E: channel text, charts, maps ---------- */

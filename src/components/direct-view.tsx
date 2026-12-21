@@ -6,7 +6,7 @@ import { ChannelCustomerTypeTrend } from "@/components/channel-customer-type-tre
 import { Panel } from "@/components/panel";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
-import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { PageNote } from "@/components/page-note";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
@@ -65,34 +65,17 @@ export function DirectHeroView({
 }) {
   return (
     <div className="flex flex-col gap-10">
-      <SalesChannelSynopsis
-        channel="direct"
-        meta={
-          <>
-            HubSpot synced {when(report.hubspotSyncedAt)}.{" "}
-            <Link href="/sources" className="font-medium text-up underline">
-              Data Sources
-            </Link>
-            . Direct is HubSpot #B- and Rep Rally retailer orders. Industry type is the company industry_type.
-          </>
-        }
-        tip={
-          <>
-            SKU columns use product names from the{" "}
-            <Link href="/skus" className="font-medium text-up underline">
-              master SKU list
-            </Link>{" "}
-            when codes match. Unmapped lines often need a master SKU match. Sync HubSpot on Data Sources if the split
-            looks wrong.
-          </>
-        }
-      />
+      <PageNote>
+        HubSpot synced {when(report.hubspotSyncedAt)}.{" "}
+        <Link href="/sources">Data Sources</Link>
+        . Direct is HubSpot #B- and Rep Rally retailer orders. Industry type is the company industry_type.{" "}
+        SKU columns use product names from the{" "}
+        <Link href="/skus">master SKU list</Link>{" "}
+        when codes match. Unmapped lines often need a master SKU match. Sync HubSpot on Data Sources if the split
+        looks wrong.
+      </PageNote>
 
-      <SalesSection
-        title="Direct revenue"
-        channel="direct"
-        description="HubSpot #B- and Rep Rally invoices to retailers. Excludes sales to KEHE, UNFI, and DSD distributors. Those #B- invoices stay on Sales Overview."
-      >
+      <SalesSection title="Direct revenue" titleHidden>
         <SalesChannelKpiSection
           channel="direct"
           primary={{

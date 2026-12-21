@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { LeadsCompetitorForm } from "@/components/leads-competitor-form";
@@ -43,12 +44,12 @@ export async function LeadsView({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted">
+      <PageNote>
         At Risk and Past use the HubSpot company Type on each channel. Rows are HubSpot companies (not contacts). Channel
         revenue is on that channel. All-channel revenue is lifetime across retailer channels. Shipper and upsell lists are
         Key, New, and Mature locations in the top 30% by revenue. Assortment uses SKUs purchased in the past 6 months
         against the 6 can flavors and 3 Kava powders.
-      </p>
+      </PageNote>
 
       <CohortSection
         title="At Risk customers"

@@ -1,21 +1,20 @@
 "use client";
 
-import { SingleSelect, useUrlState } from "@/components/directory/directory-toolbar";
+import { useUrlState } from "@/components/directory/directory-toolbar";
+import { HeadSelect } from "@/components/page-head";
 import { ALL_REPS } from "@/lib/reps/model";
 
 /** Admins only: whose book to show. */
 export function RepPicker({ value, reps }: { value: string | null; reps: string[] }) {
-  const { push, pending } = useUrlState();
+  const { push } = useUrlState();
   return (
-    <div className="flex items-center gap-3" aria-busy={pending}>
-      <span className="text-sm text-muted">Rep</span>
-      <SingleSelect
-        label="Rep"
-        allLabel="All reps"
-        value={value ?? ""}
-        options={reps.map((rep) => ({ id: rep, label: rep }))}
-        onChange={(next) => push({ rep: next || ALL_REPS })}
-      />
-    </div>
+    <HeadSelect label="Rep" value={value ?? ""} onChange={(next) => push({ rep: next || ALL_REPS })}>
+      <option value="">All reps</option>
+      {reps.map((rep) => (
+        <option key={rep} value={rep}>
+          {rep}
+        </option>
+      ))}
+    </HeadSelect>
   );
 }

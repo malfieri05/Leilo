@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { compareLabel } from "@/components/sales-overview-view";
 import { SalesFilters } from "@/components/sales-filters";
@@ -9,7 +10,17 @@ import { headerPeriodLabel, parseSalesQuery, type SalesQuery } from "@/lib/sourc
  * The global Region and Period bar for the directory pages. Changing either one stays on the
  * page, keeps every other filter, and goes back to page 1.
  */
-export function DirectoryChrome({ showPeriod = true }: { showPeriod?: boolean } = {}) {
+export function DirectoryChrome({
+  showPeriod = true,
+  title,
+  extra,
+}: {
+  showPeriod?: boolean;
+  /** The record's name on a detail page. */
+  title?: string;
+  /** Other page controls, shown before Region. */
+  extra?: ReactNode;
+}) {
   const pathname = usePathname();
   const search = useSearchParams();
   const input: Record<string, string> = {};
@@ -39,6 +50,8 @@ export function DirectoryChrome({ showPeriod = true }: { showPeriod?: boolean } 
       compareLabel={compareLabel(parsed.period)}
       hrefBuilder={build}
       showPeriod={showPeriod}
+      title={title}
+      extra={extra}
     />
   );
 }

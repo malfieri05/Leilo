@@ -5,7 +5,7 @@ import { KeheTrendPanels } from "@/components/kehe-trend-panels";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
 import { podMetrics } from "@/lib/pod-metrics";
-import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
+import { PageNote } from "@/components/page-note";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
 import { SalesProductTypeList } from "@/components/sales-product-type-list";
@@ -63,42 +63,21 @@ export function KeheHeroView({
 }) {
   return (
     <div className="flex flex-col gap-10">
-      <SalesChannelSynopsis
-        channel="kehe"
-        meta={
-          <>
-            HubSpot sales {when(report.salesSyncedAt)}.{" "}
-            <Link href="/sources" className="font-medium text-warm underline">
-              Data Sources
-            </Link>
-            . Total revenue is #B- invoices to KEHE. Sales through is #K- orders. Fill rate and DC stock live on{" "}
-            <Link href="/fill-inventory" className="font-medium text-warm underline">
-              Fill Rate
-            </Link>
-            .
-            {fileNote(report.latestShip, period.to)}
-          </>
-        }
-        tip={
-          <>
-            SKU columns use names from the{" "}
-            <Link href="/skus" className="font-medium text-warm underline">
-              master SKU list
-            </Link>{" "}
-            when UPC or KEHE codes match. Upload the pricelist on Data Sources if you still see raw codes. Upsell gaps live on{" "}
-            <Link href="/leads" className="font-medium text-warm underline">
-              New Business
-            </Link>
-            .
-          </>
-        }
-      />
+      <PageNote>
+        HubSpot sales {when(report.salesSyncedAt)}.{" "}
+        <Link href="/sources">Data Sources</Link>
+        . Total revenue is #B- invoices to KEHE. Sales through is #K- orders. Fill rate and DC stock live on{" "}
+        <Link href="/fill-inventory">Fill Rate</Link>
+        .
+        {fileNote(report.latestShip, period.to)}{" "}
+        SKU columns use names from the{" "}
+        <Link href="/skus">master SKU list</Link>{" "}
+        when UPC or KEHE codes match. Upload the pricelist on Data Sources if you still see raw codes. Upsell gaps live on{" "}
+        <Link href="/leads">New Business</Link>
+        .
+      </PageNote>
 
-      <SalesSection
-        title="KEHE revenue"
-        channel="kehe"
-        description="Total revenue is #B- invoices to KEHE Distributors, LLC. Sales through is #K- orders to retailers."
-      >
+      <SalesSection title="KEHE revenue" titleHidden>
         <SalesChannelKpiSection
           channel="kehe"
           primary={{

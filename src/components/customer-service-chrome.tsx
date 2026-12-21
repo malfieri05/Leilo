@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { PageHead } from "@/components/page-head";
 import { SlideToggle } from "@/components/slide-toggle";
 
 export type CustomerServicePipeline = "dtc" | "b2b";
@@ -15,7 +16,7 @@ export function CustomerServiceChromeLive({
   const pipeline: CustomerServicePipeline = search.get("pipeline") === "dtc" ? "dtc" : "b2b";
 
   return (
-    <div className="rounded-2xl border border-line bg-paper px-4 py-3 sm:px-5 sm:py-4">
+    <PageHead>
       <SlideToggle<CustomerServicePipeline>
         label="Ticket pipeline"
         value={pipeline}
@@ -31,6 +32,6 @@ export function CustomerServiceChromeLive({
           router.push(query ? `/customer-service?${query}` : "/customer-service");
         }}
       />
-    </div>
+    </PageHead>
   );
 }

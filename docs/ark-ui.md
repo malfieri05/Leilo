@@ -62,3 +62,15 @@ Shared presentation primitives live in `src/components/analytics/`. Stage 1+ wir
 **Tooltips:** Parents pass comparison text when already computed (e.g. MoM from `summarize()`). The tooltip layer must not compute revenue.
 
 See `docs/analytics-ui-implementation-spec.md` for stages and the Stage 1 visual approval gate before channel tabs.
+
+## Page heads
+
+One row holds the page title and its controls, so the first numbers start near the top.
+
+| Export | Use |
+| --- | --- |
+| `PageHead` (`src/components/page-head.tsx`) | Title on the left, controls on the right. Extra controls go in the same row as children. A form that opens under the row goes in `below`. |
+| `HeadSelect` | A dropdown sized for that row (DSD distributor, rep, chain industry). |
+| `PageNote` (`src/components/page-note.tsx`) | Moves a page explanation into the info tip next to the title. It draws nothing where it is placed. |
+
+Pages with region and period filters get all of this from `SalesFilters`. Do not add explanation banners above the first numbers, or section titles that repeat the page title. Warnings a person must act on stay visible on the page.

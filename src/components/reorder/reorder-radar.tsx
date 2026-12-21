@@ -89,7 +89,7 @@ export function ReorderRadar({
   const active = filters.channel.length === 1 ? filters.channel[0] : null;
   return (
     <div className="flex flex-col gap-5">
-      <Suspense fallback={<div className="h-[4.75rem]" aria-hidden />}>
+      <Suspense fallback={null}>
         <DirectoryChrome showPeriod={false} />
       </Suspense>
 

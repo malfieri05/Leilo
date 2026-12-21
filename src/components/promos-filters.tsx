@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { PageHead } from "@/components/page-head";
 import { SlideToggle } from "@/components/slide-toggle";
 import {
   monthName,
@@ -79,54 +80,45 @@ export function PromosFilters({ query }: { query: PromoQuery }) {
   const monthValue: MonthToggleKey = query.month === "all" ? "all" : (String(query.month) as MonthToggleKey);
 
   return (
-    <div className="sticky top-16 z-40 -mx-4 mb-6 border-b border-line bg-canvas px-4 py-3 md:-mx-8 md:px-8">
-      <div className="flex flex-col items-start gap-2.5">
-        <div className="max-w-full overflow-x-auto">
-          <SlideToggle
-            label="Year"
-            value={String(query.year) as YearKey}
-            options={years.map((year) => ({ id: String(year) as YearKey, label: String(year) }))}
-            onIntent={(year) => intent({ year: Number(year) })}
-            onChange={(year) => go({ year: Number(year) })}
-          />
-        </div>
-
-        <div className="max-w-full overflow-x-auto">
-          <SlideToggle
-            label="Channel"
-            value={query.channel}
-            options={PROMO_CHANNELS.map((channel) => ({ id: channel, label: promoChannelLabels[channel] }))}
-            onIntent={(channel) => intent({ channel })}
-            onChange={(channel) => go({ channel })}
-          />
-        </div>
-
-        <div className="flex w-full flex-col gap-2.5 border-t border-line pt-2.5 sm:flex-row sm:items-center sm:justify-between">
-          {query.view === "calendar" ? (
-            <p className="text-sm text-heading">January–December {query.year}</p>
-          ) : (
-            <div className="max-w-full overflow-x-auto">
-              <SlideToggle
-                label="Month"
-                value={monthValue}
-                options={monthOptions}
-                onIntent={(month) => intent({ month: month === "all" ? "all" : Number(month) })}
-                onChange={(month) => go({ month: month === "all" ? "all" : Number(month) })}
-              />
-            </div>
-          )}
-
-          <div className="max-w-full overflow-x-auto sm:shrink-0">
+    <PageHead
+      below={
+        query.view === "calendar" ? null : (
+          <div className="mt-2 max-w-full overflow-x-auto">
             <SlideToggle
-              label="View"
-              value={query.view}
-              options={PROMO_VIEWS.map((view) => ({ id: view, label: promoViewLabels[view] }))}
-              onIntent={(view) => intent({ view })}
-              onChange={(view) => go({ view })}
+              label="Month"
+              value={monthValue}
+              options={monthOptions}
+              onIntent={(month) => intent({ month: month === "all" ? "all" : Number(month) })}
+              onChange={(month) => go({ month: month === "all" ? "all" : Number(month) })}
             />
           </div>
-        </div>
-      </div>
-    </div>
+        )
+      }
+    >
+      <SlideToggle
+        className="shrink-0 !max-w-none"
+        label="Year"
+        value={String(query.year) as YearKey}
+        options={years.map((year) => ({ id: String(year) as YearKey, label: String(year) }))}
+        onIntent={(year) => intent({ year: Number(year) })}
+        onChange={(year) => go({ year: Number(year) })}
+      />
+      <SlideToggle
+        className="shrink-0 !max-w-none"
+        label="Channel"
+        value={query.channel}
+        options={PROMO_CHANNELS.map((channel) => ({ id: channel, label: promoChannelLabels[channel] }))}
+        onIntent={(channel) => intent({ channel })}
+        onChange={(channel) => go({ channel })}
+      />
+      <SlideToggle
+        className="shrink-0 !max-w-none"
+        label="View"
+        value={query.view}
+        options={PROMO_VIEWS.map((view) => ({ id: view, label: promoViewLabels[view] }))}
+        onIntent={(view) => intent({ view })}
+        onChange={(view) => go({ view })}
+      />
+    </PageHead>
   );
 }

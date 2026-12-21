@@ -37,15 +37,10 @@ export default function FillInventoryPage({
             periodLabel="Year to date"
             compareLabel={null}
             pathMode="fill-inventory"
-            showChannelFilter={false}
           />
         }
       >
-        <SalesOverviewChromeLive
-          defaultChannel="kehe"
-          pathMode="fill-inventory"
-          showChannelFilter={false}
-        />
+        <SalesOverviewChromeLive defaultChannel="kehe" pathMode="fill-inventory" />
       </Suspense>
       <Suspense fallback={<ResultsPlaceholder />}>
         <FillInventoryResults searchParams={searchParams} />

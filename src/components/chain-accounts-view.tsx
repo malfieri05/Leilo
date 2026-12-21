@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import { accountHref } from "@/lib/directory/links";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { HeadSelect, PageHead } from "@/components/page-head";
+import { PageNote } from "@/components/page-note";
 import { Panel } from "@/components/panel";
 import { formatMoney } from "@/lib/format/money";
 import { customerTypeLabel } from "@/lib/sources/account-status";
@@ -39,35 +41,32 @@ export function ChainAccountsView({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <p className="text-sm text-muted">
+    <div className="flex flex-col gap-5">
+      <PageHead>
+        <HeadSelect
+          label="Industry type"
+          value={selected}
+          onChange={(value) => {
+            const next = new URLSearchParams(searchParams.toString());
+            if (value === ALL_INDUSTRIES) next.delete("industry");
+            else next.set("industry", value);
+            const query = next.toString();
+            router.replace(query ? `${pathname}?${query}` : pathname);
+          }}
+        >
+          <option value={ALL_INDUSTRIES}>All industries</option>
+          {groups.map((group) => (
+            <option key={group.industry} value={group.industry}>
+              {group.industry}
+            </option>
+          ))}
+        </HeadSelect>
+      </PageHead>
+      <PageNote>
         HubSpot parent companies and their child locations, grouped by industry type. Revenue is Direct plus KEHE, DSD,
         and UNFI sales through. Fill rate uses KEHE dollars ordered vs shipped over the prior 30 days when available. As
         of {formatDay(today)}.
-      </p>
-      <div className="sticky top-16 z-20 rounded-xl border border-line bg-paper/95 px-4 py-3 backdrop-blur">
-        <label className="flex flex-wrap items-center gap-3 text-sm text-ink">
-          <span className="font-medium">Industry type</span>
-          <select
-            value={selected}
-            onChange={(event) => {
-              const next = new URLSearchParams(searchParams.toString());
-              if (event.target.value === ALL_INDUSTRIES) next.delete("industry");
-              else next.set("industry", event.target.value);
-              const query = next.toString();
-              router.replace(query ? `${pathname}?${query}` : pathname);
-            }}
-            className="max-w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink"
-          >
-            <option value={ALL_INDUSTRIES}>All industries</option>
-            {groups.map((group) => (
-              <option key={group.industry} value={group.industry}>
-                {group.industry}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      </PageNote>
       {visible.map((group) => (
         <section key={group.industry} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

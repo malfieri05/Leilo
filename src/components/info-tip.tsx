@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { FloatingTip, useTipDismiss, type TipPlacement } from "@/components/floating-tip";
 
 export function InfoTip({
@@ -9,18 +9,38 @@ export function InfoTip({
   ariaLabel = "More information",
   onDark = false,
   placement = "below",
+  children,
 }: {
   text: string;
   title?: string;
   ariaLabel?: string;
   onDark?: boolean;
   placement?: TipPlacement;
+  /** More under the text. It may hold links, so the tip stays open while the pointer is over it. */
+  children?: ReactNode;
 }) {
   const tipId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const show = () => setOpen(true);
-  const close = useCallback(() => setOpen(false), []);
+  const timer = useRef(0);
+  const inside = useRef(false);
+  const rich = children != null;
+  const show = () => {
+    window.clearTimeout(timer.current);
+    setOpen(true);
+  };
+  const close = useCallback(() => {
+    window.clearTimeout(timer.current);
+    inside.current = false;
+    setOpen(false);
+  }, []);
+  /** Gives the pointer time to cross the gap into a tip that holds links. */
+  const leave = () => {
+    if (!rich) return close();
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(close, 200);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   useTipDismiss(open, close, buttonRef);
   const triggerClass = onDark
     ? "text-on-chrome/70 hover:text-sky focus-visible:text-sky"
@@ -34,9 +54,11 @@ export function InfoTip({
         aria-label={ariaLabel}
         className={`flex h-[18px] w-[18px] items-center justify-center rounded-full transition-colors ${triggerClass}`}
         onMouseEnter={show}
-        onMouseLeave={close}
+        onMouseLeave={leave}
         onFocus={show}
-        onBlur={close}
+        onBlur={() => {
+          if (!inside.current) close();
+        }}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -55,9 +77,27 @@ export function InfoTip({
         </svg>
       </button>
       {open ? (
-        <FloatingTip id={tipId} anchorRef={buttonRef} placement={placement} className="w-[17rem] px-3.5 py-3 text-xs leading-relaxed text-ink">
+        <FloatingTip id={tipId} anchorRef={buttonRef} placement={placement} className={`${rich ? "w-[21rem]" : "w-[17rem]"} px-3.5 py-3 text-xs leading-relaxed text-ink`}
+          onPointerEnter={
+            rich
+              ? () => {
+                  inside.current = true;
+                  show();
+                }
+              : undefined
+          }
+          onPointerLeave={
+            rich
+              ? () => {
+                  inside.current = false;
+                  leave();
+                }
+              : undefined
+          }
+        >
           {title ? <span className="mb-1 block font-display text-xs font-semibold text-heading">{title}</span> : null}
           {asSentenceCase(text)}
+          {rich ? <span className="mt-2 block border-t border-line pt-2 [&_a]:font-medium [&_a]:text-link [&_a]:underline">{children}</span> : null}
         </FloatingTip>
       ) : null}
     </span>

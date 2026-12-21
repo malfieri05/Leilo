@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { DsdPartnerFilter } from "@/components/dsd-partner-filter";
 import { DirectHeroView, DirectRestView } from "@/components/direct-view";
 import { DsdHeroView, DsdRestView, DsdTerritoryBlock } from "@/components/dsd-view";
 import { KeheHeroView, KeheRestView } from "@/components/kehe-view";
@@ -17,7 +16,6 @@ import { VelocitySection } from "@/components/velocity/velocity-section";
 import { chartScope, loadCharts } from "@/lib/charts/load";
 import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
-import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
 import { loadKeheSalesHero, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
@@ -100,17 +98,8 @@ async function ChannelHero({
   }
   if (query.channel === "dsd") {
     const report = await loadDsdHero(query.region, period, partner);
-    const options = report.state === "ready" ? report.knownPartners : DSD_PARTNERS.map((item) => ({ slug: item.slug, label: item.label }));
-    return (
-      <>
-        <DsdPartnerFilter query={query} options={options} />
-        {report.state === "ready" ? (
-          <DsdHeroView report={report} period={period} region={query.region} partner={partner} />
-        ) : (
-          <DataNotice title="DSD" report={report} />
-        )}
-      </>
-    );
+    if (report.state !== "ready") return <DataNotice title="DSD" report={report} />;
+    return <DsdHeroView report={report} period={period} region={query.region} partner={partner} />;
   }
   const report = await loadUnfiHero(query.region, period, today);
   if (report.state !== "ready") return <DataNotice title="UNFI" report={report} />;

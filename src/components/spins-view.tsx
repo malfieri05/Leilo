@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { KpiCard } from "@/components/kpi-card";
@@ -30,7 +31,7 @@ export function SpinsView({
 
   return (
     <div className="flex flex-col gap-10">
-      <p className="rounded-xl border border-sky/25 bg-sky/8 px-4 py-3 text-sm leading-relaxed text-ink">
+      <PageNote>
         {report.release ? (
           <>
             Viewing the {report.release.label} drop for {reportLabel(query.report)}, {query.weeks} weeks.
@@ -44,13 +45,13 @@ export function SpinsView({
         ) : (
           <>
             Upload extracts on{" "}
-            <Link href="/sources" className="font-medium text-heading underline">
+            <Link href="/sources">
               Sources
             </Link>
             , or connect the SPINS Data Drive folder with the service account.
           </>
         )}
-      </p>
+      </PageNote>
 
       <SalesSection
         id="scan-dollars"

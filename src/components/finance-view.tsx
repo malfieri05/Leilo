@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import { GrocerySpendCalculator } from "@/components/grocery-spend-calculator";
 import { Panel } from "@/components/panel";
 import { financeResourceLinks } from "@/lib/finance-resource-links";
@@ -8,10 +9,10 @@ export function FinanceView({ grocery }: { grocery: Extract<GroceryFinanceContex
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted">
+      <PageNote>
         Finance tools and source files for promotion math, billbacks, and accounting. Grocery spend uses synced retailer
         revenue plus the ROI template math below.
-      </p>
+      </PageNote>
 
       <GrocerySpendCalculator retailers={grocery.retailers} periodLabel={grocery.periodLabel} />
 

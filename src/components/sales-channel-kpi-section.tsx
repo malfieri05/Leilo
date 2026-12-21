@@ -43,7 +43,6 @@ const methodChannelKey: Record<(typeof REVENUE_TREE_ORDER)[number], ChannelKey> 
 
 export function SalesChannelKpiSection({
   channel,
-  sectionTitle = "Summary",
   primary,
   secondary,
   metrics,
@@ -59,7 +58,6 @@ export function SalesChannelKpiSection({
   metricsGrid,
 }: {
   channel: ChannelKey;
-  sectionTitle?: string;
   primary: Metric;
   /** Card directly under the headline total. DSD and KEHE use this for sales through. */
   secondary?: Metric;
@@ -170,15 +168,6 @@ export function SalesChannelKpiSection({
 
   return (
     <div className={`ark-surface ark-surface-flat p-6 sm:p-7 ${accent.contentChrome}`}>
-      {useTree ? (
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <h3 className="font-display text-lg text-heading">{sectionTitle}</h3>
-            <InfoTip text={channelDescriptions.all} title="How this is counted" ariaLabel={`About ${sectionTitle}`} />
-          </div>
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${accent.chip}`}>{channelLabel(channel)}</span>
-        </div>
-      ) : null}
       {content}
     </div>
   );

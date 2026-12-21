@@ -7,7 +7,8 @@ import { AskChat } from "@/components/ask-chat";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
 import { DsdLogo } from "@/components/dsd-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
-import { PlatformTitle } from "@/components/platform-title";
+import { PageHead } from "@/components/page-head";
+import { PageNoteProvider } from "@/components/page-note";
 import { DashboardHeaderActions } from "@/components/dashboard-header-actions";
 import { GlobalSearch } from "@/components/global-search";
 import { ProfileMenu } from "@/components/profile-menu";
@@ -611,14 +612,17 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main id="main" className="w-full px-4 py-6 md:px-14 md:py-8">
-          <div className="mb-6">
-            <Suspense fallback={<span className="inline-block h-12 w-72 animate-pulse rounded-[14px] bg-cream" />}>
-              <PlatformTitle />
-            </Suspense>
-          </div>
-          {children}
-        </main>      </div>
+        <main id="main" className="w-full px-4 pt-1.5 pb-6 md:px-14 md:pt-2.5 md:pb-8">
+          <PageNoteProvider>
+            <div className="shell-head">
+              <Suspense fallback={<span className="my-2.5 block h-8 w-56 animate-pulse rounded-[14px] bg-cream" />}>
+                <PageHead own={false} />
+              </Suspense>
+            </div>
+            {children}
+          </PageNoteProvider>
+        </main>
+      </div>
       <AskChat />
     </div>
   );

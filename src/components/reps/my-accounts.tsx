@@ -65,16 +65,11 @@ export function MyAccounts(props: Props) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Suspense fallback={<div className="h-[4.75rem]" aria-hidden />}>
-        <DirectoryChrome />
+      <Suspense fallback={null}>
+        <DirectoryChrome extra={viewer.admin ? <RepPicker value={rep} reps={props.reps} /> : null} />
       </Suspense>
 
       <ViewerNote viewer={viewer} />
-      {viewer.admin ? (
-        <Suspense fallback={<div className="h-11" aria-hidden />}>
-          <RepPicker value={rep} reps={props.reps} />
-        </Suspense>
-      ) : null}
 
       <section aria-label={rep ?? "All reps"}>
         <h2 className="mb-3 text-xl font-semibold text-heading">{rep ?? "All reps"}</h2>

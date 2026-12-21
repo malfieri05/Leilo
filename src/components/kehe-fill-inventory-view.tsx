@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import Link from "next/link";
 import { KeheFillSection } from "@/components/kehe-fill-section";
 import { KeheStockPanel } from "@/components/kehe-stock-panel";
@@ -17,14 +18,14 @@ export function KeheFillInventoryView({
 }) {
   return (
     <div className="flex flex-col gap-10">
-      <p className="text-sm text-muted">
+      <PageNote>
         KEHE fill rate from HubSpot #K- orders. DC stock from the latest Stock Status report. HubSpot sync{" "}
         {when(report.salesSyncedAt)}. Last stock pull {when(report.stockSyncedAt)}.{" "}
-        <Link href="/sources" className="font-medium text-warm underline">
+        <Link href="/sources">
           Data Sources
         </Link>
         .
-      </p>
+      </PageNote>
 
       <KeheFillSection
         fill={report.fill}

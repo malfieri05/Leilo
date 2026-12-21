@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DirectoryChrome } from "@/components/directory/directory-chrome";
@@ -109,19 +110,15 @@ export function DistributorDirectory({
 
   return (
     <div className="flex flex-col gap-5">
-      <Suspense fallback={<div className="h-[4.75rem]" aria-hidden />}>
+      <Suspense fallback={null}>
         <DirectoryChrome />
       </Suspense>
 
-      <div>
-        <p className="font-display text-xl text-heading">
-          {formatCount(universe.active)} active · {formatCount(universe.past)} past · {formatCount(universe.prospect)}{" "}
-          prospect distributors
-        </p>
-        <p className="mt-1 text-sm text-muted">
-          Every distributor company in HubSpot. Sales, accounts served, and locations served use {scope.periodLabel}.
-        </p>
-      </div>
+      <PageNote>
+        HubSpot has {formatCount(universe.active)} active, {formatCount(universe.past)} past and{" "}
+        {formatCount(universe.prospect)} prospect distributors. Sales, accounts served, and locations served use{" "}
+        {scope.periodLabel}.
+      </PageNote>
 
       <Suspense fallback={<div className="h-24" aria-hidden />}>
         <DirectoryPrefsSync level="distributors" />

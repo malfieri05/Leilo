@@ -2,6 +2,7 @@
 
 import { useEffect, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { PageHead } from "@/components/page-head";
 import { SlideToggle } from "@/components/slide-toggle";
 import {
   reportLabel,
@@ -67,12 +68,8 @@ export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: Spins
     }
   }, [pathname, query, router, dumps, latestDumpId]);
 
-  const detail = `${reportLabel(query.report)}, ${query.weeks} weeks, ${scopeLabels[query.scope]}`;
-
   return (
-    <div className="sticky top-16 z-40 mb-5">
-      <div className="ark-surface ark-surface-flat rounded-2xl border border-line/90 px-3.5 py-3 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:px-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+    <PageHead>
           {dumps.length > 0 && activeDumpId ? (
             <FilterStrip label="Drop">
               <DumpStepper
@@ -85,7 +82,6 @@ export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: Spins
           ) : null}
           <FilterStrip label="Report">
             <SlideToggle
-              size="comfortable"
               label="Report"
               value={query.report}
               selectedTextClass="text-sky"
@@ -97,7 +93,6 @@ export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: Spins
           </FilterStrip>
           <FilterStrip label="Period">
             <SlideToggle
-              size="comfortable"
               label="SPINS period"
               value={String(query.weeks) as WeeksKey}
               options={weeksOptions}
@@ -109,7 +104,6 @@ export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: Spins
           </FilterStrip>
           <FilterStrip label="Scope">
             <SlideToggle
-              size="comfortable"
               label="Brand scope"
               value={query.scope}
               selectedTextClass="text-sky"
@@ -119,18 +113,13 @@ export function SpinsFilters({ query, dumps }: { query: SpinsQuery; dumps: Spins
               onChange={(scope) => go({ scope: scope satisfies SpinsScope })}
             />
           </FilterStrip>
-          <p className="ml-auto hidden min-w-0 truncate text-right text-xs leading-snug text-muted xl:block" title={detail}>
-            {detail}
-          </p>
-        </div>
-      </div>
-    </div>
+    </PageHead>
   );
 }
 
 function FilterStrip({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="inline-flex min-w-0 items-center gap-1.5">
+    <div className="inline-flex shrink-0 items-center gap-1.5">
       <span className="shrink-0 text-xs font-medium italic text-muted">{label}</span>
       <div className="flex min-w-0 items-center gap-1.5">{children}</div>
     </div>

@@ -69,23 +69,26 @@ export function LocationDetail({
       revenueHeader={revenueHeader}
       skus={skuRecords(skus)}
     >
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
+        <Suspense fallback={null}>
+          <DirectoryChrome title={location.name} />
+        </Suspense>
+
         <header>
-          <Breadcrumb
-            items={[
-              { label: "Accounts", href: "/accounts" },
-              ...(parent ? [{ label: parent.name, href: `/accounts/${parent.id}` }] : []),
-              { label: location.name },
-            ]}
-          />
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <h2 className="min-w-0 font-display text-[2.25rem] leading-[1.1] text-heading">{location.name}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Breadcrumb
+              items={[
+                { label: "Accounts", href: "/accounts" },
+                ...(parent ? [{ label: parent.name, href: `/accounts/${parent.id}` }] : []),
+                { label: location.name },
+              ]}
+            />
             <div className="flex items-center gap-2">
               {canAddNote ? <AddNoteButton /> : null}
               <HubSpotButton url={location.hubspotUrl} />
             </div>
           </div>
-          <div className="relative mt-3 flex flex-wrap items-center gap-2">
+          <div className="relative mt-2.5 flex flex-wrap items-center gap-2">
             <span className="badge badge-neutral">{location.industryType ?? NO_INDUSTRY}</span>
             {location.status ? <StatusBadge status={location.status} /> : null}
             {location.hasOrdered ? null : <span className="badge badge-neutral">{noOrders}</span>}
@@ -115,10 +118,6 @@ export function LocationDetail({
             {location.firstOrder ? formatDay(location.firstOrder) : "none"}
           </p>
         </header>
-
-        <Suspense fallback={<div className="h-[4.75rem]" aria-hidden />}>
-          <DirectoryChrome />
-        </Suspense>
 
         <section aria-label="Key numbers" className="tile-grid grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
           <RecordTile

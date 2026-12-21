@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import Link from "next/link";
 import { MarketingResourceShelves } from "@/components/marketing-resource-shelves";
 import { Panel } from "@/components/panel";
@@ -11,13 +12,13 @@ export function PromosView({ report, query }: { report: Extract<PromoOverview, {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted">
+      <PageNote>
         {report.sourceNote || "Upload the promotion calendar on Sources."}{" "}
-        <Link href="/sources" className="font-semibold text-heading underline">
+        <Link href="/sources">
           Sources
         </Link>
         . A promo is not a sale until the ship date falls inside the window and the order is in the books.
-      </p>
+      </PageNote>
 
       <Panel title="Legend" action="From the sheet">
         <ul className="grid gap-2 text-sm text-muted sm:grid-cols-2">

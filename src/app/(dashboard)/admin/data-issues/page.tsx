@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
@@ -31,11 +32,11 @@ async function DataIssuesResults() {
   const total = report.lists.reduce((sum, list) => sum + list.count, 0);
   return (
     <div className="flex flex-col gap-6">
-      <p className="max-w-3xl text-sm text-muted">
+      <PageNote>
         The app only reports these. It never edits HubSpot. Each group is the workflow or scheduled task expected to keep that
         field right, so a growing count points at the one that is behind. Scheduled tasks can read the same lists from{" "}
         <code className="rounded-md bg-sand px-1.5 py-0.5 text-xs text-heading">/api/data-issues</code>.
-      </p>
+      </PageNote>
       <TileGrid>
         <Tile label="Open issues" value={formatCount(total)} detail={`${report.lists.length} checks`} />
         {report.groups.map((group) => (

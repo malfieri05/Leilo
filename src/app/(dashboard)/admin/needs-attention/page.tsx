@@ -1,3 +1,4 @@
+import { PageNote } from "@/components/page-note";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
@@ -35,10 +36,10 @@ async function NeedsAttentionResults({
   const [gaps, user] = await Promise.all([loadSalesDataGaps(parsed.query, parsed.period), getSessionUser()]);
   return (
     <div className="flex flex-col gap-4">
-      <p className="max-w-3xl text-sm text-muted">
+      <PageNote>
         Everything the app flags in HubSpot and order data, in one place. Unclassified orders are counted
         nationwide for {parsed.period.label}. The app only reports these and never edits HubSpot.
-      </p>
+      </PageNote>
       <SalesMetricProvider query={parsed.query} period={parsed.period} today={parsed.today}>
         {gaps ? (
           <DataGapsCard
