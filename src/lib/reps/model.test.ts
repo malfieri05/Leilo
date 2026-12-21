@@ -114,6 +114,12 @@ describe("whose book opens", () => {
     assert.equal(resolveRep({ me: "Ann", admin: true }, "all", known), null);
     assert.equal(resolveRep({ me: "Ann", admin: true }, "Nobody", known), "Ann");
   });
+  it("starts an admin with no accounts on every rep, and still lets them open their own", () => {
+    assert.equal(resolveRep({ me: "Ann", admin: true }, "", known, false), null);
+    assert.equal(resolveRep({ me: "Ann", admin: true }, "Ann", known, false), "Ann");
+    assert.equal(resolveRep({ me: "Ann", admin: true }, "Bo", known, false), "Bo");
+    assert.equal(resolveRep({ me: "Ann", admin: false }, "", known, false), "Ann");
+  });
   it("shows every rep to someone with no HubSpot owner, and lets an admin among them pick", () => {
     assert.equal(resolveRep({ me: null, admin: false }, "Bo", known), null);
     assert.equal(resolveRep({ me: null, admin: true }, "", known), null);

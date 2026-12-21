@@ -20,7 +20,8 @@ export async function loadMyAccounts(input: SearchInput) {
   const table = repTable(book.data, overdue, scope.from);
   const names = table.rows.map((row) => row.owner);
   const reps = viewer.me && !names.includes(viewer.me) ? [viewer.me, ...names] : names;
-  const rep = resolveRep(viewer, one(input.rep), reps);
+  const ownsAccounts = table.rows.some((row) => row.owner === viewer.me && row.locations > 0);
+  const rep = resolveRep(viewer, one(input.rep), reps, ownsAccounts);
   const open = REP_LISTS.find((key) => key === one(input.list)) ?? null;
   const page = Math.floor(Number(one(input.page)));
   const size = Number(one(input.size));

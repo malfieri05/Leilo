@@ -193,11 +193,15 @@ export function matchRep(
   return { me: owner.name, admin: grant.admin || adminOwners.includes(owner.name), reason: null };
 }
 
-/** Whose book the page shows. `null` is every rep. Only admins can pick someone else. */
-export function resolveRep(access: RepAccess, asked: string, known: readonly string[]): string | null {
+/**
+ * Whose book the page shows. `null` is every rep. Only admins can pick someone else.
+ * An admin with no accounts of their own (`ownsAccounts` false) starts on every rep, not on an empty page.
+ */
+export function resolveRep(access: RepAccess, asked: string, known: readonly string[], ownsAccounts = true): string | null {
   if (!access.admin) return access.me;
   if (asked === ALL_REPS) return null;
-  return known.includes(asked) ? asked : access.me;
+  if (known.includes(asked)) return asked;
+  return ownsAccounts ? access.me : null;
 }
 
 export const REP_LISTS = ["overdue", "risk", "new", "contact"] as const;
