@@ -1,8 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FloatingTip, useTipDismiss } from "@/components/floating-tip";
-import { SYNC_LATE_HOURS, SYNC_STALE_HOURS, syncAge, syncLevel, type SyncLevel, type SyncStatus } from "@/lib/sync-status";
+import { HUBSPOT_SYNC_HOURS_UTC } from "@/config/sync-schedule";
+import {
+  SYNC_STALE_HOURS,
+  lastScheduledSync,
+  missedSync,
+  syncAge,
+  syncLevel,
+  type SyncLevel,
+  type SyncStatus,
+} from "@/lib/sync-status";
+
+/** A sync is over within this long. An open page asks for the new time then, before the badge could turn amber. */
+const RECHECK_MINUTES = 6;
 
 const LEVEL_CLASS: Record<SyncLevel, string> = {
   fresh: "badge-info",
@@ -18,11 +31,22 @@ export function SyncBadge({ status }: { status: SyncStatus | null }) {
   const [now, setNow] = useState(() => Date.now());
   const close = useCallback(() => setOpen(false), []);
   useTipDismiss(open, close, anchorRef);
+  const router = useRouter();
+  const rechecked = useRef(0);
+  const syncedAt = status?.hubspotAt ?? null;
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // A page left open does not know a scheduled sync ran. Ask once per scheduled time.
+  useEffect(() => {
+    const due = lastScheduledSync(now, RECHECK_MINUTES);
+    if (!missedSync(syncedAt, now, RECHECK_MINUTES) || rechecked.current === due) return;
+    rechecked.current = due;
+    router.refresh();
+  }, [now, syncedAt, router]);
 
   if (!status) return null;
   const level = syncLevel(status, now);
@@ -66,14 +90,26 @@ export function SyncBadge({ status }: { status: SyncStatus | null }) {
             </span>
           ) : null}
           <span className="mt-2 block border-t border-line pt-2 text-muted">
-            A long HubSpot sync stops partway and carries on in the next one. &ldquo;All HubSpot records&rdquo; is the last
-            time one reached the end. Amber means no HubSpot sync in {SYNC_LATE_HOURS} hours. Red means none in{" "}
-            {SYNC_STALE_HOURS} hours, or the last one failed.
+            HubSpot syncs at {scheduleText()} your time, orders first. A long sync carries on in the next one, and
+            &ldquo;All HubSpot records&rdquo; is the last time one reached the end. Amber means a scheduled sync was missed.
+            Red means none in {SYNC_STALE_HOURS} hours, or the last one failed.
           </span>
         </FloatingTip>
       ) : null}
     </span>
   );
+}
+
+/** "5 AM, 11 AM, 3 PM and 7 PM", in the reader's time zone. */
+function scheduleText() {
+  const times = HUBSPOT_SYNC_HOURS_UTC.map((hour) => {
+    const at = new Date();
+    at.setUTCHours(hour, 0, 0, 0);
+    return at;
+  })
+    .sort((a, b) => a.getHours() - b.getHours() || a.getMinutes() - b.getMinutes())
+    .map((at) => at.toLocaleTimeString("en-US", { hour: "numeric", minute: at.getMinutes() ? "2-digit" : undefined }));
+  return new Intl.ListFormat("en-US").format(times);
 }
 
 function TimeRow({ label, at, now }: { label: string; at: string | null; now: number }) {

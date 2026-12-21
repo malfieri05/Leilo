@@ -1,3 +1,5 @@
+import { HUBSPOT_SYNC_HOURS_UTC } from "@/config/sync-schedule";
+
 /** What the header's sync badge knows. Times are ISO strings. */
 export type SyncStatus = {
   /** Last HubSpot sync that ended without an error. */
@@ -14,18 +16,31 @@ export type SyncStatus = {
 export type SyncLevel = "fresh" | "late" | "stale";
 
 const HOUR = 3_600_000;
-export const SYNC_LATE_HOURS = 8;
+const MINUTE = 60_000;
 export const SYNC_STALE_HOURS = 24;
 /** A sync can run five minutes at most, so one still marked running after this was cut off. */
 export const SYNC_STUCK_MINUTES = 15;
 
-/** Amber over 8 hours, red over 24 hours, when the last sync failed, or when there never was one. */
+/** The newest scheduled sync that started at least `minutes` ago. */
+export function lastScheduledSync(now: number, minutes = 0): number {
+  const cutoff = now - minutes * MINUTE;
+  const day = Math.floor(cutoff / (24 * HOUR)) * 24 * HOUR;
+  const times = [day - 24 * HOUR, day].flatMap((start) => HUBSPOT_SYNC_HOURS_UTC.map((hour) => start + hour * HOUR));
+  return Math.max(...times.filter((time) => time <= cutoff));
+}
+
+/** True once a scheduled sync has had time to finish and nothing has synced since it was due. */
+export function missedSync(hubspotAt: string | null, now: number, minutes = SYNC_STUCK_MINUTES): boolean {
+  const at = hubspotAt ? Date.parse(hubspotAt) : NaN;
+  return !(at >= lastScheduledSync(now, minutes));
+}
+
+/** Amber when a scheduled sync was missed. Red over 24 hours, when the last sync failed, or when there never was one. */
 export function syncLevel(status: Pick<SyncStatus, "hubspotAt" | "hubspotFailedAt">, now: number): SyncLevel {
   const at = status.hubspotAt ? Date.parse(status.hubspotAt) : NaN;
   if (!Number.isFinite(at) || status.hubspotFailedAt) return "stale";
-  const age = now - at;
-  if (age > SYNC_STALE_HOURS * HOUR) return "stale";
-  return age > SYNC_LATE_HOURS * HOUR ? "late" : "fresh";
+  if (now - at > SYNC_STALE_HOURS * HOUR) return "stale";
+  return missedSync(status.hubspotAt, now) ? "late" : "fresh";
 }
 
 /** The newest run decides whether the last sync failed. */

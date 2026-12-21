@@ -1,17 +1,40 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failedRun, syncAge, syncLevel } from "./sync-status";
+import { readFileSync } from "node:fs";
+import { HUBSPOT_SYNC_HOURS_UTC } from "@/config/sync-schedule";
+import { failedRun, lastScheduledSync, syncAge, syncLevel } from "./sync-status";
 
 const now = Date.parse("2026-12-21T14:00:00Z");
 const ago = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
 const level = (hours: number, failed: string | null = null) => syncLevel({ hubspotAt: ago(hours), hubspotFailedAt: failed }, now);
 
-test("the badge turns amber after 8 hours and red after 24", () => {
-  assert.equal(level(0), "fresh");
-  assert.equal(level(8), "fresh");
-  assert.equal(level(8.01), "late");
+const at = (synced: string, clock: string) =>
+  syncLevel({ hubspotAt: `2026-12-${synced}:00Z`, hubspotFailedAt: null }, Date.parse(`2026-12-${clock}:00Z`));
+
+test("the schedule here matches vercel.json", () => {
+  const { crons } = JSON.parse(readFileSync("vercel.json", "utf8")) as { crons: { path: string; schedule: string }[] };
+  assert.equal(crons.find((cron) => cron.path === "/api/cron/hubspot")?.schedule, `0 ${HUBSPOT_SYNC_HOURS_UTC.join(",")} * * *`);
+});
+
+test("the badge stays blue through the 10-hour gap every night", () => {
+  for (const clock of ["21T01:05", "21T06:00", "21T10:59", "21T11:00", "21T11:14"]) assert.equal(at("21T01:01", clock), "fresh", clock);
+});
+
+test("the badge turns amber 15 minutes after a missed sync, and blue again after the next one", () => {
+  assert.equal(at("21T01:01", "21T11:15"), "late");
+  assert.equal(at("21T11:01", "21T11:15"), "fresh");
+  assert.equal(at("20T21:01", "21T01:20"), "late");
+  assert.equal(at("21T17:02", "21T20:59"), "fresh");
+});
+
+test("the badge is red after 24 hours", () => {
   assert.equal(level(24), "late");
   assert.equal(level(24.01), "stale");
+});
+
+test("finds the last scheduled time across midnight", () => {
+  assert.equal(lastScheduledSync(Date.parse("2026-12-21T00:30:00Z")), Date.parse("2026-12-20T21:00:00Z"));
+  assert.equal(lastScheduledSync(Date.parse("2026-12-21T17:05:00Z"), 15), Date.parse("2026-12-21T11:00:00Z"));
 });
 
 test("a failed last sync or no sync at all is red", () => {
