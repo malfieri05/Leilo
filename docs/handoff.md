@@ -8,17 +8,17 @@ The site now uses its own Neon database, `ark-weston-db`, on Weston's Vercel tea
 
 ## Phase status
 
-The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3 to 6 are built and deployed; Phase 7 is built and committed locally (not pushed). All are waiting for Weston's browser review.** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
+The work is split into 7 phases. The owner (Weston) approves each one. **All 7 phases are done. Weston reviewed and approved Phases 3 to 7 on Dec 20, 2026, after the final UI pass.** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Audit, shared data layer, routes (`/accounts`, `/accounts/[id]`, `/locations/[id]`, `/distributors`, `/distributors/[id]`) | Done. Pages exist in a basic Phase 1 form. |
 | 2 | `/accounts` directory: Accounts/Locations toggle, status tiles, filters, sortable and paginated tables, Columns menu, Export, dashboard tile relabeling, sidebar entries | Done. Approved by Weston on Dec 20, 2026. Committed (`feae893`) and pushed to both repos. |
-| 3 | `/distributors` directory: type tiles, filters, full table | **Built and deployed Dec 20, 2026 (pushed with the database move). Awaiting browser review.** See "Phase 3" below. |
-| 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 4" below. |
-| 5 | Location detail page (full spec) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 5" below. |
-| 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 6" below. |
-| 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Built Dec 20, 2026. Committed locally, not pushed. Awaiting browser review.** See "Phase 7" below. |
+| 3 | `/distributors` directory: type tiles, filters, full table | **Done. Reviewed and approved by Weston on Dec 20, 2026.** See "Phase 3" below. |
+| 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Done. Reviewed and approved by Weston on Dec 20, 2026.** See "Phase 4" below. |
+| 5 | Location detail page (full spec) | **Done. Reviewed and approved by Weston on Dec 20, 2026.** See "Phase 5" below. |
+| 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Done. Reviewed and approved by Weston on Dec 20, 2026.** See "Phase 6" below. |
+| 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Done. Reviewed and approved by Weston on Dec 20, 2026.** See "Phase 7" below. |
 
 The full, word-for-word Phase 2 to 7 specs are in [`docs/phase-specs.md`](phase-specs.md).
 
@@ -33,7 +33,7 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
-### Final UI pass (Dec 20, 2026, style only, awaiting browser review)
+### Final UI pass (Dec 20, 2026, style only, approved)
 - No data, numbers, logic or routes changed. It covers the pages built since the Stage E restyle: the three directories, the account, location and distributor detail pages, the POD cards and drawers, PODs by flavor, global search, the map card, and Data issues.
 - **Tooltips stay on the screen.** `src/components/floating-tip.tsx` draws the panel on top of the page and keeps it 12px inside every edge; it flips when there is no room. `InfoTip`, `HubSpotSyncInfoTip` and `SourceInfoLink` all use it, and they open on tap. The old workarounds on the detail pages and tiles are gone.
 - **Tiles:** `.tile-grid` in `globals.css` shares label, number and note rows, so numbers line up when a label wraps. Phones get two columns.
@@ -64,7 +64,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 - **Guest access removed.** Only invited Google accounts can sign in. The invite list (`access_emails`) is checked on every request. See `docs/auth.md`.
 - **HubSpot order links** in the record drawers now come from the `orders` table (`hubspot_object_id`, `hubspot_order_name`), not from saved raw HubSpot data, so they keep working after raw data is cleaned up. Checked on the new database: every row in the Direct, KEHE, DSD, KEHE sales-through and DSD sales-through drawers has a link.
 
-### Phase 7: links, global search, Back button (built, awaiting browser review)
+### Phase 7: links, global search, Back button (done, approved Dec 20, 2026)
 - **DSD map popup** has a "View distributor" link to `/distributors/[id]` (all 33 partners on the map have a page). It opens inside the app.
 - **Names link to their page** in the drill-down drawers (and so in "Fix these" lists, which open the same drawer), Chain accounts card titles, KEHE fill rate tables and store history, Sales overview account lists, tier bands, and the top account / location leaders on the channel pages.
   - Link rule (`src/lib/directory/links.ts`, `src/lib/directory/company-links.ts`): a company whose HubSpot Type is an active, past or prospect distributor opens `/distributors/[id]`; any other company opens `/locations/[id]`. Account-level rows open `/accounts/[id]`, which sends a store to its root account.
@@ -79,7 +79,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 - **Not built because data is missing:** chain rows grouped only by name (rollup key `chain:<name>`, no HubSpot parent company) have no account page, so they are not linked. Master SKUs with no pricelist line can't open a filtered SKU page.
 - **Definition notes:** a distributor's page is chosen by HubSpot Type, not by the DSD config table, so a DSD partner whose Type is not a distributor type opens its location page. The search's "locations ordering" and status numbers are year to date nationwide, the same as the lists' default view.
 
-### Phase 6: distributor detail page `/distributors/[id]` (built, awaiting browser review)
+### Phase 6: distributor detail page `/distributors/[id]` (done, approved Dec 20, 2026)
 - Breadcrumb, tags (type, status), address, owner and first order date, the Region / Period bar, and KPI tiles: Sales to, Sales through, Accounts served, Locations served, PODs ("5 of 6" flavors), Last order, and Fill rate (only when there is data, so only KEHE).
 - Every tile opens its records in the drawer. Fill rate opens the Fill Rate page. Without sales through, those tiles show a dash and "No sales through data provided".
 - **Sales to vs sales through:** grouped monthly bars with a Chart / Table toggle, January to the end of the selected period.
@@ -117,7 +117,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
   14. The DSD coverage map, the Data issues page, and account and location tiles still work (shared code).
   15. Light mode, dark mode and a phone-width screen.
 
-### Phase 5: location detail page `/locations/[id]` (built, awaiting browser review)
+### Phase 5: location detail page `/locations/[id]` (done, approved Dec 20, 2026)
 - Breadcrumb through the parent account, tags (industry, status, channels, DSD partner), address, owner and first order date, the Region / Period bar, KPI tiles, monthly revenue chart, a "Part of [account]" card, contacts, order history, SKUs and activity. A channel tag links to its distributor when there is one.
 - It shares the chart, order, SKU and drawer parts with the account page. Revenue, order and SKU tiles open the drawer for this store only.
 - **SKU card fixed:** the tile, card and drawer all use the 90-day rule, same as accounts. Older SKUs stay listed with a "Not carried" tag.
@@ -143,7 +143,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
   11. Open an account page and click its tiles again (the drawer code is shared).
   12. Light mode, dark mode and a phone-width screen.
 
-### Phase 4: account detail page `/accounts/[id]` (built, awaiting browser review)
+### Phase 4: account detail page `/accounts/[id]` (done, approved Dec 20, 2026)
 - Header with tags, owner and first order date, the Region / Period bar, KPI tiles, monthly revenue chart, "How they buy", Locations with Chain information (multi-location accounts only), order history, SKUs, contacts and activity. A single store shows its address in the header and has no Locations section.
 - **Every number tile opens the record drawer.** Revenue and order tiles load orders. The SKU and location tiles use rows already on the page, so they run no extra query. The drawer gained location and SKU lists; the dashboard lists are unchanged.
 - **Tile labels follow the chosen period** ("YTD revenue" becomes "MTD revenue"). Region and period apply to the whole page, except that lifetime revenue and order history ignore the period and the chart always shows the calendar year.
@@ -175,7 +175,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
   12. `/distributors/[id]` still opens, and a very large chain loads at a reasonable speed.
   13. Light mode, dark mode and a phone-width screen.
 
-### Phase 3: `/distributors` directory (built, awaiting browser checks and review)
+### Phase 3: `/distributors` directory (done, approved Dec 20, 2026)
 - Type tiles (All, DSD partners, KEHE, UNFI, Other distributors, Past distributors), search by name or territory, filters (Type, State / territory, Status, Owner), removable chips, sortable and paginated table, Columns menu and Export. Sort, columns and page size are remembered in a `leilo-dir-distributors` cookie.
 - Table columns follow the spec. "Sales through vs last year", "Fill rate" and "First order date" were on the Phase 1 page. They are now off by default in the Columns menu.
 - **No Brokers tile.** The spec lists one, but no distributor data says which companies are brokers. "Other distributors" holds every company that is not a DSD partner, KEHE or UNFI.
