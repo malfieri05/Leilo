@@ -50,3 +50,8 @@ export function escapeLike(value: string) {
 export function round1(value: number) {
   return Math.round(value * 10) / 10;
 }
+
+/** A Postgres text[] (or null) as a string array without blanks. */
+export function textArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => String(item ?? "").trim()).filter(Boolean) : [];
+}

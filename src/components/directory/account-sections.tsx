@@ -4,9 +4,10 @@ import { CURRENT_PERIOD_LINE } from "@/components/analytics/chart-palette";
 import { AccountLocationsTable } from "@/components/directory/account-locations-table";
 import { RecordsButton } from "@/components/directory/account-records";
 import { DataTable, EmptyRows, NameLink, StatusBadge, Td, Th } from "@/components/directory/directory-ui";
-import { formatCount, formatDay, formatMoney, formatPct } from "@/components/directory/format";
+import { formatCount, formatDay, formatMoney, formatPct, podText } from "@/components/directory/format";
 import { Panel } from "@/components/panel";
-import { monthlyPoints, type LocationStatusKey, type SkuListRow } from "@/lib/directory/account-view";
+import { POD_FLAVORS } from "@/config/sku-pods";
+import { monthlyPoints, podCount, type LocationStatusKey, type SkuListRow } from "@/lib/directory/account-view";
 import { revenueLabel } from "@/lib/directory/columns";
 import { DIRECTORY_TIPS } from "@/lib/directory/tooltips";
 import {
@@ -26,14 +27,16 @@ const ORDERS_SHOWN = 15;
 type Noun = "account" | "location";
 
 const SKU_TIPS: Record<Noun | "distributor", string> = {
-  account: skuTip("account"),
-  location: skuTip("location"),
-  distributor:
-    "Carried means retailers ordered it through this distributor in the last 12 months. With no sales through, it means the distributor bought it from Leilo. Not carried means a retail SKU in the SKU info catalog that is not carried here. The app has no authorized-SKU list.",
+  account: skuTip("account", "ordered in the last 90 days, up to the end of the selected period"),
+  location: skuTip("location", "ordered in the last 90 days, up to the end of the selected period"),
+  distributor: skuTip(
+    "distributor",
+    "retailers ordered it through this distributor in the last 12 months (with no sales through, the distributor bought it from Leilo)",
+  ),
 };
 
-function skuTip(noun: Noun) {
-  return `Carried means ordered in the last 90 days, up to the end of the selected period. Not carried means a retail SKU in the SKU info catalog that this ${noun} stopped ordering or never bought. The app has no authorized-SKU list.`;
+function skuTip(noun: Noun | "distributor", carried: string) {
+  return `Carried means ${carried}, on a paid line item. PODs are the can flavors carried, out of six; single cans, 4-packs and variety packs all count. Samples, sampler kits, Luna Sleep and DSD cans with no flavor reported do not. Not carried lists what this ${noun} could add: missing flavors, 4-packs where its channel sells them, Classic and Mocktail Variety, and the Berry and Lemon Lime drink-mix sticks. Line items map to products through the SKU crosswalk sheet.`;
 }
 
 export function RevenueChartPanel({
@@ -134,7 +137,7 @@ export function ChainLocationsPanel({
     { label: `Ordering locations, ${scope.periodLabel}`, value: formatCount(account.orderingLocations) },
     { label: "Penetration", value: formatPct(account.penetrationPct, 0) },
     { label: "Account status", value: <StatusBadge status={account.status} /> },
-    { label: "SKUs carried, last 90 days", value: formatCount(account.skusCarried) },
+    { label: "PODs, last 90 days", value: podText(account) },
   ];
   const breakdown = [
     ...DIRECTORY_STATUSES.map((status) => ({ label: DIRECTORY_STATUS_LABELS[status], count: statusCounts[status] })),
@@ -224,44 +227,68 @@ export function OrderHistoryPanel({
 }
 
 export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun | "distributor" }) {
-  const carried = rows.filter((row) => row.state === "carried").length;
+  const groups: { name: string; rows: SkuListRow[] }[] = [];
+  for (const row of rows) {
+    const name = row.kind === "flavor" ? "Flavors (PODs)" : row.kind === "format" ? "Formats" : row.group;
+    const last = groups.at(-1);
+    if (last && last.name === name) last.rows.push(row);
+    else groups.push({ name, rows: [row] });
+  }
+  const others = rows.some((row) => row.kind === "other");
   return (
-    <Panel
-      title="SKUs carried"
-      action={`${formatCount(carried)} carried`}
-      infoTip={SKU_TIPS[noun]}
-    >
+    <Panel title="PODs and products" action={`${formatCount(podCount(rows))} of ${POD_FLAVORS.length} PODs`} infoTip={SKU_TIPS[noun]}>
       {rows.length === 0 ? (
-        <EmptyRows>No SKUs to show.</EmptyRows>
+        <EmptyRows>No products to show.</EmptyRows>
       ) : (
         <div className="max-h-[36rem] overflow-y-auto">
           <DataTable compact>
             <thead>
               <tr>
-                <Th>SKU</Th>
+                <Th>Product</Th>
                 <Th>Last ordered</Th>
               </tr>
             </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.sku}>
-                  <Td>
-                    <span className="flex items-center gap-2.5">
-                      <span
-                        aria-hidden
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: flavorColor(row.name) ?? flavorColor(row.sku) ?? "var(--flavor-other)" }}
-                      />
-                      <span className={row.state === "carried" ? "text-heading" : "text-muted"}>{row.name || row.sku}</span>
-                      {row.state === "not-carried" ? (
-                        <span className="badge badge-neutral shrink-0">Not carried</span>
-                      ) : null}
-                    </span>
-                  </Td>
-                  <Td muted>{row.lastOrdered ? formatDay(row.lastOrdered) : noun === "distributor" ? "—" : "Never"}</Td>
+            {groups.map((group) => (
+              <tbody key={group.name}>
+                <tr>
+                  <th
+                    scope="colgroup"
+                    colSpan={2}
+                    className="pt-3 pb-1 text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted"
+                  >
+                    {group.name}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
+                {group.rows.map((row) => (
+                  <tr key={row.sku}>
+                    <Td>
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          aria-hidden
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: flavorColor(row.name) ?? "var(--flavor-other)" }}
+                        />
+                        <span className={row.state === "carried" ? "text-heading" : "text-muted"}>{row.name}</span>
+                        {row.state === "not-carried" ? <span className="badge badge-neutral shrink-0">Not carried</span> : null}
+                      </span>
+                      {row.note && row.state === "not-carried" ? (
+                        <span className="mt-0.5 block pl-5 text-xs text-muted">{row.note}</span>
+                      ) : null}
+                    </Td>
+                    <Td muted>{row.lastOrdered ? formatDay(row.lastOrdered) : noun === "distributor" ? "—" : "Never"}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+            {others ? null : (
+              <tbody>
+                <tr>
+                  <td colSpan={2} className="pt-3 text-xs text-muted">
+                    No kava powders, extract, flakes, shots, tinctures or capsules {noun === "distributor" ? "in the last 12 months" : "in the last 90 days"}.
+                  </td>
+                </tr>
+              </tbody>
+            )}
           </DataTable>
         </div>
       )}

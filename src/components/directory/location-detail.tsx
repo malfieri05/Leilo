@@ -2,7 +2,11 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { AddNoteButton } from "@/components/activity/add-note-button";
 import { AccountRecordsProvider, LinkTile, RecordTile } from "@/components/directory/account-records";
-import { AccountSkuPanel, OrderHistoryPanel, RevenueChartPanel } from "@/components/directory/account-sections";
+import {
+  AccountSkuPanel,
+  OrderHistoryPanel,
+  RevenueChartPanel,
+} from "@/components/directory/account-sections";
 import { ContactsPanel } from "@/components/directory/detail-sections";
 import { DirectoryChrome } from "@/components/directory/directory-chrome";
 import { Breadcrumb, HubSpotButton, NameLink, NoParentBadge, StatusBadge } from "@/components/directory/directory-ui";
@@ -13,6 +17,8 @@ import {
   formatDaysAgo,
   formatMoney,
   formatPct,
+  podDetail,
+  podText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
@@ -145,14 +151,14 @@ export function LocationDetail({
             }}
           />
           <RecordTile
-            label="SKUs carried"
-            value={formatCount(location.skusCarried)}
-            detail="Last 90 days"
+            label="PODs"
+            value={podText(location)}
+            detail={["Last 90 days", podDetail(location)].filter(Boolean).join(" · ")}
             info={DIRECTORY_TIPS.skusCarried}
             records={{
               set: "skus",
-              title: "SKUs carried",
-              summary: `${formatCount(location.skusCarried)} SKUs`,
+              title: "Products carried",
+              summary: `${podText(location)} PODs`,
               period: "Last 90 days",
             }}
           />

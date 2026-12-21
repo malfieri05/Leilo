@@ -7,6 +7,7 @@ import {
   locationRecords,
   locationStatusCounts,
   monthlyPoints,
+  podCount,
   skuList,
   skuRecords,
   sortLocationRecords,
@@ -34,7 +35,7 @@ function location(over: Partial<AccountLocationRow>): AccountLocationRow {
 }
 
 function sku(over: Partial<SkuRow>): SkuRow {
-  return { sku: "S1", name: "One", periodRevenue: 0, lastOrdered: "2026-01-01", locations: 1, carried: true, carriedLocations: 1, ...over };
+  return { sku: "S1", name: "One", kind: "other", group: "Kava Powders", periodRevenue: 0, lastOrdered: "2026-01-01", locations: 1, carried: true, carriedLocations: 1, ...over };
 }
 
 describe("account page monthly chart", () => {
@@ -112,20 +113,32 @@ describe("account page lists", () => {
     assert.deepEqual([counts.key, counts.none, counts.never, counts.past], [1, 1, 1, 1]);
   });
 
-  it("lists carried SKUs, then dropped ones, then ones never bought", () => {
+  it("groups flavors, formats and other products, carried first, and suggests only upsell items", () => {
+    const flavor = (name: string) => ({ sku: `flavor:${name}`, name, kind: "flavor" as const, group: "Flavors" });
     const rows = skuList(
-      [sku({ sku: "OLD", carried: false, carriedLocations: 0 }), sku({ sku: "NOW" })],
       [
-        { sku: "NOW", name: "Now" },
-        { sku: "NEVER", name: "Never" },
+        sku({ ...flavor("Pina Colada") }),
+        sku({ ...flavor("Raspberry Hibiscus"), carried: false, carriedLocations: 0, lastOrdered: "2025-01-01" }),
+        sku({ sku: "other:Kava Flakes", name: "Kava Flakes", group: "Kava Flakes", carried: false, carriedLocations: 0 }),
+        sku({ sku: "other:Drink Mix Berry – Single Stick", name: "Drink Mix Berry – Single Stick" }),
+        sku({ sku: "format:Single cans", name: "Single cans", kind: "format", group: "Formats" }),
+      ],
+      [
+        flavor("Raspberry Hibiscus"),
+        flavor("Pina Colada"),
+        { sku: "format:4-packs", name: "4-packs", kind: "format", group: "Formats", note: "KEHE: Pina Colada" },
       ],
     );
-    assert.deepEqual(rows.map((row) => [row.sku, row.state]), [
-      ["NOW", "carried"],
-      ["OLD", "not-carried"],
-      ["NEVER", "not-carried"],
+    assert.deepEqual(rows.map((row) => [row.name, row.state]), [
+      ["Pina Colada", "carried"],
+      ["Raspberry Hibiscus", "not-carried"],
+      ["Single cans", "carried"],
+      ["4-packs", "not-carried"],
+      ["Drink Mix Berry – Single Stick", "carried"],
     ]);
-    assert.deepEqual(skuRecords(rows).map((row) => row.sku), ["NOW"]);
+    assert.equal(rows[1].lastOrdered, "2025-01-01");
+    assert.equal(podCount(rows), 1);
+    assert.deepEqual(skuRecords(rows).map((row) => row.name), ["Pina Colada", "Single cans", "Drink Mix Berry – Single Stick"]);
   });
 
   it("sorts blanks last in both directions", () => {

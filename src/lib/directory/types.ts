@@ -118,7 +118,12 @@ export type AccountRow = {
   lifetimeRevenue: number;
   changePct: number | null;
   periodOrders: number;
+  /** PODs: distinct can flavors (0 to 6) bought in the last 90 days. The field keeps its old name. */
   skusCarried: number;
+  /** Formats bought in the same window: Single cans, 4-packs, Classic Variety, Mocktail Variety. */
+  skuFormats: string[];
+  /** Non-can product types bought in the same window, such as Kava Powders. */
+  otherProducts: string[];
 };
 
 export type LocationRow = {
@@ -147,7 +152,12 @@ export type LocationRow = {
   lifetimeRevenue: number;
   changePct: number | null;
   periodOrders: number;
+  /** PODs: distinct can flavors (0 to 6) bought in the last 90 days. The field keeps its old name. */
   skusCarried: number;
+  /** Formats bought in the same window: Single cans, 4-packs, Classic Variety, Mocktail Variety. */
+  skuFormats: string[];
+  /** Non-can product types bought in the same window, such as Kava Powders. */
+  otherProducts: string[];
 };
 
 export type MonthlyRevenue = {
@@ -171,9 +181,18 @@ export type OrderHistoryRow = {
   locationName: string;
 };
 
+/** A flavor (POD), a format, or a non-can product on the SKU panel. */
+export type SkuKind = "flavor" | "format" | "other";
+
 export type SkuRow = {
+  /** Unique key: kind plus item, such as "flavor:Pina Colada". */
   sku: string;
   name: string;
+  kind: SkuKind;
+  /** "Flavors", "Formats", or the product type of a non-can product. */
+  group: string;
+  /** Extra detail, such as which flavors come as 4-packs in this channel. */
+  note?: string;
   periodRevenue: number;
   lastOrdered: string | null;
   locations: number;
@@ -182,6 +201,9 @@ export type SkuRow = {
   /** Locations that ordered it in those 90 days. */
   carriedLocations?: number;
 };
+
+/** An item for the "Not carried" list. Not an authorized-SKU list. */
+export type UpsellItem = { sku: string; name: string; kind: SkuKind; group: string; note?: string };
 
 export type ContactRow = {
   id: string;
@@ -196,8 +218,8 @@ export type DetailExtras = {
   orders: OrderHistoryRow[];
   orderCount: number;
   skus: SkuRow[];
-  /** Every retail SKU in the SKU info catalog, for "not carried" tags. Not an authorized-SKU list. */
-  companySkus: { sku: string; name: string }[];
+  /** What to suggest when not carried: the six flavors and active formats and products for this channel. */
+  companySkus: UpsellItem[];
   contacts: ContactRow[];
   /** HubSpot notes are not synced. */
   notes: { available: false };
@@ -298,7 +320,10 @@ export type DistributorRow = {
   priorSalesThrough: number;
   accountsServed: number;
   locationsServed: number;
+  /** PODs: distinct can flavors in the last 12 months, through it or bought by it. */
   skusCarried: number;
+  skuFormats: string[];
+  otherProducts: string[];
   /** Product dollars shipped / ordered. KEHE only; null elsewhere. */
   fillRatePct: number | null;
 };
@@ -333,7 +358,7 @@ export type DistributorDetail = {
   skusFrom: "through" | "to";
   monthly: DistributorMonthly;
   skusCarried: SkuRow[];
-  skusNotCarried: { sku: string; name: string }[];
+  skusNotCarried: UpsellItem[];
   contacts: ContactRow[];
   notes: { available: false };
   /** Parsed HubSpot Distributor Territory, same parser as the DSD territory map. */

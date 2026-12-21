@@ -368,7 +368,7 @@ async function replaceLines(sql: Sql, orders: OrderDraft[], orderIds: Map<string
   for (const group of chunk(lines, 80)) {
     const params: unknown[] = [];
     const values = group.map((line, index) => {
-      const base = index * 7;
+      const base = index * 9;
       params.push(
         line.orderId,
         line.sku,
@@ -377,13 +377,15 @@ async function replaceLines(sql: Sql, orders: OrderDraft[], orderIds: Map<string
         line.revenue,
         line.casesOrdered ?? null,
         line.casesShipped ?? null,
+        line.lineName ?? null,
+        line.linePipeline ?? null,
       );
       const slot = (offset: number) => `$${base + offset}`;
-      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)})`;
+      return `(${slot(1)}, ${slot(2)}, ${slot(3)}, ${slot(4)}, ${slot(5)}, ${slot(6)}, ${slot(7)}, ${slot(8)}, ${slot(9)})`;
     });
     await sql.query(
       `INSERT INTO order_lines (
-        order_id, sku, product_type, quantity, revenue, cases_ordered, cases_shipped
+        order_id, sku, product_type, quantity, revenue, cases_ordered, cases_shipped, line_name, line_pipeline
       ) VALUES ${values.join(", ")}`,
       params,
     );

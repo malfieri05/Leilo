@@ -162,6 +162,35 @@ export const schemaStatements = [
   `CREATE INDEX IF NOT EXISTS order_lines_order_id_idx ON order_lines (order_id)`,
   `ALTER TABLE order_lines ADD COLUMN IF NOT EXISTS cases_ordered numeric(14, 3)`,
   `ALTER TABLE order_lines ADD COLUMN IF NOT EXISTS cases_shipped numeric(14, 3)`,
+  // The HubSpot line item name and pipeline as read, before the Master SKU mapping. A variety pack split into flavor
+  // lines keeps its own name on each line. The directory maps these through the SKU crosswalk sheet.
+  `ALTER TABLE order_lines ADD COLUMN IF NOT EXISTS line_name text`,
+  `ALTER TABLE order_lines ADD COLUMN IF NOT EXISTS line_pipeline text`,
+  `CREATE TABLE IF NOT EXISTS sku_crosswalk_skus (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    master_sku text NOT NULL,
+    product_type text NOT NULL DEFAULT '',
+    flavor text NOT NULL DEFAULT '',
+    format text NOT NULL DEFAULT '',
+    position integer NOT NULL DEFAULT 0,
+    synced_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, master_sku)
+  )`,
+  // What each Master SKU counts as on the directory pages (src/config/sku-pods.ts), set when the sheet is synced.
+  `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS pod_flavors text[] NOT NULL DEFAULT '{}'`,
+  `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS format_label text`,
+  `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS other_type text`,
+  `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS upsell boolean NOT NULL DEFAULT false`,
+  `CREATE TABLE IF NOT EXISTS sku_crosswalk_lines (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    pipeline text NOT NULL,
+    name_key text NOT NULL,
+    line_name text NOT NULL,
+    master_sku text NOT NULL,
+    line_type text NOT NULL DEFAULT '',
+    synced_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, pipeline, name_key)
+  )`,
   `CREATE TABLE IF NOT EXISTS kehe_inventory_snapshots (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL REFERENCES organizations (id),

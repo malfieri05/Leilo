@@ -18,6 +18,8 @@ import {
   formatDaysAgo,
   formatMoney,
   formatPct,
+  podDetail,
+  podText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { channelTag, locationRecords, locationStatusCounts, skuList, skuRecords } from "@/lib/directory/account-view";
@@ -137,14 +139,14 @@ export function AccountDetail({
             }}
           />
           <RecordTile
-            label="SKUs carried"
-            value={formatCount(account.skusCarried)}
-            detail={multi ? "Last 90 days, all locations" : "Last 90 days"}
+            label="PODs"
+            value={podText(account)}
+            detail={[multi ? "Last 90 days, all locations" : "Last 90 days", podDetail(account)].filter(Boolean).join(" · ")}
             info={DIRECTORY_TIPS.skusCarried}
             records={{
               set: "skus",
-              title: "SKUs carried",
-              summary: `${formatCount(account.skusCarried)} SKUs`,
+              title: "Products carried",
+              summary: `${podText(account)} PODs`,
               period: "Last 90 days",
             }}
           />

@@ -20,6 +20,7 @@ import { planDsdDriveJobs, pullDsdDriveFile } from "@/lib/sources/connectors/dsd
 import { parseKeheSalesFile } from "@/lib/sources/kehe/parse-sales-through";
 import { parseKeheStockStatus } from "@/lib/sources/kehe/parse-stock-status";
 import { persistBundle } from "@/lib/sources/persist";
+import { syncSkuCrosswalk } from "@/lib/sources/sku-crosswalk";
 import { parsePromoCalendar, promoPartnerSlug } from "@/lib/sources/promo/parse-calendar";
 import { parseSkuPricelist, skuPartnerSlug } from "@/lib/sources/sku/parse-pricelist";
 import { parseSpinsExport } from "@/lib/sources/spins/parse-export";
@@ -78,12 +79,26 @@ export async function runConnector(source: string): Promise<SyncResult> {
   return execute(source, "", spec.method, pull);
 }
 
+/** Refreshes the stored SKU crosswalk. A failure is reported in the sync message and keeps the last stored copy. */
+async function crosswalkNote(sql: Sql, organizationId: string) {
+  try {
+    return await syncSkuCrosswalk(sql, organizationId);
+  } catch (error) {
+    return `SKU crosswalk was not refreshed: ${publicError(error)}`;
+  }
+}
+
 async function syncGoogleSheetsBundle(method: string): Promise<SyncResult> {
   const parts: string[] = [];
   let ok = true;
   const hub = await execute("google_sheets", "", method, pullGoogleSheets);
   ok = ok && Boolean(hub.ok);
   parts.push(hub.message ?? "Google Sheets: no message.");
+  const sql = getSql();
+  if (sql) {
+    const crosswalk = await crosswalkNote(sql, await leiloOrganizationId(sql));
+    if (crosswalk) parts.push(crosswalk);
+  }
 
   const stock = await syncKeheStockStatus();
   if (stock) {
@@ -309,8 +324,10 @@ async function executeHubSpotSlice(): Promise<SyncResult> {
     const syncRunId = await startRun(sql, connectionId);
     try {
       const pulled = await runHubSpotSyncSlice(sql, organizationId, syncRunId);
-      await finishRun(sql, syncRunId, pulled.ok ? "ok" : "error", 0, pulled.message);
-      return pulled;
+      const crosswalk = await crosswalkNote(sql, organizationId);
+      const message = [pulled.message, crosswalk].filter(Boolean).join(" ");
+      await finishRun(sql, syncRunId, pulled.ok ? "ok" : "error", 0, message);
+      return { ...pulled, message };
     } catch (error) {
       const message = publicError(error);
       await finishRun(sql, syncRunId, "error", 0, message);

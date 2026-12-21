@@ -108,6 +108,8 @@ describe("mapHubSpotOrderLines", () => {
         productType: "Raspberry Hibiscus – 4-Pack",
         quantity: 24,
         revenue: 54.12,
+        lineName: "48 fo kava rasp hbscs rtd 4pk (850031385740)",
+        linePipeline: "KEHE Orders",
       },
     ]);
   });

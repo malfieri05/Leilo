@@ -17,7 +17,7 @@ import {
   DirectoryToolbar,
   type FilterChip,
 } from "@/components/directory/directory-toolbar";
-import { formatChange, formatCount, formatDay, formatMoney, formatPct } from "@/components/directory/format";
+import { formatChange, formatCount, formatDay, formatMoney, formatPct, podDetail } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
 import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
@@ -358,8 +358,15 @@ function Cell({
       return <Td right>{formatMoney(row.periodRevenue)}</Td>;
     case "change":
       return <Td right>{formatChange(row.changePct)}</Td>;
-    case "skus":
-      return <Td right>{formatCount(row.skusCarried)}</Td>;
+    case "skus": {
+      const detail = podDetail(row);
+      return (
+        <Td right>
+          {formatCount(row.skusCarried)}
+          {detail ? <span className="block text-xs font-normal text-muted">{detail}</span> : null}
+        </Td>
+      );
+    }
     case "hubspot":
       return (
         <Td>

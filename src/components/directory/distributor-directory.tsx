@@ -5,7 +5,7 @@ import { CountTile, DirectoryPager, HubSpotLink, SortHeader } from "@/components
 import { ColumnsMenu, DirectoryPrefsSync, type FilterChip } from "@/components/directory/directory-toolbar";
 import { DataTable, DistributorStatusBadge, EmptyRows, NameLink, Td } from "@/components/directory/directory-ui";
 import { DistributorToolbar } from "@/components/directory/distributor-toolbar";
-import { formatChange, formatCount, formatDay, formatMoney, formatPct } from "@/components/directory/format";
+import { formatChange, formatCount, formatDay, formatMoney, formatPct, podDetail } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
 import { columnsFor, type DirectoryColumn } from "@/lib/directory/columns";
@@ -268,8 +268,15 @@ function Cell({ column, row }: { column: DirectoryColumn; row: DistributorRow })
       );
     case "change":
       return <Td right>{formatChange(throughChangePct(row))}</Td>;
-    case "skus":
-      return <Td right>{formatCount(row.skusCarried)}</Td>;
+    case "skus": {
+      const detail = podDetail(row);
+      return (
+        <Td right>
+          {formatCount(row.skusCarried)}
+          {detail ? <span className="block text-xs font-normal text-muted">{detail}</span> : null}
+        </Td>
+      );
+    }
     case "fillRate":
       return <Td right>{row.fillRatePct == null ? "Not tracked" : formatPct(row.fillRatePct)}</Td>;
     case "firstOrder":

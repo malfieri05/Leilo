@@ -19,7 +19,7 @@ export function AccountLocationsTable({ rows, revenueHeader }: { rows: LocationR
     { key: "status", label: "Status" },
     { key: "lastOrderDate", label: "Last order" },
     { key: "revenue", label: revenueHeader, right: true },
-    { key: "skus", label: "SKUs carried", right: true },
+    { key: "skus", label: "PODs", right: true },
   ];
   const sorted = sortLocationRecords(rows, sort.key, sort.dir);
   const visible = showAll ? sorted : sorted.slice(0, FIRST_ROWS);

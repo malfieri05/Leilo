@@ -68,6 +68,10 @@ export type LineDraft = {
   revenue: number | null;
   casesOrdered?: number | null;
   casesShipped?: number | null;
+  /** HubSpot line item name as read, before mapping. Null for non-HubSpot lines and orders with no line items. */
+  lineName?: string | null;
+  /** HubSpot pipeline the name was matched in: Order Pipeline, KEHE Orders, or DSD to Retailer Orders. */
+  linePipeline?: string | null;
 };
 
 export type KeheInventoryDraft = {

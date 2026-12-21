@@ -21,6 +21,8 @@ import {
   formatDaysAgo,
   formatMoney,
   formatPct,
+  podDetail,
+  podText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
@@ -53,7 +55,7 @@ export function DistributorDetail({
   const throughHeader = salesLabel(scope, "through");
   const salesTo = formatMoney(distributor.salesTo);
   const salesThrough = formatMoney(distributor.salesThrough);
-  const skuCount = `${formatCount(distributor.skusCarried)} of ${formatCount(skus.length)}`;
+  const skuCount = podText(distributor);
 
   return (
     <AccountRecordsProvider
@@ -149,14 +151,14 @@ export function DistributorDetail({
             ))
           )}
           <RecordTile
-            label="SKUs carried"
+            label="PODs"
             value={skuCount}
-            detail="Last 12 months"
-            info={`${DIRECTORY_TIPS.distributorSkus} The second number is every retail SKU in the SKU info catalog.`}
+            detail={["Last 12 months", podDetail(distributor)].filter(Boolean).join(" · ")}
+            info={DIRECTORY_TIPS.distributorSkus}
             records={{
               set: "skus",
-              title: "SKUs carried",
-              summary: skuCount,
+              title: "Products carried",
+              summary: `${skuCount} PODs`,
               period: "Last 12 months",
               revenueHeader: data.skusFrom === "through" ? throughHeader : toHeader,
             }}

@@ -15,6 +15,7 @@ export type OwnerKey =
   | "direct-weekly"
   | "monthly-classification"
   | "mid-month-cleanup"
+  | "sku-crosswalk"
   | "sales-follow-up";
 
 export const OWNERS: Record<OwnerKey, { label: string; note: string }> = {
@@ -42,6 +43,10 @@ export const OWNERS: Record<OwnerKey, { label: string; note: string }> = {
     label: "Mid-month cleanup task",
     note: "Missing company links, parent/child structure, and company data.",
   },
+  "sku-crosswalk": {
+    label: "SKU crosswalk sheet",
+    note: "HubSpot line item names and the Master SKU each one is (GOOGLE_SHEET_SKU_CROSSWALK_ID).",
+  },
   "sales-follow-up": {
     label: "Sales follow-up",
     note: "Outreach that is overdue. The owner of each row is the HubSpot company owner.",
@@ -56,6 +61,7 @@ export const OWNER_ORDER: OwnerKey[] = [
   "direct-weekly",
   "monthly-classification",
   "mid-month-cleanup",
+  "sku-crosswalk",
   "sales-follow-up",
 ];
 
@@ -84,6 +90,7 @@ export type IssueTypeKey =
   | "followup_at_risk_no_outreach"
   | "followup_new_no_contact"
   | "followup_overdue_tasks"
+  | "unmapped_sku_line"
   | "geocode_failed"
   | "geocode_approximate";
 
@@ -185,6 +192,15 @@ export const ISSUE_TYPES: IssueTypeConfig[] = [
     property: "hubspot_owner_id",
     propertyLabel: "Company owner",
     owner: "sales-follow-up",
+  },
+  {
+    key: "unmapped_sku_line",
+    title: "Unmapped SKU line item",
+    explanation:
+      "HubSpot line item names that are not on the SKU crosswalk sheet for their pipeline, so they do not count toward PODs or products. Their orders still count in revenue. The app does not guess: add the name to the sheet, and the next HubSpot sync picks it up.",
+    property: "line_item_name",
+    propertyLabel: "Line item name",
+    owner: "sku-crosswalk",
   },
   {
     key: "geocode_failed",

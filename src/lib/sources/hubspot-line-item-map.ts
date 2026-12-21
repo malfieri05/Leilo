@@ -121,6 +121,7 @@ export function stampKeheCases(lines: LineDraft[], ordered: number | null, shipp
 function mapOneLine(pipeline: string, line: HubSpotRawLineItem, map: HubSpotSkuMap): LineDraft[] {
   const name = line.name.trim();
   if (!name || isShippingLine(name)) return [];
+  const source = { lineName: name, linePipeline: pipeline };
   const rule = map.lines.get(mapKey(pipeline, name));
   if (!rule) {
     return [
@@ -129,6 +130,7 @@ function mapOneLine(pipeline: string, line: HubSpotRawLineItem, map: HubSpotSkuM
         productType: name,
         quantity: line.quantity,
         revenue: line.amount,
+        ...source,
       },
     ];
   }
@@ -142,7 +144,7 @@ function mapOneLine(pipeline: string, line: HubSpotRawLineItem, map: HubSpotSkuM
   const revenue = sample ? 0 : line.amount;
   const recipe = rule.varietyRecipe ? map.recipes.get(normalize(rule.varietyRecipe)) : undefined;
   if (recipe && recipe.shares.length && units !== 0) {
-    return expandVariety(recipe, units, revenue, sample);
+    return expandVariety(recipe, units, revenue, sample).map((part) => ({ ...part, ...source }));
   }
   return [
     {
@@ -150,6 +152,7 @@ function mapOneLine(pipeline: string, line: HubSpotRawLineItem, map: HubSpotSkuM
       productType: rule.masterSku,
       quantity: units,
       revenue,
+      ...source,
     },
   ];
 }

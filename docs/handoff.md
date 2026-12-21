@@ -35,7 +35,7 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ### Browser review fixes for Phases 3 to 6 (Dec 20, 2026)
 Weston reviewed Phases 3 to 6 against real data on the new database. The checklists passed. Five fixes, approved by Weston:
-- **Retail SKUs only.** SKU counts ("SKUs carried", "X of Y") and "Not carried" lists on the Accounts, Locations and Distributors pages use only the retail SKUs in the SKU info catalog (`sku_catalog`, category "RTD cans"): each can flavor as a 12-can case and a 4-pack, 12 SKUs. HubSpot line names are matched to a catalog flavor and format ("4-pack" is the 4-pack, "Single Can" or "12oz" is the case), so "DSD – Lime Margarita 12oz Can (4-pack case)" counts as Lime Margarita 4-pack. Kava extract, kava flakes, bulk or sample items, "Assorted – Flavor Not Reported" and drink mix sticks are not counted. "Not carried" is now the catalog list, not "SKUs any retailer bought in 12 months". Revenue is unchanged. Other dashboards (Sales Overview, DSD, KEHE pages) still count raw SKU values. Rule and SQL: `src/lib/directory/retail-skus.ts`.
+- **PODs from the SKU crosswalk.** "SKUs carried" is replaced by PODs: distinct can flavors carried out of six, from paid line items mapped through the SKU crosswalk Google Sheet (`GOOGLE_SHEET_SKU_CROSSWALK_ID`, synced with every HubSpot sync into `sku_crosswalk_skus` / `sku_crosswalk_lines`). The sync now saves each HubSpot line item name and pipeline on `order_lines` (`line_name`, `line_pipeline`), so variety packs count as their flavors. Formats and other products (powders, extract, flakes, shots, tinctures, capsules) show under the count; "Not carried" lists missing flavors and active formats and sticks, never retired items or samplers. Names not on the sheet are listed on Data issues as "Unmapped SKU line item". Revenue is unchanged; other dashboards (Sales Overview, DSD, KEHE pages) still count raw SKU values. Full rule: `docs/directory-definitions.md`; code: `src/lib/directory/sku-pods.ts`, `src/config/sku-pods.ts`, `src/lib/sources/sku-crosswalk.ts`. **Vercel needs `GOOGLE_SHEET_SKU_CROSSWALK_ID`** (the sheet must be shared with the service account as Viewer).
 - **Territory map** opens on the lower 48 when the territory or pins include Alaska, Hawaii or Puerto Rico (KEHE). Those pins are still on the map.
 - **SKU drawer** no longer shows a SKU column, which repeated the product name.
 - **Contacts with no name** show the email once instead of twice.
@@ -46,7 +46,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 - **HubSpot order links** in the record drawers now come from the `orders` table (`hubspot_object_id`, `hubspot_order_name`), not from saved raw HubSpot data, so they keep working after raw data is cleaned up. Checked on the new database: every row in the Direct, KEHE, DSD, KEHE sales-through and DSD sales-through drawers has a link.
 
 ### Phase 6: distributor detail page `/distributors/[id]` (built, awaiting browser review)
-- Breadcrumb, tags (type, status), address, owner and first order date, the Region / Period bar, and KPI tiles: Sales to, Sales through, Accounts served, Locations served, SKUs carried ("5 of 6"), Last order, and Fill rate (only when there is data, so only KEHE).
+- Breadcrumb, tags (type, status), address, owner and first order date, the Region / Period bar, and KPI tiles: Sales to, Sales through, Accounts served, Locations served, PODs ("5 of 6" flavors), Last order, and Fill rate (only when there is data, so only KEHE).
 - Every tile opens its records in the drawer. Fill rate opens the Fill Rate page. Without sales through, those tiles show a dash and "No sales through data provided".
 - **Sales to vs sales through:** grouped monthly bars with a Chart / Table toggle, January to the end of the selected period.
 - **Territory map:** territory shading in the style of the DSD coverage map, zoomed to the territory, with the distributor's pin and a pin for each served location. "View on full map" opens the DSD map for active DSD partners and the store map for everyone else.
@@ -58,7 +58,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
   - SKU revenue for a distributor with no sales through was a 12-month figure under a period heading. It now follows the period.
 - **Not built, or limited, because of missing data:**
   - Served locations are pinned only when the weekly address match found them (`location_geocodes`). The card says how many of the total are pinned. At most 1,000 pins are read, largest first.
-  - SKUs carried vs authorized: the app has no authorized-SKU list, so "of 6" means SKUs sold elsewhere, not authorized ones.
+  - PODs vs authorized: the app has no authorized-SKU list, so "of 6" is the six can flavors, not authorized ones.
   - No "Broker" type. Nothing in the data marks one.
   - Add note: built, hidden until the write token exists.
 - **Unclear or inconsistent:**
@@ -114,7 +114,7 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 - **Every number tile opens the record drawer.** Revenue and order tiles load orders. The SKU and location tiles use rows already on the page, so they run no extra query. The drawer gained location and SKU lists; the dashboard lists are unchanged.
 - **Tile labels follow the chosen period** ("YTD revenue" becomes "MTD revenue"). Region and period apply to the whole page, except that lifetime revenue and order history ignore the period and the chart always shows the calendar year.
 - **Chart:** January to the current month. The last month stops on the same day in both years, so the year adds up to the YTD tile and its prior-year figure.
-- **SKUs carried** uses the same 90-day rule as the tile. "Not carried" marks SKUs the account stopped ordering, and SKUs it never bought that other retailers bought in the last 12 months.
+- **PODs** use the same 90-day rule as the tile. "Not carried" marks missing flavors and active formats and drink-mix sticks (see `docs/directory-definitions.md`).
 - **"How they buy" links:** DSD partners match by company ID through `src/config/dsd-partners.ts`. KEHE and UNFI link to their company when there is exactly one active record, otherwise to the filtered distributor list. Distributor links now also work for the second record of a same-name pair.
 - **Add note** appears in the header only when the write token exists. It is hidden today.
 - **Not built, because the data is not in the app:**

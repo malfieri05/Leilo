@@ -9,10 +9,14 @@ import type {
   DirectoryScope,
   MonthlyRevenue,
   OrderHistoryRow,
+  SkuKind,
   SkuRow,
+  UpsellItem,
 } from "@/lib/directory/types";
 import { addDays, shiftYears } from "@/lib/sources/sales-overview-model";
-import { retailSkuCtes } from "@/lib/directory/retail-skus";
+import { POD_FLAVORS, FORMATS } from "@/config/sku-pods";
+import { itemKey, podItemsSql } from "@/lib/directory/sku-pods";
+import { DSD_PIPELINE, KEHE_PIPELINE, ORDER_PIPELINE } from "@/lib/sources/sku-crosswalk";
 
 export type ExtrasTarget = {
   rootId?: string | null;
@@ -27,13 +31,14 @@ export async function loadExtras(
   scope: DirectoryScope,
   target: ExtrasTarget,
 ): Promise<DetailExtras> {
-  const [monthly, orders, skus, companySkus, contacts] = await Promise.all([
+  const [monthly, orders, skuData, contacts] = await Promise.all([
     loadMonthly(sql, organizationId, scope, target),
     loadOrders(sql, organizationId, scope, target),
     loadSkus(sql, organizationId, scope, target),
-    loadRetailCatalog(sql, organizationId),
     loadContacts(sql, organizationId, target.contactCompanyIds),
   ]);
+  const skus = skuData.rows;
+  const companySkus = await loadUpsellItems(sql, organizationId, skuData.pipelines);
   return {
     monthly,
     orders: orders.rows,
@@ -126,55 +131,99 @@ async function loadSkus(
   organizationId: string,
   scope: DirectoryScope,
   target: ExtrasTarget,
-): Promise<SkuRow[]> {
-  const ctes = buildCtes({ organizationId, scope, rootId: target.rootId, locationId: target.locationId });
-  // Same 90-day window as the SKUs carried count in sql.ts.
-  const recent = `p.ship_date > ${ctes.bind(addDays(scope.asOf, -90))}::date AND p.ship_date <= ${ctes.asOfSlot}::date`;
-  const rows = asRows(
-    await sql.query(
+): Promise<{ rows: SkuRow[]; pipelines: string[] }> {
+  const input = { organizationId, scope, rootId: target.rootId, locationId: target.locationId };
+  const ctes = buildCtes(input);
+  const pipeCtes = buildCtes(input);
+  // Same 90-day window as the PODs count in sql.ts.
+  const recent = `ship_date > ${ctes.bind(addDays(scope.asOf, -90))}::date AND ship_date <= ${ctes.asOfSlot}::date`;
+  const [items, pipes] = await Promise.all([
+    sql.query(
       `${ctes.text}
-       SELECT rm.sku,
-              COALESCE(SUM(l.revenue) FILTER (WHERE ${periodSql(scope, ctes.bind)}), 0) AS period_revenue,
-              MAX(p.ship_date)::text AS last_ordered,
-              COUNT(DISTINCT p.loc_id)::int AS locations,
-              COUNT(DISTINCT p.loc_id) FILTER (WHERE ${recent})::int AS carried_locations
-       FROM paid p
-       JOIN order_lines l ON l.order_id = p.order_id
-       JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
-       WHERE COALESCE(l.revenue, 0) > 0
-       GROUP BY 1
-       ORDER BY MAX(p.ship_date) DESC, 3 DESC, 1`,
+       SELECT kind, item, grp,
+              COALESCE(SUM(revenue) FILTER (WHERE ${periodSql(scope, ctes.bind)}), 0) AS period_revenue,
+              MAX(ship_date)::text AS last_ordered,
+              COUNT(DISTINCT loc_id)::int AS locations,
+              COUNT(DISTINCT loc_id) FILTER (WHERE ${recent})::int AS carried_locations
+       FROM (${podItemsSql("pod_line", ["loc_id"])}) x
+       GROUP BY 1, 2, 3`,
       ctes.params,
     ),
-  );
-  return rows.map((row) => ({
-    sku: str(row.sku),
-    name: str(row.sku),
+    sql.query(`${pipeCtes.text} SELECT DISTINCT pipeline FROM pod_line WHERE pipeline IS NOT NULL`, pipeCtes.params),
+  ]);
+  const rows = asRows(items).map((row) => ({
+    sku: itemKey(str(row.kind), str(row.item)),
+    name: str(row.item),
+    kind: str(row.kind) as SkuKind,
+    group: str(row.grp),
     periodRevenue: num(row.period_revenue),
     lastOrdered: dateOnly(row.last_ordered),
     locations: num(row.locations),
     carried: num(row.carried_locations) > 0,
     carriedLocations: num(row.carried_locations),
   }));
+  return { rows, pipelines: asRows(pipes).map((row) => str(row.pipeline)) };
 }
 
 function periodSql(scope: DirectoryScope, bind: (value: unknown) => string) {
   const parts: string[] = [];
-  if (scope.from) parts.push(`p.ship_date >= ${bind(scope.from)}::date`);
-  if (scope.to) parts.push(`p.ship_date <= ${bind(scope.to)}::date`);
+  if (scope.from) parts.push(`ship_date >= ${bind(scope.from)}::date`);
+  if (scope.to) parts.push(`ship_date <= ${bind(scope.to)}::date`);
   return parts.length ? parts.join(" AND ") : "TRUE";
 }
 
-/** Every retail SKU in the SKU info catalog, in catalog order. Used for "X of Y" and "Not carried" tags. */
-export async function loadRetailCatalog(sql: Sql, organizationId: string) {
-  const rows = asRows(
-    await sql.query(
-      `WITH ${retailSkuCtes("$1")}
-       SELECT sku FROM retail_catalog ORDER BY ranking NULLS LAST, format, sku`,
+const PIPELINE_LABELS: Record<string, string> = {
+  [ORDER_PIPELINE]: "Direct",
+  [KEHE_PIPELINE]: "KEHE",
+  [DSD_PIPELINE]: "DSD",
+};
+
+/**
+ * What to suggest when it is not carried: the six flavors, 4-packs where the channel sells them (a paid 4-pack line
+ * item in that pipeline on the crosswalk), and the active variety packs and products marked for upsell. Never retired
+ * items or samplers. \`pipelines\` are the HubSpot pipelines the target buys through; none means Direct.
+ */
+export async function loadUpsellItems(sql: Sql, organizationId: string, pipelines: string[]): Promise<UpsellItem[]> {
+  const channels = pipelines.length ? pipelines : [ORDER_PIPELINE];
+  const [marked, fourPacks] = await Promise.all([
+    sql.query(
+      `SELECT master_sku, format_label, other_type FROM sku_crosswalk_skus
+       WHERE organization_id = $1 AND upsell ORDER BY position`,
       [organizationId],
     ),
-  );
-  return rows.map((row) => ({ sku: str(row.sku), name: str(row.sku) }));
+    sql.query(
+      `SELECT DISTINCT cl.pipeline, r.pod_flavors[1] AS flavor
+       FROM sku_crosswalk_lines cl
+       JOIN sku_crosswalk_skus r ON r.organization_id = cl.organization_id AND r.master_sku = cl.master_sku
+       WHERE cl.organization_id = $1 AND cl.pipeline = ANY ($2::text[])
+         AND r.format_label = $3 AND cardinality(r.pod_flavors) = 1 AND cl.line_type NOT ILIKE 'sample%'`,
+      [organizationId, channels, FORMATS.fourPack],
+    ),
+  ]);
+  const items: UpsellItem[] = POD_FLAVORS.map((flavor) => ({
+    sku: itemKey("flavor", flavor),
+    name: flavor,
+    kind: "flavor",
+    group: "Flavors",
+  }));
+  const packs = asRows(fourPacks);
+  if (packs.length) {
+    const note = channels
+      .map((pipeline) => {
+        const flavors = POD_FLAVORS.filter((flavor) => packs.some((row) => row.pipeline === pipeline && row.flavor === flavor));
+        return flavors.length ? `${PIPELINE_LABELS[pipeline] ?? pipeline}: ${flavors.join(", ")}` : "";
+      })
+      .filter(Boolean)
+      .join(". ");
+    items.push({ sku: itemKey("format", FORMATS.fourPack), name: FORMATS.fourPack, kind: "format", group: "Formats", note });
+  }
+  for (const row of asRows(marked)) {
+    const format = blank(row.format_label);
+    const other = blank(row.other_type);
+    if (format) items.push({ sku: itemKey("format", format), name: format, kind: "format", group: "Formats" });
+    else if (other) items.push({ sku: itemKey("other", str(row.master_sku)), name: str(row.master_sku), kind: "other", group: other });
+  }
+  return items;
 }
 
 export async function loadContacts(sql: Sql, organizationId: string, companyIds: string[]): Promise<ContactRow[]> {

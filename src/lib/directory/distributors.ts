@@ -2,8 +2,8 @@ import { DSD_PARTNER_CONFIG, dsdPartnerForCompanyId } from "@/config/dsd-partner
 import type { Sql } from "@/lib/db";
 import { asRows, blank, dateOnly, num, round1, str, withDirectoryDb } from "@/lib/directory/db-access";
 import { STATUS_RANK, pageDistributors, territoryStates } from "@/lib/directory/distributor-list";
-import { loadContacts, loadRetailCatalog } from "@/lib/directory/extras";
-import { retailSkuCtes } from "@/lib/directory/retail-skus";
+import { loadContacts, loadUpsellItems } from "@/lib/directory/extras";
+import { itemKey, podItemsSql, podLineSql, sortFormats } from "@/lib/directory/sku-pods";
 import { isUuid } from "@/lib/directory/params";
 import { statusFromKey } from "@/lib/directory/rows";
 import { buildCtes, hubspotTypeSql, industrySql, windowSql, type Ctes } from "@/lib/directory/sql";
@@ -17,6 +17,7 @@ import {
   type DistributorStatus,
   type Loaded,
   type ServedRetailerRow,
+  type SkuKind,
   type SkuRow,
 } from "@/lib/directory/types";
 import { fillMetroCenters } from "@/lib/dsd-territory-map";
@@ -255,7 +256,9 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
       // except when a store buys the same partner under two spellings, so the sum is an upper bound.
       accountsServed: sum((flow) => flow.accounts),
       locationsServed: sum((flow) => flow.locations),
-      skusCarried: skuByOwner.get(id)?.size ?? 0,
+      skusCarried: itemsOf(skuByOwner.get(id), "flavor").length,
+      skuFormats: sortFormats(itemsOf(skuByOwner.get(id), "format").map((info) => info.item)),
+      otherProducts: [...new Set(itemsOf(skuByOwner.get(id), "other").map((info) => info.group))].sort(),
       fillRatePct: keys.includes("kehe") ? fills : null,
     };
   });
@@ -344,51 +347,63 @@ async function loadSalesTo(sql: Sql, organizationId: string, scope: DirectorySco
   return map;
 }
 
-type SkuLine = { owner: string; via: "through" | "to"; sku: string; title: string; periodRevenue: number; last: string | null };
+type SkuLine = {
+  owner: string;
+  via: "through" | "to";
+  key: string;
+  kind: SkuKind;
+  item: string;
+  group: string;
+  pipeline: string;
+  periodRevenue: number;
+  last: string | null;
+};
 
-/** Distinct SKUs per order key (through) and per distributor company (to) over the last 12 months. */
+type SkuInfo = { kind: SkuKind; item: string; group: string; periodRevenue: number; last: string | null };
+
+/**
+ * Flavors, formats and other products per order key (through) and per distributor company (to) over the last 12
+ * months, from paid line items mapped through the SKU crosswalk (src/lib/directory/sku-pods.ts).
+ */
 async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectoryScope, ids: string[]): Promise<SkuLine[]> {
-  const toParams: unknown[] = [organizationId, ids, addDays(scope.asOf, -365), scope.asOf];
-  const toCur = windowSql("o.ship_date", scope.from, scope.to, (value) => {
-    toParams.push(value);
-    return `$${toParams.length}`;
-  });
   const ctes = buildCtes({ organizationId, scope });
   const t12 = ctes.bind(addDays(scope.asOf, -365));
-  const cur = windowSql("p.ship_date", scope.from, scope.to, ctes.bind);
+  const cur = windowSql("ship_date", scope.from, scope.to, ctes.bind);
   const through = asRows(
     await sql.query(
       `${ctes.text}
-       SELECT ${THROUGH_KEY_SQL} AS owner,
-              rm.sku,
-              COALESCE(SUM(l.revenue) FILTER (WHERE ${cur}), 0) AS period_revenue,
+       SELECT ${THROUGH_KEY_SQL} AS owner, p.kind, p.item, p.grp, p.pipeline,
+              COALESCE(SUM(p.revenue) FILTER (WHERE ${cur.replace(/ship_date/g, "p.ship_date")}), 0) AS period_revenue,
               MAX(p.ship_date)::text AS last
-       FROM paid p
-       JOIN order_lines l ON l.order_id = p.order_id
-       JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
+       FROM (${podItemsSql("pod_line", ["channel", "partner", "pipeline"])}) p
        WHERE p.channel <> 'Direct'
          AND p.ship_date > ${t12}::date AND p.ship_date <= ${ctes.asOfSlot}::date
-         AND COALESCE(l.revenue, 0) > 0
-       GROUP BY 1, 2`,
+       GROUP BY 1, 2, 3, 4, 5`,
       ctes.params,
     ),
   );
+  const toParams: unknown[] = [organizationId, ids, addDays(scope.asOf, -365), scope.asOf];
+  const toCur = windowSql("ship_date", scope.from, scope.to, (value) => {
+    toParams.push(value);
+    return `$${toParams.length}`;
+  });
   const to = asRows(
     await sql.query(
-      `WITH ${retailSkuCtes("$1")}
-       SELECT o.account_id::text AS owner, rm.sku,
-              COALESCE(SUM(l.revenue) FILTER (WHERE ${toCur}), 0) AS period_revenue,
-              MAX(o.ship_date)::text AS last
-       FROM orders o
-       JOIN order_lines l ON l.order_id = o.id
-       JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
-       WHERE o.organization_id = $1
-         AND o.source = 'hubspot' AND o.direction = 'to'
-         AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
-         AND o.account_id = ANY($2::uuid[])
-         AND o.ship_date > $3::date AND o.ship_date <= $4::date
-         AND COALESCE(l.revenue, 0) > 0
-       GROUP BY 1, 2`,
+      `WITH to_orders AS (
+         SELECT o.id AS order_id, o.account_id::text AS owner, o.ship_date
+         FROM orders o
+         WHERE o.organization_id = $1
+           AND o.source = 'hubspot' AND o.direction = 'to'
+           AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
+           AND o.account_id = ANY($2::uuid[])
+           AND o.ship_date > $3::date AND o.ship_date <= $4::date
+       ),
+       to_line AS (${podLineSql({ orders: "to_orders", orgSlot: "$1", keep: ["owner", "ship_date"] })})
+       SELECT owner, kind, item, grp, pipeline,
+              COALESCE(SUM(revenue) FILTER (WHERE ${toCur}), 0) AS period_revenue,
+              MAX(ship_date)::text AS last
+       FROM (${podItemsSql("to_line", ["owner", "pipeline"])}) x
+       GROUP BY 1, 2, 3, 4, 5`,
       toParams,
     ),
   );
@@ -396,33 +411,42 @@ async function loadSkuRows(sql: Sql, organizationId: string, scope: DirectorySco
     rows.map((row) => ({
       owner: str(row.owner),
       via,
-      sku: str(row.sku),
-      title: str(row.sku),
+      key: itemKey(str(row.kind), str(row.item)),
+      kind: str(row.kind) as SkuKind,
+      item: str(row.item),
+      group: str(row.grp),
+      pipeline: str(row.pipeline),
       periodRevenue: num(row.period_revenue),
       last: dateOnly(row.last),
     }));
   return [...map(through, "through"), ...map(to, "to")];
 }
 
-/** Carried SKUs: what ships through the distributor, else what it buys direct from Leilo. Same rule as the DSD map popup. */
+/** What it carries: what ships through the distributor, else what it buys direct from Leilo. Same rule as the DSD map popup. */
 function skuSetsByDistributor(lines: SkuLine[], keysFor: Map<string, string[]>, groupIds: Map<string, string[]>) {
-  const result = new Map<string, Map<string, { title: string; periodRevenue: number; last: string | null }>>();
+  const result = new Map<string, { items: Map<string, SkuInfo>; pipelines: string[]; via: SkuLine["via"] }>();
   for (const [id, keys] of keysFor) {
     const own = groupIds.get(id) ?? [id];
     const through = lines.filter((line) => line.via === "through" && keys.includes(line.owner));
     const picked = through.length ? through : lines.filter((line) => line.via === "to" && own.includes(line.owner));
-    const skus = new Map<string, { title: string; periodRevenue: number; last: string | null }>();
+    const items = new Map<string, SkuInfo>();
     for (const line of picked) {
-      const existing = skus.get(line.sku);
-      skus.set(line.sku, {
-        title: existing?.title || line.title,
+      const existing = items.get(line.key);
+      items.set(line.key, {
+        kind: line.kind,
+        item: line.item,
+        group: line.group,
         periodRevenue: (existing?.periodRevenue ?? 0) + line.periodRevenue,
         last: [existing?.last ?? null, line.last].filter(Boolean).sort().at(-1) ?? null,
       });
     }
-    result.set(id, skus);
+    result.set(id, { items, pipelines: [...new Set(picked.map((line) => line.pipeline))], via: through.length ? "through" : "to" });
   }
   return result;
+}
+
+function itemsOf(set: { items: Map<string, SkuInfo> } | undefined, kind: SkuKind) {
+  return [...(set?.items.values() ?? [])].filter((info) => info.kind === kind);
 }
 
 /** KEHE product dollars shipped over ordered in the period. Only KEHE has fill data. */
@@ -458,34 +482,33 @@ async function loadDetail(
   const keys = distributor.throughKeys;
   const parsed = parseDistributorTerritory(meta.territory);
   const metros = parsed.metros.map((metro) => ({ place: metro.place, hint: metro.hint, lat: null, lng: null }));
+  const set = skuSetsByDistributor(skuLines, new Map([[distributor.id, keys]]), new Map([[distributor.id, meta.ids]])).get(
+    distributor.id,
+  );
   const [monthly, served, companySkus, contacts] = await Promise.all([
     loadMonthly(sql, organizationId, scope, meta.ids, keys),
     keys.length ? loadServed(sql, organizationId, scope, keys) : Promise.resolve({ accounts: [], locations: [], pins: [] }),
-    loadRetailCatalog(sql, organizationId),
+    loadUpsellItems(sql, organizationId, set?.pipelines ?? []),
     loadContacts(sql, organizationId, distributor.hubspotId ? [distributor.hubspotId] : []),
     fillMetroCenters([{ metros, city: cityFromAccountAddress(distributor.address), region: meta.state }]),
   ]);
-  const carried =
-    skuSetsByDistributor(skuLines, new Map([[distributor.id, keys]]), new Map([[distributor.id, meta.ids]])).get(
-      distributor.id,
-    ) ?? new Map();
-  const skusCarried: SkuRow[] = [...carried.entries()]
-    .map(([sku, info]) => ({
-      sku,
-      name: info.title || sku,
-      periodRevenue: info.periodRevenue,
-      lastOrdered: info.last,
-      locations: 0,
-      carried: true,
-    }))
-    .sort((a, b) => (b.lastOrdered ?? "").localeCompare(a.lastOrdered ?? "") || b.periodRevenue - a.periodRevenue);
+  const skusCarried: SkuRow[] = [...(set?.items.entries() ?? [])].map(([key, info]) => ({
+    sku: key,
+    name: info.item,
+    kind: info.kind,
+    group: info.group,
+    periodRevenue: info.periodRevenue,
+    lastOrdered: info.last,
+    locations: 0,
+    carried: true,
+  }));
   return {
     distributor,
     companyIds: meta.ids,
-    skusFrom: skuLines.some((line) => line.via === "through" && keys.includes(line.owner)) ? "through" : "to",
+    skusFrom: set?.via ?? "to",
     monthly,
     skusCarried,
-    skusNotCarried: companySkus.filter((entry) => !carried.has(entry.sku)),
+    skusNotCarried: companySkus,
     contacts,
     notes: { available: false },
     territoryGeometry: {

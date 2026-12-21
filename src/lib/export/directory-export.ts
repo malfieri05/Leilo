@@ -65,7 +65,11 @@ export async function directorySheets(
     add("lastOrder", [col("lastOrder", "Last order", "date")]);
     add("revenue", [col("revenue", revenueLabel(scope), "money")]);
     add("change", [col("change", "vs last year", "percent")]);
-    add("skus", [col("skus", "SKUs carried", "number")]);
+    add("skus", [
+      col("skus", "PODs (of 6)", "number"),
+      col("formats", "Formats"),
+      col("otherProducts", "Other products"),
+    ]);
     add("hubspot", [col("hubspot", "HubSpot link")]);
   } else {
     columns.push(col("name", "Location"));
@@ -77,7 +81,11 @@ export async function directorySheets(
     add("lastOrder", [col("lastOrder", "Last order", "date")]);
     add("revenue", [col("revenue", revenueLabel(scope), "money")]);
     add("change", [col("change", "vs last year", "percent")]);
-    add("skus", [col("skus", "SKUs carried", "number")]);
+    add("skus", [
+      col("skus", "PODs (of 6)", "number"),
+      col("formats", "Formats"),
+      col("otherProducts", "Other products"),
+    ]);
     add("hubspot", [col("hubspot", "HubSpot link")]);
   }
 
@@ -91,6 +99,8 @@ export async function directorySheets(
       revenue: row.periodRevenue,
       change: row.changePct == null ? null : row.changePct / 100,
       skus: row.skusCarried,
+      formats: row.skuFormats.join(", "),
+      otherProducts: row.otherProducts.join(", "),
       hubspot: row.hubspotUrl,
     };
     if ("orderingLocations" in row) {

@@ -30,8 +30,14 @@ Always the custom HubSpot property `industry_type`, never the standard Industry.
 
 - **Type**: KEHE and UNFI by company name, DSD partner when `industry_type` is Regional or Independent Distributor, otherwise Other. Nothing in the data marks a broker.
 - **Accounts served / Locations served**: accounts and locations with a paid order through the distributor in the selected region and period.
-- **SKUs carried** (distributors): distinct SKUs in the last 12 months, ordered through the distributor, or bought by it when there are no sales through. Accounts and locations use 90 days.
-- **Retail SKUs**: SKU counts and "Not carried" lists on the Accounts, Locations and Distributors pages use only the canned drinks in the SKU info catalog (`sku_catalog`, category "RTD cans"): each flavor as a 12-can case and a 4-pack. HubSpot order lines name a product, so each name is matched to a catalog flavor and format: "4-pack" is the 4-pack, "Single Can" or "12oz" is the 12-can case. Drink mix sticks, kava extract, kava flakes, bulk or sample items and "Assorted – Flavor Not Reported" are not counted. Revenue is unchanged. Rule: `src/lib/directory/retail-skus.ts`.
+- **PODs** (points of distribution): distinct can flavors carried, out of six (Raspberry Hibiscus, Blackberry Orange, Tangerine Mango, Pina Colada, Lime Margarita, Moscow Mule), from paid line items. Accounts and locations use the last 90 days; distributors use 12 months, ordered through the distributor, or bought by it when there are no sales through. The field and column ids stay `skusCarried` / `skus` so saved column choices keep working.
+- **SKU crosswalk**: each HubSpot line item name maps to a Master SKU through the Google Sheet "HubSpot Order Pipeline SKU Mapping" (`GOOGLE_SHEET_SKU_CROSSWALK_ID`), synced into `sku_crosswalk_skus` and `sku_crosswalk_lines` with every HubSpot sync. The sync saves each line item name and pipeline on `order_lines` (`line_name`, `line_pipeline`). Names match case-insensitively. Rule: `src/lib/directory/sku-pods.ts`, config `src/config/sku-pods.ts`.
+  - Single cans, 4-packs and variety packs all count toward flavors: Classic Variety = RH + BO + TM, Mocktail Variety = MM + PC + LM, General Variety (retired) = all six.
+  - Not counted: $0 samples, Variety Sampler kits, "Assorted – Flavor Not Reported (DSD)", Luna Sleep (retired). Pina Colada Variety (retired) has no flavor list on the sheet, so it adds no flavors.
+  - Formats carried (Single cans, 4-packs, Classic Variety, Mocktail Variety) show under the POD count. Other products (kava powders and drink-mix sticks, extract, flakes, shots, tinctures, capsules) are listed by product type.
+  - "Not carried" lists flavors not carried, 4-packs where the channel sells them (a paid 4-pack line item for that pipeline on the sheet), Classic Variety, Mocktail Variety, and the Berry and Lemon Lime drink-mix sticks. Never retired items or samplers.
+  - Revenue is unchanged: this only reads which products were bought.
+  - A line item name that is not on the sheet for its pipeline is listed on the Data issues page as "Unmapped SKU line item".
 - **First order date**: the date of the first paid order Leilo sold to the distributor.
 - **Fill rate**: only KEHE reports it. Everyone else shows "Not tracked".
 - **No sales through data provided**: shown for a DSD or other partner when no retailer orders are attributed to it. Partners in the DSD table are listed under `dsd_no_through` on the Data issues page.
@@ -48,4 +54,4 @@ Street addresses of locations are geocoded with the US Census batch geocoder and
 ## Not available yet
 
 - HubSpot emails: need the read token to have the email read scope. Notes, calls, meetings and tasks sync (last 12 months, read-only).
-- Authorized-SKU lists. "Not carried" means a retail SKU in the SKU info catalog that is not carried here.
+- Authorized-SKU lists. "Not carried" lists what could be added (see PODs above), not what a retailer has authorized.

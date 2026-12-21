@@ -1,4 +1,5 @@
-import { blank, dateOnly, num, round1, str } from "@/lib/directory/db-access";
+import { blank, dateOnly, num, round1, str, textArray } from "@/lib/directory/db-access";
+import { sortFormats } from "@/lib/directory/sku-pods";
 import {
   DIRECTORY_STATUSES,
   type AccountRow,
@@ -70,6 +71,8 @@ export function toAccountRow(row: Record<string, unknown>): AccountRow {
     changePct: changePct(periodRevenue, priorRevenue),
     periodOrders: num(row.period_orders),
     skusCarried: num(row.skus),
+    skuFormats: sortFormats(textArray(row.sku_formats)),
+    otherProducts: textArray(row.other_products).sort(),
   };
 }
 
@@ -101,6 +104,8 @@ export function toLocationRow(row: Record<string, unknown>): LocationRow & { has
     changePct: changePct(periodRevenue, priorRevenue),
     periodOrders: num(row.period_orders),
     skusCarried: num(row.skus),
+    skuFormats: sortFormats(textArray(row.sku_formats)),
+    otherProducts: textArray(row.other_products).sort(),
     // Rows from the order scope have ordered; only the "never ordered" child rows carry `has_ordered = false`.
     hasOrdered: row.has_ordered === undefined ? true : Boolean(row.has_ordered),
   };

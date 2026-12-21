@@ -47,7 +47,7 @@ const LOCATION_COLUMNS: { key: keyof LocationRecord; header: string; kind: Expor
   { key: "lastOrderDate", header: "Last order date", kind: "date" },
   { key: "orders", header: "Orders in period", kind: "number" },
   { key: "revenue", header: "Revenue", kind: "money" },
-  { key: "skus", header: "SKUs carried", kind: "number" },
+  { key: "skus", header: "PODs", kind: "number" },
 ];
 
 const SKU_COLUMNS: { key: keyof SkuRecord; header: string; kind: ExportColumn["kind"] }[] = [

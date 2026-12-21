@@ -1,4 +1,5 @@
 import { dsdPartnerBySlug } from "@/config/dsd-partners";
+import { FORMAT_ORDER, POD_FLAVORS } from "@/config/sku-pods";
 import type {
   AccountChannelRow,
   AccountLocationRow,
@@ -6,6 +7,7 @@ import type {
   DirectoryStatus,
   MonthlyRevenue,
   SkuRow,
+  UpsellItem,
 } from "@/lib/directory/types";
 import type { LocationRecord, SkuRecord } from "@/lib/metric-records-model";
 import { isHubSpotKeheCompany, isHubSpotUnfiCompany } from "@/lib/sources/hubspot-sales-segment";
@@ -69,25 +71,53 @@ export function locationStatusCounts(locations: AccountLocationRow[]): Record<Lo
 export type SkuListRow = SkuRow & { state: "carried" | "not-carried" };
 
 /**
- * Carried SKUs first, then the gaps: SKUs this account has dropped, then retail SKUs from the SKU info catalog it
- * never bought. There is no authorized-SKU list in the app's data.
+ * Flavors, then formats, then other products by product type. In each group, carried items come first, then the
+ * suggestions that are not carried (with their last order date when they were bought before). Items that were bought
+ * before but are not suggestions (retired packs, extract bought once) are left out. Not an authorized-SKU list.
  */
-export function skuList(skus: SkuRow[], companySkus: { sku: string; name: string }[]): SkuListRow[] {
-  const bought = new Set(skus.map((row) => row.sku));
+export function skuList(skus: SkuRow[], suggestions: UpsellItem[]): SkuListRow[] {
+  const byKey = new Map(skus.map((row) => [row.sku, row]));
   const carried = skus.filter((row) => row.carried).map((row) => ({ ...row, state: "carried" as const }));
-  const dropped = skus.filter((row) => !row.carried).map((row) => ({ ...row, state: "not-carried" as const }));
-  const never = companySkus
-    .filter((row) => !bought.has(row.sku))
-    .map((row) => ({
-      ...row,
-      periodRevenue: 0,
-      lastOrdered: null,
-      locations: 0,
-      carried: false,
-      carriedLocations: 0,
-      state: "not-carried" as const,
-    }));
-  return [...carried, ...dropped, ...never];
+  const gaps = suggestions
+    .filter((item) => !byKey.get(item.sku)?.carried)
+    .map((item) => {
+      const before = byKey.get(item.sku);
+      return {
+        ...item,
+        periodRevenue: before?.periodRevenue ?? 0,
+        lastOrdered: before?.lastOrdered ?? null,
+        locations: before?.locations ?? 0,
+        carried: false,
+        carriedLocations: 0,
+        state: "not-carried" as const,
+      };
+    });
+  return [...carried, ...gaps].sort(compareSkuRows);
+}
+
+function groupRank(row: SkuListRow) {
+  return row.kind === "flavor" ? 0 : row.kind === "format" ? 1 : 2;
+}
+
+function itemRank(row: SkuListRow) {
+  if (row.kind === "flavor") return (POD_FLAVORS as readonly string[]).indexOf(row.name);
+  if (row.kind === "format") return FORMAT_ORDER.indexOf(row.name);
+  return 0;
+}
+
+function compareSkuRows(a: SkuListRow, b: SkuListRow) {
+  return (
+    groupRank(a) - groupRank(b) ||
+    a.group.localeCompare(b.group) ||
+    Number(b.state === "carried") - Number(a.state === "carried") ||
+    itemRank(a) - itemRank(b) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
+/** "5 of 6": PODs from the carried rows. */
+export function podCount(rows: SkuListRow[]) {
+  return rows.filter((row) => row.kind === "flavor" && row.state === "carried").length;
 }
 
 export function locationRecords(locations: AccountLocationRow[]): LocationRecord[] {

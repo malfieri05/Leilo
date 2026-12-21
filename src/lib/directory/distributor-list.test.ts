@@ -34,6 +34,8 @@ function row(patch: Partial<DistributorRow> & { name: string }): DistributorRow 
     accountsServed: 0,
     locationsServed: 0,
     skusCarried: 0,
+    skuFormats: [],
+    otherProducts: [],
     fillRatePct: null,
     ...patch,
   };
@@ -151,7 +153,7 @@ describe("distributor columns", () => {
       "Locations served",
       "Sales to",
       "Sales through",
-      "SKUs carried",
+      "PODs",
       "Last order",
       "Open in HubSpot",
     ]);

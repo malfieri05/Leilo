@@ -12,6 +12,7 @@ import {
 import { loadFollowUps, type FollowUps } from "@/lib/data-issues/follow-up";
 import { getDistributors } from "@/lib/directory/distributors";
 import { parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
+import { lineKeySql } from "@/lib/directory/sku-pods";
 import { buildCtes } from "@/lib/directory/sql";
 import { hubspotCompanyRecordUrl, hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
 import { loadMetricRecords } from "@/lib/sources/metric-records";
@@ -231,6 +232,47 @@ async function dsdUnknownPartner(sql: Sql, organizationId: string): Promise<Issu
   });
 }
 
+/** Stored HubSpot line names missing from the synced crosswalk. Empty until the sheet has been synced once. */
+async function unmappedSkuLines(sql: Sql, organizationId: string): Promise<IssueRow[]> {
+  const result = rowsOf(
+    await sql.query(
+      `SELECT l.line_pipeline AS pipeline, l.line_name AS name, COUNT(*)::int AS lines,
+              COALESCE(SUM(l.revenue), 0)::float AS revenue, MAX(o.ship_date)::text AS last_order,
+              (ARRAY_AGG(o.hubspot_object_id ORDER BY o.ship_date DESC NULLS LAST))[1] AS hubspot_id,
+              (ARRAY_AGG(NULLIF(btrim(split_part(o.tags, ' | ', 1)), '') ORDER BY o.ship_date DESC NULLS LAST))[1] AS order_number
+         FROM order_lines l
+         JOIN orders o ON o.id = l.order_id
+        WHERE o.organization_id = $1 AND o.source = 'hubspot' AND l.line_name IS NOT NULL
+          AND EXISTS (SELECT 1 FROM sku_crosswalk_lines x WHERE x.organization_id = $1)
+          AND NOT EXISTS (
+            SELECT 1 FROM sku_crosswalk_lines cl
+             WHERE cl.organization_id = $1 AND cl.pipeline = l.line_pipeline AND cl.name_key = ${lineKeySql("l.line_name")}
+          )
+        GROUP BY 1, 2
+        ORDER BY 4 DESC, 3 DESC, 2`,
+      [organizationId],
+    ),
+  );
+  return result.map((row) => {
+    const hubspotId = str(row.hubspot_id) || null;
+    return {
+      id: `${str(row.pipeline)}|${str(row.name)}`,
+      name: str(row.name),
+      hubspotId,
+      hubspotUrl: hubspotId ? (hubspotOrderRecordUrl(hubspotId) ?? null) : null,
+      detail: `Not on the "${str(row.pipeline)}" names in the SKU crosswalk sheet.`,
+      fields: {
+        "Line item name": str(row.name),
+        Pipeline: str(row.pipeline) || null,
+        "Line items": Number(row.lines) || 0,
+        Amount: money(row.revenue),
+        "Last order date": day(row.last_order),
+        "Latest order": str(row.order_number) || null,
+      },
+    } satisfies IssueRow;
+  });
+}
+
 async function geocodeIssues(sql: Sql, organizationId: string, failed: boolean): Promise<IssueRow[]> {
   const result = rowsOf(
     await sql.query(
@@ -302,6 +344,8 @@ async function loadRows(key: IssueTypeKey, sql: Sql, organizationId: string, tod
       return dsdNoThrough();
     case "dsd_unknown_partner":
       return dsdUnknownPartner(sql, organizationId);
+    case "unmapped_sku_line":
+      return unmappedSkuLines(sql, organizationId);
     case "geocode_failed":
       return geocodeIssues(sql, organizationId, true);
     case "geocode_approximate":

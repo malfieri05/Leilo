@@ -1,3 +1,4 @@
+import { POD_FLAVORS } from "@/config/sku-pods";
 import type { DirectoryScope, DirectoryStatus } from "@/lib/directory/types";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -66,3 +67,14 @@ export function periodNames(scope: DirectoryScope) {
 }
 
 export const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** PODs as "5 of 6". */
+export function podText(row: { skusCarried: number }) {
+  return `${formatCount(row.skusCarried)} of ${POD_FLAVORS.length}`;
+}
+
+/** "Single cans, 4-packs · Kava Powders", or null when nothing was bought. */
+export function podDetail(row: { skuFormats: string[]; otherProducts: string[] }) {
+  const parts = [row.skuFormats.join(", "), row.otherProducts.join(", ")].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}

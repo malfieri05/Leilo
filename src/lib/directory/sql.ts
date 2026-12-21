@@ -4,7 +4,7 @@ import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { overviewLandedSql, storeRegionSql } from "@/lib/sources/landed-state";
 import { addDays } from "@/lib/sources/sales-overview-model";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
-import { retailSkuCtes } from "@/lib/directory/retail-skus";
+import { podLineSql } from "@/lib/directory/sku-pods";
 import type { DirectoryScope } from "@/lib/directory/types";
 
 /**
@@ -95,7 +95,6 @@ export function buildCtes(options: CteOptions): Ctes {
   const status = (orders: string, last: string) => trackedTypeCase(orders, last, asOfSlot);
 
   const text = `WITH ${hubspotIndustryCte()},
-  ${retailSkuCtes("$1")},
   tree AS (
     SELECT a.id,
            CASE WHEN a.parent_account_id IS NULL THEN a.id ELSE COALESCE(account_root_id(a.id), a.id) END AS root_id
@@ -154,25 +153,32 @@ export function buildCtes(options: CteOptions): Ctes {
            ARRAY_AGG(DISTINCT key) AS all_keys
     FROM keyed GROUP BY root_id
   ),
+  -- Paid line items mapped through the SKU crosswalk (src/lib/directory/sku-pods.ts). Pages scoped to one account
+  -- or location keep every date for "last ordered"; the rest only need the last 12 months.
+  pod_line AS (
+    ${podLineSql({
+      orders: "paid",
+      orgSlot: "$1",
+      keep: ["order_id", "loc_id", "root_id", "ship_date", "channel", "partner"],
+      where: options.rootId || options.locationId ? undefined : `p.ship_date > ${t12}::date`,
+    })}
+  ),
+  -- PODs: distinct can flavors in the last 90 days, plus the formats and other product types bought then.
   sku_loc AS (
-    SELECT p.loc_id, COUNT(DISTINCT rm.sku)::int AS n
-    FROM paid p
-    JOIN order_lines l ON l.order_id = p.order_id
-    JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
-    WHERE COALESCE(l.revenue, 0) > 0
-      AND p.ship_date > ${d90}::date
-      AND p.ship_date <= ${asOfSlot}::date
-    GROUP BY p.loc_id
+    SELECT loc_id, COUNT(DISTINCT flavor)::int AS n,
+           ARRAY_AGG(DISTINCT format_label) FILTER (WHERE format_label IS NOT NULL) AS formats,
+           ARRAY_AGG(DISTINCT other_type) FILTER (WHERE other_type IS NOT NULL) AS others
+    FROM pod_line
+    WHERE ship_date > ${d90}::date AND ship_date <= ${asOfSlot}::date
+    GROUP BY loc_id
   ),
   sku_root AS (
-    SELECT p.root_id, COUNT(DISTINCT rm.sku)::int AS n
-    FROM paid p
-    JOIN order_lines l ON l.order_id = p.order_id
-    JOIN retail_sku_map rm ON rm.raw = btrim(l.sku)
-    WHERE COALESCE(l.revenue, 0) > 0
-      AND p.ship_date > ${d90}::date
-      AND p.ship_date <= ${asOfSlot}::date
-    GROUP BY p.root_id
+    SELECT root_id, COUNT(DISTINCT flavor)::int AS n,
+           ARRAY_AGG(DISTINCT format_label) FILTER (WHERE format_label IS NOT NULL) AS formats,
+           ARRAY_AGG(DISTINCT other_type) FILTER (WHERE other_type IS NOT NULL) AS others
+    FROM pod_line
+    WHERE ship_date > ${d90}::date AND ship_date <= ${asOfSlot}::date
+    GROUP BY root_id
   ),
   kids AS (
     SELECT t.root_id, COUNT(*)::int AS child_locations
@@ -193,6 +199,8 @@ export function buildCtes(options: CteOptions): Ctes {
            l.last_order, l.first_order, l.orders_to_date, l.period_orders,
            l.period_revenue, l.prior_revenue, l.lifetime_revenue,
            COALESCE(sl.n, 0) AS skus,
+           COALESCE(sl.formats, ARRAY[]::text[]) AS sku_formats,
+           COALESCE(sl.others, ARRAY[]::text[]) AS other_products,
            COALESCE(lk.recent_keys, lk.all_keys, ARRAY[]::text[]) AS keys,
            COALESCE(
              ${statusKeyFromTrackedSql(status("l.orders_to_date", "l.last_order"))},
@@ -242,6 +250,8 @@ export function buildCtes(options: CteOptions): Ctes {
            ac.period_revenue, ac.prior_revenue, ac.lifetime_revenue,
            ac.states,
            COALESCE(sr.n, 0) AS skus,
+           COALESCE(sr.formats, ARRAY[]::text[]) AS sku_formats,
+           COALESCE(sr.others, ARRAY[]::text[]) AS other_products,
            COALESCE(rk.recent_keys, rk.all_keys, ARRAY[]::text[]) AS keys
     FROM acct ac
     JOIN accounts r ON r.id = ac.root_id
