@@ -38,6 +38,8 @@ type Stored = {
   hubspotTicketPipelines?: HubSpotTicketPipelineDraft[];
   arkBrainSnapshot?: ArkBrainSnapshotDraft;
   skipRaw?: boolean;
+  /** The caller saves in several parts and runs refreshDerivedTables once at the end. */
+  deferDerived?: boolean;
 };
 
 export async function persistBundle(
@@ -107,14 +109,19 @@ export async function persistBundle(
   if (driveFile) {
     await sql.query(`UPDATE sync_runs SET drive_file = $2 WHERE id = $1`, [input.syncRunId, driveFile]);
   }
-  if (accounts.length > 0 || orders.length > 0) {
-    await rebuildReadModels(sql, input.organizationId);
-    // New or changed street addresses only. Small per-sync budget; a failure here never fails the sync.
-    try {
-      await geocodePendingLocations(sql, input.organizationId, { maxAddresses: 1000, deadlineMs: 45_000 });
-    } catch (error) {
-      console.error("Census geocoding skipped:", error instanceof Error ? error.message : error);
-    }
+  if ((accounts.length > 0 || orders.length > 0) && !input.bundle.deferDerived) {
+    await refreshDerivedTables(sql, input.organizationId);
+  }
+}
+
+/** Summary tables and map pins, from the accounts and orders just saved. */
+export async function refreshDerivedTables(sql: Sql, organizationId: string, geocodeMs = 45_000) {
+  await rebuildReadModels(sql, organizationId);
+  // New or changed street addresses only. Small per-sync budget; a failure here never fails the sync.
+  try {
+    await geocodePendingLocations(sql, organizationId, { maxAddresses: 1000, deadlineMs: geocodeMs });
+  } catch (error) {
+    console.error("Census geocoding skipped:", error instanceof Error ? error.message : error);
   }
 }
 

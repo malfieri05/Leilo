@@ -570,6 +570,19 @@ export const schemaStatements = [
     note text,
     updated_at timestamptz NOT NULL DEFAULT now()
   )`,
+  // One saved place per lane (orders, records, contacts). hubspot_sync_state above is the old single cursor; it only
+  // seeds these rows the first time.
+  `CREATE TABLE IF NOT EXISTS hubspot_sync_lanes (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    lane text NOT NULL,
+    mode text NOT NULL,
+    stream text NOT NULL,
+    last_object_id text NOT NULL DEFAULT '0',
+    watermark timestamptz,
+    started_at timestamptz,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, lane)
+  )`,
   // Who may sign in. Google creates a Neon Auth user for anyone, so the app checks this list.
   `CREATE TABLE IF NOT EXISTS access_emails (
     email text PRIMARY KEY,

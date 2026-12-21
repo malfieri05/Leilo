@@ -15,18 +15,61 @@ export const HUBSPOT_STREAMS = [
 export type HubSpotStream = (typeof HUBSPOT_STREAMS)[number];
 export type HubSpotSyncMode = "backfill" | "incremental";
 
+/**
+ * Three lanes, each with its own saved place. Every sync reads orders first, then companies and tickets, then
+ * contacts, so a long contact read never holds up new orders.
+ */
+export const HUBSPOT_LANES = ["orders", "records", "contacts"] as const;
+export type HubSpotLane = (typeof HUBSPOT_LANES)[number];
+
+const LANE_STREAMS: Record<HubSpotLane, readonly HubSpotStream[]> = {
+  orders: ["orders_b", "orders_k", "orders_dsd", "orders_u", "orders_reprally", "orders_faire"],
+  records: ["companies", "tickets"],
+  contacts: ["contacts"],
+};
+
 export type HubSpotSyncState = {
+  lane: HubSpotLane;
   mode: HubSpotSyncMode;
   stream: HubSpotStream;
   lastObjectId: string;
+  /** Only rows changed at or after this are read once the first full read is done. */
   watermark: string | null;
+  /** When the pass in progress began. Null between passes. */
+  startedAt: string | null;
 };
 
 const UNFI_CURSOR = "unfi:";
 const WATERMARK_OVERLAP_MS = 10 * 60 * 1000;
+/** The old single cursor saved the time a pass ended, not when it began. Read back this far once to cover that. */
+const LEGACY_LOOKBACK_MS = 24 * 60 * 60 * 1000;
 
-export function initialHubSpotSyncState(): HubSpotSyncState {
-  return { mode: "backfill", stream: "companies", lastObjectId: "0", watermark: null };
+export function initialHubSpotSyncState(lane: HubSpotLane): HubSpotSyncState {
+  return { lane, mode: "backfill", stream: LANE_STREAMS[lane][0], lastObjectId: "0", watermark: null, startedAt: null };
+}
+
+/** The saved place of the single cursor every record type shared before lanes. */
+export type LegacySyncState = { mode: string; stream: string; lastObjectId: string; watermark: string | null };
+
+/** First state of a lane. Carries on from the old cursor, so nothing is read from scratch again. */
+export function laneFromLegacy(lane: HubSpotLane, legacy: LegacySyncState | null): HubSpotSyncState {
+  const first = initialHubSpotSyncState(lane);
+  const at = legacy?.watermark ? Date.parse(legacy.watermark) : NaN;
+  if (!legacy || legacy.mode !== "incremental" || !Number.isFinite(at)) return first;
+  if (lane === "contacts" && legacy.stream === "contacts") {
+    const watermark = new Date(at).toISOString();
+    return { ...first, mode: "incremental", lastObjectId: legacy.lastObjectId, watermark, startedAt: watermark };
+  }
+  return { ...first, mode: "incremental", watermark: new Date(at - LEGACY_LOOKBACK_MS).toISOString() };
+}
+
+/** Marks when a pass begins. A pass already under way keeps its start. */
+export function beginPass(state: HubSpotSyncState, now = new Date()): HubSpotSyncState {
+  return state.startedAt ? state : { ...state, startedAt: now.toISOString() };
+}
+
+export function isLaneStream(lane: HubSpotLane, value: unknown): value is HubSpotStream {
+  return (LANE_STREAMS[lane] as readonly unknown[]).includes(value);
 }
 
 export function isUnfiStoreCursor(cursor: string) {
@@ -66,16 +109,17 @@ export function applySliceResult(
   if (state.stream === "orders_u" && !isUnfiStoreCursor(state.lastObjectId)) {
     return { state: { ...state, lastObjectId: `${UNFI_CURSOR}0` }, continueSync: true };
   }
-  const next = nextStream(state.stream);
+  const next = nextStream(state.lane, state.stream);
   if (next) {
     return { state: { ...state, stream: next, lastObjectId: "0" }, continueSync: true };
   }
+  // From when the pass began, not when it ended: a row changed while a long pass was running is read next time.
+  const began = state.startedAt ? Date.parse(state.startedAt) : now.getTime();
   return {
     state: {
+      ...initialHubSpotSyncState(state.lane),
       mode: "incremental",
-      stream: "companies",
-      lastObjectId: "0",
-      watermark: new Date(now.getTime() - WATERMARK_OVERLAP_MS).toISOString(),
+      watermark: new Date(began - WATERMARK_OVERLAP_MS).toISOString(),
     },
     continueSync: false,
   };
@@ -107,12 +151,17 @@ export function hubspotStreamLabel(state: HubSpotSyncState) {
   }
 }
 
-export function hubspotSyncMessage(state: HubSpotSyncState, continueSync: boolean) {
-  if (!continueSync) {
-    const through = state.watermark ? `${state.watermark.slice(0, 16).replace("T", " ")}Z` : "now";
-    return `HubSpot incremental OK through ${through}.`;
-  }
-  return `HubSpot ${state.mode} ${hubspotStreamLabel(state)} (cursor ${state.lastObjectId}). Sync again to continue.`;
+function throughText(state: HubSpotSyncState) {
+  return state.watermark ? `${state.watermark.slice(0, 16).replace("T", " ")}Z` : "now";
+}
+
+/** `unfinished` is the first lane that ran out of time, or null when every lane reached the end. */
+export function hubspotSyncMessage(orders: HubSpotSyncState, unfinished: HubSpotSyncState | null) {
+  // hubspot-last-sync.ts looks for this opening to date the last complete sync.
+  if (!unfinished) return `HubSpot incremental OK through ${throughText(orders)}.`;
+  const place = `${hubspotStreamLabel(unfinished)} (cursor ${unfinished.lastObjectId})`;
+  if (unfinished.lane === "orders") return `HubSpot ${unfinished.mode} ${place}. The next sync carries on from there.`;
+  return `HubSpot orders OK through ${throughText(orders)}. ${unfinished.mode} ${place} carries on in the next sync.`;
 }
 
 function streamFilters(state: HubSpotSyncState): HubSpotSearchFilter[] {
@@ -142,8 +191,8 @@ function storedCursor(state: HubSpotSyncState, lastObjectId: string) {
   return id;
 }
 
-function nextStream(stream: HubSpotStream): HubSpotStream | null {
-  const index = HUBSPOT_STREAMS.indexOf(stream);
-  if (index < 0 || index >= HUBSPOT_STREAMS.length - 1) return null;
-  return HUBSPOT_STREAMS[index + 1] ?? null;
+function nextStream(lane: HubSpotLane, stream: HubSpotStream): HubSpotStream | null {
+  const streams = LANE_STREAMS[lane];
+  const index = streams.indexOf(stream);
+  return index < 0 ? null : (streams[index + 1] ?? null);
 }
