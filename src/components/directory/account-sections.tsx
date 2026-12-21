@@ -6,6 +6,7 @@ import { RecordsButton } from "@/components/directory/account-records";
 import { DataTable, EmptyRows, NameLink, StatusBadge, Td, Th } from "@/components/directory/directory-ui";
 import { canPodText, formatCount, formatDay, formatMoney, formatPct, mixPodText } from "@/components/directory/format";
 import { Panel } from "@/components/panel";
+import { SheetCsv } from "@/components/table-csv";
 import { monthlyPoints, podCount, type LocationStatusKey, type SkuListRow } from "@/lib/directory/account-view";
 import { revenueLabel } from "@/lib/directory/columns";
 import { DIRECTORY_TIPS } from "@/lib/directory/tooltips";
@@ -189,7 +190,34 @@ export function OrderHistoryPanel({
 }) {
   const shown = extras.orders.slice(0, ORDERS_SHOWN);
   return (
-    <Panel title="Order history" action={`${formatCount(shown.length)} of ${formatCount(extras.orderCount)} orders`}>
+    <Panel
+      title="Order history"
+      action={`${formatCount(shown.length)} of ${formatCount(extras.orderCount)} orders`}
+      csv={
+        shown.length > 0 && (
+          <SheetCsv
+            title="Order history"
+            sheet={{
+              name: "Order history",
+              columns: [
+                { key: "date", header: "Date", kind: "date" },
+                { key: "order", header: "Order", kind: "text" },
+                ...(showLocation ? [{ key: "location", header: "Location", kind: "text" as const }] : []),
+                { key: "channel", header: "Channel", kind: "text" },
+                { key: "revenue", header: "Revenue", kind: "money" },
+              ],
+              rows: shown.map((order) => ({
+                date: order.shipDate,
+                order: order.reference,
+                location: order.locationName,
+                channel: order.channel,
+                revenue: order.revenue,
+              })),
+            }}
+          />
+        )
+      }
+    >
       {shown.length === 0 ? (
         <EmptyRows>No paid orders.</EmptyRows>
       ) : (

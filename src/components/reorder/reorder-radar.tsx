@@ -7,6 +7,7 @@ import { EmptyRows, NameLink, Td } from "@/components/directory/directory-ui";
 import { formatCount, formatDay, formatMoney } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
+import { ListCsv } from "@/components/table-csv";
 import { REORDER_FILTER_KEYS, ReorderToolbar } from "@/components/reorder/reorder-toolbar";
 import { dsdPartnerBySlug } from "@/config/dsd-partners";
 import type { DirectoryColumn } from "@/lib/directory/columns";
@@ -134,6 +135,7 @@ export function ReorderRadar({
 
       <Panel
         title="Overdue to reorder"
+        csv={pageRows.length ? <ListCsv title="Overdue to reorder" /> : false}
         infoTip={REORDER_TIPS.overdue}
         titleAside={<span className="text-sm text-muted">{formatCount(view.rows.length)} locations</span>}
       >

@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { loadMetricRecordsAction } from "@/app/(dashboard)/metric-records-action";
 import { channelChip, regionChip } from "@/components/sales-metric-scope";
 import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
-import { downloadBlob, localDateStamp, sheetsToCsv } from "@/lib/export/format";
+import { saveCsv } from "@/components/table-csv";
+import { sheetsToCsv } from "@/lib/export/format";
 import type { ExportColumn, ExportSheet } from "@/lib/export/types";
 import { formatMoney } from "@/lib/format/money";
 import { hubspotCompanyRecordUrl, hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
@@ -245,8 +246,7 @@ export function RecordDrawer({
         return record;
       }),
     };
-    const csv = sheetsToCsv([sheet]);
-    downloadBlob(`${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${localDateStamp()}.csv`, new Blob([csv], { type: "text/csv" }));
+    saveCsv(title, sheetsToCsv([sheet]));
   }
 
   return (

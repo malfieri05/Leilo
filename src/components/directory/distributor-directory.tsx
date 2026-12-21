@@ -9,6 +9,7 @@ import { DistributorToolbar } from "@/components/directory/distributor-toolbar";
 import { formatChange, formatCount, formatDay, formatMoney, formatPct, podDetail } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
+import { ListCsv } from "@/components/table-csv";
 import { columnsFor, type DirectoryColumn } from "@/lib/directory/columns";
 import {
   isPastOnly,
@@ -157,6 +158,7 @@ export function DistributorDirectory({
 
       <Panel
         title="Distributors"
+        csv={page.rows.length ? <ListCsv title="Distributors" /> : false}
         titleAside={<span className="text-sm text-muted">{formatCount(page.total)} {word}</span>}
         action={
           <div className="flex items-center gap-2 normal-case tracking-normal">

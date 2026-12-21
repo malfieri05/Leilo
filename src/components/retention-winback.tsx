@@ -8,6 +8,7 @@ import { SalesInset } from "@/components/sales-section";
 import { OVERVIEW_ACCOUNT_DETAILS_TIP } from "@/lib/sales-card-info";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SlideToggle } from "@/components/slide-toggle";
+import { TableCsv } from "@/components/table-csv";
 import { formatMoney } from "@/lib/format/money";
 import type { RetentionBreakout } from "@/lib/sources/cohort-retention";
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
@@ -56,6 +57,9 @@ export function RetentionWinBack({
           <div className="flex items-center gap-2">
             <h3 className="font-display text-lg text-heading">Account Details</h3>
             <InfoTip text={OVERVIEW_ACCOUNT_DETAILS_TIP} title="How this is counted" ariaLabel="How account details is counted" />
+            <TableCsv
+              title={`Account details by ${view === "industry" ? "industry type" : view === "locations" ? "location" : "account"}${filter && view !== "industry" ? `, ${filter.group}` : ""}`}
+            />
           </div>
           <p className="mt-1 text-sm font-medium text-heading">
             {formatMoney(periodRevenue)} · {locationCount.toLocaleString()}{" "}

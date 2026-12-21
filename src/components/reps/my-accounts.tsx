@@ -5,6 +5,7 @@ import { DirectoryPager } from "@/components/directory/directory-table";
 import { DataTable, EmptyRows, NameLink, StatusBadge, Td, Th, Tile, TileGrid } from "@/components/directory/directory-ui";
 import { formatChange, formatCount, formatDay, formatMoney } from "@/components/directory/format";
 import { Panel } from "@/components/panel";
+import { ListCsv } from "@/components/table-csv";
 import { RepPicker } from "@/components/reps/rep-picker";
 import { REP_ACTIVITY_DAYS, REP_NO_CONTACT_DAYS } from "@/config/sales-reps";
 import { accountHref, directoryHref, locationHref } from "@/lib/directory/links";
@@ -58,6 +59,7 @@ export function MyAccounts(props: Props) {
   // The Accounts page has no "Unassigned" owner filter, so those tiles stay plain.
   const owner = rep && rep !== NO_OWNER ? rep : null;
   const canLink = rep !== NO_OWNER;
+  const ownerColumn = rep ? [] : ["owner"];
   const radarHref = query("/reorder-radar", { owner: rep, region: regionParam });
   const listHref = (level: string | null, status: string | null = null) =>
     canLink ? directoryHref("/accounts", scopeOnly(input), { level, owner, status }) : null;
@@ -141,21 +143,25 @@ export function MyAccounts(props: Props) {
       <ListPanel {...props} id="overdue" title="Overdue reorders" word="locations" tip={REP_TIPS.overdue} total={lists.overdue.length} href={at}
         more={<Link href={radarHref} className="btn btn-secondary btn-sm">Open in Reorder Radar</Link>}
         empty="No locations are overdue to reorder."
+        columns={["name", "account", "state", ...ownerColumn, "channel", "gap", "since", "times", "lastOrder", "average"]}
       >
         {(from, to) => <OverdueList rows={lists.overdue.slice(from, to)} showOwner={!rep} />}
       </ListPanel>
       <ListPanel {...props} id="risk" title="At-risk locations" word="locations" tip={REP_TIPS.atRisk} total={lists.atRisk.length} href={at}
         empty="No locations are at risk."
+        columns={["name", "account", "state", ...ownerColumn, "firstOrder", "lastOrder", "days", "revenue"]}
       >
         {(from, to) => <LocationList rows={lists.atRisk.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} />}
       </ListPanel>
       <ListPanel {...props} id="new" title="Newest locations" word="locations" tip={REP_TIPS.newest} total={lists.newest.length} href={at}
         empty="No locations with a paid order yet."
+        columns={["name", "account", "state", ...ownerColumn, "status", "firstOrder", "lastOrder", "revenue"]}
       >
         {(from, to) => <LocationList rows={lists.newest.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} newest />}
       </ListPanel>
       <ListPanel {...props} id="contact" title="Accounts with no recent contact" word="accounts" tip={REP_TIPS.noContact} total={lists.noContact.length} href={at}
         empty={`Every account has a contact logged in the last ${REP_NO_CONTACT_DAYS} days.`}
+        columns={["name", ...ownerColumn, "status", "locations", "lastContact", "days", "lastOrder", "revenue"]}
       >
         {(from, to) => <ContactList rows={lists.noContact.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} today={today} />}
       </ListPanel>
@@ -269,6 +275,7 @@ function ListPanel({
   href,
   more,
   empty,
+  columns,
   children,
 }: Pick<Props, "open" | "page" | "pageSize"> & {
   id: RepListKey;
@@ -279,6 +286,8 @@ function ListPanel({
   href: (patch: Record<string, string | null>) => string;
   more?: ReactNode;
   empty: string;
+  /** Export columns that match the ones showing. */
+  columns: string[];
   children: (from: number, to: number) => ReactNode;
 }) {
   if (open && open !== id) return null;
@@ -287,6 +296,7 @@ function ListPanel({
   return (
     <Panel
       title={title}
+      csv={total ? <ListCsv title={title} sheet={title} columns={columns} /> : false}
       infoTip={tip}
       titleAside={<span className="text-sm text-muted">{formatCount(total)} {word}</span>}
     >

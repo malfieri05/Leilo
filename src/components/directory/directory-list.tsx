@@ -21,6 +21,7 @@ import {
 import { formatChange, formatCount, formatDay, formatMoney, formatPct, podDetail } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
+import { ListCsv } from "@/components/table-csv";
 import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import { NO_INDUSTRY, columnLabel, columnsFor, type DirectoryColumn } from "@/lib/directory/columns";
 import { directoryHref } from "@/lib/directory/links";
@@ -201,6 +202,7 @@ export function DirectoryList({
 
       <Panel
         title={level === "accounts" ? "Accounts" : "Locations"}
+        csv={page.rows.length ? <ListCsv title={level === "accounts" ? "Accounts" : "Locations"} /> : false}
         titleAside={
           <span className="text-sm text-muted">
             {formatCount(page.total)} {word}

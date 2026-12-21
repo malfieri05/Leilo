@@ -132,7 +132,7 @@ export function viewFilterSummary(pathname: string, search: string) {
     return bits.join(" · ");
   }
   if (usesSalesFilters(pathname)) {
-    const { query, period } = parseSalesQuery(input);
+    const { query, period } = parseSalesQuery(pathname === "/sales/dsd" ? { ...input, channel: "dsd" } : input);
     bits.push(REGION_LABEL[query.region] ?? query.region, period.label);
     if (pathname === "/sales/dsd" && query.partner) bits.push(`Partner ${query.partner}`);
     if (query.segmentValue) bits.push(`${query.segment} ${query.segmentValue}`);

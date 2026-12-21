@@ -1952,3 +1952,7 @@ html.dark .store-map[data-base="map"] .leaflet-tile-pane,
 :root:not([data-theme="dark"]):not(.dark) {
   --ticket: #00768f;
 }
+/* The CSV button in a box only shows while that box holds a table. */
+[data-csv]:not(:has(table)) .table-csv--auto {
+  display: none;
+}

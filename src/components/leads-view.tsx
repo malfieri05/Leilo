@@ -5,6 +5,7 @@ import { LeadsCompetitorForm } from "@/components/leads-competitor-form";
 import { NewBusinessOutboundScaffold } from "@/components/new-business-outbound";
 import { Panel } from "@/components/panel";
 import { ScrollRegion } from "@/components/scroll-region";
+import { TableCsv } from "@/components/table-csv";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import type { AccountList } from "@/lib/sources/accounts";
 import type {
@@ -164,6 +165,7 @@ function CohortSection({
             key={channel}
             variant="refined"
             title={channel}
+            csv={<TableCsv title={`${title}, ${channel}`} />}
             action={shown(cohorts[channel].rows.length, cohorts[channel].total)}
             infoTip={infoTip}
           >

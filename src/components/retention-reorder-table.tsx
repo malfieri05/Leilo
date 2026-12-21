@@ -4,6 +4,7 @@ import { useState } from "react";
 import { InfoTip } from "@/components/info-tip";
 import { SalesInset, SalesSection } from "@/components/sales-section";
 import { SlideToggle } from "@/components/slide-toggle";
+import { TableCsv } from "@/components/table-csv";
 import { REORDER_CHECKPOINTS, type ReorderRow } from "@/lib/sources/cohort-retention";
 
 const RETENTION_TIP =
@@ -32,6 +33,7 @@ export function RetentionReorderTable({
             <div className="flex items-center gap-2">
               <h3 className="font-display text-lg text-heading">Retention data</h3>
               <InfoTip text={RETENTION_TIP} title="How this is counted" ariaLabel="How retention data is counted" />
+              <TableCsv title={`Retention by industry type, first orders in ${selected?.year ?? defaultYear}`} />
             </div>
             <p className="mt-1 text-sm font-medium text-heading">First orders in {selected?.year ?? defaultYear}</p>
           </div>
@@ -54,7 +56,10 @@ export function RetentionReorderTable({
           <SalesInset className="sales-list-box" contentChrome={contentChrome}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium text-heading">First orders in {selected?.year ?? defaultYear}</p>
-              <InfoTip text={RETENTION_TIP} title="How this is counted" ariaLabel="How channel retention is counted" />
+              <span className="flex items-center gap-2">
+                <TableCsv title={`Channel retention, first orders in ${selected?.year ?? defaultYear}`} />
+                <InfoTip text={RETENTION_TIP} title="How this is counted" ariaLabel="How channel retention is counted" />
+              </span>
             </div>
             <ReorderTable rows={channels} column="Channel" />
           </SalesInset>

@@ -74,3 +74,8 @@ One row holds the page title and its controls, so the first numbers start near t
 | `PageNote` (`src/components/page-note.tsx`) | Moves a page explanation into the info tip next to the title. It draws nothing where it is placed. |
 
 Pages with region and period filters get all of this from `SalesFilters`. Do not add explanation banners above the first numbers, or section titles that repeat the page title. Warnings a person must act on stay visible on the page.
+
+
+## CSV on every table
+
+`Panel`, `SalesInset` and the list dialogs mark themselves with `data-csv` and hold a `TableCsv` button (`src/components/table-csv.tsx`). It shows only while the box has a table, and writes that table exactly as it is on screen. A table outside those boxes needs both by hand. Lists that are split into pages use `ListCsv`, which exports every row that matches the filters with the columns that are showing.

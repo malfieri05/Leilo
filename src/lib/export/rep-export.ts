@@ -80,7 +80,7 @@ function locationSheet(name: string, rows: RepLocation[], period: string, asOf: 
 
 function contactSheet(rows: RepAccount[], period: string, today: string): ExportSheet {
   return {
-    name: "No recent contact",
+    name: "Accounts with no recent contact",
     columns: [
       { key: "name", header: "Account", kind: "text" },
       { key: "owner", header: "Owner", kind: "text" },

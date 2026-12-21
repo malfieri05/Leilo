@@ -65,7 +65,7 @@ function IssuePanel({ list }: { list: IssueList }) {
   const columns = [...new Set(shown.flatMap((row) => Object.keys(row.fields)))].slice(0, 5);
   return (
     <div id={list.type} className="scroll-mt-4">
-    <Panel title={list.title} action={`${formatCount(list.count)} ${list.count === 1 ? "record" : "records"}`}>
+    <Panel csv={false} title={list.title} action={`${formatCount(list.count)} ${list.count === 1 ? "record" : "records"}`}>
       <div className="mb-3 flex flex-col gap-1 text-sm">
         <p className="text-muted">{list.explanation}</p>
         <p className="text-muted">

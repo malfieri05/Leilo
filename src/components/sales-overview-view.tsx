@@ -265,7 +265,7 @@ export function SalesOverviewBelowView({
         symbol="tiers"
         description="Top 15% and Top 30% of Direct accounts and locations by period revenue. Filter by one or more HubSpot industry types (distributors excluded). Accounts roll stores to the HubSpot parent."
       >
-        <Panel title="Bands" action={period.label} variant="refined" infoTip={OVERVIEW_TIERED_TIP}>
+        <Panel title="Bands" action={period.label} variant="refined" infoTip={OVERVIEW_TIERED_TIP} csv={false}>
           <TieredDirectPanel
             query={query}
             summary={below.tiers}

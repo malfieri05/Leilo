@@ -7,6 +7,7 @@ import { loadOverviewTiersAction, type OverviewTierInput } from "@/app/(dashboar
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { ListPending, useOnDemand } from "@/components/on-demand-list";
 import { ScrollRegion } from "@/components/scroll-region";
+import { TableCsv } from "@/components/table-csv";
 import { entityHref } from "@/lib/directory/links";
 import { salesHref } from "@/lib/sales-channel";
 import {
@@ -284,6 +285,7 @@ function TierBandDetails({
   return (
     <details
       ref={ref}
+      data-csv
       onToggle={(event) => {
         if (event.currentTarget.open) onOpen();
       }}
@@ -301,7 +303,8 @@ function TierBandDetails({
         Ranked by Direct revenue in {periodLabel}. SKU count and 90-day revenue roll from today.{" "}
         <Link href={href} className="font-medium text-heading underline">
           {query.tier === band.id ? "Clear bookmark" : "Bookmark band"}
-        </Link>
+        </Link>{" "}
+        <TableCsv title={`${band.label} ${noun}s`} />
       </p>
       {!rows ? (
         <ListPending noun={`${noun}s`} error={pending.error} onRetry={pending.onRetry} />

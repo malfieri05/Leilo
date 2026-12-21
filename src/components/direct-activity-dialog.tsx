@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { loadDirectActivityAction } from "@/app/(dashboard)/sales/actions";
 import { formatMoney } from "@/lib/format/money";
+import { TableCsv } from "@/components/table-csv";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DirectActivityDays, DirectActivityKind, DirectActivityRow } from "@/lib/sources/direct-activity-list";
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
@@ -97,6 +98,7 @@ export function DirectActivityDialog({
       <button type="button" className="absolute inset-0 bg-heading/45" aria-label={`Close ${noun} list`} onClick={onClose} />
       <div
         role="dialog"
+        data-csv
         aria-modal="true"
         aria-labelledby={titleId}
         className={`relative z-[81] flex max-h-[min(40rem,86vh)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-paper shadow-[0_24px_64px_rgba(15,23,42,0.22)] ${accent.contentChrome}`}
@@ -111,14 +113,17 @@ export function DirectActivityDialog({
             </h2>
             <p className="mt-1 text-sm font-medium text-muted">{detail}</p>
           </div>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-2 py-1 text-sm font-semibold text-muted hover:bg-cream hover:text-heading"
-          >
-            Close
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <TableCsv title={title} />
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={onClose}
+              className="rounded-lg px-2 py-1 text-sm font-semibold text-muted hover:bg-cream hover:text-heading"
+            >
+              Close
+            </button>
+          </div>
         </header>
 
         <div className="border-b border-line/70 px-5 py-3 sm:px-6">

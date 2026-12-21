@@ -14,7 +14,6 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 8 | Charts: new vs lost locations waterfall, POD growth over time, state heat map, cohort chart | Done |
 | 9 | Last-synced badge | Done |
 | 10 | Monday email digest | Not started |
-| 11 | CSV export on every table | In progress |
+| 11 | CSV export on every table | Done |
 | 12 | Goals tab in the sidebar (after 2027 goals are set) | Not started |
 
-Build order for the items in progress: 1, 5, 4, 8, 2, 9, 11. One commit each.
