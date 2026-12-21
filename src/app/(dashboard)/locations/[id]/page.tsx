@@ -7,6 +7,9 @@ import { DirectoryLoading, EmptyRows, stateNotice } from "@/components/directory
 import { LocationDetail } from "@/components/directory/location-detail";
 import { Panel } from "@/components/panel";
 import { activityWritesEnabled } from "@/lib/activity/write";
+import { loadReorderSnapshot } from "@/lib/reorder/load";
+import { isOverdue } from "@/lib/reorder/model";
+import { todayIso } from "@/lib/sources/sales-overview-model";
 import { getLocation } from "@/lib/directory";
 import { firstParam, parseDirectoryScope } from "@/lib/directory/params";
 import { fillStoreHref } from "@/lib/sales-channel";
@@ -32,7 +35,7 @@ async function LocationDetailResults({
   const { id } = await params;
   const input = await searchParams;
   const { scope, query } = parseDirectoryScope(input, new Date());
-  const result = await getLocation(id, scope);
+  const [result, radar] = await Promise.all([getLocation(id, scope), loadReorderSnapshot(todayIso())]);
   if (result.state === "redirect") redirect(result.to);
   const notice = stateNotice(result, "Location");
   if (notice) return notice;
@@ -44,6 +47,7 @@ async function LocationDetailResults({
       input={input}
       fillHref={fillStoreHref(query, result.data.location.id)}
       canAddNote={activityWritesEnabled()}
+      overdue={radar.state === "ready" ? radar.data.rows.filter((row) => row.id === result.data.location.id && isOverdue(row)) : []}
       activity={
         <Suspense
           fallback={

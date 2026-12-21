@@ -141,6 +141,7 @@ export function parseDirectoryFilters(input: SearchInput, level: DirectoryLevel)
     lastOrderTo: isoDate(one(input.lastTo)),
     structure: level === "accounts" && (structure === "single" || structure === "multi") ? structure : "",
     accountId: isUuid(accountId) ? accountId : null,
+    overdue: one(input.overdue) === "1",
     sort,
     dir,
     page: Number.isFinite(page) && page > 0 ? page : 1,
@@ -206,6 +207,7 @@ export function directoryQueryString(
     if (filters.lastOrderTo) params.set("lastTo", filters.lastOrderTo);
     if (filters.structure) params.set("structure", filters.structure);
     if (filters.accountId) params.set("account", filters.accountId);
+    if (filters.overdue) params.set("overdue", "1");
     if (filters.sort && filters.sort !== "revenue") params.set("sort", filters.sort);
     if (filters.dir && filters.sort) {
       const natural = filters.sort === "name" ? "asc" : "desc";

@@ -57,6 +57,7 @@ export function SalesFilters({
   showMethodToggle = false,
   pathMode = "sales",
   hrefBuilder,
+  showPeriod = true,
 }: {
   query: SalesQuery;
   periodLabel: string;
@@ -69,6 +70,8 @@ export function SalesFilters({
   pathMode?: "sales" | "fill-inventory";
   /** Pages that are not Sales pages (the Accounts directory) build their own links so Region and Period stay on the page. */
   hrefBuilder?: (patch: Partial<SalesQuery>) => string;
+  /** False on pages that always look at today, where a period would change nothing. */
+  showPeriod?: boolean;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -188,6 +191,8 @@ export function SalesFilters({
                 />
               </FilterStrip>
 
+              {showPeriod ? (
+              <>
               <span className="mx-1 hidden h-6 w-px shrink-0 bg-heading/25 sm:block" aria-hidden />
 
               <FilterStrip label="Period">
@@ -215,7 +220,10 @@ export function SalesFilters({
                   }}
                 />
               </FilterStrip>
+              </>
+              ) : null}
             </div>
+            {showPeriod ? (
             <div className="flex shrink-0 items-center">
               <InfoTip
                 title={compareLabel ? periodLabel : undefined}
@@ -224,9 +232,10 @@ export function SalesFilters({
                 placement="below-end"
               />
             </div>
+            ) : null}
           </div>
 
-          {customOpen ? (
+          {showPeriod && customOpen ? (
             <form
               className="flex flex-wrap items-center gap-2 rounded-[14px] bg-cream px-3 py-2"
               onSubmit={(event) => {

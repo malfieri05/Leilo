@@ -101,6 +101,7 @@ function buildChips(page: ListPage<AccountRow | LocationRow>, level: DirectoryLe
       clear: { structure: null },
     });
   }
+  if (filters.overdue) chips.push({ key: "overdue", label: "Overdue to reorder", clear: { overdue: null } });
   if (level === "locations" && filters.accountId) {
     const first = page.rows[0] as LocationRow | undefined;
     chips.push({
@@ -168,6 +169,7 @@ export function DirectoryList({
           lastFrom={filters.lastOrderFrom}
           lastTo={filters.lastOrderTo}
           structure={filters.structure}
+          overdue={filters.overdue}
         />
       </Suspense>
 
@@ -232,6 +234,7 @@ export function DirectoryList({
                   lastTo: null,
                   structure: null,
                   account: null,
+                  overdue: null,
                 })}
                 className="btn btn-secondary btn-sm"
               >

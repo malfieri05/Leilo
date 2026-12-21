@@ -1,6 +1,7 @@
 import { statusWords } from "@/lib/directory/distributor-list";
 import { parseDistributorFilters } from "@/lib/directory/params";
 import { DISTRIBUTOR_KIND_LABELS } from "@/lib/directory/types";
+import { parseReorderFilters } from "@/lib/reorder/model";
 import { pageMetaFor } from "@/lib/page-meta";
 import { parsePromoQuery } from "@/lib/sources/promo-model";
 import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
@@ -62,6 +63,7 @@ export function viewExportParts(pathname: string, search: string) {
   if (pathname === "/accounts/enrichment") {
     return { page, region: input.filter || input.view || "all", period: "current" };
   }
+  if (pathname === "/reorder-radar") return { page, region: parseReorderFilters(input).region, period: "today" };
   if (usesSalesFilters(pathname)) {
     const { query, period } = parseSalesQuery(input);
     const periodKey =
@@ -111,6 +113,18 @@ export function viewFilterSummary(pathname: string, search: string) {
     for (const bit of directoryFilterBits(input, level)) bits.push(`${bit.label} ${bit.value}`);
     return bits.join(" · ");
   }
+  if (pathname === "/reorder-radar") {
+    const filters = parseReorderFilters(input);
+    bits.push(REGION_LABEL[filters.region], "As of today");
+    if (filters.q) bits.push(`Search ${filters.q}`);
+    if (filters.channel.length) bits.push(`Channel ${filters.channel.join(", ")}`);
+    if (filters.owner) bits.push(`Owner ${filters.owner}`);
+    if (filters.state) bits.push(`State ${filters.state}`);
+    if (filters.industry.length) bits.push(`Industry type ${filters.industry.join(", ")}`);
+    if (filters.partner.length) bits.push(`DSD partner ${filters.partner.join(", ")}`);
+    if (filters.age) bits.push(filters.age === "past" ? "Last order 180+ days ago" : "Last order under 180 days ago");
+    return bits.join(" · ");
+  }
   if (pathname === "/distributors") {
     const { query, period } = parseSalesQuery(input);
     bits.push(REGION_LABEL[query.region] ?? query.region, period.label);
@@ -153,6 +167,7 @@ export function directoryFilterBits(input: Record<string, string | string[] | un
     bits.push({ label: "Structure", value: text("structure") === "multi" ? "Multi-location" : "Single store" });
   }
   if (level === "locations" && text("account")) bits.push({ label: "Account", value: "One account" });
+  if (text("overdue") === "1") bits.push({ label: "Reorder timing", value: "Overdue" });
   return bits;
 }
 

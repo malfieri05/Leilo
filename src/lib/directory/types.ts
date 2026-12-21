@@ -58,6 +58,8 @@ export type DirectoryFilters = {
   structure: "" | "single" | "multi";
   /** Locations only: restrict to one account (chain root id). */
   accountId: string | null;
+  /** Only accounts or locations the Reorder Radar flags as overdue today. */
+  overdue: boolean;
   sort: string;
   dir: "asc" | "desc";
   page: number;

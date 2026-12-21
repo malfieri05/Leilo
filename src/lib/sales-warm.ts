@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { warmSearch } from "@/lib/search/global-search-load";
+import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
 import { loadKeheSalesHero, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
@@ -32,6 +33,7 @@ function warmViews(now: Date): WarmView[] {
     channelKeys.map((channel) => ({ name: `${channel} ${range}`, load: () => loadPage(channel, range, now) }));
   return [
     ...pages("ytd"),
+    { name: "reorder radar", load: async () => [await loadReorderSnapshot(todayIso(now))] },
     { name: "search", load: async () => [await warmSearch()] },
     ...pages("mtd"),
   ];

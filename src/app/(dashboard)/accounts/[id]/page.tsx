@@ -7,6 +7,9 @@ import { AccountDetail } from "@/components/directory/account-detail";
 import { DirectoryLoading, EmptyRows, stateNotice } from "@/components/directory/directory-ui";
 import { Panel } from "@/components/panel";
 import { activityWritesEnabled } from "@/lib/activity/write";
+import { loadReorderSnapshot } from "@/lib/reorder/load";
+import { overdueForAccount } from "@/lib/reorder/model";
+import { todayIso } from "@/lib/sources/sales-overview-model";
 import { getAccount } from "@/lib/directory";
 import { firstParam, parseDirectoryScope } from "@/lib/directory/params";
 
@@ -31,7 +34,7 @@ async function AccountDetailResults({
   const { id } = await params;
   const input = await searchParams;
   const { scope } = parseDirectoryScope(input, new Date());
-  const result = await getAccount(id, scope);
+  const [result, radar] = await Promise.all([getAccount(id, scope), loadReorderSnapshot(todayIso())]);
   if (result.state === "redirect") redirect(result.to);
   const notice = stateNotice(result, "Account");
   if (notice) return notice;
@@ -42,6 +45,7 @@ async function AccountDetailResults({
       data={result.data}
       input={input}
       canAddNote={activityWritesEnabled()}
+      overdue={radar.state === "ready" ? overdueForAccount(radar.data, result.data.account.id) : []}
       activity={
         <Suspense
           fallback={

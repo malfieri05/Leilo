@@ -135,6 +135,13 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Every retail account and location that has ordered, with status, what they buy through, and revenue. An account is a chain or single store; a location is one store.",
   },
   {
+    href: "/reorder-radar",
+    title: "Reorder Radar",
+    infoTitle: "How this is counted",
+    description:
+      "Locations late for their usual reorder, as of today. The typical gap is the middle number of days between a location's paid orders. A location is overdue once the days since its last order pass 1.5 times that gap. Locations with fewer than 3 orders are not scored. Orders on the same day count once, and credits are left out.",
+  },
+  {
     href: "/admin/needs-attention",
     title: "Needs attention",
     description:

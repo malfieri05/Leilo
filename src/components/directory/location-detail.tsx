@@ -23,11 +23,13 @@ import {
   podSummaryText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
+import { OverdueBadge } from "@/components/reorder/overdue-badge";
 import { Panel } from "@/components/panel";
 import { channelTag, skuList, skuRecords } from "@/lib/directory/account-view";
 import { NO_INDUSTRY, ordersLabel, revenueLabel } from "@/lib/directory/columns";
 import { one, type SearchInput } from "@/lib/directory/params";
 import { DIRECTORY_TIPS } from "@/lib/directory/tooltips";
+import type { ReorderRow } from "@/lib/reorder/model";
 import type { AccountRow, DirectoryScope, LocationDetail as LocationDetailData } from "@/lib/directory/types";
 
 export function LocationDetail({
@@ -35,6 +37,7 @@ export function LocationDetail({
   input,
   fillHref,
   canAddNote,
+  overdue,
   activity,
 }: {
   data: LocationDetailData;
@@ -43,6 +46,8 @@ export function LocationDetail({
   fillHref: string;
   /** False while HubSpot writes are turned off, which hides the button. */
   canAddNote: boolean;
+  /** Overdue locations from the Reorder Radar, most overdue first. */
+  overdue: ReorderRow[];
   activity: ReactNode;
 }) {
   const { location, account, extras, scope, channels, fill } = data;
@@ -102,6 +107,7 @@ export function LocationDetail({
               ),
             )}
             {location.noParentRecord ? <NoParentBadge /> : null}
+            <OverdueBadge rows={overdue} multi={false} />
           </div>
           {address ? <p className="mt-3 text-sm text-heading">{address}</p> : null}
           <p className="mt-2 text-sm text-muted">

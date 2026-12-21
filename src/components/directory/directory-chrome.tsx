@@ -9,7 +9,7 @@ import { headerPeriodLabel, parseSalesQuery, type SalesQuery } from "@/lib/sourc
  * The global Region and Period bar for the directory pages. Changing either one stays on the
  * page, keeps every other filter, and goes back to page 1.
  */
-export function DirectoryChrome() {
+export function DirectoryChrome({ showPeriod = true }: { showPeriod?: boolean } = {}) {
   const pathname = usePathname();
   const search = useSearchParams();
   const input: Record<string, string> = {};
@@ -38,6 +38,7 @@ export function DirectoryChrome() {
       periodLabel={headerPeriodLabel(parsed.period)}
       compareLabel={compareLabel(parsed.period)}
       hrefBuilder={build}
+      showPeriod={showPeriod}
     />
   );
 }

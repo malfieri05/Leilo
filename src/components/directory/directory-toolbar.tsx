@@ -2,9 +2,11 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
 import { columnsFor, prefsCookieName, sanitizeColumns, type DirectoryTable } from "@/lib/directory/columns";
 import type { DirectoryLevel } from "@/lib/directory/types";
+import { REORDER_TIP } from "@/lib/reorder/tips";
 
 type Option = { id: string; label: string };
 
@@ -52,6 +54,7 @@ export function DirectoryToolbar({
   lastFrom,
   lastTo,
   structure,
+  overdue,
 }: {
   level: DirectoryLevel;
   options: ToolbarOptions;
@@ -64,6 +67,7 @@ export function DirectoryToolbar({
   lastFrom: string;
   lastTo: string;
   structure: "" | "single" | "multi";
+  overdue: boolean;
 }) {
   const { push, pending } = useUrlState();
 
@@ -79,6 +83,7 @@ export function DirectoryToolbar({
     lastTo: null,
     structure: null,
     account: null,
+    overdue: null,
   };
 
   return (
@@ -174,6 +179,22 @@ export function DirectoryToolbar({
             onChange={(next) => push({ structure: next === "all" ? null : next })}
           />
         ) : null}
+        <div className="col-span-2 flex items-center gap-1.5 justify-self-start">
+          <SlideToggle
+            size="compact"
+            label="Reorder timing"
+            value={overdue ? "overdue" : "any"}
+            options={[
+              { id: "any" as const, label: "Any timing" },
+              { id: "overdue" as const, label: "Overdue" },
+            ]}
+            onChange={(next) => push({ overdue: next === "overdue" ? "1" : null })}
+          />
+          <InfoTip
+            text={level === "accounts" ? `Accounts with at least one overdue location today. ${REORDER_TIP}` : `As of today. ${REORDER_TIP}`}
+            ariaLabel="How overdue to reorder is worked out"
+          />
+        </div>
       </div>
 
       <FilterChips chips={chips} clearAll={clearAll} onChange={push} />

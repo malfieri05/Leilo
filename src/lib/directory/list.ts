@@ -1,5 +1,8 @@
 import type { Sql } from "@/lib/db";
 import { asRows, escapeLike, num, str, withDirectoryDb } from "@/lib/directory/db-access";
+import { loadReorderSnapshot } from "@/lib/reorder/load";
+import { overdueIds } from "@/lib/reorder/model";
+import { todayIso } from "@/lib/sources/sales-overview-model";
 import { toAccountRow, toLocationRow } from "@/lib/directory/rows";
 import { buildCtes } from "@/lib/directory/sql";
 import {
@@ -112,6 +115,12 @@ async function runList<Row>(
   }
   if (level === "locations" && filters.accountId) {
     conditions.push(`account_id = ${bind(filters.accountId)}::uuid`);
+  }
+  if (filters.overdue) {
+    // Overdue is always as of today, whatever period the list is on.
+    const radar = await loadReorderSnapshot(todayIso());
+    if (radar.state !== "ready") throw new Error("The overdue locations could not be loaded. Try again.");
+    conditions.push(`id = ANY(${bind(overdueIds(radar.data)[level])}::uuid[])`);
   }
 
   const statusCondition = filters.status.length ? `status = ANY(${bind(filters.status)}::text[])` : "TRUE";

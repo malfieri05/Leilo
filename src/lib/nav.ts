@@ -28,6 +28,12 @@ export const primaryNav: NavItem[] = [
     icon: "accounts",
   },
   {
+    href: "/reorder-radar",
+    label: "Reorder Radar",
+    hint: "Locations late for their usual reorder",
+    icon: "reorder",
+  },
+  {
     href: "/distributors",
     label: "Distributors",
     hint: "DSD partners, KEHE, and UNFI",
