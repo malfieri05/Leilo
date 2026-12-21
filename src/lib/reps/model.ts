@@ -170,9 +170,31 @@ export type RepAccess = {
   admin: boolean;
 };
 
+export type RepViewer = RepAccess & {
+  /** Why there is no personal book, for the note on the page. */
+  reason: "no-owner" | "owners-unavailable" | null;
+};
+
+/** What the invite list says about a sign-in email. */
+export type RepGrant = { admin: boolean; ownerId: string | null };
+
+/** The owner set for this sign-in, else the owner with the same email. Never matched by name. */
+export function matchRep(
+  email: string,
+  owners: readonly { id: string; name: string; email: string | null }[],
+  grant: RepGrant,
+  adminOwners: readonly string[],
+): RepViewer {
+  const address = email.trim().toLowerCase();
+  const owner = grant.ownerId
+    ? owners.find((entry) => entry.id === grant.ownerId)
+    : owners.find((entry) => entry.email === address);
+  if (!owner) return { me: null, admin: grant.admin, reason: owners.length ? "no-owner" : "owners-unavailable" };
+  return { me: owner.name, admin: grant.admin || adminOwners.includes(owner.name), reason: null };
+}
+
 /** Whose book the page shows. `null` is every rep. Only admins can pick someone else. */
 export function resolveRep(access: RepAccess, asked: string, known: readonly string[]): string | null {
-  if (!access.me) return null;
   if (!access.admin) return access.me;
   if (asked === ALL_REPS) return null;
   return known.includes(asked) ? asked : access.me;

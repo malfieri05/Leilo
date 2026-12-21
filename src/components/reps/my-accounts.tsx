@@ -12,7 +12,7 @@ import { accountHref, directoryHref, locationHref } from "@/lib/directory/links"
 import type { SearchInput } from "@/lib/directory/params";
 import { POD_KINDS, POD_KIND_LABELS } from "@/lib/pods/events";
 import { NO_OWNER, gapText, timesText, type ReorderRow } from "@/lib/reorder/model";
-import type { RepViewer } from "@/lib/reps/access";
+import type { RepViewer } from "@/lib/reps/model";
 import {
   changePct,
   daysBetween,
@@ -180,7 +180,9 @@ function ViewerNote({ viewer }: { viewer: RepViewer }) {
   return (
     <p className="rounded-[14px] border border-line bg-card px-4 py-3 text-sm text-ink" role="status">
       {viewer.reason === "no-owner"
-        ? "Your sign-in email does not match a HubSpot owner, so you have no accounts of your own here. This is every rep's book."
+        ? viewer.admin
+          ? "You have no HubSpot owner, so you have no accounts of your own here. Pick any rep at the top."
+          : "Your sign-in email does not match a HubSpot owner, so you have no accounts of your own here. This is every rep's book."
         : "The HubSpot owner list could not be read just now, so this shows every rep. Refresh to try again."}
     </p>
   );

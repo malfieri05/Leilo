@@ -36,6 +36,8 @@ They open `/login` and choose Continue with Google, using that same email. Anyon
 
 If you create a Neon Auth user ahead of time (through the Neon API or Console), mark its email as verified (`"emailVerified" = true` in `neon_auth."user"`). Otherwise Neon Auth refuses to attach the person's Google login to it, and the login page sends them back with `error=account_not_linked` in the address. The 8 users created for the database move on Dec 20, 2026 were fixed this way.
 
+My Accounts opens the book of the HubSpot owner with the same email. When the two emails differ, set the owner with `owner person@leilo.com <HubSpot owner id>`. `admin person@leilo.com` lets someone open every rep's book. Both are stored in `access_emails`, not in code, because the repositories are public.
+
 To remove access, use `remove` in place of `add`. It takes effect within a minute. `list` shows everyone who is invited.
 
 ## Rotate Google OAuth

@@ -588,6 +588,9 @@ export const schemaStatements = [
     email text PRIMARY KEY,
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  // My Accounts: who can open every rep's book, and whose book opens when the sign-in email is not the HubSpot one.
+  `ALTER TABLE access_emails ADD COLUMN IF NOT EXISTS my_accounts_admin boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE access_emails ADD COLUMN IF NOT EXISTS hubspot_owner_id text`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

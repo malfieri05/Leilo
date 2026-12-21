@@ -6,6 +6,7 @@ import {
   needsContact,
   repLists,
   repTable,
+  matchRep,
   resolveRep,
   type RepAccount,
   type RepLocation,
@@ -113,7 +114,31 @@ describe("whose book opens", () => {
     assert.equal(resolveRep({ me: "Ann", admin: true }, "all", known), null);
     assert.equal(resolveRep({ me: "Ann", admin: true }, "Nobody", known), "Ann");
   });
-  it("shows every rep to someone with no HubSpot owner", () => {
+  it("shows every rep to someone with no HubSpot owner, and lets an admin among them pick", () => {
     assert.equal(resolveRep({ me: null, admin: false }, "Bo", known), null);
+    assert.equal(resolveRep({ me: null, admin: true }, "", known), null);
+    assert.equal(resolveRep({ me: null, admin: true }, "Bo", known), "Bo");
+  });
+});
+
+describe("matching a sign-in to a HubSpot owner", () => {
+  const owners = [
+    { id: "1", name: "Ann", email: "ann@example.com" },
+    { id: "2", name: "Bo", email: "bo.long@example.com" },
+  ];
+  const none = { admin: false, ownerId: null };
+  it("uses the same email, in any case", () => {
+    assert.deepEqual(matchRep("Ann@Example.com", owners, none, []), { me: "Ann", admin: false, reason: null });
+  });
+  it("uses the owner id set on the invite list when the emails differ", () => {
+    assert.equal(matchRep("bo@example.com", owners, none, []).reason, "no-owner");
+    assert.equal(matchRep("bo@example.com", owners, { admin: false, ownerId: "2" }, []).me, "Bo");
+  });
+  it("makes an admin by owner name or by invite list, with or without an owner", () => {
+    assert.equal(matchRep("ann@example.com", owners, none, ["Ann"]).admin, true);
+    assert.deepEqual(matchRep("cy@example.com", owners, { admin: true, ownerId: null }, ["Ann"]), { me: null, admin: true, reason: "no-owner" });
+  });
+  it("says so when HubSpot's owner list is empty", () => {
+    assert.equal(matchRep("ann@example.com", [], none, []).reason, "owners-unavailable");
   });
 });

@@ -33,22 +33,29 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Five fixes (Dec 21, 2026)
+One commit each.
+
+- **Hidden stores:** `excludeDistributorAccountSql` now finds LAD by its HubSpot company ID (from `src/config/dsd-partners.ts`) and the other distributors by name as before. Seven stores came back: Sprouts Philadelphia #850, #853, #854 and #855, Sprouts Holladay #604, Altered States Wellness Glade Parks and Aladdin Cafe. Store sales went up by exactly their orders: $9,414.83 YTD, 63 orders. Total revenue never left them out, so it did not change.
+- **Syncs:** a page of 300 companies' contacts used to end the whole sync, so three scheduled syncs did one page each and never got back to orders. Orders, records (companies and tickets) and contacts now each keep their own place in `hubspot_sync_lanes` (`src/lib/sources/hubspot-sync-lanes.ts`). Every sync reads orders first. A finished pass is dated from when it began, not when it ended, so nothing changed in between is skipped. `hubspot_sync_state` is the old single cursor and is only read to seed the lanes.
+- **Reorder Radar** leaves out past customers (180 days or more) unless you pick Past or All. The header shows both counts. The badges, list filters and My Accounts still count both.
+- **Sync badge:** amber 15 minutes after a scheduled sync is missed, red after 24 hours or a failed sync. The schedule is in `src/config/sync-schedule.ts`, and a test keeps it the same as `vercel.json`.
+- **My Accounts access:** `access_emails` has two new columns, `my_accounts_admin` and `hubspot_owner_id`, set with `scripts/access.mjs`. Emails are kept out of the code because both GitHub repositories are public.
+
 ### Seven backlog items (Dec 21, 2026)
 Seven items from [`backlog.md`](backlog.md), one commit each. No existing number or calculation changed: about 2.35 million values (every page total, list row, detail page and search result, by region and period) were compared with a snapshot taken before the first commit.
 
-- **Reorder Radar** (`/reorder-radar`, `src/lib/reorder/`): locations with 3 or more paid orders whose days since the last order are more than 1.5x their median gap between orders. It includes past customers, with a filter for time since the last order. Account and location pages show an "Overdue to reorder" badge, and the Accounts and Locations lists have an Overdue filter.
-- **My Accounts** (`/my-accounts`, `src/lib/reps/`): matches the signed-in email to a HubSpot owner. Admins can open any rep. The admin list is `src/config/sales-reps.ts`. Someone with no HubSpot owner gets a note and sees all reps. The rows, with Unassigned, add up to the total.
+- **Reorder Radar** (`/reorder-radar`, `src/lib/reorder/`): locations with 3 or more paid orders whose days since the last order are more than 1.5x their median gap between orders. Past customers are hidden until you pick them in the filter. Account and location pages show an "Overdue to reorder" badge, and the Accounts and Locations lists have an Overdue filter.
+- **My Accounts** (`/my-accounts`, `src/lib/reps/`): matches the signed-in email to a HubSpot owner. Admins can open any rep. Admins are set in `src/config/sales-reps.ts` (by owner name) or with `scripts/access.mjs` (by email). Someone with no HubSpot owner gets a note and sees all reps. The rows, with Unassigned, add up to the total.
 - **Velocity** (`src/lib/pods/velocity*.ts`): revenue or units, divided by average active PODs, divided by weeks. Can, Kava powder, Kava extract and Kava flakes stay separate. It is on Sales overview, the four channel pages and the distributor list and pages.
 - **Charts** (`src/lib/charts/`, `src/components/charts/`): new vs lost locations, POD growth, sales by state, and revenue by first-order quarter. They use store sales, not invoices to distributors, so they add up to less than Total revenue. The info tips say so.
 - **Page heads** (`src/components/page-head.tsx`, `page-note.tsx`): title and filters share one row, and page explanations moved into the title's info tip. See `docs/ark-ui.md`.
-- **Last-synced badge** (`src/components/sync-badge.tsx`, `src/lib/sync-status.ts`): amber after 8 hours without a HubSpot sync, red after 24 or when the last one failed. The gap between the 01:00 and 11:00 UTC syncs is 10 hours, so it is amber for about 2 hours each night.
+- **Last-synced badge** (`src/components/sync-badge.tsx`, `src/lib/sync-status.ts`): amber when a scheduled HubSpot sync is missed, red after 24 hours or when the last one failed.
 - **CSV on every table** (`src/components/table-csv.tsx`, `src/lib/export/table-csv.ts`): `Panel` adds the button by itself. It writes what is on screen. Lists split into pages export every row that matches the filters.
 
 Reorder Radar, My Accounts, velocity and the charts are in the shared cache and in the pre-loading after syncs and deploys (`src/lib/sales-warm.ts`).
 
 **Found along the way, not changed:**
-- `excludeDistributorAccountSql` (`src/lib/sources/sales-to-registry.ts`) matches the letters "LAD" inside names, so 7 real stores are missing from the Accounts and Locations lists, Reorder Radar and My Accounts: Sprouts Philadelphia #850, #853, #854 and #855, Sprouts Holladay #604, Altered States Wellness Glade Parks, and Aladdin Cafe (about $9,415 YTD).
-- Each scheduled HubSpot sync stops after a few minutes and the next one carries on. While a long contacts pass is running, new orders wait until it finishes. The badge shows this as "All HubSpot records".
 - Kava flakes lines have no unit counts, and some Kava extract lines are missing them, so their unit velocity is blank or low.
 - $26,909 of DSD can sales this year have no flavor, so they are left out of velocity.
 - KEHE and DSD orders arrive one to two weeks late, which makes days since the last order look longer and the latest month's velocity look lower.
