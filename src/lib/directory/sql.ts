@@ -139,7 +139,7 @@ export function buildCtes(options: CteOptions): Ctes {
       AND o.ship_date IS NOT NULL
       AND ${hubspotRetailerPaidSql("o")}
       ${region}
-      ${excludeDistributorAccountSql("a.name")}
+      ${excludeDistributorAccountSql("a")}
       ${scopeFilter}
   ),
   loc AS (

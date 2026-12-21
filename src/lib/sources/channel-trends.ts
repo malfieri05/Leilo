@@ -135,7 +135,7 @@ export async function accountsTrendBuckets(
   const clip = appendPriorOpenClip(params, "o.ship_date", range.grain, range.to);
   const accountKey = accountRollupKeySql("a");
   const retailerFilter = `AND NOT (${distributorIndustryPredicate()})
-         ${excludeDistributorAccountSql("a.name")}`;
+         ${excludeDistributorAccountSql("a")}`;
   const rows = asRows(
     await sql.query(
       `WITH ${accountRootsCte()},

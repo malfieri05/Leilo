@@ -48,7 +48,7 @@ export async function queryReorder(sql: Sql, organizationId: string, today: stri
          WHERE o.organization_id = $1 AND a.organization_id = $1 AND a.source = 'hubspot'
            AND o.ship_date IS NOT NULL AND o.ship_date <= $2::date AND o.revenue > 0
            AND ${hubspotRetailerPaidSql("o")}
-           ${excludeDistributorAccountSql("a.name")}
+           ${excludeDistributorAccountSql("a")}
        ),
        days AS (
          SELECT loc_id, ship_date, SUM(revenue) AS amount,

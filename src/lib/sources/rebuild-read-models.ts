@@ -66,7 +66,7 @@ async function rebuildAccountCommerce(
        WHERE o.organization_id = $1
          AND o.ship_date IS NOT NULL
          AND ${paid}
-         ${excludeDistributorAccountSql("a.name")}
+         ${excludeDistributorAccountSql("a")}
        GROUP BY o.account_id
      ),
      prospect_accounts AS (
@@ -74,7 +74,7 @@ async function rebuildAccountCommerce(
        FROM accounts a
        ${hubspotIndustryJoin()}
        WHERE a.organization_id = $1
-         ${excludeDistributorAccountSql("a.name")}
+         ${excludeDistributorAccountSql("a")}
          AND NOT EXISTS (
            SELECT 1 FROM orders o
            WHERE o.account_id = a.id
@@ -94,7 +94,7 @@ async function rebuildAccountCommerce(
      LEFT JOIN prospect_accounts ON prospect_accounts.id = a.id
      WHERE a.organization_id = $1
        AND (last_paid.last_ship IS NOT NULL OR prospect_accounts.id IS NOT NULL)
-       ${excludeDistributorAccountSql("a.name")}`,
+       ${excludeDistributorAccountSql("a")}`,
     [organizationId, d90, d365],
   );
   await sql.query(
@@ -110,7 +110,7 @@ async function rebuildAccountCommerce(
          AND o.revenue > 0
          AND o.ship_date >= $3::date
          AND o.ship_date <= $4::date
-         ${excludeDistributorAccountSql("a.name")}
+         ${excludeDistributorAccountSql("a")}
        GROUP BY o.account_id, 2
      ),
      ranked AS (

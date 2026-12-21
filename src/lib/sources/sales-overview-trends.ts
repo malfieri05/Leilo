@@ -104,7 +104,7 @@ async function customerTypeMonths(sql: Sql, organizationId: string, query: Sales
   if (asOfDates.length === 0) return [];
   const params: unknown[] = [organizationId, asOfDates];
   const region = overviewLandedSql(query.region, params);
-  const scope = `${retailerRevenueOrderSql("o")} ${region} ${excludeDistributorAccountSql("a.name")}`;
+  const scope = `${retailerRevenueOrderSql("o")} ${region} ${excludeDistributorAccountSql("a")}`;
   const customerType = `lower(btrim(${resolvedCustomerSql()}))`;
   return asRows(
     await sql.query(
@@ -255,7 +255,7 @@ async function retailerPresenceCounts(
   const clip = appendPriorOpenClip(params, "o.ship_date", fetchRange.grain, fetchRange.to);
   const accountKey = accountRollupKeySql("a");
   const retailerFilter = `AND NOT (${distributorIndustryPredicate()})
-         ${excludeDistributorAccountSql("a.name")}`;
+         ${excludeDistributorAccountSql("a")}`;
   const rows = asRows(
     await sql.query(
       `WITH ${accountRootsCte()},

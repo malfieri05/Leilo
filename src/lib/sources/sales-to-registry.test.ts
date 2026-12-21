@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { matchSalesToShipTo, normalizeAccountName } from "@/lib/sources/sales-to-registry";
+import { distributorAccountNameRegex, excludeDistributorAccountSql, matchSalesToShipTo, normalizeAccountName } from "@/lib/sources/sales-to-registry";
 
 describe("matchSalesToShipTo", () => {
   it("normalizes punctuation", () => {
@@ -16,5 +16,29 @@ describe("matchSalesToShipTo", () => {
     const hit = matchSalesToShipTo("Random Retailer", "Craft Collective Homegrown");
     assert.equal(hit?.orderingMethod, "DSD");
     assert.equal(hit?.partnerSlug, "craft-collective");
+  });
+});
+
+describe("distributor account filter", () => {
+  const hidden = (name: string) => new RegExp(distributorAccountNameRegex(), "i").test(name);
+
+  it("never hides a store because its name contains the letters lad", () => {
+    for (const name of [
+      "Sprouts Farmers Market #850 – Philadelphia, PA",
+      "Sprouts Farmers Market #604 – Holladay, UT",
+      "Altered States Wellness Glade Parks",
+      "Aladdin Cafe",
+      "Herb Lady",
+    ]) {
+      assert.equal(hidden(name), false, name);
+    }
+  });
+
+  it("matches LAD by its HubSpot company id and other distributors as before", () => {
+    const sql = excludeDistributorAccountSql("a");
+    assert.match(sql, /a\.external_id IN \('52706785428'\)/);
+    assert.match(sql, /a\.source = 'hubspot'/);
+    assert.equal(hidden("KeHE Distributors, LLC"), true);
+    assert.equal(hidden("Gold Coast Distribution"), true);
   });
 });

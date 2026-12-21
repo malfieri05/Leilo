@@ -28,7 +28,7 @@ export async function loadAccountDoorIndex(sql: Sql, organizationId: string): Pr
        WHERE a.organization_id = $1
          AND o.ship_date IS NOT NULL
          AND ${paid}
-         ${excludeDistributorAccountSql("a.name")}
+         ${excludeDistributorAccountSql("a")}
        GROUP BY a.id, a.name, a.address`,
       [organizationId],
     ),

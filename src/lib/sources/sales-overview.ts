@@ -538,7 +538,7 @@ async function skuTotals(sql: Sql, organizationId: string, query: SalesQuery, pe
 async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod, today: string) {
   const params: unknown[] = [organizationId];
   const region = overviewLandedSql(query.region, params);
-  const whereSql = `${retailerRevenueOrderSql()} ${region} ${excludeDistributorAccountSql("a.name")}`;
+  const whereSql = `${retailerRevenueOrderSql()} ${region} ${excludeDistributorAccountSql("a")}`;
   const snapshot = await healthSnapshot(sql, { params, whereSql }, period, today);
   const activeDistributors = await hubspotActiveDistributorBreakdown(sql, organizationId);
   snapshot.activeDistributors = activeDistributors;
@@ -891,7 +891,7 @@ function rolled(organizationId: string, query: SalesQuery) {
       AND o.ship_date IS NOT NULL
       AND ${paid}
       ${region}
-      ${excludeDistributorAccountSql("a.name")}
+      ${excludeDistributorAccountSql("a")}
     GROUP BY a.id, a.name
   )`;
   return { sql, params };
@@ -1012,7 +1012,7 @@ async function loadAccountDetailGrain(
              AND ${hubspotRetailerPaidSql("o")}
              AND ${periodSql}
              ${region}
-             ${excludeDistributorAccountSql("a.name")}
+             ${excludeDistributorAccountSql("a")}
          ),
          primary_channel AS (
            SELECT DISTINCT ON (id) id, channel
@@ -1070,7 +1070,7 @@ async function loadAccountDetailGrain(
            AND ${hubspotRetailerPaidSql("o")}
            AND ${periodSql}
            ${region}
-           ${excludeDistributorAccountSql("a.name")}
+           ${excludeDistributorAccountSql("a")}
        ),
        channel_totals AS (
          SELECT rollup_key, channel, SUM(revenue) AS channel_revenue
@@ -1124,7 +1124,7 @@ async function loadReorderAccounts(sql: Sql, organizationId: string, query: Sale
            AND o.ship_date IS NOT NULL
            AND ${hubspotRetailerPaidSql("o")}
            ${region}
-           ${excludeDistributorAccountSql("a.name")}
+           ${excludeDistributorAccountSql("a")}
        ),
        ranked AS (
          SELECT

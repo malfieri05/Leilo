@@ -476,7 +476,7 @@ function lifetimeScope(request: MetricRecordsRequest, organizationId: string): H
   const region = overviewLandedSql(request.region, params);
   return {
     params,
-    whereSql: `${retailerRevenueOrderSql()} ${region} ${excludeDistributorAccountSql("a.name")}`,
+    whereSql: `${retailerRevenueOrderSql()} ${region} ${excludeDistributorAccountSql("a")}`,
   };
 }
 

@@ -1,3 +1,4 @@
+import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import type { OrderingMethod } from "@/lib/sources/types";
 
 /** Canonical sales-to targets from docs/ark-brain.md (Distributors + national). */
@@ -133,10 +134,18 @@ function escapePgRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
 }
 
-/** Postgres: exclude distributor customers from retailer account-health rollups. */
+/** Partners matched by HubSpot company id. "LAD" is also in names such as Philadelphia, Holladay and Glade Parks. */
+const MATCH_BY_COMPANY_ID: ReadonlySet<string> = new Set(["lad"]);
+
+const DISTRIBUTOR_COMPANY_IDS = DSD_PARTNER_CONFIG.filter((partner) => MATCH_BY_COMPANY_ID.has(partner.slug)).map(
+  (partner) => partner.companyId,
+);
+
+/** Postgres: names of distributor customers, except the partners matched by company id. */
 export function distributorAccountNameRegex() {
   const needles = new Set<string>(["kehe", "unfi"]);
   for (const entry of SALES_TO_REGISTRY) {
+    if (MATCH_BY_COMPANY_ID.has(entry.slug)) continue;
     for (const label of entry.labels) {
       const token = normalizeAccountName(label);
       if (token.length >= 3) needles.add(token);
@@ -148,6 +157,9 @@ export function distributorAccountNameRegex() {
     .join("|");
 }
 
-export function excludeDistributorAccountSql(column: string) {
-  return `AND NOT (lower(btrim(${column})) ~* '${distributorAccountNameRegex()}')`;
+/** Postgres: exclude distributor customers from retailer account-health rollups. `alias` is the accounts table. */
+export function excludeDistributorAccountSql(alias: string) {
+  const ids = DISTRIBUTOR_COMPANY_IDS.map((id) => `'${id}'`).join(", ");
+  return `AND NOT (lower(btrim(${alias}.name)) ~* '${distributorAccountNameRegex()}')
+      AND NOT (${alias}.source = 'hubspot' AND ${alias}.external_id IN (${ids}))`;
 }

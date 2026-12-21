@@ -31,7 +31,7 @@ export async function loadAccountCommerceMap(
            AND ${hubspotRetailerPaidSql("o")}
            AND o.ship_date >= $2::date
            AND o.ship_date <= $3::date
-           ${excludeDistributorAccountSql("a.name")}
+           ${excludeDistributorAccountSql("a")}
          GROUP BY o.account_id`,
         [organizationId, from, to],
       ),
@@ -50,7 +50,7 @@ export async function loadAccountCommerceMap(
              AND ${hubspotRetailerPaidSql("o")}
              AND o.ship_date >= $2::date
              AND o.ship_date <= $3::date
-             ${excludeDistributorAccountSql("a.name")}
+             ${excludeDistributorAccountSql("a")}
            GROUP BY o.account_id, 2
          ),
          ranked AS (
