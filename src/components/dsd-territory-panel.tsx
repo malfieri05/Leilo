@@ -12,7 +12,7 @@ export function DsdTerritoryPanel({ territory }: { territory: Extract<DsdTerrito
       title="DSD territory coverage"
       infoTip={DSD_TERRITORY_TIP}
       action={
-        <Link href="/map" className="text-xs font-semibold uppercase tracking-[0.08em] text-link underline-offset-2 hover:underline">
+        <Link href="/map" className="btn btn-secondary btn-sm">
           Full map
         </Link>
       }

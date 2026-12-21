@@ -6,7 +6,6 @@ export type PodMetric = {
   value: string;
   delta: string;
   tone: "flat";
-  glyph: string;
   infoTip: string;
   /** Opens the POD list by location. `count` is the number of locations it lists. */
   pods: { metric: PodMetricKey; count: number };
@@ -32,7 +31,6 @@ export function podMetrics(pods: ChannelPods): PodMetric[] {
       value: fmt(pods.canPods),
       delta: `Location × can flavor · ${fmt(pods.canLocations)} locations`,
       tone: "flat",
-      glyph: "×",
       infoTip: CAN_PODS_TIP,
       pods: { metric: "can-pods", count: pods.locations },
     },
@@ -41,7 +39,6 @@ export function podMetrics(pods: ChannelPods): PodMetric[] {
       value: fmt(pods.mixPods),
       delta: `Location × drink-mix flavor · ${fmt(pods.mixLocations)} locations`,
       tone: "flat",
-      glyph: "×",
       infoTip: MIX_PODS_TIP,
       pods: { metric: "mix-pods", count: pods.locations },
     },
@@ -50,7 +47,6 @@ export function podMetrics(pods: ChannelPods): PodMetric[] {
       value: fmt(pods.extractPods),
       delta: "One per location",
       tone: "flat",
-      glyph: "×",
       infoTip: EXTRACT_PODS_TIP,
       pods: { metric: "extract-pods", count: pods.extractPods },
     },
@@ -59,7 +55,6 @@ export function podMetrics(pods: ChannelPods): PodMetric[] {
       value: fmt(pods.flakesPods),
       delta: "One per location",
       tone: "flat",
-      glyph: "×",
       infoTip: FLAKES_PODS_TIP,
       pods: { metric: "flakes-pods", count: pods.flakesPods },
     },

@@ -17,7 +17,7 @@ export function PodsByFlavorTable({ pods }: { pods: ChannelPods }) {
     <table className="sales-table w-full text-center text-sm">
       <thead>
         <tr>
-          <th className="pb-2">Flavor</th>
+          <th className="pb-2 !text-left">Flavor</th>
           <th className="pb-2">Locations</th>
           <th className="pb-2">Revenue</th>
         </tr>
@@ -25,13 +25,13 @@ export function PodsByFlavorTable({ pods }: { pods: ChannelPods }) {
       {groups.map((group) => (
         <tbody key={group.label}>
           <tr>
-            <th colSpan={3} className="pt-3 pb-1 text-left text-xs font-medium uppercase tracking-wide text-muted">
+            <th colSpan={3} className="pt-4 pb-1.5 pl-3 !text-left text-[11px] uppercase text-muted">
               {group.label}
             </th>
           </tr>
           {group.rows.map((row) => (
             <tr key={`${row.type}:${row.flavor}`}>
-              <td className="py-2 font-medium">{row.flavor}</td>
+              <td className="py-2 !text-left font-medium text-heading">{row.flavor}</td>
               <td className="py-2 tabular">{row.locations.toLocaleString("en-US")}</td>
               <td className="py-2 tabular text-muted">{formatMoney(row.revenue)}</td>
             </tr>

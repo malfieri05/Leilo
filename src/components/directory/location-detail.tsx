@@ -64,8 +64,7 @@ export function LocationDetail({
       revenueHeader={revenueHeader}
       skus={skuRecords(skus)}
     >
-      {/* Panel tips open to the right. On a phone that would let the page scroll sideways. */}
-      <div className="flex flex-col gap-6 max-md:overflow-x-clip">
+      <div className="flex flex-col gap-6">
         <header>
           <Breadcrumb
             items={[
@@ -85,10 +84,7 @@ export function LocationDetail({
             <span className="badge badge-neutral">{location.industryType ?? NO_INDUSTRY}</span>
             {location.status ? <StatusBadge status={location.status} /> : null}
             {location.hasOrdered ? null : <span className="badge badge-neutral">{noOrders}</span>}
-            {/* The tip opens at the start of the row, so it stays on a phone screen. */}
-            <span className="inline-flex [&>span]:static">
-              <InfoTip text={DIRECTORY_TIPS.locationStatus} ariaLabel="How location status is set" />
-            </span>
+            <InfoTip text={DIRECTORY_TIPS.locationStatus} ariaLabel="How location status is set" />
             {channels.map((row) =>
               row.distributor?.href ? (
                 <Link
@@ -118,7 +114,7 @@ export function LocationDetail({
           <DirectoryChrome />
         </Suspense>
 
-        <section aria-label="Key numbers" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+        <section aria-label="Key numbers" className="tile-grid grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
           <RecordTile
             label={revenueHeader}
             value={revenue}

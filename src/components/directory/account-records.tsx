@@ -24,10 +24,6 @@ export type OpenRecords = {
   revenueHeader?: string;
 };
 
-/** Tips on tiles open under the tile at the tile's width, so the last tile in a row does not make the page scroll sideways. */
-const TILE_TIP =
-  "inline-flex [&>span]:static [&_button]:relative [&_button]:z-20 [&_[role=tooltip]]:left-0 [&_[role=tooltip]]:top-full [&_[role=tooltip]]:w-full";
-
 type Target = AccountRecordsRequest["target"] | DistributorRecordsRequest["target"];
 
 /**
@@ -135,14 +131,10 @@ function TileBody({ label, value, detail, info, children }: TileText & { childre
       {children}
       <p className="tile-label flex items-center gap-1.5">
         {label}
-        {info ? (
-          <span className={TILE_TIP}>
-            <InfoTip text={info} ariaLabel={`How ${label} is counted`} />
-          </span>
-        ) : null}
+        {info ? <InfoTip text={info} ariaLabel={`How ${label} is counted`} /> : null}
       </p>
       <p className="tile-value mt-1.5">{value}</p>
-      {detail ? <p className="mt-0.5 text-xs text-muted">{detail}</p> : null}
+      {detail ? <p className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{detail}</p> : null}
     </div>
   );
 }
@@ -150,7 +142,7 @@ function TileBody({ label, value, detail, info, children }: TileText & { childre
 export function RecordsButton({ records, children }: { records: OpenRecords; children: ReactNode }) {
   const open = useContext(RecordsContext);
   return (
-    <button type="button" onClick={() => open?.(records)} className="text-sm font-medium text-heading underline">
+    <button type="button" onClick={() => open?.(records)} className="btn btn-secondary btn-sm">
       {children}
     </button>
   );

@@ -45,12 +45,13 @@ export function GlobalSearch() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-9 w-full max-w-md min-w-0 items-center gap-2 rounded-full border border-line bg-paper px-3 text-left text-sm text-muted hover:border-heading/30 hover:text-heading"
+        className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full border border-line bg-paper text-left text-sm text-muted transition-colors hover:border-heading/30 hover:text-heading sm:w-full sm:min-w-0 sm:max-w-md sm:shrink sm:justify-start sm:px-3.5"
+        aria-label="Search accounts, locations, distributors, SKUs"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
       >
         <SearchIcon />
-        <span className="min-w-0 flex-1 truncate">Search accounts, locations, distributors, SKUs</span>
+        <span className="hidden min-w-0 flex-1 truncate sm:block">Search accounts, locations, distributors, SKUs</span>
         <kbd className="hidden shrink-0 rounded-md border border-line px-1.5 py-0.5 font-sans text-[11px] font-semibold text-muted sm:inline">
           {shortcut}
         </kbd>
@@ -171,17 +172,17 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   let index = -1;
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-start justify-center p-4 pt-[10vh] sm:p-6 sm:pt-[12vh]" onKeyDown={onKeyDown}>
-      <button type="button" className="absolute inset-0 bg-heading/45" aria-label="Close search" onClick={onClose} tabIndex={-1} />
+      <button type="button" className="absolute inset-0 bg-slate-deep/40" aria-label="Close search" onClick={onClose} tabIndex={-1} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-[91] flex max-h-[min(40rem,80vh)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-paper shadow-[0_24px_64px_rgba(15,23,42,0.22)]"
+        className="relative z-[91] flex max-h-[min(40rem,80vh)] w-full max-w-3xl flex-col menu-surface overflow-hidden !rounded-[20px]"
       >
         <h2 id={titleId} className="sr-only">
           Search
         </h2>
-        <div className="flex items-center gap-3 border-b border-line/80 px-5 py-3.5">
+        <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
           <SearchIcon />
           <input
             ref={inputRef}
@@ -189,7 +190,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search accounts, locations, distributors, SKUs"
-            className="min-w-0 flex-1 bg-transparent text-base text-heading outline-none placeholder:text-muted"
+            className="min-w-0 flex-1 bg-transparent text-base text-heading outline-none placeholder:text-muted focus-visible:!shadow-none"
             role="combobox"
             aria-expanded={options.length > 0}
             aria-controls={listId}
@@ -206,7 +207,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           {!status
             ? groups.map((group) => (
                 <div key={group.kind} role="group" aria-label={group.label} className="pb-2">
-                  <p className="px-5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  <p className="px-5 pb-1 pt-2 text-[11px] uppercase text-muted">
                     {group.label} · {group.total.toLocaleString()}
                   </p>
                   {group.hits.map((hit) => {
@@ -236,7 +237,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                             aria-selected={active === at}
                             onMouseMove={() => setActive(at)}
                             onClick={() => go(options[at])}
-                            className={`mx-2 cursor-pointer rounded-xl px-3 py-2 text-sm font-medium ${
+                            className={`mx-2 cursor-pointer rounded-[14px] px-3 py-2 text-sm font-semibold ${
                               active === at ? "bg-cream text-heading ring-1 ring-inset ring-line" : "text-muted"
                             }`}
                           >
@@ -250,8 +251,8 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             : null}
         </div>
 
-        <p className="border-t border-line/80 px-5 py-2.5 text-xs text-muted">
-          ↑ ↓ to move · Enter to open · Esc to close. Status and PODs are nationwide, year to date; PODs are the last 90 days.
+        <p className="border-t border-line px-5 py-2.5 text-xs text-muted">
+          <span className="max-sm:hidden">↑ ↓ to move · Enter to open · Esc to close. </span>Status and PODs are nationwide, year to date; PODs are the last 90 days.
         </p>
       </div>
     </div>,
@@ -282,16 +283,16 @@ function ResultRow({
       aria-selected={active}
       onMouseMove={onHover}
       onClick={onPick}
-      className={`mx-2 flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 ${active ? "bg-cream ring-1 ring-inset ring-line" : ""}`}
+      className={`mx-2 flex cursor-pointer items-start gap-3 rounded-[14px] px-3 py-2.5 ${active ? "bg-cream ring-1 ring-inset ring-line" : ""}`}
     >
-      <span className="mt-0.5 shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted">
+      <span className="badge badge-neutral mt-0.5 w-[5.75rem] shrink-0 justify-center max-sm:hidden">
         {SEARCH_LEVEL_LABELS[hit.kind]}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-heading">{hit.title}</span>
         {hit.detail.length ? <span className="block truncate text-xs text-muted">{hit.detail.join(" · ")}</span> : null}
         {hit.pods.length ? (
-          <span className="mt-0.5 block truncate text-xs font-medium text-heading/80">{hit.pods.join(" · ")}</span>
+          <span className="mt-0.5 block text-xs font-medium text-ink">{hit.pods.join(" · ")}</span>
         ) : null}
       </span>
     </div>

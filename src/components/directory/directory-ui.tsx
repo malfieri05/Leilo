@@ -59,13 +59,13 @@ export function Tile({
         {info ? <InfoTip text={info} ariaLabel={`How ${label} is counted`} /> : null}
       </p>
       <p className="tile-value mt-1.5">{value}</p>
-      {detail ? <p className="mt-0.5 text-xs text-muted">{detail}</p> : null}
+      {detail ? <p className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{detail}</p> : null}
     </div>
   );
 }
 
 export function TileGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">{children}</div>;
+  return <div className="tile-grid grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">{children}</div>;
 }
 
 export function HubSpotButton({ url }: { url: string | null }) {
@@ -89,7 +89,7 @@ export function Breadcrumb({ items }: { items: { label: string; href?: string }[
         <span key={`${item.label}-${index}`}>
           {index > 0 ? <span className="px-1.5">/</span> : null}
           {item.href ? (
-            <Link href={item.href} className="underline hover:text-heading">
+            <Link href={item.href} className="underline-offset-2 transition-colors hover:text-heading hover:underline">
               {item.label}
             </Link>
           ) : (
@@ -111,7 +111,7 @@ export function DataTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className={`data-table w-full text-left text-sm ${compact ? "" : "min-w-[720px]"}`}>{children}</table>
+      <table className={`data-table w-full text-left text-sm ${compact ? "" : "min-w-[720px] [&_:is(th,td):first-child]:min-w-[11rem]"}`}>{children}</table>
     </div>
   );
 }
@@ -143,9 +143,20 @@ export function NoParentBadge() {
   );
 }
 
-export function Td({ children, right, muted }: { children: ReactNode; right?: boolean; muted?: boolean }) {
+export function Td({
+  children,
+  right,
+  muted,
+  nowrap,
+}: {
+  children: ReactNode;
+  right?: boolean;
+  muted?: boolean;
+  /** Keeps a date on one line. */
+  nowrap?: boolean;
+}) {
   return (
-    <td className={`${right ? "text-right tabular-nums" : ""} ${muted ? "text-muted" : ""}`}>
+    <td className={`${nowrap ? "whitespace-nowrap" : ""} ${right ? "text-right tabular-nums" : ""} ${muted ? "text-muted" : ""}`}>
       {children}
     </td>
   );

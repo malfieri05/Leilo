@@ -71,7 +71,6 @@ export function DirectActivityGrid({
           value={metric.value}
           delta={metric.delta}
           tone="flat"
-          glyph={metric.glyph}
           infoTip={metric.infoTip}
           metric={metric.pods.metric}
           title={`${metric.label} by location`}

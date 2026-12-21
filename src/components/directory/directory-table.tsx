@@ -21,9 +21,9 @@ export function CountTile({
   active: boolean;
 }) {
   return (
-    <Link href={href} scroll={false} aria-current={active ? "true" : undefined} className={`tile ${active ? "tile-active" : ""}`}>
+    <Link href={href} scroll={false} aria-current={active ? "true" : undefined} className={`tile flex flex-col ${active ? "tile-active" : ""}`}>
       <span className="tile-label block">{label}</span>
-      <span className="tile-value mt-1.5 block">{formatCount(value)}</span>
+      <span className="tile-value mt-auto block pt-1.5">{formatCount(value)}</span>
     </Link>
   );
 }
@@ -137,14 +137,14 @@ function PagerLink({
   const base = "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-sm";
   if (current) {
     return (
-      <span aria-current="page" className={`${base} bg-heading font-semibold text-canvas`}>
+      <span aria-current="page" className={`pill is-active min-w-8 cursor-default !px-2.5 !tracking-normal`}>
         {children}
       </span>
     );
   }
-  if (!href) return <span className={`${base} opacity-40`}>{children}</span>;
+  if (!href) return <span aria-disabled="true" className={`${base} cursor-default`}>{children}</span>;
   return (
-    <Link href={href} scroll={false} className={`${base} text-heading hover:bg-sand`}>
+    <Link href={href} scroll={false} className={`${base} font-medium text-heading transition-colors hover:bg-sand`}>
       {children}
     </Link>
   );
@@ -165,7 +165,7 @@ export function pageWindow(current: number, last: number): (number | null)[] {
 export function HubSpotLink({ url }: { url: string | null }) {
   if (!url) return <span className="text-muted" title="No HubSpot record">—</span>;
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="whitespace-nowrap text-sm font-medium text-heading underline">
+    <a href={url} target="_blank" rel="noreferrer" className="name-link whitespace-nowrap">
       Open in HubSpot
     </a>
   );

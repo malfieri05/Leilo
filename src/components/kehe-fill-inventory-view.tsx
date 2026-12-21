@@ -39,7 +39,7 @@ export function KeheFillInventoryView({
             infoTip={FILL_STOCK_TIP}
             action={
               <span className="flex flex-col items-end gap-1">
-                <span className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">
+                <span className="badge badge-neutral">
                   {report.stockSyncedAt ? `Latest pull · ${when(report.stockSyncedAt)}` : "No pull yet"}
                 </span>
                 <a

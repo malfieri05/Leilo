@@ -111,7 +111,7 @@ export async function ActivityPanel({
           {feed.items.map((item) => {
             const state = taskState(item);
             return (
-              <li key={`${item.type}:${item.id}`} className="flex flex-col gap-1 py-3 text-sm">
+              <li key={`${item.type}:${item.id}`} className="flex flex-col gap-1 py-3 text-sm [overflow-wrap:anywhere]">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-xs text-muted">{when(item.occurredAt)}</span>
                   <span className="badge badge-neutral">

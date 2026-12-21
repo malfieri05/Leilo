@@ -113,7 +113,7 @@ export function DirectoryToolbar({
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
         <MultiSelect
           label="Industry type"
           options={options.industries.map((value) => ({ id: value, label: value }))}
@@ -140,15 +140,15 @@ export function DirectoryToolbar({
           options={options.owners.map((value) => ({ id: value, label: value }))}
           onChange={(next) => push({ owner: next || null })}
         />
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-medium italic text-muted">Last order</span>
+        <div className="col-span-2 flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
+          <span className="w-full text-xs font-medium italic text-muted sm:w-auto">Last order</span>
           <input
             type="date"
             aria-label="Last order from"
             value={lastFrom}
             max={lastTo || undefined}
             onChange={(event) => push({ lastFrom: event.target.value || null, lastOrder: null })}
-            className="field w-auto min-w-[9.5rem]"
+            className="field w-auto min-w-0 flex-1 sm:min-w-[9.5rem] sm:flex-none"
           />
           <span className="text-xs text-muted">to</span>
           <input
@@ -157,13 +157,14 @@ export function DirectoryToolbar({
             value={lastTo}
             min={lastFrom || undefined}
             onChange={(event) => push({ lastTo: event.target.value || null, lastOrder: null })}
-            className="field w-auto min-w-[9.5rem]"
+            className="field w-auto min-w-0 flex-1 sm:min-w-[9.5rem] sm:flex-none"
           />
         </div>
         {level === "accounts" ? (
           <SlideToggle
             size="compact"
             label="Account structure"
+            className="col-span-2 justify-self-start"
             value={structure || "all"}
             options={[
               { id: "all" as const, label: "All" },
@@ -224,7 +225,7 @@ export function SearchBox({
       onChange={(event) => setText(event.target.value)}
       placeholder={placeholder}
       aria-label={label}
-      className="field min-w-[14rem] max-w-md flex-1"
+      className="field min-w-[14rem] flex-1 sm:max-w-md"
     />
   );
 }
@@ -257,7 +258,7 @@ export function FilterChips({
           </button>
         </span>
       ))}
-      <button type="button" onClick={() => onChange(clearAll)} className="text-sm font-medium text-heading underline">
+      <button type="button" onClick={() => onChange(clearAll)} className="btn btn-secondary btn-sm">
         Clear all
       </button>
     </div>
@@ -311,18 +312,20 @@ export function MultiSelect({
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="group/select relative">
       <button
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((current) => !current)}
-        className="btn btn-secondary btn-sm whitespace-nowrap"
+        className="field flex cursor-pointer items-center gap-2 whitespace-nowrap !pr-3.5 text-left"
       >
-        {label}
+        <span className="flex-1">{label}</span>
         {selected.length ? <span className="badge badge-info !px-2 !py-0">{selected.length}</span> : null}
-        <Chevron />
+        <span className="text-muted">
+          <Chevron />
+        </span>
       </button>
       {open ? (
         <div
@@ -330,7 +333,7 @@ export function MultiSelect({
           role="listbox"
           aria-multiselectable="true"
           aria-label={label}
-          className="menu-surface absolute left-0 top-[calc(100%+0.5rem)] z-50 max-h-72 w-64 overflow-y-auto py-1"
+          className="menu-surface absolute left-0 top-[calc(100%+0.5rem)] z-50 max-h-72 w-64 overflow-y-auto py-1 max-sm:group-even/select:left-auto max-sm:group-even/select:right-0"
         >
           {options.length === 0 ? <p className="px-3.5 py-2 text-sm text-muted">No options.</p> : null}
           {options.map((option) => {
@@ -384,7 +387,7 @@ export function SingleSelect({
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="field w-auto min-w-[9rem] pr-8"
+      className="field min-w-0 sm:w-auto sm:min-w-[9rem]"
     >
       <option value="">{allLabel}</option>
       {options.map((option) => (
@@ -426,7 +429,7 @@ export function ColumnsMenu({ level, visible }: { level: DirectoryTable; visible
         <Chevron />
       </button>
       {open ? (
-        <div id={id} role="menu" aria-label="Columns" className="menu-surface absolute right-0 top-[calc(100%+0.5rem)] z-50 w-60 py-1">
+        <div id={id} role="menu" aria-label="Columns" className="menu-surface absolute right-0 top-[calc(100%+0.5rem)] z-50 max-h-[min(26rem,60vh)] w-60 overflow-y-auto py-1">
           {all.map((column) => {
             const checked = visible.includes(column.id);
             return (
@@ -503,7 +506,7 @@ export function PageSizeToggle({ value }: { value: number }) {
   const { push } = useUrlState();
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs font-medium italic">Rows per page</span>
+      <span className="text-xs font-medium italic text-muted">Rows per page</span>
       <SlideToggle
         size="compact"
         label="Rows per page"

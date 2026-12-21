@@ -27,7 +27,7 @@ export function IndustryChartSwitch({
       action={
         <span className="flex flex-wrap items-center justify-end gap-2.5">
           {periodLabel ? (
-            <span className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{periodLabel}</span>
+            <span className="badge badge-neutral">{periodLabel}</span>
           ) : null}
           <SlideToggle
             label="Industry type view"

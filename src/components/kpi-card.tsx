@@ -141,7 +141,7 @@ export function KpiCard({
         {keheMark ? <KeheLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
         {dsdMark ? <DsdLogo className={compact ? "h-3.5" : "h-4"} /> : null}
         {unfiMark ? <UnfiLogo className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : null}
-        <span className="min-w-0 flex-1 leading-tight line-clamp-2">{label}</span>
+        <span className={`min-w-0 flex-1 leading-tight ${compact ? "line-clamp-3" : "line-clamp-2"}`}>{label}</span>
         {infoTip ? (
           withTip ? (
             <InfoTip

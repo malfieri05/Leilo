@@ -34,7 +34,7 @@ async function DataIssuesResults() {
       <p className="max-w-3xl text-sm text-muted">
         The app only reports these. It never edits HubSpot. Each group is the workflow or scheduled task expected to keep that
         field right, so a growing count points at the one that is behind. Scheduled tasks can read the same lists from{" "}
-        <code className="rounded bg-cream px-1 py-0.5 text-xs">/api/data-issues</code>.
+        <code className="rounded-md bg-sand px-1.5 py-0.5 text-xs text-heading">/api/data-issues</code>.
       </p>
       <TileGrid>
         <Tile label="Open issues" value={formatCount(total)} detail={`${report.lists.length} checks`} />
@@ -43,7 +43,7 @@ async function DataIssuesResults() {
         ))}
       </TileGrid>
       {report.groups.map((group) => (
-        <section key={group.owner} className="issue-group ark-surface ark-surface-flat flex flex-col gap-4 p-6 sm:p-7">
+        <section key={group.owner} className="issue-group ark-surface ark-surface-flat flex flex-col gap-4 p-4 sm:p-7">
           <div>
             <h2 className="font-display text-[1.625rem] leading-[1.15] text-heading">{group.label}</h2>
             <p className="text-sm text-muted">{group.note}</p>
@@ -69,21 +69,22 @@ function IssuePanel({ list }: { list: IssueList }) {
         <p className="text-muted">{list.explanation}</p>
         <p className="text-muted">
           HubSpot property: <span className="font-medium text-heading">{list.propertyLabel}</span> (
-          <code className="text-xs">{list.property}</code>). Expected owner:{" "}
+          <code className="text-xs text-heading">{list.property}</code>). Expected owner:{" "}
           <span className="font-medium text-heading">
             {list.owner === "sales-follow-up" ? "the HubSpot company owner (Owner column)" : list.ownerLabel}
           </span>
           .
         </p>
-        <p>
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <a
             href={`/admin/data-issues/csv?type=${list.type}`}
-            className="name-link"
+            className="btn btn-secondary btn-sm"
           >
             Download CSV
           </a>
-          <span className="text-muted"> · JSON at </span>
-          <code className="text-xs text-muted">/api/data-issues?type={list.type}</code>
+          <span className="text-xs text-muted">
+            JSON at <code className="[overflow-wrap:anywhere]">/api/data-issues?type={list.type}</code>
+          </span>
         </p>
       </div>
       {shown.length === 0 ? (
@@ -105,11 +106,15 @@ function IssuePanel({ list }: { list: IssueList }) {
             <tbody>
               {shown.map((row) => (
                 <tr key={row.id}>
-                  <Td>{row.name}</Td>
+                  <Td>
+                    <span className="font-semibold text-heading">{row.name}</span>
+                  </Td>
                   <Td muted>{row.detail}</Td>
                   {columns.map((column) => (
                     <Td key={column} muted>
-                      {row.fields[column] ?? "—"}
+                      <span className={/^[-\d.,$%]+$/.test(String(row.fields[column] ?? "")) ? "whitespace-nowrap tabular-nums" : ""}>
+                        {row.fields[column] ?? "—"}
+                      </span>
                     </Td>
                   ))}
                   <Td>
@@ -118,7 +123,7 @@ function IssuePanel({ list }: { list: IssueList }) {
                         href={row.hubspotUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="name-link"
+                        className="name-link whitespace-nowrap"
                       >
                         Open in HubSpot
                       </a>

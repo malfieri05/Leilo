@@ -256,9 +256,9 @@ export function RecordDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="record-drawer-title"
-        className="relative flex h-full w-full flex-col border-l border-line bg-paper shadow-[0_24px_48px_rgba(15,23,42,0.18)] sm:w-[40%]"
+        className="relative flex h-full w-full flex-col border-l border-line bg-paper shadow-[var(--menu-shadow)] sm:w-[min(calc(100%-4rem),64rem)]"
       >
-        <header className="border-b border-line px-6 py-5">
+        <header className="border-b border-line px-4 py-5 sm:px-6">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 id="record-drawer-title" className="font-display text-[1.625rem] leading-[1.15] text-heading">
@@ -292,16 +292,20 @@ export function RecordDrawer({
             className="field mt-4"
           />
         </header>
-        <div className="min-h-0 flex-1 overflow-auto px-6 py-4">
-          {loading ? <p className="text-sm text-muted">Loading records…</p> : null}
-          {error ? <p className="text-sm text-negative">{error}</p> : null}
+        <div className="min-h-0 flex-1 overflow-auto px-4 pb-4 sm:px-6">
+          {loading ? <p className="pt-4 text-sm text-muted">Loading records…</p> : null}
+          {error ? <p className="pt-4 text-sm text-negative">{error}</p> : null}
           {!loading && !error ? (
-            <table className="data-table w-full min-w-[36rem] text-left text-sm">
+            <table className="data-table w-full min-w-[44rem] text-left text-sm [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-paper [&_th]:pt-4 [&_:is(th,td):first-child]:min-w-[11rem]">
               <thead>
                 <tr>
                   {columns.map((column) => (
-                    <th key={column.key}>
-                      <button type="button" className="uppercase" onClick={() => toggleSort(column.key)}>
+                    <th key={column.key} className={isNumeric(column.kind) ? "num" : ""}>
+                      <button
+                        type="button"
+                        className={`uppercase transition-colors hover:text-heading ${isNumeric(column.kind) ? "text-right" : "text-left"}`}
+                        onClick={() => toggleSort(column.key)}
+                      >
                         {column.header}
                         {sortKey === column.key ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
                       </button>
@@ -314,7 +318,10 @@ export function RecordDrawer({
                 {visible.map((row) => (
                   <tr key={row.id}>
                     {columns.map((column) => (
-                      <td key={column.key} className="tabular">
+                      <td
+                        key={column.key}
+                        className={isNumeric(column.kind) ? "num" : column.kind === "date" ? "whitespace-nowrap tabular" : "tabular"}
+                      >
                         {(row.kind === "location" || row.kind === "company") && column.key === "name" && recordHref(row) ? (
                           <Link href={recordHref(row)!} className="name-link">
                             {row.name}
@@ -341,17 +348,17 @@ export function RecordDrawer({
             </table>
           ) : null}
         </div>
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-6 py-4">
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-4 sm:px-6">
           <p className="text-sm text-muted">
             {filtered.length.toLocaleString()} {filtered.length === 1 ? "row" : "rows"}
             {filtered.length > PAGE_SIZE ? ` · page ${safePage + 1} of ${pageCount}` : ""}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {filtered.length > PAGE_SIZE ? (
               <>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm disabled:opacity-40"
+                  className="btn btn-secondary btn-sm"
                   disabled={safePage === 0}
                   onClick={() => setPage((current) => Math.max(0, current - 1))}
                 >
@@ -359,7 +366,7 @@ export function RecordDrawer({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm disabled:opacity-40"
+                  className="btn btn-secondary btn-sm"
                   disabled={safePage >= pageCount - 1}
                   onClick={() => setPage((current) => current + 1)}
                 >
@@ -369,7 +376,7 @@ export function RecordDrawer({
             ) : null}
             <button
               type="button"
-              className="btn btn-primary btn-sm disabled:opacity-40"
+              className="btn btn-primary btn-sm"
               onClick={download}
               disabled={loading || filtered.length === 0}
             >
@@ -380,6 +387,10 @@ export function RecordDrawer({
       </aside>
     </div>
   );
+}
+
+function isNumeric(kind: ExportColumn["kind"]) {
+  return kind === "number" || kind === "money";
 }
 
 function Chip({ children }: { children: string }) {
@@ -396,7 +407,7 @@ function HubSpotLink({ row }: { row: CompanyRecord | OrderRecord | LocationRecor
   const href = row.kind === "order" ? hubspotOrderRecordUrl(row.hubspotId) : hubspotCompanyRecordUrl(row.hubspotId);
   if (!href) return <span className="text-muted">—</span>;
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="name-link">
+    <a href={href} target="_blank" rel="noreferrer" className="name-link whitespace-nowrap">
       Open in HubSpot
     </a>
   );

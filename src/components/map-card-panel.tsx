@@ -31,7 +31,7 @@ export function MapCardPanel({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onClick={onClick}
-      className="map-card-panel relative z-[1000] mt-3 max-h-[60vh] overflow-y-auto rounded-xl border border-line bg-paper text-ink shadow-[0_8px_24px_rgba(15,23,42,0.16)] sm:absolute sm:left-14 sm:top-14 sm:mt-0 sm:max-h-[calc(100%-4.25rem)] sm:max-w-[calc(100%-4.25rem)] sm:@min-[34rem]:top-3 sm:@min-[34rem]:max-h-[calc(100%-1.5rem)]"
+      className="map-card-panel relative z-[1000] mt-3 max-h-[60vh] overflow-y-auto menu-surface sm:absolute sm:left-14 sm:top-14 sm:mt-0 sm:max-h-[calc(100%-4.25rem)] sm:max-w-[calc(100%-4.25rem)] sm:@min-[34rem]:top-3 sm:@min-[34rem]:max-h-[calc(100%-1.5rem)]"
     >
       <button
         type="button"
@@ -40,7 +40,7 @@ export function MapCardPanel({
           onClose();
         }}
         aria-label="Close card"
-        className="absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-lg text-lg leading-none text-muted hover:bg-cream hover:text-heading"
+        className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none text-muted transition-colors hover:bg-sand hover:text-heading"
       >
         ×
       </button>

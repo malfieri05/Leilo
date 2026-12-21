@@ -170,7 +170,7 @@ export function DistributorDirectory({
             No distributors match these filters.{" "}
             <Link
               href={at({ q: null, kind: null, status: null, state: null, owner: null })}
-              className="font-medium text-heading underline"
+              className="btn btn-secondary btn-sm"
             >
               Clear all
             </Link>
@@ -287,9 +287,9 @@ function Cell({ column, row }: { column: DirectoryColumn; row: DistributorRow })
     case "fillRate":
       return <Td right>{row.fillRatePct == null ? "Not tracked" : formatPct(row.fillRatePct)}</Td>;
     case "firstOrder":
-      return <Td>{formatDay(row.firstOrderDate)}</Td>;
+      return <Td nowrap>{formatDay(row.firstOrderDate)}</Td>;
     case "lastOrder":
-      return <Td>{formatDay(row.lastOrder)}</Td>;
+      return <Td nowrap>{formatDay(row.lastOrder)}</Td>;
     case "hubspot":
       return (
         <Td>

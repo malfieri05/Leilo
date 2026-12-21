@@ -100,8 +100,8 @@ export function HowTheyBuyPanel({
                   </p>
                 ) : null}
               </div>
-              <div className="text-right">
-                <p className="tabular-nums text-heading">{formatMoney(row.revenue)}</p>
+              <div className="ml-auto text-right">
+                <p className="font-semibold tabular-nums text-heading">{formatMoney(row.revenue)}</p>
                 <p className="text-xs text-muted">
                   {formatCount(row.orders)} {row.orders === 1 ? "order" : "orders"} · {scope.periodLabel}
                 </p>
@@ -263,7 +263,7 @@ export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun
                   <th
                     scope="colgroup"
                     colSpan={2}
-                    className="pt-3 pb-1 text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted"
+                    className="pt-4 pb-1.5 text-left text-[11px] uppercase text-muted"
                   >
                     {group.name}
                   </th>

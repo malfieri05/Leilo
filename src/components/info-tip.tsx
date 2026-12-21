@@ -1,6 +1,7 @@
 "use client";
 
-import { useId } from "react";
+import { useCallback, useId, useRef, useState } from "react";
+import { FloatingTip, useTipDismiss, type TipPlacement } from "@/components/floating-tip";
 
 export function InfoTip({
   text,
@@ -13,28 +14,37 @@ export function InfoTip({
   title?: string;
   ariaLabel?: string;
   onDark?: boolean;
-  placement?: "below" | "above" | "below-end";
+  placement?: TipPlacement;
 }) {
   const tipId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const show = () => setOpen(true);
+  const close = useCallback(() => setOpen(false), []);
+  useTipDismiss(open, close, buttonRef);
   const triggerClass = onDark
     ? "text-on-chrome/70 hover:text-sky focus-visible:text-sky"
     : "text-muted hover:text-heading focus-visible:text-heading";
-  const panelPos =
-    placement === "above"
-      ? "bottom-[calc(100%+0.55rem)] left-1/2 -translate-x-1/2"
-      : placement === "below-end"
-        ? "top-[calc(100%+0.4rem)] right-0"
-        : "top-[calc(100%+0.4rem)] left-0";
   return (
-    <span className="group/tip relative z-20 inline-flex shrink-0">
+    <span className="relative z-20 inline-flex shrink-0">
       <button
+        ref={buttonRef}
         type="button"
-        aria-describedby={tipId}
+        aria-describedby={open ? tipId : undefined}
         aria-label={ariaLabel}
         className={`flex h-[18px] w-[18px] items-center justify-center rounded-full transition-colors ${triggerClass}`}
+        onMouseEnter={show}
+        onMouseLeave={close}
+        onFocus={show}
+        onBlur={close}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
+          show();
+        }}
+        onKeyDown={(event) => {
+          // Enter and Space belong to this button, not to a clickable card around it.
+          if (event.key === "Enter" || event.key === " ") event.stopPropagation();
         }}
         onPointerDown={(event) => event.stopPropagation()}
       >
@@ -44,18 +54,12 @@ export function InfoTip({
           <path d="M10 6.6v.01" />
         </svg>
       </button>
-      <span
-        id={tipId}
-        role="tooltip"
-        className={`pointer-events-none invisible absolute ${panelPos} z-50 menu-surface w-[min(14rem,calc(100vw-2.5rem))] px-3 py-2.5 text-left text-xs leading-snug font-normal normal-case tracking-normal text-muted opacity-0 transition duration-150 ease-out group-hover/tip:visible group-hover/tip:opacity-100 group-focus-within/tip:visible group-focus-within/tip:opacity-100`}
-      >
-        {title ? (
-          <span className="mb-1 block font-display text-xs font-semibold normal-case tracking-normal text-heading">
-            {title}
-          </span>
-        ) : null}
-        <span className="normal-case tracking-normal">{asSentenceCase(text)}</span>
-      </span>
+      {open ? (
+        <FloatingTip id={tipId} anchorRef={buttonRef} placement={placement} className="w-[17rem] px-3.5 py-3 text-xs leading-relaxed text-ink">
+          {title ? <span className="mb-1 block font-display text-xs font-semibold text-heading">{title}</span> : null}
+          {asSentenceCase(text)}
+        </FloatingTip>
+      ) : null}
     </span>
   );
 }

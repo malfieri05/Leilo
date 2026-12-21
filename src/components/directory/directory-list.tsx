@@ -233,7 +233,7 @@ export function DirectoryList({
                   structure: null,
                   account: null,
                 })}
-                className="font-medium text-heading underline"
+                className="btn btn-secondary btn-sm"
               >
                 Clear all
               </Link>
@@ -353,7 +353,7 @@ function Cell({
     case "state":
       return <Td muted>{(row as LocationRow).state ?? "—"}</Td>;
     case "lastOrder":
-      return <Td>{formatDay(row.lastOrder)}</Td>;
+      return <Td nowrap>{formatDay(row.lastOrder)}</Td>;
     case "revenue":
       return <Td right>{formatMoney(row.periodRevenue)}</Td>;
     case "change":

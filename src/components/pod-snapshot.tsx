@@ -10,8 +10,8 @@ export function PodSnapshot({ pods, periodLabel }: { pods: ChannelPods; periodLa
   return (
     <div className="mt-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Points of distribution:</p>
-        <p className="rounded-full border border-white bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{periodLabel}</p>
+        <p className="text-xs uppercase text-muted">Points of distribution:</p>
+        <p className="badge badge-neutral">{periodLabel}</p>
       </div>
       <div className="grid w-full grid-cols-2 items-stretch gap-2 sm:flex sm:[&>*]:min-w-0 sm:[&>*]:flex-1">
         {podMetrics(pods).map((metric) => (
@@ -23,7 +23,6 @@ export function PodSnapshot({ pods, periodLabel }: { pods: ChannelPods; periodLa
             value={metric.value}
             delta={metric.delta}
             tone="flat"
-            glyph={metric.glyph}
             infoTip={metric.infoTip}
             metric={metric.pods.metric}
             title={`${metric.label} by location`}

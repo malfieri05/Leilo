@@ -61,7 +61,7 @@ export function RetentionWinBack({
         <SlideToggle
           label="Account details view"
           size="large"
-          className="sales-box-toggle"
+          className="sales-box-toggle max-sm:gap-1 max-sm:[&>button]:!px-2.5 max-sm:[&>button]:!text-[10px]"
           value={view}
           options={[
             { id: "industry", label: "Industry type" },

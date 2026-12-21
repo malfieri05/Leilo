@@ -1,31 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-
-const TOOLTIP_Z = 9999;
+import { FloatingTip, useTipDismiss } from "@/components/floating-tip";
 
 export function HubSpotSyncInfoTip() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tooltipId = useId();
-  const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const reposition = useCallback(() => {
-    const el = buttonRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    setCoords({
-      top: rect.bottom + 8,
-      left: Math.min(rect.left, window.innerWidth - 22 * 16 - 16),
-    });
-  }, []);
+  const close = useCallback(() => setOpen(false), []);
+  useTipDismiss(open, close, buttonRef);
 
   const cancelHide = useCallback(() => {
     if (hideTimer.current) {
@@ -36,67 +20,50 @@ export function HubSpotSyncInfoTip() {
 
   const show = useCallback(() => {
     cancelHide();
-    reposition();
     setOpen(true);
-  }, [cancelHide, reposition]);
+  }, [cancelHide]);
 
   const scheduleHide = useCallback(() => {
     cancelHide();
     hideTimer.current = setTimeout(() => setOpen(false), 140);
   }, [cancelHide]);
 
-  useEffect(() => {
-    if (!open) return;
-    const update = () => reposition();
-    window.addEventListener("scroll", update, true);
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update, true);
-      window.removeEventListener("resize", update);
-    };
-  }, [open, reposition]);
-
   useEffect(() => () => cancelHide(), [cancelHide]);
 
-  const tooltip =
-    mounted && open
-      ? createPortal(
-          <div
-            id={tooltipId}
-            role="tooltip"
-            onMouseEnter={show}
-            onMouseLeave={scheduleHide}
-            className="menu-surface fixed w-[min(22rem,calc(100vw-2rem))] px-4 py-3.5 text-left text-sm leading-relaxed text-muted"
-            style={{ top: coords.top, left: coords.left, zIndex: TOOLTIP_Z }}
-          >
-            <p className="mb-2 font-display text-sm font-semibold text-heading">How HubSpot sync works</p>
-            <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed">
-              <li>
-                Each Sync runs up to about four minutes, saves a cursor in ARK, then continues automatically until
-                the slice finishes or you leave the page.
-              </li>
-              <li>
-                The first full cycle walks companies, orders (#B-, #K-, #DSD-, #U-, RepRally and Faire tags), UNFI
-                Source Store rows, tickets, and contacts.
-              </li>
-              <li>
-                Line items map to Master SKUs on each order pull. SKU mix, Faire orders, cancellations, and KEHE
-                fill on already-synced orders need a full backfill (reset the HubSpot cursor) so those rows are
-                rewritten.
-              </li>
-              <li>
-                After backfill, later runs only pull HubSpot rows changed since the last watermark (with a small
-                overlap). A daily Vercel cron does the same incremental pass.
-              </li>
-              <li>
-                Direct, KEHE, DSD, and UNFI sales through in ARK all come from this connection. Other rows on this page
-                are separate feeds.
-              </li>
-            </ul>
-          </div>,
-          document.body,
-        )
-      : null;
+  const tooltip = open ? (
+    <FloatingTip
+      id={tooltipId}
+      anchorRef={buttonRef}
+      onPointerEnter={show}
+      onPointerLeave={scheduleHide}
+      className="w-[22rem] px-4 py-3.5 text-sm leading-relaxed text-muted"
+    >
+      <p className="mb-2 font-display text-sm font-semibold text-heading">How HubSpot sync works</p>
+      <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed">
+        <li>
+          Each Sync runs up to about four minutes, saves a cursor in ARK, then continues automatically until
+          the slice finishes or you leave the page.
+        </li>
+        <li>
+          The first full cycle walks companies, orders (#B-, #K-, #DSD-, #U-, RepRally and Faire tags), UNFI
+          Source Store rows, tickets, and contacts.
+        </li>
+        <li>
+          Line items map to Master SKUs on each order pull. SKU mix, Faire orders, cancellations, and KEHE
+          fill on already-synced orders need a full backfill (reset the HubSpot cursor) so those rows are
+          rewritten.
+        </li>
+        <li>
+          After backfill, later runs only pull HubSpot rows changed since the last watermark (with a small
+          overlap). A daily Vercel cron does the same incremental pass.
+        </li>
+        <li>
+          Direct, KEHE, DSD, and UNFI sales through in ARK all come from this connection. Other rows on this page
+          are separate feeds.
+        </li>
+      </ul>
+    </FloatingTip>
+  ) : null;
 
   return (
     <>
@@ -109,6 +76,7 @@ export function HubSpotSyncInfoTip() {
         onMouseEnter={show}
         onMouseLeave={scheduleHide}
         onFocus={show}
+        onClick={show}
         onBlur={scheduleHide}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">

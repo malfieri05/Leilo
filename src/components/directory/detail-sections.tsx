@@ -20,13 +20,13 @@ export function ContactsPanel({ contacts }: { contacts: ContactRow[] }) {
               {contact.email ? (
                 <a
                   href={`mailto:${contact.email}`}
-                  className={hasName ? "text-muted underline" : "font-medium text-heading underline"}
+                  className={hasName ? "text-muted transition-colors hover:text-heading" : "name-link"}
                 >
                   {contact.email}
                 </a>
               ) : null}
               {contact.phone ? (
-                <a href={`tel:${contact.phone}`} className="text-muted underline">
+                <a href={`tel:${contact.phone}`} className="text-muted transition-colors hover:text-heading">
                   {contact.phone}
                 </a>
               ) : null}

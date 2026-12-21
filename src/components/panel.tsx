@@ -30,7 +30,7 @@ export function Panel({
   const refined = variant === "refined";
   return (
     <section
-      className={`${
+      className={`min-w-0 ${
         refined
           ? "ark-surface ark-surface-flat p-6 sm:p-7"
           : "ark-surface p-6 sm:p-7"

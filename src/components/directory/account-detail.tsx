@@ -62,8 +62,7 @@ export function AccountDetail({
       locations={places}
       skus={skuRecords(skus)}
     >
-      {/* Panel tips open to the right. On a phone that would let the page scroll sideways. */}
-      <div className="flex flex-col gap-6 max-md:overflow-x-clip">
+      <div className="flex flex-col gap-6">
         <header>
           <Breadcrumb items={[{ label: "Accounts", href: "/accounts" }, { label: account.name }]} />
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -76,10 +75,7 @@ export function AccountDetail({
           <div className="relative mt-3 flex flex-wrap items-center gap-2">
             <span className="badge badge-neutral">{account.industryType ?? NO_INDUSTRY}</span>
             {account.status ? <StatusBadge status={account.status} /> : null}
-            {/* The tip opens at the start of the row, so it stays on a phone screen. */}
-            <span className="inline-flex [&>span]:static">
-              <InfoTip text={DIRECTORY_TIPS.accountStatus} ariaLabel="How account status is set" />
-            </span>
+            <InfoTip text={DIRECTORY_TIPS.accountStatus} ariaLabel="How account status is set" />
             {channels.map((row) => (
               <span key={`${row.channel}:${row.partner}`} className="badge badge-info">
                 {channelTag(row)}
@@ -100,7 +96,7 @@ export function AccountDetail({
           <DirectoryChrome />
         </Suspense>
 
-        <section aria-label="Key numbers" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+        <section aria-label="Key numbers" className="tile-grid grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
           <RecordTile
             label="Lifetime revenue"
             value={lifetime}

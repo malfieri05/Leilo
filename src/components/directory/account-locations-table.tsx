@@ -69,7 +69,7 @@ export function AccountLocationsTable({ rows, revenueHeader }: { rows: LocationR
                   <span className="text-muted">Never ordered</span>
                 )}
               </Td>
-              <Td>{formatDay(row.lastOrderDate || null)}</Td>
+              <Td nowrap>{formatDay(row.lastOrderDate || null)}</Td>
               <Td right>{formatMoney(row.revenue)}</Td>
               <Td right>{row.skus === 0 && row.cansUnreported ? <span className="text-muted">Flavors not reported</span> : formatCount(row.skus)}</Td>
               <Td right>{formatCount(row.mixPods)}</Td>
@@ -83,7 +83,7 @@ export function AccountLocationsTable({ rows, revenueHeader }: { rows: LocationR
         <button
           type="button"
           onClick={() => setShowAll((current) => !current)}
-          className="mt-4 text-sm font-medium text-heading underline"
+          className="btn btn-secondary btn-sm mt-4"
         >
           {showAll ? `Show the first ${FIRST_ROWS}` : `Show all ${formatCount(rows.length)} locations`}
         </button>

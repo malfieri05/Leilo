@@ -1,31 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-
-const TOOLTIP_Z = 9999;
+import { FloatingTip, useTipDismiss } from "@/components/floating-tip";
 
 export function SourceInfoLink({ href, label }: { href: string; label: string }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tooltipId = useId();
-  const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const reposition = useCallback(() => {
-    const el = buttonRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    setCoords({
-      top: rect.bottom + 6,
-      left: rect.left + rect.width / 2,
-    });
-  }, []);
+  const close = useCallback(() => setOpen(false), []);
+  useTipDismiss(open, close, buttonRef);
 
   const cancelHide = useCallback(() => {
     if (hideTimer.current) {
@@ -36,51 +20,34 @@ export function SourceInfoLink({ href, label }: { href: string; label: string })
 
   const show = useCallback(() => {
     cancelHide();
-    reposition();
     setOpen(true);
-  }, [cancelHide, reposition]);
+  }, [cancelHide]);
 
   const scheduleHide = useCallback(() => {
     cancelHide();
     hideTimer.current = setTimeout(() => setOpen(false), 120);
   }, [cancelHide]);
 
-  useEffect(() => {
-    if (!open) return;
-    const update = () => reposition();
-    window.addEventListener("scroll", update, true);
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update, true);
-      window.removeEventListener("resize", update);
-    };
-  }, [open, reposition]);
-
   useEffect(() => () => cancelHide(), [cancelHide]);
 
-  const tooltip =
-    mounted && open
-      ? createPortal(
-          <div
-            id={tooltipId}
-            role="tooltip"
-            onMouseEnter={show}
-            onMouseLeave={scheduleHide}
-            className="fixed w-56 -translate-x-1/2 rounded-[10px] border border-line bg-paper px-3 py-2 text-left text-xs text-ink shadow-lg"
-            style={{ top: coords.top, left: coords.left, zIndex: TOOLTIP_Z }}
-          >
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-link underline-offset-2 hover:underline"
-            >
-              {label}
-            </a>
-          </div>,
-          document.body,
-        )
-      : null;
+  const tooltip = open ? (
+    <FloatingTip
+      id={tooltipId}
+      anchorRef={buttonRef}
+      onPointerEnter={show}
+      onPointerLeave={scheduleHide}
+      className="w-56 px-3 py-2 text-xs text-ink"
+    >
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-medium text-link underline-offset-2 hover:underline"
+      >
+        {label}
+      </a>
+    </FloatingTip>
+  ) : null;
 
   return (
     <>
@@ -93,6 +60,7 @@ export function SourceInfoLink({ href, label }: { href: string; label: string })
         onMouseEnter={show}
         onMouseLeave={scheduleHide}
         onFocus={show}
+        onClick={show}
         onBlur={scheduleHide}
       >
         i

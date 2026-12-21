@@ -111,7 +111,7 @@ export function ExportMenu({
             setActive(0);
           }
         }}
-        className="btn btn-primary whitespace-nowrap"
+        className="btn btn-primary whitespace-nowrap max-sm:!px-3"
       >
         Export
         <svg viewBox="0 0 16 16" aria-hidden="true" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5">

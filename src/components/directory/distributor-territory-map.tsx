@@ -94,7 +94,7 @@ export function DistributorTerritoryMap({ name, territory, pin, stores }: Props)
         {card ? (
           <MapCardPanel label={card.name} onClose={() => setCard(null)}>
             <div className="px-4 py-3 pr-10 text-sm">
-              <Link href={`/locations/${card.id}`} className="font-semibold text-heading hover:underline">
+              <Link href={`/locations/${card.id}`} className="name-link">
                 {card.name}
               </Link>
               <p className="mt-1 text-xs text-muted">

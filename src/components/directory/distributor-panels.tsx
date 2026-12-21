@@ -156,7 +156,7 @@ export function RetailersServedPanel({
                 <Td>
                   <StatusBadge status={row.status} />
                 </Td>
-                <Td>{formatDay(row.lastOrder)}</Td>
+                <Td nowrap>{formatDay(row.lastOrder)}</Td>
                 <Td right>{formatMoney(row.salesThrough)}</Td>
               </tr>
             ))}

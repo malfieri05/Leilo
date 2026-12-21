@@ -58,8 +58,8 @@ export function CustomerTypeSection({
   return (
     <div className="mt-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">{title}:</p>
-        <p className="rounded-full border border-white bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{periodLabel}</p>
+        <p className="text-xs uppercase text-muted">{title}:</p>
+        <p className="badge badge-neutral">{periodLabel}</p>
       </div>
       <CustomerTypeCounts
         leading={leading ?? lifetimeTypeCard(lifetime)}
@@ -205,7 +205,7 @@ function DistributionSnapshotCards({ breakdown }: { breakdown: ActiveDistributor
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Distribution snapshot</p>
+        <p className="text-xs uppercase text-muted">Distribution snapshot</p>
         <p className="text-xs text-muted">{syncLabel}</p>
       </div>
       <SnapshotRow>

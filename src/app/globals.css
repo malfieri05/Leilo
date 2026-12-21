@@ -314,7 +314,7 @@ textarea.rounded-\[10px\] {
 
   .btn:disabled,
   .btn[aria-disabled="true"] {
-    opacity: 0.55;
+    opacity: 0.65;
     cursor: not-allowed;
   }
 
@@ -325,7 +325,7 @@ textarea.rounded-\[10px\] {
 
   .btn-primary:hover:not(:disabled) {
     background: #57c3ee;
-    color: #ffffff;
+    color: #0f172a;
   }
 
   .btn-secondary {
@@ -411,6 +411,17 @@ textarea.rounded-\[10px\] {
 
   .field:hover {
     border-color: color-mix(in srgb, var(--heading) 35%, var(--border));
+  }
+
+  /* Selects draw their own chevron, so they match on every browser and in dark mode. */
+  select.field {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237c8aa0' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.2 8 10l4-3.8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 16px;
+    text-overflow: ellipsis;
   }
 
   textarea.field {
@@ -507,6 +518,36 @@ textarea.rounded-\[10px\] {
     background: #0f172a;
     border-color: #0f172a;
     color: #fbfaf7;
+  }
+
+  /* Rows of tiles share label, number and note lines, so numbers line up when a label wraps. */
+  .tile-grid {
+    row-gap: 0;
+    margin-bottom: -12px;
+  }
+
+  .tile-grid > .tile {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    margin-bottom: 12px;
+  }
+
+  .tile-grid > .tile .tile-value {
+    font-size: 26px;
+  }
+
+  @media (max-width: 639px) {
+    .tile-grid > .tile {
+      padding: 14px 16px;
+    }
+
+    .tile-grid > .tile .tile-value {
+      font-size: 22px;
+    }
   }
 
   .tile-active .tile-label {
@@ -931,7 +972,7 @@ html.dark .map-card-panel .store-map.map-card-body {
   margin-top: 8px;
   font-size: 12px;
   font-weight: 600;
-  color: #1a73e8;
+  color: var(--map-link);
   text-decoration: none;
 }
 
@@ -1702,7 +1743,7 @@ html.dark {
 
 .map-list-panel .map-search,
 .map-list-panel select {
-  background: var(--surface);
+  background-color: var(--surface);
 }
 
 .map-list-row {

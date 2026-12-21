@@ -33,6 +33,14 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Final UI pass (Dec 20, 2026, style only, awaiting browser review)
+- No data, numbers, logic or routes changed. It covers the pages built since the Stage E restyle: the three directories, the account, location and distributor detail pages, the POD cards and drawers, PODs by flavor, global search, the map card, and Data issues.
+- **Tooltips stay on the screen.** `src/components/floating-tip.tsx` draws the panel on top of the page and keeps it 12px inside every edge; it flips when there is no room. `InfoTip`, `HubSpotSyncInfoTip` and `SourceInfoLink` all use it, and they open on tap. The old workarounds on the detail pages and tiles are gone.
+- **Tiles:** `.tile-grid` in `globals.css` shares label, number and note rows, so numbers line up when a label wraps. Phones get two columns.
+- **Selects** with the `field` class draw their own chevron, and the multi-select filters look the same as the selects.
+- **Record drawer:** wider, right-aligned numbers, sticky header row.
+- **Phone header:** Menu, Search and Sync are icon buttons, so they no longer overlap. The info button on the filter bar no longer covers the pills.
+
 ### Four POD types and the DSD map card (Dec 20, 2026, before the final UI pass)
 - **Drink-mix PODs are now Kava powder PODs** everywhere (tiles, drawers, list columns, detail pages, exports, tooltips, search, docs). Still the three drink-mix flavors, "of 3"; Weston confirmed bulk kava powder (Vanuatu 1kg/5kg) does not count. Product names such as "Drink Mix Berry – Single Stick" are unchanged, and the sheet's POD type value is still "Drink mix". The sticks format now reads "Kava powder sticks" (saved with the crosswalk; re-synced Dec 20).
 - **New: Kava extract PODs and Kava flakes PODs**, 1 per location with a paid line whose crosswalk Product Type is Kava Extract / Kava Flakes, same period rules as the other PODs. An account or distributor shows how many of its locations bought it. Order everywhere: Can, Kava powder, Kava extract, Kava flakes. The four are never added together. Code: `PRODUCT_PODS` in `src/config/sku-pods.ts`, `productPodSql` in `src/lib/directory/sku-pods.ts`.

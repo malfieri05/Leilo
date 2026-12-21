@@ -66,6 +66,7 @@ export function DistributorToolbar({
         <SlideToggle
           size="raised"
           label="Distributor status"
+          className="max-sm:gap-1.5 max-sm:[&>button]:!px-3 max-sm:[&>button]:!text-[11px]"
           value={choice}
           options={STATUS_OPTIONS}
           // Active is the default, so it stays out of the URL.
@@ -78,7 +79,7 @@ export function DistributorToolbar({
           onSearch={(next) => push({ q: next || null })}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
         <MultiSelect
           label="Type"
           options={KINDS}

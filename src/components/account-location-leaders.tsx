@@ -61,7 +61,7 @@ export function AccountLocationLeaders({
               onChange={setGrain}
             />
           )}
-          <span className="rounded-full bg-cream/70 px-2.5 py-0.5 text-xs font-medium text-muted">{periodLabel}</span>
+          <span className="badge badge-neutral">{periodLabel}</span>
         </div>
       }
     >

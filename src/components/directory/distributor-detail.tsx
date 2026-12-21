@@ -68,8 +68,7 @@ export function DistributorDetail({
       revenueHeader={throughHeader}
       skus={skuRecords(skus)}
     >
-      {/* Panel tips open to the right. On a phone that would let the page scroll sideways. */}
-      <div className="flex flex-col gap-6 max-md:overflow-x-clip">
+      <div className="flex flex-col gap-6">
         <header>
           <Breadcrumb items={[{ label: "Distributors", href: "/distributors" }, { label: distributor.name }]} />
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -82,13 +81,10 @@ export function DistributorDetail({
           <div className="relative mt-3 flex flex-wrap items-center gap-2">
             <span className="badge badge-neutral">{DISTRIBUTOR_KIND_LABELS[distributor.kind]}</span>
             <DistributorStatusBadge status={distributor.status} />
-            {/* The tip opens at the start of the row, so it stays on a phone screen. */}
-            <span className="inline-flex [&>span]:static">
-              <InfoTip
-                text={`${DIRECTORY_TIPS.distributorType} Status is ${DIRECTORY_TIPS.distributorStatus.replace("From", "from")}`}
-                ariaLabel="How type and status are set"
-              />
-            </span>
+            <InfoTip
+              text={`${DIRECTORY_TIPS.distributorType} Status is ${DIRECTORY_TIPS.distributorStatus.replace("From", "from")}`}
+              ariaLabel="How type and status are set"
+            />
           </div>
           {distributor.address ? <p className="mt-3 text-sm text-heading">{distributor.address}</p> : null}
           <p className="mt-2 text-sm text-muted">
@@ -101,7 +97,7 @@ export function DistributorDetail({
           <DirectoryChrome />
         </Suspense>
 
-        <section aria-label="Key numbers" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+        <section aria-label="Key numbers" className="tile-grid grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
           <RecordTile
             label={toHeader}
             value={salesTo}
@@ -283,7 +279,7 @@ function TerritoryPanel({ data }: { data: DistributorDetailData }) {
       action={
         <Link
           href={fullMapHref(distributor)}
-          className="text-xs font-semibold uppercase tracking-[0.08em] text-link underline-offset-2 hover:underline"
+          className="btn btn-secondary btn-sm"
         >
           View on full map
         </Link>
@@ -313,10 +309,10 @@ function TerritoryText({ text }: { text: string | null }) {
     <details className="group mt-3 text-sm text-heading">
       <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <span className="line-clamp-3 group-open:line-clamp-none">{text}</span>
-        <span className="mt-1 inline-block text-xs font-semibold uppercase tracking-[0.08em] text-link group-open:hidden">
+        <span className="mt-1 inline-block text-[11px] uppercase text-link group-open:hidden">
           Show more
         </span>
-        <span className="mt-1 hidden text-xs font-semibold uppercase tracking-[0.08em] text-link group-open:inline-block">
+        <span className="mt-1 hidden text-[11px] uppercase text-link group-open:inline-block">
           Show less
         </span>
       </summary>

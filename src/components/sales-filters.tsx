@@ -111,8 +111,8 @@ export function SalesFilters({
         className={`ark-surface ark-surface-flat w-full px-5 py-4 sm:px-6 ${showChannelFilter ? accent.chromePanel : ""}`}
       >
         <div className="flex min-w-0 flex-col gap-2.5">
-          <div className="flex min-w-0 items-center gap-x-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="flex min-w-0 flex-nowrap items-center gap-x-3">
+          <div className="flex min-w-0 items-center gap-x-3">
+            <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-x-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {showChannelFilter ? (
                 <div className="sales-filter-title flex shrink-0 items-stretch gap-3.5 self-stretch">
                   <div className="inline-flex items-center gap-2.5">
@@ -216,7 +216,7 @@ export function SalesFilters({
                 />
               </FilterStrip>
             </div>
-            <div className="ml-auto flex shrink-0 items-center pl-2">
+            <div className="flex shrink-0 items-center">
               <InfoTip
                 title={compareLabel ? periodLabel : undefined}
                 text={compareLabel ? `Same dates last year: ${compareLabel}.` : periodLabel}
@@ -273,7 +273,7 @@ function FilterStrip({
   className?: string;
 }) {
   return (
-    <div className={`flex shrink-0 flex-nowrap items-center gap-x-1 ${className}`}>
+    <div className={`flex shrink-0 flex-nowrap items-center gap-x-2 ${className}`}>
       <span className="shrink-0 text-[0.75rem] font-medium italic text-muted">{label}</span>
       <div className="flex flex-nowrap items-center gap-1.5">{children}</div>
     </div>

@@ -92,7 +92,7 @@ export function HubSpotSyncControl({
         onClick={() => {
           void runSync();
         }}
-        className="btn btn-secondary whitespace-nowrap disabled:opacity-60"
+        className="btn btn-secondary whitespace-nowrap max-sm:h-9 max-sm:w-9 max-sm:!p-0"
       >
         <RefreshIcon spinning={syncing} />
         <span className="hidden sm:inline">{syncing ? "Syncing…" : "Sync HubSpot"}</span>
