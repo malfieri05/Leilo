@@ -63,9 +63,9 @@ function buildChips(filters: ReorderFilters): FilterChip[] {
     const label = dsdPartnerBySlug(partner)?.label ?? partner;
     chips.push({ key: `partner-${partner}`, label: `DSD partner: ${label}`, clear: { partner: without(filters.partner, partner) } });
   }
-  if (filters.age) {
-    const label = filters.age === "past" ? "180 days or more" : "Under 180 days";
-    chips.push({ key: "age", label: `Last order: ${label}`, clear: { age: null } });
+  if (filters.age !== "recent") {
+    const label = filters.age === "past" ? "Past customers only" : "Past customers included";
+    chips.push({ key: "age", label, clear: { age: null } });
   }
   return chips;
 }
@@ -91,7 +91,7 @@ export function ReorderRadar({
   return (
     <div className="flex flex-col gap-5">
       <Suspense fallback={null}>
-        <DirectoryChrome showPeriod={false} />
+        <DirectoryChrome showPeriod={false} extra={<HeaderCounts counts={view.counts} />} />
       </Suspense>
 
       <Suspense fallback={<div className="h-24" aria-hidden />}>
@@ -105,7 +105,11 @@ export function ReorderRadar({
             label="Overdue locations"
             tip={REORDER_TIPS.overdue}
             value={formatCount(view.total.locations)}
-            detail={view.past ? `${formatCount(view.past)} are past customers (180+ days)` : "None are past customers"}
+            detail={
+              filters.age === "past"
+                ? "All are past customers (180+ days)"
+                : `${formatCount(view.counts.past)} past customers ${filters.age === "all" ? "included" : "not shown"}`
+            }
           />
           <SummaryTile
             href={at({ channel: null })}
@@ -154,6 +158,21 @@ export function ReorderRadar({
         <DirectoryPager page={filters.page} pageSize={filters.pageSize} total={view.rows.length} word="locations" href={at} />
       </Panel>
     </div>
+  );
+}
+
+/** Both counts stay in view whichever one the list shows. */
+function HeaderCounts({ counts }: { counts: ReorderView["counts"] }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-muted">
+      <span>
+        <span className="font-semibold text-heading">{formatCount(counts.current)}</span> overdue
+        <span className="max-sm:sr-only"> locations</span> ·{" "}
+        <span className="font-semibold text-heading">{formatCount(counts.past)}</span> past
+        <span className="max-sm:sr-only"> customers</span>
+      </span>
+      <InfoTip text={REORDER_TIPS.counts} ariaLabel="How overdue locations and past customers are split" />
+    </span>
   );
 }
 

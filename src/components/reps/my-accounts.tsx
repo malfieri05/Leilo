@@ -60,7 +60,8 @@ export function MyAccounts(props: Props) {
   const owner = rep && rep !== NO_OWNER ? rep : null;
   const canLink = rep !== NO_OWNER;
   const ownerColumn = rep ? [] : ["owner"];
-  const radarHref = query("/reorder-radar", { owner: rep, region: regionParam });
+  // The Overdue tile counts past customers too, so the link shows them.
+  const radarHref = query("/reorder-radar", { owner: rep, region: regionParam, age: "all" });
   const listHref = (level: string | null, status: string | null = null) =>
     canLink ? directoryHref("/accounts", scopeOnly(input), { level, owner, status }) : null;
   const notPast = lists.noContact.filter((row) => row.status !== "past").length;

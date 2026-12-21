@@ -72,13 +72,13 @@ export function ReorderToolbar({
           size="compact"
           label="Time since the last order"
           className="col-span-2 justify-self-start"
-          value={filters.age || "all"}
+          value={filters.age}
           options={[
-            { id: "all" as const, label: "All" },
             { id: "recent" as const, label: "Under 180 days" },
             { id: "past" as const, label: "Past (180+)" },
+            { id: "all" as const, label: "All" },
           ]}
-          onChange={(next) => push({ age: next === "all" ? null : next })}
+          onChange={(next) => push({ age: next === "recent" ? null : next })}
         />
       </div>
       <FilterChips

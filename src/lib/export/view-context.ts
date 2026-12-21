@@ -122,7 +122,7 @@ export function viewFilterSummary(pathname: string, search: string) {
     if (filters.state) bits.push(`State ${filters.state}`);
     if (filters.industry.length) bits.push(`Industry type ${filters.industry.join(", ")}`);
     if (filters.partner.length) bits.push(`DSD partner ${filters.partner.join(", ")}`);
-    if (filters.age) bits.push(filters.age === "past" ? "Last order 180+ days ago" : "Last order under 180 days ago");
+    if (filters.age !== "recent") bits.push(filters.age === "past" ? "Past customers only" : "Past customers included");
     return bits.join(" · ");
   }
   if (pathname === "/distributors") {

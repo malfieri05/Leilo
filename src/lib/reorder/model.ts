@@ -104,8 +104,8 @@ export type ReorderFilters = {
   state: string;
   industry: string[];
   partner: string[];
-  /** "recent" leaves out Past customers, "past" shows only them. */
-  age: "" | "recent" | "past";
+  /** "recent" (the default) leaves out Past customers, "past" shows only them, "all" shows both. */
+  age: "recent" | "past" | "all";
   sort: ReorderSort;
   dir: "asc" | "desc";
   page: number;
@@ -140,7 +140,7 @@ export function parseReorderFilters(input: SearchInput): ReorderFilters {
     state: one(input.state).trim().toUpperCase().slice(0, 2),
     industry: list(one(input.industry)),
     partner: list(one(input.partner)).filter((value) => partners.has(value)),
-    age: age === "recent" || age === "past" ? age : "",
+    age: age === "all" || age === "past" ? age : "recent",
     sort,
     dir: dirRaw === "asc" || dirRaw === "desc" ? dirRaw : naturalDir(sort),
     page: Number.isFinite(page) && page > 0 ? page : 1,
@@ -162,8 +162,8 @@ export type ReorderView = {
   total: ReorderSummary;
   /** Per channel, after every filter except Channel, so the tiles can switch between channels. */
   byChannel: { channel: ReorderChannel; summary: ReorderSummary }[];
-  /** How many of the rows are Past customers (180 days or more). */
-  past: number;
+  /** Overdue locations on each side of the Past cutoff, after every filter except age. */
+  counts: { current: number; past: number };
   options: { owners: string[]; states: string[]; industries: string[]; partners: { id: string; label: string }[] };
 };
 
@@ -178,16 +178,19 @@ export function reorderView(snapshot: Pick<ReorderSnapshot, "rows">, filters: Re
     (row) => isOverdue(row) && (!states || (row.state != null && states.includes(row.state))),
   );
   const q = filters.q.toLowerCase();
-  const beforeChannel = inRegion.filter(
+  const anyAge = inRegion.filter(
     (row) =>
       (!q || row.name.toLowerCase().includes(q) || row.accountName.toLowerCase().includes(q)) &&
       (!filters.owner || (row.owner ?? NO_OWNER) === filters.owner) &&
       (!filters.state || row.state === filters.state) &&
       (!filters.industry.length || filters.industry.includes(row.industry ?? NO_INDUSTRY_LABEL)) &&
-      (!filters.partner.length || (row.partner != null && filters.partner.includes(row.partner))) &&
-      (!filters.age || isPast(row) === (filters.age === "past")),
+      (!filters.partner.length || (row.partner != null && filters.partner.includes(row.partner))),
   );
-  const rows = beforeChannel.filter((row) => !filters.channel.length || filters.channel.includes(row.channel));
+  const inChannel = (row: ReorderRow) => !filters.channel.length || filters.channel.includes(row.channel);
+  const beforeChannel = anyAge.filter((row) => filters.age === "all" || isPast(row) === (filters.age === "past"));
+  const rows = beforeChannel.filter(inChannel);
+  const counted = anyAge.filter(inChannel);
+  const past = counted.filter(isPast).length;
   const distinct = (pick: (row: ReorderRow) => string | null) =>
     [...new Set(inRegion.map(pick).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b));
   const partnerSlugs = new Set(inRegion.map((row) => row.partner));
@@ -198,7 +201,7 @@ export function reorderView(snapshot: Pick<ReorderSnapshot, "rows">, filters: Re
       channel,
       summary: summarizeReorder(beforeChannel.filter((row) => row.channel === channel)),
     })),
-    past: rows.filter(isPast).length,
+    counts: { current: counted.length - past, past },
     options: {
       owners: distinct((row) => row.owner ?? NO_OWNER),
       states: distinct((row) => row.state),

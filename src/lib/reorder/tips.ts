@@ -12,5 +12,5 @@ export const REORDER_TIPS = {
   average: "The location's paid revenue divided by the number of days it ordered on, all time.",
   lastAmount: "Everything the location ordered on its last order date.",
   partner: "The DSD partner on the location's last order, from the order's partner label and source store.",
-  past: `Past means ${REORDER_PAST_DAYS} days or more since the last order, the same cutoff customer status uses.`,
+  counts: `Both numbers count overdue locations. Past customers have gone ${REORDER_PAST_DAYS} days or more without an order, the same cutoff customer status uses. The list leaves them out until you pick Past or All.`,
 } as const;

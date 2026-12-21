@@ -72,24 +72,30 @@ describe("Reorder Radar view", () => {
   const view = (input: Record<string, string>) => reorderView({ rows }, parseReorderFilters(input));
 
   it("lists only overdue locations, most overdue first", () => {
-    assert.deepEqual(view({}).rows.map((item) => item.id), ["2", "1", "3"]);
-    assert.deepEqual(view({}).total, { locations: 3, atStake: 175 });
-    assert.equal(view({}).past, 1);
+    assert.deepEqual(view({ age: "all" }).rows.map((item) => item.id), ["2", "1", "3"]);
+    assert.deepEqual(view({ age: "all" }).total, { locations: 3, atStake: 175 });
+  });
+
+  it("leaves out past customers unless asked, and always counts both", () => {
+    assert.deepEqual(view({}).rows.map((item) => item.id), ["1", "3"]);
+    assert.deepEqual(view({}).total, { locations: 2, atStake: 125 });
+    for (const age of ["", "recent", "past", "all"]) assert.deepEqual(view({ age }).counts, { current: 2, past: 1 });
+    assert.deepEqual(view({ channel: "kehe" }).counts, { current: 0, past: 1 });
   });
 
   it("splits the total by channel, and keeps every channel when one is picked", () => {
-    const all = view({});
+    const all = view({ age: "all" });
     assert.equal(all.byChannel.reduce((sum, item) => sum + item.summary.locations, 0), all.total.locations);
     assert.equal(all.byChannel.reduce((sum, item) => sum + item.summary.atStake, 0), all.total.atStake);
-    const kehe = view({ channel: "kehe" });
+    const kehe = view({ channel: "kehe", age: "all" });
     assert.equal(kehe.total.locations, 1);
     assert.deepEqual(kehe.byChannel, all.byChannel);
   });
 
   it("filters by region, state, owner, partner, search and time since the last order", () => {
-    assert.deepEqual(view({ region: "southeast" }).rows.map((item) => item.id), ["2"]);
+    assert.deepEqual(view({ region: "southeast", age: "all" }).rows.map((item) => item.id), ["2"]);
     assert.deepEqual(view({ state: "ca" }).rows.map((item) => item.id), ["1", "3"]);
-    assert.deepEqual(view({ owner: "Unassigned" }).rows.map((item) => item.id), ["2"]);
+    assert.deepEqual(view({ owner: "Unassigned", age: "all" }).rows.map((item) => item.id), ["2"]);
     assert.deepEqual(view({ partner: "lad" }).rows.map((item) => item.id), ["3"]);
     assert.deepEqual(view({ q: "STORE 1" }).rows.map((item) => item.id), ["1"]);
     assert.deepEqual(view({ age: "past" }).rows.map((item) => item.id), ["2"]);

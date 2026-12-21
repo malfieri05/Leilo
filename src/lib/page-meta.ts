@@ -139,7 +139,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     title: "Reorder Radar",
     infoTitle: "How this is counted",
     description:
-      "Locations late for their usual reorder, as of today. The typical gap is the middle number of days between a location's paid orders. A location is overdue once the days since its last order pass 1.5 times that gap. Locations with fewer than 3 orders are not scored. Orders on the same day count once, and credits are left out.",
+      "Locations late for their usual reorder, as of today. The typical gap is the middle number of days between a location's paid orders. A location is overdue once the days since its last order pass 1.5 times that gap. Locations with fewer than 3 orders are not scored. Orders on the same day count once, and credits are left out. Past customers (180 days or more without an order) are left out until you pick Past or All.",
   },
   {
     href: "/my-accounts",
