@@ -6,6 +6,8 @@ Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database 
 
 **Current status and history are in [`docs/handoff.md`](docs/handoff.md). Read it before starting any work.**
 
+**The prioritized backlog is in [`docs/backlog.md`](docs/backlog.md). Update an item's status there when its commit lands.**
+
 ## Standing rules (always apply)
 
 ### HubSpot is read-only
