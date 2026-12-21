@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { accountHref } from "@/lib/directory/links";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Panel } from "@/components/panel";
 import { formatMoney } from "@/lib/format/money";
@@ -98,6 +99,7 @@ function ChainCard({ chain }: { chain: ChainAccountCard }) {
     <Panel
       variant="refined"
       title={chain.name}
+      titleHref={accountHref(chain.accountId)}
       titleAside={
         <p className="text-sm text-muted">
           Customer since{" "}

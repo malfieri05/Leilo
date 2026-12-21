@@ -5,6 +5,7 @@ import { resolveSalesContentBorder, useSalesContentChrome } from "@/components/s
 import Link from "next/link";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { ScrollRegion } from "@/components/scroll-region";
+import { entityHref } from "@/lib/directory/links";
 import { salesHref } from "@/lib/sales-channel";
 import { isDirectDistributorIndustry } from "@/lib/sources/direct-model";
 import {
@@ -299,13 +300,22 @@ function TierBandDetails({
   );
 }
 
+function NameLink({ href, name }: { href: string | null; name: string }) {
+  if (!href) return <span className="font-medium">{name}</span>;
+  return (
+    <Link href={href} className="name-link font-medium">
+      {name}
+    </Link>
+  );
+}
+
 function TierRow({ account, grain }: { account: TierAccount; grain: TierGrain }) {
   const place = [account.city, account.state].filter(Boolean).join(", ") || "—";
   return (
     <tr>
       <td>
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{account.name}</span>
+          <NameLink href={entityHref(account.id, grain)} name={account.name} />
           {account.accountStatus ? <AccountStatusBadge status={account.accountStatus} /> : null}
         </span>
       </td>

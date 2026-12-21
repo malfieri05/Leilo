@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { restoredView, saveView } from "@/lib/view-restore";
 import Link from "next/link";
 import { Panel } from "@/components/panel";
 import type { SkuOverview, SkuRow } from "@/lib/sources/sku-overview";
@@ -12,14 +13,24 @@ const formats = [
   { id: "stick", label: "Sticks" },
 ] as const;
 
+const SKU_VIEW = "sku-filters";
+
+type SkuFilters = { category: string; format: (typeof formats)[number]["id"]; search: string };
+
 export function SkusView({
   report,
+  initialSearch = "",
 }: {
   report: Extract<SkuOverview, { state: "ready" }>;
+  /** From ?q= (global search opens a SKU this way). */
+  initialSearch?: string;
 }) {
-  const [category, setCategory] = useState("all");
-  const [format, setFormat] = useState<(typeof formats)[number]["id"]>("all");
-  const [search, setSearch] = useState("");
+  // Back returns to the same filters; a search from the URL wins.
+  const [saved] = useState(() => restoredView<SkuFilters>(SKU_VIEW));
+  const [category, setCategory] = useState(saved?.category ?? "all");
+  const [format, setFormat] = useState<(typeof formats)[number]["id"]>(saved?.format ?? "all");
+  const [search, setSearch] = useState(initialSearch || saved?.search || "");
+  useEffect(() => saveView<SkuFilters>(SKU_VIEW, { category, format, search }), [category, format, search]);
   const categories = ["all", ...report.summary.byCategory.map((item) => item.category)];
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();

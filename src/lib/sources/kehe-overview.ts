@@ -1,4 +1,5 @@
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
+import { companyLocationHref, rollupHref } from "@/lib/directory/links";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { industryTotals, salesSyncedAt, salesTotals, skuCuts } from "@/lib/sources/distributor-through-queries";
@@ -551,6 +552,7 @@ async function keheLeaders(
     await sql.query(
       grain === "location"
         ? `SELECT
+             a.id::text AS id,
              a.name,
              NULLIF(btrim(a.address), '') AS address,
              NULLIF(btrim(a.region), '') AS state,
@@ -567,6 +569,7 @@ async function keheLeaders(
            ORDER BY revenue DESC, a.name
            LIMIT 40`
         : `SELECT
+             ${rollup} AS rollup_key,
              COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), MAX(a.name)) AS name,
              COUNT(DISTINCT a.id)::int AS location_count,
              COALESCE(SUM(o.revenue), 0) AS revenue
@@ -579,13 +582,14 @@ async function keheLeaders(
              ${regionSql}
            GROUP BY ${rollup}
            HAVING COALESCE(SUM(o.revenue), 0) > 0
-           ORDER BY revenue DESC, 1
+           ORDER BY revenue DESC, 2
            LIMIT 40`,
       params,
     ),
   );
   return rows.map((row) => ({
     name: text(row.name) || "Unnamed account",
+    href: grain === "location" ? companyLocationHref(text(row.id)) : rollupHref(text(row.rollup_key)),
     city: grain === "location" ? cityFromAccountAddress(text(row.address) || null) : null,
     state: grain === "location" ? text(row.state) || null : null,
     revenue: num(row.revenue),

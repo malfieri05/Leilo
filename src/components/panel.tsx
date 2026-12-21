@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
 
 export function Panel({
   title,
+  titleHref,
   titleAside,
   action,
   children,
@@ -12,6 +14,8 @@ export function Panel({
   infoTip,
 }: {
   title: string;
+  /** Page the title opens (an account, location or distributor). */
+  titleHref?: string | null;
   /** Secondary label next to the title (e.g. Customer since). */
   titleAside?: React.ReactNode;
   action?: React.ReactNode;
@@ -34,7 +38,15 @@ export function Panel({
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="font-display text-[1.625rem] leading-[1.15] text-heading">{title}</h3>
+          <h3 className="font-display text-[1.625rem] leading-[1.15] text-heading">
+            {titleHref ? (
+              <Link href={titleHref} className="hover:underline">
+                {title}
+              </Link>
+            ) : (
+              title
+            )}
+          </h3>
           {infoTip ? (
             <InfoTip text={infoTip} title="How this is counted" ariaLabel={`How ${title} is counted`} />
           ) : null}

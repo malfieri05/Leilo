@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { RecordDrawer } from "@/components/record-drawer";
 import type { MetricKey } from "@/lib/metric-records-model";
 import type { ChannelKey, RegionKey, ResolvedPeriod, SalesQuery } from "@/lib/sources/sales-overview-model";
+import { restoredView, saveView } from "@/lib/view-restore";
 
 export type MetricOpenInput = {
   metric: MetricKey;
@@ -20,6 +21,8 @@ type SalesMetricContextValue = {
   today: string;
 };
 
+const DRAWER_VIEW = "metric-drawer";
+
 const SalesMetricContext = createContext<SalesMetricContextValue | null>(null);
 
 export function SalesMetricProvider({
@@ -33,8 +36,10 @@ export function SalesMetricProvider({
   today: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState<MetricOpenInput | null>(null);
+  // Back from a page opened in the drawer reopens the drawer.
+  const [open, setOpen] = useState<MetricOpenInput | null>(() => restoredView<MetricOpenInput>(DRAWER_VIEW));
   const openMetric = useCallback((input: MetricOpenInput) => setOpen(input), []);
+  useEffect(() => saveView(DRAWER_VIEW, open), [open]);
   const value = useMemo(() => ({ openMetric, query, period, today }), [openMetric, query, period, today]);
   return (
     <SalesMetricContext.Provider value={value}>

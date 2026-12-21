@@ -8,7 +8,7 @@ The site now uses its own Neon database, `ark-weston-db`, on Weston's Vercel tea
 
 ## Phase status
 
-The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3 to 6 are built and waiting for browser review. Do not start Phase 7 until Weston says "continue to phase 7".** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
+The work is split into 7 phases. The owner (Weston) approves each one. **Phases 3 to 6 are built and deployed; Phase 7 is built and committed locally (not pushed). All are waiting for Weston's browser review.** After each phase, list the files changed, data that is missing, and anywhere the account/location definition was unclear.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ The work is split into 7 phases. The owner (Weston) approves each one. **Phases 
 | 4 | Account detail page (full spec: KPI tiles, revenue chart, "How they buy", chain information, order history, SKUs) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 4" below. |
 | 5 | Location detail page (full spec) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 5" below. |
 | 6 | Distributor detail page (full spec: sales-to vs sales-through chart, territory map, retailers served) | **Built and deployed Dec 20, 2026. Awaiting browser review.** See "Phase 6" below. |
-| 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Not started** |
+| 7 | Connect everything: map popup links, name links everywhere, global search (Ctrl+K), back-button state | **Built Dec 20, 2026. Committed locally, not pushed. Awaiting browser review.** See "Phase 7" below. |
 
 The full, word-for-word Phase 2 to 7 specs are in [`docs/phase-specs.md`](phase-specs.md).
 
@@ -45,6 +45,21 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 ### Invite-only sign-in and HubSpot order links (Dec 20, 2026)
 - **Guest access removed.** Only invited Google accounts can sign in. The invite list (`access_emails`) is checked on every request. See `docs/auth.md`.
 - **HubSpot order links** in the record drawers now come from the `orders` table (`hubspot_object_id`, `hubspot_order_name`), not from saved raw HubSpot data, so they keep working after raw data is cleaned up. Checked on the new database: every row in the Direct, KEHE, DSD, KEHE sales-through and DSD sales-through drawers has a link.
+
+### Phase 7: links, global search, Back button (built, awaiting browser review)
+- **DSD map popup** has a "View distributor" link to `/distributors/[id]` (all 33 partners on the map have a page). It opens inside the app.
+- **Names link to their page** in the drill-down drawers (and so in "Fix these" lists, which open the same drawer), Chain accounts card titles, KEHE fill rate tables and store history, Sales overview account lists, tier bands, and the top account / location leaders on the channel pages.
+  - Link rule (`src/lib/directory/links.ts`, `src/lib/directory/company-links.ts`): a company whose HubSpot Type is an active, past or prospect distributor opens `/distributors/[id]`; any other company opens `/locations/[id]`. Account-level rows open `/accounts/[id]`, which sends a store to its root account.
+  - Order rows in the drawer link the company column the same way.
+- **Global search** sits in the page header on every page, and Ctrl+K / Cmd+K opens it. It searches accounts, locations, distributors and the crosswalk's Master SKUs. Results are grouped by type, each row is labeled Account, Location, Distributor or Master SKU, and arrow keys, Enter and Esc work. Each group shows 5 and links "See all N" to the full list filtered to the query.
+  - Account, location and distributor rows show status, industry, state and Can PODs / Drink-mix PODs (X of 6 / X of 3). SKU rows show product type, sheet status, how many locations bought it in the last 90 days, and which Can or Drink-mix POD flavors it counts for.
+  - It matches the same fields as the list searches (name; locations also by parent account and address; distributors also by territory), so a result's numbers match the lists.
+  - The index is built from the same loaders as the lists, once a day per server, and cached under the `sales-reports` tag, so each HubSpot sync rebuilds it. A build takes about 10 s; the page starts it in the background 1.5 s after load, and each search after that takes about 1 ms.
+  - A SKU result opens `/skus?q=…` filtered to its pricelist line (the SKU page now reads `?q=`). Master SKUs with no single pricelist line (variety packs, shots, powders, retired packs) open the SKU page unfiltered and say "Not on the current pricelist".
+- **Back button**: filters already in the URL (directory lists, sales pages) come back as before. Back now also reopens an open drill-down drawer (sales pages and account/location/distributor pages), the DSD map's search, selected partner, base layer and position, and the SKU page's filters. These are kept per URL in session storage (`src/lib/view-restore.ts`) and only come back on Back or Forward, not on a reload or a new visit.
+- **Files:** `src/lib/search/` (model, index, cached loader, tests), `src/app/(dashboard)/search-action.ts`, `src/components/global-search.tsx`, `src/lib/view-restore.ts`, `src/lib/directory/links.ts` (+ test), `src/lib/directory/company-links.ts`, `src/lib/dsd-territory-map.ts`, `src/components/dsd-territory-map.tsx`, `src/app/globals.css`, `src/components/dashboard-shell.tsx`, `record-drawer.tsx`, `panel.tsx`, `chain-accounts-view.tsx`, `kehe-fill-section.tsx`, `sales-tier-bands.tsx`, `sales-overview-view.tsx`, `account-location-leaders.tsx`, `sales-metric-scope.tsx`, `directory/account-records.tsx`, `skus-view.tsx`, `skus/page.tsx`, `src/lib/metric-records-model.ts`, `src/lib/sources/metric-records.ts`, `channel-trends.ts`, `kehe-overview.ts`, `src/lib/directory/account-records.ts`, `distributor-records.ts`, `package.json` (search tests added to `npm test`).
+- **Not built because data is missing:** chain rows grouped only by name (rollup key `chain:<name>`, no HubSpot parent company) have no account page, so they are not linked. Master SKUs with no pricelist line can't open a filtered SKU page.
+- **Definition notes:** a distributor's page is chosen by HubSpot Type, not by the DSD config table, so a DSD partner whose Type is not a distributor type opens its location page. The search's "locations ordering" and status numbers are year to date nationwide, the same as the lists' default view.
 
 ### Phase 6: distributor detail page `/distributors/[id]` (built, awaiting browser review)
 - Breadcrumb, tags (type, status), address, owner and first order date, the Region / Period bar, and KPI tiles: Sales to, Sales through, Accounts served, Locations served, PODs ("5 of 6" flavors), Last order, and Fill rate (only when there is data, so only KEHE).
@@ -206,7 +221,8 @@ Weston reviewed Phases 3 to 6 against real data on the new database. The checkli
 - **Data issues** (`/admin/data-issues`).
 
 ## Open items and notes
-- 1 of 344 unit tests failed in the last full run (Dec 20, 2026): the "YTD" vs "Year to date" label in `sales-overview-model.test.ts`. It is older than Phase 2.
+- 1 of 397 unit tests failed in the last full run (Dec 20, 2026, Phase 7): "writes header dates as month/day/year". It failed before Phase 7.
+- `eslint` on the Phase 7 files reports older errors only: setState in an effect in `dashboard-shell.tsx` (around lines 393 and 399) and `sales-tier-bands.tsx` (line 37).
 - `eslint` reports two `prefer-const` errors in `src/lib/sources/connectors/hubspot.ts` (lines around 555 and 904). They are older than this work.
 - `docs/dsd-partner-name-variants.csv` is obsolete since matching moved to the config table.
 - Untracked and deliberately not pushed: `.neon`, `.next-start.log`, `.next-start.err.log`, `tmp-mtd-live.mjs`.

@@ -7,16 +7,18 @@ import { loadSkuCatalog } from "@/lib/sources/sku-overview";
 
 export const metadata: Metadata = { title: "SKU info" };
 
-export default function SkusPage() {
+export default function SkusPage({ searchParams }: PageProps<"/skus">) {
   return (
     <Suspense fallback={<Panel title="SKU list"><p className="text-sm text-muted">Loading the master list.</p></Panel>}>
-      <SkusFrame />
+      <SkusFrame searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function SkusFrame() {
+async function SkusFrame({ searchParams }: { searchParams: PageProps<"/skus">["searchParams"] }) {
   await connection();
+  const q = (await searchParams).q;
+  const initialSearch = (Array.isArray(q) ? q[0] : q)?.slice(0, 100) ?? "";
   const report = await loadSkuCatalog();
   if (report.state === "no-database") {
     return (
@@ -32,5 +34,5 @@ async function SkusFrame() {
       </Panel>
     );
   }
-  return <SkusView report={report} />;
+  return <SkusView report={report} initialSearch={initialSearch} />;
 }

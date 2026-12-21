@@ -227,6 +227,11 @@ export function dsdPartnerPopupHtml(partner: DsdTerritoryPartner) {
         }</div>
       </div>
     </div>
+    ${
+      partner.accountId
+        ? `<a class="dsd-popup-link" href="/distributors/${encodeURIComponent(partner.accountId)}">View distributor</a>`
+        : ""
+    }
   </div>`;
 }
 

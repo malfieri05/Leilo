@@ -125,6 +125,12 @@ describe("DSD map partners", () => {
     assert.doesNotMatch(dsdPartnerPopupHtml(partners[0]!), /1 Main/);
   });
 
+  it("links the popup to the distributor page", () => {
+    const [partner] = buildDsdMapPartners([row({ id: "11111111-2222-3333-4444-555555555555" })]);
+    assert.match(dsdPartnerPopupHtml(partner!), new RegExp(`href="/distributors/${partner!.accountId}">View distributor</a>`));
+    assert.doesNotMatch(dsdPartnerPopupHtml({ ...partner!, accountId: null }), /View distributor/);
+  });
+
   it("builds a Census query from HubSpot street, city, state, and zip", () => {
     assert.equal(
       hubspotPinQuery({ address: "79-11 69th Drive, Brooklyn, New York", region: "New York", postalCode: "11379" }),

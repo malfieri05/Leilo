@@ -46,6 +46,8 @@ export type CompanyRecord = {
   kind: "company";
   id: string;
   name: string;
+  /** Page the name opens: the distributor page or the location page. */
+  href?: string;
   industryType: string;
   state: string;
   channel: string;
@@ -60,6 +62,9 @@ export type OrderRecord = {
   id: string;
   orderNumber: string;
   company: string;
+  /** The order's HubSpot company (a location or a distributor), and the page its name opens. */
+  companyId: string;
+  companyHref?: string;
   date: string;
   amount: number;
   channel: string;

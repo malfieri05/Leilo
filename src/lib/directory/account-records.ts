@@ -1,4 +1,5 @@
 import { asRows, dateOnly, num, str, withDirectoryDb } from "@/lib/directory/db-access";
+import { companyHrefs } from "@/lib/directory/company-links";
 import { isUuid } from "@/lib/directory/params";
 import { buildCtes, windowSql } from "@/lib/directory/sql";
 import type { DirectoryScope, Loaded } from "@/lib/directory/types";
@@ -36,7 +37,7 @@ export function getAccountOrders(
         `${ctes.text}
          SELECT o.id::text AS id, o.external_id AS hubspot_id,
                 COALESCE(NULLIF(split_part(o.tags, ' | ', 1), ''), NULLIF(o.reference, ''), o.external_id) AS reference,
-                a.name AS company, p.ship_date::text AS ship_date, p.revenue, p.channel
+                a.name AS company, a.id::text AS company_id, p.ship_date::text AS ship_date, p.revenue, p.channel
          FROM paid p
          JOIN orders o ON o.id = p.order_id
          JOIN accounts a ON a.id = p.loc_id
@@ -45,6 +46,7 @@ export function getAccountOrders(
         ctes.params,
       ),
     );
+    const hrefs = await companyHrefs(sql, organizationId, rows.map((row) => str(row.company_id)));
     return {
       state: "ready",
       data: rows.map((row) => ({
@@ -52,6 +54,8 @@ export function getAccountOrders(
         id: str(row.id),
         orderNumber: str(row.reference),
         company: str(row.company),
+        companyId: str(row.company_id),
+        companyHref: hrefs.get(str(row.company_id)),
         date: dateOnly(row.ship_date) ?? "",
         amount: num(row.revenue),
         channel: str(row.channel),

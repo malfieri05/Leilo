@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { CircleMarker, GeoJSON, LatLngExpression, Layer, LayerGroup, Map as LeafletMap } from "leaflet";
 import { InfoTip } from "@/components/info-tip";
 import { coverageLine, dsdPartnerPopupHtml, type DsdTerritoryPartner } from "@/lib/dsd-territory-map";
@@ -16,6 +17,7 @@ import {
   type MapBaseMode,
 } from "@/lib/leaflet/map-base-layers";
 import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-view-reset";
+import { restoredView, saveView } from "@/lib/view-restore";
 import "leaflet/dist/leaflet.css";
 
 const { center: USA_CENTER, zoom: USA_ZOOM } = MAP_USA_DEFAULT_VIEW;
@@ -62,6 +64,7 @@ export function DsdTerritoryMap({
   /** Tighter layout for the Sales → DSD tab (full map page keeps the default). */
   embedded?: boolean;
 }) {
+  const router = useRouter();
   const panelHeight = embedded ? "h-[44vh] min-h-[320px]" : "h-[70vh] min-h-[520px]";
   const mapElementRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -74,9 +77,18 @@ export function DsdTerritoryMap({
   const pinHitByIdRef = useRef(new Map<string, CircleMarker>());
   const selectedIdRef = useRef<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [baseMode, setBaseMode] = useState<MapBaseMode>("satellite");
+  // Back from a distributor page opened in a popup returns to the same search, pin, base map and position.
+  const [savedView] = useState(() => restoredView<DsdMapView>(MAP_VIEW));
+  const [selectedId, setSelectedId] = useState<string | null>(savedView?.selectedId ?? null);
+  const [query, setQuery] = useState(savedView?.query ?? "");
+  const [baseMode, setBaseMode] = useState<MapBaseMode>(savedView?.baseMode ?? "satellite");
+  const viewRef = useRef<DsdMapView>(
+    savedView ?? { query: "", selectedId: null, baseMode: "satellite", center: null, zoom: null },
+  );
+  useEffect(() => {
+    viewRef.current = { ...viewRef.current, query, selectedId, baseMode };
+    saveView(MAP_VIEW, viewRef.current);
+  }, [query, selectedId, baseMode]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -101,10 +113,16 @@ export function DsdTerritoryMap({
     (async () => {
       const L = await loadLeaflet();
       if (cancelled || !mapElementRef.current) return;
+      const saved = viewRef.current;
       const map = L.map(mapElementRef.current, { preferCanvas: true, scrollWheelZoom: true }).setView(
-        USA_CENTER,
-        USA_ZOOM,
+        saved?.center ?? USA_CENTER,
+        saved?.zoom ?? USA_ZOOM,
       );
+      map.on("moveend", () => {
+        const center = map.getCenter();
+        viewRef.current = { ...viewRef.current, center: [center.lat, center.lng], zoom: map.getZoom() };
+        saveView(MAP_VIEW, viewRef.current);
+      });
       baseRef.current = addMapBaseLayers(L, map, "satellite");
       addMapViewResetControl(map, L);
       mapRef.current = map;
@@ -240,6 +258,22 @@ export function DsdTerritoryMap({
     };
   }, [filtered, mapReady, partnerById, stateCoverage]);
 
+  // The popup is plain HTML: open its "View distributor" link inside the app, so Back returns to this map.
+  useEffect(() => {
+    const element = mapElementRef.current;
+    if (!element) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a.dsd-popup-link");
+      const href = link?.getAttribute("href");
+      if (!href) return;
+      event.preventDefault();
+      router.push(href);
+    };
+    element.addEventListener("click", onClick);
+    return () => element.removeEventListener("click", onClick);
+  }, [router]);
+
   useEffect(() => {
     selectedIdRef.current = selectedId;
     for (const [id, marker] of pinByIdRef.current) {
@@ -333,6 +367,16 @@ export function DsdTerritoryMap({
     </div>
   );
 }
+
+const MAP_VIEW = "dsd-map";
+
+type DsdMapView = {
+  query: string;
+  selectedId: string | null;
+  baseMode: MapBaseMode;
+  center: [number, number] | null;
+  zoom: number | null;
+};
 
 let popupCloseTimer = 0;
 

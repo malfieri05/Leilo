@@ -9,6 +9,7 @@ import { DsdLogo } from "@/components/dsd-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import { PlatformTitle } from "@/components/platform-title";
 import { DashboardHeaderActions } from "@/components/dashboard-header-actions";
+import { GlobalSearch } from "@/components/global-search";
 import { ProfileMenu } from "@/components/profile-menu";
 import { salesSiblingHrefs, salesTabHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
@@ -584,7 +585,7 @@ export function DashboardShell({
 
       <div className="h-full min-h-0 overflow-y-auto overscroll-none bg-canvas transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:pl-[var(--sidebar-width)]">
         <header className="sticky top-0 z-50 flex h-16 items-center justify-between gap-3 border-b border-line bg-canvas px-4 md:px-14">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               className="btn btn-secondary btn-sm md:hidden"
@@ -594,6 +595,7 @@ export function DashboardShell({
             >
               Menu
             </button>
+            <GlobalSearch />
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <DashboardHeaderActions hubspotSyncedAt={hubspotSyncedAt} />

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Panel } from "@/components/panel";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -87,7 +88,15 @@ export function AccountLocationLeaders({
             <tbody>
               {rows.map((row, index) => (
                 <tr key={`${active}-${row.name}-${row.city ?? ""}-${row.state ?? ""}-${index}`}>
-                  <td className="py-3 font-medium text-heading">{row.name}</td>
+                  <td className="py-3 font-medium text-heading">
+                    {row.href ? (
+                      <Link href={row.href} className="name-link">
+                        {row.name}
+                      </Link>
+                    ) : (
+                      row.name
+                    )}
+                  </td>
                   {active === "location" ? (
                     <td className="py-3 text-muted">{place(row.city, row.state)}</td>
                   ) : (

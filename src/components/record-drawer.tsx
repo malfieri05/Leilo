@@ -313,9 +313,13 @@ export function RecordDrawer({
                   <tr key={row.id}>
                     {columns.map((column) => (
                       <td key={column.key} className="tabular">
-                        {row.kind === "location" && column.key === "name" ? (
-                          <Link href={row.href ?? `/locations/${row.id}`} className="name-link">
+                        {(row.kind === "location" || row.kind === "company") && column.key === "name" && recordHref(row) ? (
+                          <Link href={recordHref(row)!} className="name-link">
                             {row.name}
+                          </Link>
+                        ) : row.kind === "order" && column.key === "company" && row.companyHref ? (
+                          <Link href={row.companyHref} className="name-link">
+                            {row.company || "—"}
                           </Link>
                         ) : column.kind === "money" ? (
                           formatMoney(Number(cellValue(row, column.key)))
@@ -378,6 +382,12 @@ export function RecordDrawer({
 
 function Chip({ children }: { children: string }) {
   return <span className="badge badge-neutral">{children}</span>;
+}
+
+/** Page a location or company name opens; locations default to their location page. */
+function recordHref(row: CompanyRecord | LocationRecord) {
+  if (row.kind === "location") return row.href ?? `/locations/${row.id}`;
+  return row.href ?? null;
 }
 
 function HubSpotLink({ row }: { row: CompanyRecord | OrderRecord | LocationRecord }) {

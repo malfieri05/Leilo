@@ -10,6 +10,7 @@ import {
 } from "@/lib/sources/direct-model";
 import { dsdThroughPredicate, partnerFilterSql } from "@/lib/sources/dsd-model";
 import { loadChannelPodLocations } from "@/lib/sources/channel-pods";
+import { companyHrefs } from "@/lib/directory/company-links";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import {
   hubspotOverviewToSql,
@@ -53,22 +54,38 @@ export async function loadMetricRecords(request: MetricRecordsRequest): Promise<
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     if (request.metric === "missing-industry") {
-      return { ok: true, kind: "company", title: "Companies missing Industry Type", rows: await missingIndustry(sql, organizationId, request.today) };
+      const rows = await missingIndustry(sql, organizationId, request.today);
+      return { ok: true, kind: "company", title: "Companies missing Industry Type", rows: await withCompanyHrefs(sql, organizationId, rows) };
     }
     if (request.metric === "can-pods" || request.metric === "mix-pods") {
       const title = request.metric === "can-pods" ? "Can PODs by location" : "Drink-mix PODs by location";
       return { ok: true, kind: "location", title, rows: await loadChannelPodLocations(sql, organizationId, request) };
     }
     if (isOrderMetric(request.metric)) {
-      return { ok: true, kind: "order", title: orderTitle(request), rows: await orderRows(sql, organizationId, request) };
+      const rows = await orderRows(sql, organizationId, request);
+      const hrefs = await companyHrefs(sql, organizationId, rows.map((row) => row.companyId));
+      return {
+        ok: true,
+        kind: "order",
+        title: orderTitle(request),
+        rows: rows.map((row) => ({ ...row, companyHref: hrefs.get(row.companyId) })),
+      };
     }
     if (request.metric === "active-distributors" || request.metric === "distributor-industry" || request.metric === "past-distributor") {
-      return { ok: true, kind: "company", title: distributorTitle(request), rows: await distributorRows(sql, organizationId, request) };
+      const rows = await distributorRows(sql, organizationId, request);
+      return { ok: true, kind: "company", title: distributorTitle(request), rows: await withCompanyHrefs(sql, organizationId, rows) };
     }
-    return { ok: true, kind: "company", title: companyTitle(request), rows: await companyRows(sql, organizationId, request) };
+    const rows = await companyRows(sql, organizationId, request);
+    return { ok: true, kind: "company", title: companyTitle(request), rows: await withCompanyHrefs(sql, organizationId, rows) };
   } catch (error) {
     return { ok: false, message: publicError(error) };
   }
+}
+
+/** Each company name opens its distributor page or its location page. */
+async function withCompanyHrefs(sql: Sql, organizationId: string, rows: CompanyRecord[]) {
+  const hrefs = await companyHrefs(sql, organizationId, rows.map((row) => row.id));
+  return rows.map((row) => ({ ...row, href: hrefs.get(row.id) }));
 }
 
 function isOrderMetric(metric: MetricKey) {
@@ -348,6 +365,7 @@ async function orderRows(sql: Sql, organizationId: string, request: MetricRecord
          o.id::text AS id,
          COALESCE(NULLIF(split_part(COALESCE(o.tags, ''), ' | ', 1), ''), o.external_id, '') AS order_number,
          COALESCE(a.name, '') AS company,
+         o.account_id::text AS company_id,
          o.ship_date::text AS ship_date,
          ${scope.amountSql} AS amount,
          ${channelSql} AS channel,
@@ -356,13 +374,14 @@ async function orderRows(sql: Sql, organizationId: string, request: MetricRecord
        JOIN order_lines l ON l.order_id = o.id
        LEFT JOIN accounts a ON a.id = o.account_id
        WHERE ${scope.whereSql}
-       GROUP BY o.id, o.tags, o.external_id, a.name, o.ship_date, o.revenue, a.industry_type, a.name, o.direction, o.ordering_method
+       GROUP BY o.id, o.tags, o.external_id, a.name, o.account_id, o.ship_date, o.revenue, a.industry_type, a.name, o.direction, o.ordering_method
        ORDER BY o.ship_date DESC NULLS LAST, o.id`
     : `WITH ${hubspotIndustryCte()}
        SELECT
          o.id::text AS id,
          COALESCE(NULLIF(split_part(COALESCE(o.tags, ''), ' | ', 1), ''), o.external_id, '') AS order_number,
          COALESCE(a.name, '') AS company,
+         o.account_id::text AS company_id,
          o.ship_date::text AS ship_date,
          ${scope.amountSql} AS amount,
          ${channelSql} AS channel,
@@ -383,6 +402,7 @@ async function orderRows(sql: Sql, organizationId: string, request: MetricRecord
       id: text(row.id),
       orderNumber,
       company: text(row.company),
+      companyId: text(row.company_id),
       date: isoDate(row.ship_date),
       amount: num(row.amount),
       channel: text(row.channel),

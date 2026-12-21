@@ -1,4 +1,5 @@
 import { asRows, dateOnly, num, str, withDirectoryDb } from "@/lib/directory/db-access";
+import { companyHrefs } from "@/lib/directory/company-links";
 import { SALES_TO_SQL, THROUGH_KEY_SQL, servedSql } from "@/lib/directory/distributors";
 import { isUuid } from "@/lib/directory/params";
 import { statusFromKey } from "@/lib/directory/rows";
@@ -81,7 +82,7 @@ export function getDistributorRecords(
         `${ctes.text}, ${flow}
          SELECT o.id::text AS id, o.external_id AS hubspot_id,
                 COALESCE(NULLIF(split_part(o.tags, ' | ', 1), ''), NULLIF(o.reference, ''), o.external_id) AS reference,
-                a.name AS company, f.ship_date::text AS ship_date, f.revenue, f.channel
+                a.name AS company, a.id::text AS company_id, f.ship_date::text AS ship_date, f.revenue, f.channel
          FROM flow f
          JOIN orders o ON o.id = f.order_id
          JOIN accounts a ON a.id = f.loc_id
@@ -90,6 +91,7 @@ export function getDistributorRecords(
         ctes.params,
       ),
     );
+    const hrefs = await companyHrefs(sql, organizationId, rows.map((row) => str(row.company_id)));
     return {
       state: "ready",
       data: rows.map((row) => ({
@@ -97,6 +99,8 @@ export function getDistributorRecords(
         id: str(row.id),
         orderNumber: str(row.reference),
         company: str(row.company),
+        companyId: str(row.company_id),
+        companyHref: hrefs.get(str(row.company_id)),
         date: dateOnly(row.ship_date) ?? "",
         amount: num(row.revenue),
         channel: str(row.channel),

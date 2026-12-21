@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { PodSnapshot } from "@/components/pod-snapshot";
 import { formatMoney as money } from "@/lib/format/money";
+import { entityHref } from "@/lib/directory/links";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { MetricKpiCard } from "@/components/metric-kpi-card";
 import { Panel } from "@/components/panel";
@@ -307,7 +309,13 @@ function AccountList({ names, total }: { names: AccountName[]; total: number }) 
       <ul className="divide-y divide-line/80">
         {names.map((account) => (
           <li key={account.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
-            <span className="font-medium text-heading">{account.name}</span>
+            {entityHref(account.id) ? (
+              <Link href={entityHref(account.id)!} className="name-link font-medium">
+                {account.name}
+              </Link>
+            ) : (
+              <span className="font-medium text-heading">{account.name}</span>
+            )}
             {account.accountStatus ? <AccountStatusBadge status={account.accountStatus} /> : null}
           </li>
         ))}

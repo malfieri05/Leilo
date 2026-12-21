@@ -911,6 +911,23 @@ textarea.rounded-\[10px\] {
   text-decoration: none;
 }
 
+.store-map .leaflet-popup-content .dsd-popup-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a73e8;
+  text-decoration: none;
+}
+
+.store-map .leaflet-popup-content .dsd-popup-link:hover {
+  text-decoration: underline;
+}
+
+html.dark .store-map .leaflet-popup-content .dsd-popup-link {
+  color: var(--accent);
+}
+
 .store-map .leaflet-popup-content .door-status {
   font-weight: 600;
 }

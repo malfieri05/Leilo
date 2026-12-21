@@ -1,4 +1,5 @@
 import { podCountColumnsSql, podCountCteSql } from "@/lib/sources/channel-pods";
+import { companyLocationHref, rollupHref } from "@/lib/directory/links";
 import type { Sql } from "@/lib/db";
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { customerTypeLabel, mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
@@ -37,6 +38,8 @@ export type ChannelScope = {
 
 export type TopAccountRow = {
   name: string;
+  /** Page the name opens: the location page, or the account page for a rolled-up row. */
+  href: string | null;
   city: string | null;
   state: string | null;
   revenue: number;
@@ -476,6 +479,7 @@ export async function topAccounts(
          where: `o.organization_id = $1 AND ${window.sql} AND ${scope.whereSql}`,
        })}
        SELECT
+         a.id::text AS id,
          a.name,
          NULLIF(btrim(a.address), '') AS address,
          NULLIF(btrim(a.region), '') AS state,
@@ -499,6 +503,7 @@ export async function topAccounts(
   );
   return rows.map((row) => ({
     name: text(row.name) || "Unnamed account",
+    href: companyLocationHref(text(row.id)),
     city: cityFromAccountAddress(text(row.address) || null),
     state: text(row.state) || null,
     revenue: num(row.revenue),
@@ -530,6 +535,7 @@ export async function topAccountLeaders(
          where: `o.organization_id = $1 AND ${window.sql} AND ${scope.whereSql}`,
        })}
        SELECT
+         ${rollup} AS rollup_key,
          COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), MAX(a.name)) AS name,
          COALESCE(NULLIF(btrim(MAX(parent.industry_type)), ''), NULLIF(btrim(MAX(${resolvedIndustrySql()})), ''), '') AS industry_type,
          COUNT(DISTINCT a.id)::int AS location_count,
@@ -545,13 +551,14 @@ export async function topAccountLeaders(
          AND ${scope.whereSql}
        GROUP BY ${rollup}
        HAVING COALESCE(SUM(o.revenue), 0) > 0
-       ORDER BY revenue DESC, 1
+       ORDER BY revenue DESC, 2
        LIMIT 40`,
       window.params,
     ),
   );
   return rows.map((row) => ({
     name: text(row.name) || "Unnamed account",
+    href: rollupHref(text(row.rollup_key)),
     city: null,
     state: null,
     revenue: num(row.revenue),

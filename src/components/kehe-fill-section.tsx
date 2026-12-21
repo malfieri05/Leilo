@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { companyLocationHref, rollupHref } from "@/lib/directory/links";
 import { KeheFillChart } from "@/components/kehe-fill-chart";
 import { KpiCard } from "@/components/kpi-card";
 import { Panel } from "@/components/panel";
@@ -164,7 +165,7 @@ function FillPanel({
         <p className="text-sm text-muted">No KEHE orders in this period.</p>
       ) : (
         <ScrollRegion tall>
-          <FillTable name={name} rows={rows} />
+          <FillTable name={name} rows={rows.map((row) => ({ ...row, href: rollupHref(row.key) }))} />
         </ScrollRegion>
       )}
     </Panel>
@@ -221,7 +222,13 @@ function StoreHistory({
   const hubspot = store.externalId ? `${HUBSPOT_COMPANY}/${store.externalId}` : null;
   const closeHref = pathMode === "fill-inventory" ? fillInventoryHref(query) : salesHref(query);
   return (
-    <Panel variant="refined" title={store.name} action={period.label} infoTip={FILL_STORE_TIP}>
+    <Panel
+      variant="refined"
+      title={store.name}
+      titleHref={companyLocationHref(store.accountId)}
+      action={period.label}
+      infoTip={FILL_STORE_TIP}
+    >
       <div id="kehe-fill-store" className="mb-3 flex flex-wrap items-baseline gap-3 text-sm">
         {hubspot ? (
           <a href={hubspot} className="font-medium text-warm underline" target="_blank" rel="noreferrer">
@@ -249,7 +256,17 @@ function FillTable({
   storeHref: hrefFor,
 }: {
   name: string;
-  rows: { key: string; label: string; ordered: number; shipped: number; fill: number | null; zeroWeeks: number; accountId?: string }[];
+  rows: {
+    key: string;
+    label: string;
+    ordered: number;
+    shipped: number;
+    fill: number | null;
+    zeroWeeks: number;
+    accountId?: string;
+    /** Page the name opens when it is not a store row (a chain account). */
+    href?: string | null;
+  }[];
   storeHref?: (accountId: string) => string;
 }) {
   return (
@@ -269,6 +286,10 @@ function FillTable({
             <td className="py-2">
               {hrefFor && row.accountId ? (
                 <Link href={hrefFor(row.accountId)} className="font-medium text-heading hover:underline">
+                  {row.label}
+                </Link>
+              ) : row.href ? (
+                <Link href={row.href} className="name-link">
                   {row.label}
                 </Link>
               ) : (

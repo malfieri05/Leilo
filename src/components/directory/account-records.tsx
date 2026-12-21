@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { restoredView, saveView } from "@/lib/view-restore";
 import { loadAccountRecordsAction, type AccountRecordsRequest } from "@/app/(dashboard)/account-records-action";
 import {
   loadDistributorRecordsAction,
@@ -64,7 +65,9 @@ export function AccountRecordsProvider({
   skus: SkuRecord[];
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState<OpenRecords | null>(null);
+  // Back from a page opened in the drawer reopens the drawer.
+  const [open, setOpen] = useState<OpenRecords | null>(() => restoredView<OpenRecords>("records-drawer"));
+  useEffect(() => saveView("records-drawer", open), [open]);
 
   async function load(set: OpenRecords["set"]): Promise<DrawerResult> {
     if (set === "locations") return { ok: true, kind: "location", rows: locations };
