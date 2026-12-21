@@ -471,6 +471,8 @@ export async function topAccounts(
   today: string,
 ): Promise<TopAccountRow[]> {
   const window = leaderWindow(scope, period, today);
+  // Grouped by the expression, not its column number, so adding a column can't point the GROUP BY at the wrong one.
+  const industry = `NULLIF(btrim(${resolvedIndustrySql()}), '')`;
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
@@ -486,7 +488,7 @@ export async function topAccounts(
          NULLIF(btrim(a.address), '') AS address,
          NULLIF(btrim(a.region), '') AS state,
          NULLIF(btrim(a.postal_code), '') AS postal_code,
-         NULLIF(btrim(${resolvedIndustrySql()}), '') AS industry_type,
+         ${industry} AS industry_type,
          COALESCE(SUM(o.revenue), 0) AS revenue,
          ${podCountColumnsSql("sk")}
        FROM orders o
@@ -496,7 +498,7 @@ export async function topAccounts(
        WHERE o.organization_id = $1
          AND ${window.sql}
          AND ${scope.whereSql}
-       GROUP BY a.id, a.name, a.address, a.region, a.postal_code, 5
+       GROUP BY a.id, a.name, a.address, a.region, a.postal_code, ${industry}
        HAVING COALESCE(SUM(o.revenue), 0) > 0
        ORDER BY revenue DESC, a.name
        LIMIT 40`,
