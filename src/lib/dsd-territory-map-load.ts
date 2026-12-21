@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { getSql, hasDatabase, publicError } from "@/lib/db";
 import { loadDsdTerritoryMap as queryDsdTerritoryMap, type DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
 
@@ -13,9 +14,9 @@ export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {
 }
 
 async function cachedDsdTerritoryMap(): Promise<Extract<DsdTerritoryMapBundle, { state: "ready" }>> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const report = await queryDsdTerritoryMap();
   if (report.state !== "ready") {
     throw new Error(report.state === "error" ? report.message : "The database is not connected.");

@@ -1,6 +1,7 @@
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { companyLocationHref, rollupHref } from "@/lib/directory/links";
 import { cacheLife, cacheTag } from "next/cache";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { industryTotals, salesSyncedAt, salesTotals, skuCuts } from "@/lib/sources/distributor-through-queries";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
@@ -173,9 +174,9 @@ async function cachedKeheSalesHero(
   today: string,
   storeId: string | null,
 ): Promise<KeheSalesHero> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
   const salesToScope = keheSalesToScope(organizationId, region);
@@ -210,9 +211,9 @@ async function cachedKeheSalesHero(
 }
 
 async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<KeheSalesRest> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
   const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "kehe", partner: null });
@@ -251,9 +252,9 @@ async function cachedKeheOverview(
   today: string,
   storeId: string | null,
 ): Promise<Extract<KeheOverview, { state: "ready" }>> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const sql = getSql();
   if (!sql) throw new Error("The database is not connected.");
   await ensureSchema();

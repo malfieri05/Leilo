@@ -1,5 +1,6 @@
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
@@ -131,9 +132,9 @@ async function directDb() {
 }
 
 async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectHero> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await directDb();
   const trendScope = directScope(organizationId, region);
   const [pods, sales, activity, syncs, revenueTrend, health] = await Promise.all([
@@ -161,9 +162,9 @@ async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today
 }
 
 async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectRest> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await directDb();
   const trendScope = directScope(organizationId, region);
   const skuNames = loadSkuDisplayMap(sql, organizationId);

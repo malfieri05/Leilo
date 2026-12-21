@@ -203,6 +203,11 @@ export function healthMetricInfo(label: string) {
   return `Locations in this view with HubSpot company Type ${name}. ARK uses the value stored in HubSpot and does not recompute Type from ship dates.`;
 }
 
+/** Fails instead of returning no statuses, so a database hiccup is never saved in the shared cache. */
+export async function requireAccountStatusLookup(sql: Sql, organizationId: string): Promise<AccountStatusLookup> {
+  return queryCustomerTypes(sql, organizationId);
+}
+
 export const loadAccountStatusLookup = cache(async function loadAccountStatusLookup(
   organizationId?: string,
 ): Promise<AccountStatusLookup> {

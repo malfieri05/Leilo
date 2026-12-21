@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { connection } from "next/server";
 import { refreshSessionCache, requireSessionUser } from "@/lib/auth/server";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { importSourceFile, runConfiguredSources, runConnector } from "@/lib/sources/run";
 import type { SyncState } from "@/lib/sources/types";
 
@@ -33,7 +34,8 @@ export async function syncSourceAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/promos");
   revalidatePath("/locator");
   revalidatePath("/map");
-  if (result.ok) updateTag("sales-reports");
+  // Also after a failure, which can have saved some rows.
+  updateTag(SALES_REPORTS_TAG);
   return result;
 }
 
@@ -71,6 +73,7 @@ export async function importFileAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/locator");
   revalidatePath("/map");
   revalidatePath("/tracking");
-  if (result.ok) updateTag("sales-reports");
+  // Also after a failure, which can have saved some rows.
+  updateTag(SALES_REPORTS_TAG);
   return result;
 }

@@ -1,5 +1,6 @@
 import { syncActivity } from "@/lib/activity/sync";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
+import { clearSalesReports } from "@/lib/sales-cache";
 import { cronAuthorization } from "@/lib/sources/cron-auth";
 
 export const maxDuration = 300;
@@ -16,5 +17,7 @@ export async function GET(request: Request) {
     return Response.json(result, { status: result.ok ? 200 : 500 });
   } catch (error) {
     return Response.json({ ok: false, message: publicError(error) }, { status: 500 });
+  } finally {
+    clearSalesReports();
   }
 }

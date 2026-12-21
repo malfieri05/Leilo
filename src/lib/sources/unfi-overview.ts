@@ -1,5 +1,6 @@
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError } from "@/lib/db";
 import {
   industryTotals,
@@ -94,7 +95,7 @@ export type UnfiBand<T> = { state: "no-database" } | { state: "error"; message: 
 export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiOverview> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    const [hero, rest] = await Promise.all([cachedUnfiHero(region, period, today), cachedUnfiRest(region, period)]);
+    const [hero, rest] = await Promise.all([cachedUnfiHero(region, period, today), cachedUnfiRest(region, period, new Date().toISOString().slice(0, 10))]);
     return { state: "ready", ...hero, ...rest };
   } catch (error) {
     return { state: "error", message: publicError(error) };
@@ -106,7 +107,7 @@ export function loadUnfiHero(region: RegionKey, period: ResolvedPeriod, today: s
 }
 
 export function loadUnfiRest(region: RegionKey, period: ResolvedPeriod) {
-  return unfiBand(() => cachedUnfiRest(region, period));
+  return unfiBand(() => cachedUnfiRest(region, period, new Date().toISOString().slice(0, 10)));
 }
 
 function unfiBand<T>(load: () => Promise<T>): Promise<UnfiBand<T>> {
@@ -125,9 +126,9 @@ async function unfiDb() {
 }
 
 async function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiHero> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await unfiDb();
   const trendScope = unfiScope(organizationId, region);
   const salesToScope = unfiSalesToScope(organizationId, region);
@@ -157,12 +158,11 @@ async function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: 
   };
 }
 
-async function cachedUnfiRest(region: RegionKey, period: ResolvedPeriod): Promise<UnfiRest> {
-  "use cache";
+async function cachedUnfiRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiRest> {
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await unfiDb();
-  const today = new Date().toISOString().slice(0, 10);
   const trendScope = unfiScope(organizationId, region);
   const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "unfi", partner: null });
   const [cuts, industry, revenueTrend, accountsTrend, salesToByDc, topRetailers, accountLeaders, customerTypes] =

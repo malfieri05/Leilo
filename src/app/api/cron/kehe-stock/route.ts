@@ -1,5 +1,6 @@
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
+import { clearSalesReports } from "@/lib/sales-cache";
 import { cronAuthorization } from "@/lib/sources/cron-auth";
 import { syncKeheStockStatus } from "@/lib/sources/run";
 
@@ -14,7 +15,6 @@ export async function GET(request: Request) {
     await ensureSchema();
     const result = await syncKeheStockStatus();
     if (result?.ok) {
-      revalidateTag("sales-reports", { expire: 0 });
       revalidatePath("/fill-inventory");
     }
     if (!result) {
@@ -30,5 +30,7 @@ export async function GET(request: Request) {
     return Response.json(result, { status: result.ok ? 200 : 500 });
   } catch (error) {
     return Response.json({ ok: false, message: publicError(error) }, { status: 500 });
+  } finally {
+    clearSalesReports();
   }
 }

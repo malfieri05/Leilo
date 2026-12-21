@@ -1,5 +1,6 @@
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
@@ -111,7 +112,7 @@ export async function loadDsdOverview(
 ): Promise<DsdOverview> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    const [hero, rest] = await Promise.all([cachedDsdHero(region, period, partner), cachedDsdRest(region, period, partner)]);
+    const [hero, rest] = await Promise.all([cachedDsdHero(region, period, partner, utcToday()), cachedDsdRest(region, period, partner, utcToday())]);
     return { state: "ready", ...hero, ...rest };
   } catch (error) {
     return { state: "error", message: publicError(error) };
@@ -119,11 +120,11 @@ export async function loadDsdOverview(
 }
 
 export function loadDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null) {
-  return dsdBand(() => cachedDsdHero(region, period, partner));
+  return dsdBand(() => cachedDsdHero(region, period, partner, utcToday()));
 }
 
 export function loadDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null) {
-  return dsdBand(() => cachedDsdRest(region, period, partner));
+  return dsdBand(() => cachedDsdRest(region, period, partner, utcToday()));
 }
 
 function dsdBand<T>(load: () => Promise<T>): Promise<DsdBand<T>> {
@@ -131,6 +132,11 @@ function dsdBand<T>(load: () => Promise<T>): Promise<DsdBand<T>> {
   return load()
     .then((data) => ({ state: "ready" as const, ...data }))
     .catch((error: unknown) => ({ state: "error" as const, message: publicError(error) }));
+}
+
+/** Part of the cache key, so a saved result never outlives its day. */
+function utcToday() {
+  return new Date().toISOString().slice(0, 10);
 }
 
 async function dsdDb() {
@@ -149,12 +155,11 @@ function knownPartnerList(seen: string[]) {
   return [...known.entries()].map(([slug, label]) => ({ slug, label }));
 }
 
-async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null): Promise<DsdHero> {
-  "use cache";
+async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null, today: string): Promise<DsdHero> {
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await dsdDb();
-  const today = new Date().toISOString().slice(0, 10);
   const scope = dsdScope(organizationId, region, partner);
   const [pods, sales, salesTo, seen, distributorFlow, revenueTrend, health] = await Promise.all([
     loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "dsd", partner: partner }),
@@ -181,12 +186,11 @@ async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner:
   };
 }
 
-async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null): Promise<DsdRest> {
-  "use cache";
+async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null, today: string): Promise<DsdRest> {
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await dsdDb();
-  const today = new Date().toISOString().slice(0, 10);
   const leadersScope = dsdScope(organizationId, region, partner);
   const accountsParams: unknown[] = [organizationId];
   const accountsScope = {

@@ -1,5 +1,6 @@
 import { loadChannelPods, podCountColumnsSql, podCountCteSql, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import {
   distributorIndustryPredicate,
@@ -10,11 +11,12 @@ import {
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
 import { directRegionSql, overviewLandedSql, shipStateRegionSql } from "@/lib/sources/landed-state";
+import { packJson, unpackJson } from "@/lib/packed-json";
 import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
 import {
   ACTIVE_DISTRIBUTOR_INDUSTRIES,
   lookupAccountStatus,
-  loadAccountStatusLookup,
+  requireAccountStatusLookup,
   retailerRevenueOrderSql,
   type AccountStatusLookup,
 } from "@/lib/sources/account-status";
@@ -200,9 +202,9 @@ export async function loadSalesOverview(
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
     const [hero, trends, below] = await Promise.all([
-      cachedOverviewHero(query, period, today),
-      cachedOverviewTrends(query, period, today),
-      cachedOverviewBelow(query, period, today),
+      cachedOverviewHero(cacheQuery(query), period, today),
+      cachedOverviewTrends(cacheQuery(query), period, today),
+      cachedOverviewBelow(cacheQuery(query, query.cohort), period, today),
     ]);
     return { state: "ready", ...hero, ...trends, ...below };
   } catch (error) {
@@ -231,7 +233,7 @@ export async function loadSalesDataGaps(query: SalesQuery, period: ResolvedPerio
 
 export function loadSalesOverviewHero(query: SalesQuery, period: ResolvedPeriod, today: string) {
   return salesBand(async () => {
-    const hero = await cachedOverviewHero(query, period, today);
+    const hero = await cachedOverviewHero(cacheQuery(query), period, today);
     // CRM Active Distributor counts stay outside "use cache" so HubSpot Type cards refresh with the page.
     const { sql, organizationId } = await salesDb();
     const activeDistributors = await hubspotActiveDistributorBreakdown(sql, organizationId);
@@ -249,11 +251,11 @@ export function loadSalesOverviewHero(query: SalesQuery, period: ResolvedPeriod,
 }
 
 export function loadSalesOverviewTrends(query: SalesQuery, period: ResolvedPeriod, today: string) {
-  return salesBand(() => cachedOverviewTrends(query, period, today));
+  return salesBand(() => cachedOverviewTrends(cacheQuery(query), period, today));
 }
 
 export function loadSalesOverviewBelow(query: SalesQuery, period: ResolvedPeriod, today: string) {
-  return salesBand(() => cachedOverviewBelow(query, period, today));
+  return salesBand(() => cachedOverviewBelow(cacheQuery(query, query.cohort), period, today));
 }
 
 function salesBand<T>(load: () => Promise<T>): Promise<SalesOverviewBand<T>> {
@@ -261,6 +263,22 @@ function salesBand<T>(load: () => Promise<T>): Promise<SalesOverviewBand<T>> {
   return load()
     .then((data) => ({ state: "ready" as const, ...data }))
     .catch((error: unknown) => ({ state: "error" as const, message: publicError(error) }));
+}
+
+/** Keeps the parts of the URL that change these numbers, so a tier bookmark, for example, shares the saved result. */
+function cacheQuery(query: SalesQuery, cohort: SalesQuery["cohort"] = null): SalesQuery {
+  return {
+    channel: query.channel,
+    region: query.region,
+    range: query.range,
+    from: query.from,
+    to: query.to,
+    segment: "industry",
+    segmentValue: "",
+    cohort,
+    tier: null,
+    partner: null,
+  };
 }
 
 async function salesDb() {
@@ -276,9 +294,9 @@ async function cachedOverviewHero(
   period: ResolvedPeriod,
   today: string,
 ): Promise<SalesOverviewHero> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await salesDb();
   const [pods, methodRows, everRows, healthRows, enrichment, sparkline, unfulfilledRevenue] = await Promise.all([
     loadChannelPods(sql, organizationId, { region: query.region, from: period.from, to: period.to, channel: "all", partner: null }),
@@ -289,6 +307,7 @@ async function cachedOverviewHero(
     loadOverviewChannelSparkline(sql, organizationId, query, period, today),
     unfulfilledPeriodRevenue(sql, organizationId, query, period, today),
   ]);
+  if (enrichment.state === "error") throw new Error(enrichment.message);
   const methods = buildMethods(methodRows, everRows, query, period);
   const unclassifiedRevenue = unclassifiedRevenueInPeriod(methodRows, period);
   const unclassifiedPrior = unclassifiedPriorRevenue(methodRows, period);
@@ -317,9 +336,9 @@ async function cachedOverviewTrends(
   period: ResolvedPeriod,
   today: string,
 ): Promise<SalesOverviewTrendsBand> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await salesDb();
   const [skuRows, trends, methodRows, everRows, industryAccounts, industryRevenue, industryMonthly, blank, statusLookup] =
     await Promise.all([
@@ -331,7 +350,7 @@ async function cachedOverviewTrends(
       industryRevenueTotals(sql, organizationId, query, period),
       industryMonthlyAverages(sql, organizationId, query, period),
       blankIndustry(sql, organizationId, query, period),
-      loadAccountStatusLookup(organizationId),
+      requireAccountStatusLookup(sql, organizationId),
     ]);
   const folded = foldLines(skuRows);
   const methods = buildMethods(methodRows, everRows, query, period);
@@ -351,16 +370,16 @@ async function cachedOverviewBelow(
   period: ResolvedPeriod,
   today: string,
 ): Promise<SalesOverviewBelow> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await salesDb();
   const list = { from: period.from, to: period.to };
   const [retention, tierAccountRows, tierLocationRows, statusLookup, healthRows] = await Promise.all([
     loadRetentionSections(sql, organizationId, query, list, today),
     cachedTierRows(query.region, list, today, "account"),
     cachedTierRows(query.region, list, today, "location"),
-    query.cohort ? loadAccountStatusLookup(organizationId) : Promise.resolve(null),
+    query.cohort ? requireAccountStatusLookup(sql, organizationId) : Promise.resolve(null),
     query.cohort ? healthTotals(sql, organizationId, query, period, today) : Promise.resolve(null),
   ]);
   const cohort = query.cohort && healthRows ? await cohortNames(sql, organizationId, query, healthRows) : null;
@@ -376,14 +395,14 @@ async function cachedOverviewBelow(
   return {
     retention,
     cohort: cohortWithStatus,
-    tiers: tierSummary(tierAccountRows, tierLocationRows),
+    tiers: tierSummary(unpackJson(tierAccountRows), unpackJson(tierLocationRows)),
     listVersion: new Date().toISOString(),
   };
 }
 
 /** Account details rows for one grain. The page loads them when someone opens the list. */
-export function loadOverviewDetailRows(region: RegionKey, period: OverviewListPeriod, grain: OverviewGrain) {
-  return cachedDetailRows(region, period, grain);
+export async function loadOverviewDetailRows(region: RegionKey, period: OverviewListPeriod, grain: OverviewGrain) {
+  return unpackJson(await cachedDetailRows(region, period, grain));
 }
 
 /** Tiered Direct rows for both lists. The page loads them when someone opens a band or picks an industry. */
@@ -392,28 +411,30 @@ export async function loadOverviewTierRows(region: RegionKey, period: OverviewLi
     cachedTierRows(region, period, today, "account"),
     cachedTierRows(region, period, today, "location"),
   ]);
-  return { accounts, locations };
+  return { accounts: unpackJson(accounts), locations: unpackJson(locations) };
 }
 
 async function cachedDetailRows(region: RegionKey, period: OverviewListPeriod, grain: OverviewGrain) {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await salesDb();
-  return mapAccountDetailRows(await loadAccountDetailGrain(sql, organizationId, region, period, grain));
+  return packJson(mapAccountDetailRows(await loadAccountDetailGrain(sql, organizationId, region, period, grain)));
 }
 
 async function cachedTierRows(region: RegionKey, period: OverviewListPeriod, today: string, grain: OverviewGrain) {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
-  cacheTag("sales-reports");
+  cacheTag(SALES_REPORTS_TAG);
   const { sql, organizationId } = await salesDb();
   const [tierRows, statusLookup] = await Promise.all([
     tierAccounts(sql, organizationId, region, period, today, grain),
-    loadAccountStatusLookup(organizationId),
+    requireAccountStatusLookup(sql, organizationId),
   ]);
-  return mapTierRows(tierRows, statusLookup).filter(
-    (account) => account.revenue > 0 && !isDirectDistributorIndustry(account.industryType),
+  return packJson(
+    mapTierRows(tierRows, statusLookup).filter(
+      (account) => account.revenue > 0 && !isDirectDistributorIndustry(account.industryType),
+    ),
   );
 }
 
@@ -890,7 +911,7 @@ async function loadRetentionSections(
   today: string,
 ): Promise<RetentionSections> {
   const [locations, reorderRows] = await Promise.all([
-    cachedDetailRows(query.region, period, "location"),
+    loadOverviewDetailRows(query.region, period, "location"),
     loadReorderAccounts(sql, organizationId, query, today),
   ]);
   const breakoutAccounts: AccountDetailAccount[] = [];
