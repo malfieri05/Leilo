@@ -1,6 +1,7 @@
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
+import { utcToday } from "@/lib/sources/utc-today";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError } from "@/lib/db";
 import {
   industryTotals,
@@ -95,7 +96,8 @@ export type UnfiBand<T> = { state: "no-database" } | { state: "error"; message: 
 export async function loadUnfiOverview(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiOverview> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    const [hero, rest] = await Promise.all([cachedUnfiHero(region, period, today), cachedUnfiRest(region, period, new Date().toISOString().slice(0, 10))]);
+    const utcDay = await utcToday();
+    const [hero, rest] = await Promise.all([cachedUnfiHero(region, period, today), cachedUnfiRest(region, period, utcDay)]);
     return { state: "ready", ...hero, ...rest };
   } catch (error) {
     return { state: "error", message: publicError(error) };
@@ -106,8 +108,8 @@ export function loadUnfiHero(region: RegionKey, period: ResolvedPeriod, today: s
   return unfiBand(() => cachedUnfiHero(region, period, today));
 }
 
-export function loadUnfiRest(region: RegionKey, period: ResolvedPeriod) {
-  return unfiBand(() => cachedUnfiRest(region, period, new Date().toISOString().slice(0, 10)));
+export function loadUnfiRest(region: RegionKey, period: ResolvedPeriod, utcDay?: string) {
+  return unfiBand(async () => cachedUnfiRest(region, period, utcDay ?? (await utcToday())));
 }
 
 function unfiBand<T>(load: () => Promise<T>): Promise<UnfiBand<T>> {

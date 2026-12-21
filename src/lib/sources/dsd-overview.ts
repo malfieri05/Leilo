@@ -1,6 +1,7 @@
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
+import { utcToday } from "@/lib/sources/utc-today";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
 import { distributorFlowForChannel, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
@@ -112,19 +113,23 @@ export async function loadDsdOverview(
 ): Promise<DsdOverview> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    const [hero, rest] = await Promise.all([cachedDsdHero(region, period, partner, utcToday()), cachedDsdRest(region, period, partner, utcToday())]);
+    const today = await utcToday();
+    const [hero, rest] = await Promise.all([
+      cachedDsdHero(region, period, partner, today),
+      cachedDsdRest(region, period, partner, today),
+    ]);
     return { state: "ready", ...hero, ...rest };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
 }
 
-export function loadDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null) {
-  return dsdBand(() => cachedDsdHero(region, period, partner, utcToday()));
+export function loadDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null, utcDay?: string) {
+  return dsdBand(async () => cachedDsdHero(region, period, partner, utcDay ?? (await utcToday())));
 }
 
-export function loadDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null) {
-  return dsdBand(() => cachedDsdRest(region, period, partner, utcToday()));
+export function loadDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null, utcDay?: string) {
+  return dsdBand(async () => cachedDsdRest(region, period, partner, utcDay ?? (await utcToday())));
 }
 
 function dsdBand<T>(load: () => Promise<T>): Promise<DsdBand<T>> {
@@ -132,11 +137,6 @@ function dsdBand<T>(load: () => Promise<T>): Promise<DsdBand<T>> {
   return load()
     .then((data) => ({ state: "ready" as const, ...data }))
     .catch((error: unknown) => ({ state: "error" as const, message: publicError(error) }));
-}
-
-/** Part of the cache key, so a saved result never outlives its day. */
-function utcToday() {
-  return new Date().toISOString().slice(0, 10);
 }
 
 async function dsdDb() {

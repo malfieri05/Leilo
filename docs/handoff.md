@@ -33,10 +33,17 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Sales pages load ahead of time after each sync and deploy (Dec 20, 2026)
+- `src/lib/sales-warm.ts` loads Sales overview, Direct, DSD, KEHE and UNFI (Nationwide, YTD and MTD), the DSD map and the search list into the shared cache. It calls the pages' own loaders with the same inputs, so no calculation is repeated or changed. It takes about 45 to 50 seconds.
+- **After a sync:** each sync cron calls `warmAfterSync(startedAt)` right after `clearSalesReports()`. It runs in the same function, after the response. No new view starts later than 255 seconds in, so it stays under the 300-second limit.
+- **After a deploy:** `/api/cron/warm-sales` runs every 2 minutes. It reads one saved marker and stops, without touching the database, unless the marker is gone. That happens after a deploy, the Sync button, a file import, a new day (Pacific or UTC) or a warm-up that did not finish.
+- Other regions, periods and DSD partners, and the Account Details lists, still load on first visit.
+- DSD and UNFI take their UTC day from `src/lib/sources/utc-today.ts`. Reading the clock directly in the page logged a Next.js prerender error.
+
 ### Shared cache for sales pages, the DSD map and search (Dec 20, 2026)
 - These results use `"use cache: remote"`, which on Vercel is Runtime Cache, so all servers share one copy. Before, each server kept its own and repeat visits were as slow as first ones. Weston approved about $3 a month, paid from the Pro plan credit.
 - **Clearing:** every cron (HubSpot, activity, KEHE stock), the Sync button and file imports clear the `sales-reports` tag when they finish, also after a failure. The SKU crosswalk refreshes inside the HubSpot and Google Sheets syncs, so it is covered. A new cron must call `clearSalesReports()` (`src/lib/sales-cache.ts`).
-- **Limits:** a sync run from a local dev server writes to the same database but cannot clear the live cache. Live results also refresh in the background once they are an hour old. The first visit to each view after a sync or a deploy still runs the queries.
+- **Limits:** a sync run from a local dev server writes to the same database but cannot clear the live cache. Live results also refresh in the background once they are an hour old. The first visit after a sync or a deploy still runs the queries for views that are not loaded ahead of time (see above).
 - Results that failed to load are never saved: cached loaders must throw, not return blanks. Long lists are compressed (`src/lib/packed-json.ts`), because an entry can be at most 2 MB.
 - `src/lib/sources/sales-cache.test.ts` checks that every cron clears the cache and every shared result carries the tag.
 

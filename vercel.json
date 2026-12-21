@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/kehe-stock",
       "schedule": "0 12 */2 * *"
+    },
+    {
+      "path": "/api/cron/warm-sales",
+      "schedule": "*/2 * * * *"
     }
   ]
 }

@@ -19,6 +19,17 @@ export async function runGlobalSearch(query: string): Promise<SearchResult> {
   }
 }
 
+/** Builds the day's search index if it is not saved yet. */
+export async function warmSearchIndex(): Promise<{ state: "ready" } | { state: "error"; message: string }> {
+  if (!hasDatabase() || !getSql()) return { state: "error", message: "The database is not connected." };
+  try {
+    await cachedSearchIndex(todayIso());
+    return { state: "ready" };
+  } catch (error) {
+    return { state: "error", message: publicError(error) };
+  }
+}
+
 async function cachedSearchIndex(day: string): Promise<Packed<SearchIndex>> {
   "use cache: remote";
   cacheLife("hours");
