@@ -3,8 +3,8 @@ import { podMetrics } from "@/lib/pod-metrics";
 import type { ChannelPods } from "@/lib/sources/channel-pods";
 
 /**
- * Sales overview: total Can PODs and total Drink-mix PODs across ordering LOCATIONS for the period and region. Each tile
- * opens the list by location. The two are never added together.
+ * Sales overview: Can, Kava powder, Kava extract and Kava flakes PODs across ordering LOCATIONS for the period and
+ * region. Each tile opens the list by location. The four are never added together.
  */
 export function PodSnapshot({ pods, periodLabel }: { pods: ChannelPods; periodLabel: string }) {
   return (

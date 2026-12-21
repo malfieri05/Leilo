@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { CircleMarker, GeoJSON, LatLngExpression, Layer, LayerGroup, Map as LeafletMap } from "leaflet";
+import type { CircleMarker, GeoJSON, Layer, LayerGroup, Map as LeafletMap } from "leaflet";
 import { InfoTip } from "@/components/info-tip";
+import { MapCardPanel } from "@/components/map-card-panel";
 import { coverageLine, dsdPartnerPopupHtml, type DsdTerritoryPartner } from "@/lib/dsd-territory-map";
 import { countyMatchKey, stateFromFips, STATE_NAME_TO_CODE } from "@/lib/dsd/territory-states";
 import { MapBaseToggle } from "@/components/map-base-toggle";
@@ -85,6 +86,34 @@ export function DsdTerritoryMap({
   const viewRef = useRef<DsdMapView>(
     savedView ?? { query: "", selectedId: null, baseMode: "satellite", center: null, zoom: null },
   );
+  // The partner card shows in a fixed panel, never as a popup, so it never pans or zooms the map. Hover shows a
+  // partner for a moment; a click keeps it until closed. Back to the map shows the selected partner's card again.
+  const [pinnedCard, setPinnedCard] = useState<DsdTerritoryPartner | null>(() =>
+    savedView?.selectedId ? (partners.find((row) => row.id === savedView.selectedId) ?? null) : null,
+  );
+  const [hoveredCard, setHoveredCard] = useState<DsdTerritoryPartner | null>(null);
+  const hideTimerRef = useRef(0);
+  const card = hoveredCard ?? pinnedCard;
+  const cardActionsRef = useRef<CardActions>({ hover: () => undefined, leave: () => undefined, pin: () => undefined });
+  useEffect(() => {
+    cardActionsRef.current = {
+      hover: (partner) => {
+        window.clearTimeout(hideTimerRef.current);
+        setHoveredCard(partner);
+      },
+      leave: () => {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = window.setTimeout(() => setHoveredCard(null), 220);
+      },
+      pin: (partner) => {
+        window.clearTimeout(hideTimerRef.current);
+        setHoveredCard(null);
+        setPinnedCard(partner);
+      },
+    };
+  }, []);
+  useEffect(() => () => window.clearTimeout(hideTimerRef.current), []);
+
   useEffect(() => {
     viewRef.current = { ...viewRef.current, query, selectedId, baseMode };
     saveView(MAP_VIEW, viewRef.current);
@@ -167,7 +196,7 @@ export function DsdTerritoryMap({
           const abbrev = typeof name === "string" ? STATE_NAME_TO_CODE[name.toLowerCase()] : undefined;
           const partner = abbrev ? partnerByState.primary.get(abbrev) : undefined;
           if (!partner) return;
-          bindTerritoryHover(layer, L, map, partner);
+          bindTerritoryHover(layer, partner, cardActionsRef);
         },
       }).addTo(map);
       stateLayerRef.current = geo;
@@ -189,7 +218,7 @@ export function DsdTerritoryMap({
               onEachFeature: (feature, layer) => {
                 const partner = countyPartner(feature, owners);
                 if (!partner) return;
-                bindTerritoryHover(layer, L, map, partner);
+                bindTerritoryHover(layer, partner, cardActionsRef);
               },
             }).addTo(map);
             countyLayerRef.current = countyLayer;
@@ -214,7 +243,7 @@ export function DsdTerritoryMap({
             fillColor: partner.color,
             fillOpacity: 0.28,
           });
-          bindTerritoryHover(circle, L, map, partner);
+          bindTerritoryHover(circle, partner, cardActionsRef);
           circle.addTo(markers);
         }
         if (partner.lat == null || partner.lng == null) continue;
@@ -237,15 +266,11 @@ export function DsdTerritoryMap({
         pinByIdRef.current.set(partner.id, marker);
         pinHaloByIdRef.current.set(partner.id, halo);
         pinHitByIdRef.current.set(partner.id, hit);
-        hit.on("mouseover", () => {
-          if (partner.lat == null || partner.lng == null) return;
-          openPartnerCard(L, map, partner, L.latLng(partner.lat, partner.lng));
-        });
-        hit.on("mouseout", () => schedulePopupClose(map));
+        hit.on("mouseover", () => cardActionsRef.current.hover(partner));
+        hit.on("mouseout", () => cardActionsRef.current.leave());
         hit.on("click", () => {
           setSelectedId(partner.id);
-          if (partner.lat == null || partner.lng == null) return;
-          openPartnerCard(L, map, partner, L.latLng(partner.lat, partner.lng));
+          cardActionsRef.current.pin(partner);
         });
         halo.addTo(markers);
         marker.addTo(markers);
@@ -258,21 +283,15 @@ export function DsdTerritoryMap({
     };
   }, [filtered, mapReady, partnerById, stateCoverage]);
 
-  // The popup is plain HTML: open its "View distributor" link inside the app, so Back returns to this map.
-  useEffect(() => {
-    const element = mapElementRef.current;
-    if (!element) return;
-    const onClick = (event: MouseEvent) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a.dsd-popup-link");
-      const href = link?.getAttribute("href");
-      if (!href) return;
-      event.preventDefault();
-      router.push(href);
-    };
-    element.addEventListener("click", onClick);
-    return () => element.removeEventListener("click", onClick);
-  }, [router]);
+  // The card is plain HTML: open its "View distributor" link inside the app, so Back returns to this map.
+  const onCardClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a.dsd-popup-link");
+    const href = link?.getAttribute("href");
+    if (!href) return;
+    event.preventDefault();
+    router.push(href);
+  };
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -320,21 +339,11 @@ export function DsdTerritoryMap({
                   type="button"
                   onClick={() => {
                     setSelectedId(partner.id);
+                    cardActionsRef.current.pin(partner);
+                    // Picking a partner from the list still flies to its pin; the card itself never moves the map.
                     const map = mapRef.current;
                     if (!map || partner.lat == null || partner.lng == null) return;
-                    const lat = partner.lat;
-                    const lng = partner.lng;
-                    let opened = false;
-                    const open = () => {
-                      if (opened) return;
-                      opened = true;
-                      void loadLeaflet().then((L) => {
-                        openPartnerCard(L, map, partner, L.latLng(lat, lng));
-                      });
-                    };
-                    map.once("moveend", open);
-                    map.flyTo([lat, lng], 11, { duration: 0.45 });
-                    window.setTimeout(open, 700);
+                    map.flyTo([partner.lat, partner.lng], 11, { duration: 0.45 });
                   }}
                   className={`map-list-row w-full px-4 py-3 text-left ${partner.id === selectedId ? "is-active" : ""}`}
                 >
@@ -359,10 +368,34 @@ export function DsdTerritoryMap({
           </ul>
         </aside>
 
-        <section className={`relative isolate z-0 order-1 ${panelHeight} overflow-hidden rounded-2xl border border-line bg-paper lg:order-2`}>
-          <div ref={mapElementRef} className="store-map h-full w-full" aria-label="DSD territory coverage map" />
-          <MapBaseToggle value={baseMode} onChange={setBaseMode} />
-        </section>
+        <div className="relative order-1 @container lg:order-2">
+          <section className={`relative isolate z-0 ${panelHeight} overflow-hidden rounded-2xl border border-line bg-paper`}>
+            <div ref={mapElementRef} className="store-map h-full w-full" aria-label="DSD territory coverage map" />
+            <MapBaseToggle value={baseMode} onChange={setBaseMode} />
+          </section>
+          {card ? (
+            <MapCardPanel
+              label={card.name}
+              onClose={() => {
+                window.clearTimeout(hideTimerRef.current);
+                setHoveredCard(null);
+                setPinnedCard(null);
+              }}
+              onPointerEnter={() => window.clearTimeout(hideTimerRef.current)}
+              onPointerLeave={() => {
+                if (hoveredCard) cardActionsRef.current.leave();
+              }}
+              onClick={onCardClick}
+            >
+              <div className="store-map map-card-body">
+                <div className="dsd-popup-wrapper">
+                  {/* The same card HTML the map popup used; names in it are escaped. */}
+                  <div className="leaflet-popup-content" dangerouslySetInnerHTML={{ __html: dsdPartnerPopupHtml(card) }} />
+                </div>
+              </div>
+            </MapCardPanel>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -378,45 +411,17 @@ type DsdMapView = {
   zoom: number | null;
 };
 
-let popupCloseTimer = 0;
+type CardActions = {
+  hover: (partner: DsdTerritoryPartner) => void;
+  leave: () => void;
+  pin: (partner: DsdTerritoryPartner) => void;
+};
 
-function openPartnerCard(
-  L: typeof import("leaflet"),
-  map: LeafletMap,
-  partner: DsdTerritoryPartner,
-  latlng: LatLngExpression,
-) {
-  window.clearTimeout(popupCloseTimer);
-  const popup = L.popup({
-    maxWidth: 300,
-    minWidth: 240,
-    className: "door-popup-wrapper dsd-popup-wrapper",
-    autoClose: true,
-    autoPan: true,
-    autoPanPadding: [16, 16],
-  })
-    .setLatLng(latlng)
-    .setContent(dsdPartnerPopupHtml(partner));
-  popup.openOn(map);
-  const element = popup.getElement();
-  if (!element || element.dataset.dsdHoverBound === "1") return;
-  element.dataset.dsdHoverBound = "1";
-  element.addEventListener("mouseenter", () => window.clearTimeout(popupCloseTimer));
-  element.addEventListener("mouseleave", () => schedulePopupClose(map));
-}
-
-function bindTerritoryHover(
-  layer: Layer,
-  L: typeof import("leaflet"),
-  map: LeafletMap,
-  partner: DsdTerritoryPartner,
-) {
-  layer.on("mouseover", (event) => {
-    const latlng = "latlng" in event ? event.latlng : null;
-    if (!latlng) return;
-    openPartnerCard(L, map, partner, latlng);
-  });
-  layer.on("mouseout", () => schedulePopupClose(map));
+/** Hovering a territory shows its partner's card; clicking keeps it. Neither moves the map. */
+function bindTerritoryHover(layer: Layer, partner: DsdTerritoryPartner, actions: { current: CardActions }) {
+  layer.on("mouseover", () => actions.current.hover(partner));
+  layer.on("mouseout", () => actions.current.leave());
+  layer.on("click", () => actions.current.pin(partner));
 }
 
 function countyPartner(feature: GeoJSON.Feature | undefined, owners: ReturnType<typeof countyOwners>) {
@@ -424,11 +429,6 @@ function countyPartner(feature: GeoJSON.Feature | undefined, owners: ReturnType<
   const state = stateFromFips(stateCode == null ? null : String(stateCode));
   const countyName = typeof feature?.properties?.NAME === "string" ? feature.properties.NAME : "";
   return state && countyName ? owners.get(countyMatchKey(state, countyName))?.[0] : undefined;
-}
-
-function schedulePopupClose(map: LeafletMap) {
-  window.clearTimeout(popupCloseTimer);
-  popupCloseTimer = window.setTimeout(() => map.closePopup(), 220);
 }
 
 function buildPartnerByState(partners: DsdTerritoryPartner[], coverage: Record<string, string[]>) {

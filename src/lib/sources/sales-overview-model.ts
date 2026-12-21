@@ -65,9 +65,11 @@ export type TierAccount = {
   revenue: number;
   revenue12m: number;
   revenue90d: number;
-  /** Can and drink-mix PODs (flavors carried) in the last 90 days, never added together. */
+  /** Can and Kava powder PODs (flavors carried), and Kava extract and flakes PODs (locations), in the last 90 days. Never added together. */
   canPods90: number;
   mixPods90: number;
+  extractPods90: number;
+  flakesPods90: number;
   cansUnreported90: boolean;
   city: string | null;
   state: string | null;

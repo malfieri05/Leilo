@@ -47,7 +47,7 @@ export async function LeadsView({
         At Risk and Past use the HubSpot company Type on each channel. Rows are HubSpot companies (not contacts). Channel
         revenue is on that channel. All-channel revenue is lifetime across retailer channels. Shipper and upsell lists are
         Key, New, and Mature locations in the top 30% by revenue. Assortment uses SKUs purchased in the past 6 months
-        against the 6 can flavors and 3 drink-mix powders.
+        against the 6 can flavors and 3 Kava powders.
       </p>
 
       <CohortSection

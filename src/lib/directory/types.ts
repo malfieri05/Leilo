@@ -118,13 +118,17 @@ export type AccountRow = {
   lifetimeRevenue: number;
   changePct: number | null;
   periodOrders: number;
-  /** Can PODs: distinct can flavors bought in the last 90 days (field keeps its old name). Never added to mixPods. */
+  /** Can PODs: distinct can flavors bought in the last 90 days (field keeps its old name). The four POD counts are never added together. */
   skusCarried: number;
-  /** Drink-mix PODs: distinct drink-mix flavors bought in the last 90 days. */
+  /** Kava powder PODs: distinct drink-mix flavors (Berry, Lemon Lime, Orange) bought in the last 90 days. */
   mixPods: number;
+  /** Kava extract PODs: locations (this one: 0 or 1; an account: its locations) that bought Kava Extract in the same 90 days. */
+  extractPods: number;
+  /** Kava flakes PODs: the same, for Kava Flakes. */
+  flakesPods: number;
   /** Bought cans whose flavor was not reported (such as DSD "Assorted") in the same 90 days. */
   cansUnreported: boolean;
-  /** Active can and drink-mix flavors on the crosswalk sheet: the "of 6" and "of 3". */
+  /** Active can and Kava powder flavors on the crosswalk sheet: the "of 6" and "of 3". */
   canPodsOf: number;
   mixPodsOf: number;
   /** Formats bought in the same window: Single cans, 4-packs, Classic Variety, Mocktail Variety. */
@@ -159,13 +163,17 @@ export type LocationRow = {
   lifetimeRevenue: number;
   changePct: number | null;
   periodOrders: number;
-  /** Can PODs: distinct can flavors bought in the last 90 days (field keeps its old name). Never added to mixPods. */
+  /** Can PODs: distinct can flavors bought in the last 90 days (field keeps its old name). The four POD counts are never added together. */
   skusCarried: number;
-  /** Drink-mix PODs: distinct drink-mix flavors bought in the last 90 days. */
+  /** Kava powder PODs: distinct drink-mix flavors (Berry, Lemon Lime, Orange) bought in the last 90 days. */
   mixPods: number;
+  /** Kava extract PODs: locations (this one: 0 or 1; an account: its locations) that bought Kava Extract in the same 90 days. */
+  extractPods: number;
+  /** Kava flakes PODs: the same, for Kava Flakes. */
+  flakesPods: number;
   /** Bought cans whose flavor was not reported (such as DSD "Assorted") in the same 90 days. */
   cansUnreported: boolean;
-  /** Active can and drink-mix flavors on the crosswalk sheet: the "of 6" and "of 3". */
+  /** Active can and Kava powder flavors on the crosswalk sheet: the "of 6" and "of 3". */
   canPodsOf: number;
   mixPodsOf: number;
   /** Formats bought in the same window: Single cans, 4-packs, Classic Variety, Mocktail Variety. */
@@ -334,12 +342,15 @@ export type DistributorRow = {
   priorSalesThrough: number;
   accountsServed: number;
   locationsServed: number;
-  /** Can PODs: distinct can flavors in the last 12 months, through it or bought by it. Never added to mixPods. */
+  /** Can PODs: distinct can flavors in the last 12 months, through it or bought by it. The four POD counts are never added together. */
   skusCarried: number;
-  /** Drink-mix PODs over the same 12 months. */
+  /** Kava powder PODs (drink-mix flavors) over the same 12 months. */
   mixPods: number;
+  /** Kava extract / Kava flakes PODs: locations served (or the distributor itself) that bought it in the same 12 months. */
+  extractPods: number;
+  flakesPods: number;
   cansUnreported: boolean;
-  /** Active can and drink-mix flavors on the crosswalk sheet: the "of 6" and "of 3". */
+  /** Active can and Kava powder flavors on the crosswalk sheet: the "of 6" and "of 3". */
   canPodsOf: number;
   mixPodsOf: number;
   skuFormats: string[];

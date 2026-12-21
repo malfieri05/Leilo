@@ -16,7 +16,7 @@ Each row is a HubSpot **company** (not a contact): company name, industry type, 
 
 ## Shipper opportunities
 
-Key, New, and Mature locations are high volume when they sit in the top 30% of their Industry Type by period revenue, or the top 30% of all active locations on that channel. Rank is 1-based and ties share a rank. A shipper opportunity is a high-volume location that already carries at least one of the six can flavors or three drink-mix powders in the **past 6 months**. Lists are sorted by location revenue and show five rows before scrolling.
+Key, New, and Mature locations are high volume when they sit in the top 30% of their Industry Type by period revenue, or the top 30% of all active locations on that channel. Rank is 1-based and ties share a rank. A shipper opportunity is a high-volume location that already carries at least one of the six can flavors or three Kava powders in the **past 6 months**. Lists are sorted by location revenue and show five rows before scrolling.
 
 ## Upsell opportunities
 

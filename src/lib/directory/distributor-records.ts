@@ -35,7 +35,7 @@ export function getDistributorRecords(
         await sql.query(
           `${servedSql(ctes, scope, target.keys)}
            SELECT r.id::text AS id, r.name, r.hubspot_id, r.status, ${accounts ? "''" : "r.state"} AS state,
-                  b.orders, b.rev, b.last_order::text AS last_order, r.skus, r.mix_pods, r.cans_unreported
+                  b.orders, b.rev, b.last_order::text AS last_order, r.skus, r.mix_pods, r.extract_pods, r.flakes_pods, r.cans_unreported
            FROM ${accounts ? "by_root b JOIN acct_rows r ON r.id = b.root_id" : "by_loc b JOIN loc_rows r ON r.id = b.loc_id"}
            WHERE b.orders > 0
            ORDER BY b.rev DESC, r.name`,
@@ -56,6 +56,8 @@ export function getDistributorRecords(
           revenue: num(row.rev),
           skus: num(row.skus),
           mixPods: num(row.mix_pods),
+          extractPods: num(row.extract_pods),
+          flakesPods: num(row.flakes_pods),
           cansUnreported: row.cans_unreported === true,
           hasOrdered: true,
           hubspotId: str(row.hubspot_id),

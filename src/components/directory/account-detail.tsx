@@ -19,9 +19,9 @@ import {
   formatMoney,
   formatPct,
   podDetail,
-  canPodText,
   canPodTile,
   mixPodText,
+  podSummaryText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { channelTag, locationRecords, locationStatusCounts, skuList, skuRecords } from "@/lib/directory/account-view";
@@ -148,19 +148,43 @@ export function AccountDetail({
             records={{
               set: "skus",
               title: "Products carried",
-              summary: `${canPodText(account)} can PODs · ${mixPodText(account)} drink-mix PODs`,
+              summary: podSummaryText(account),
               period: "Last 90 days",
             }}
           />
           <RecordTile
-            label="Drink-mix PODs"
+            label="Kava powder PODs"
             value={mixPodText(account)}
             detail={multi ? "Last 90 days, all locations" : "Last 90 days"}
             info={DIRECTORY_TIPS.mixPods}
             records={{
               set: "skus",
               title: "Products carried",
-              summary: `${canPodText(account)} can PODs · ${mixPodText(account)} drink-mix PODs`,
+              summary: podSummaryText(account),
+              period: "Last 90 days",
+            }}
+          />
+          <RecordTile
+            label="Kava extract PODs"
+            value={formatCount(account.extractPods)}
+            detail={multi ? "Locations that bought it, last 90 days" : "Last 90 days"}
+            info={DIRECTORY_TIPS.extractPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: podSummaryText(account),
+              period: "Last 90 days",
+            }}
+          />
+          <RecordTile
+            label="Kava flakes PODs"
+            value={formatCount(account.flakesPods)}
+            detail={multi ? "Locations that bought it, last 90 days" : "Last 90 days"}
+            info={DIRECTORY_TIPS.flakesPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: podSummaryText(account),
               period: "Last 90 days",
             }}
           />

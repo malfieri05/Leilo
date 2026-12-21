@@ -71,7 +71,9 @@ export async function directorySheets(
       col("formats", "Formats"),
       col("otherProducts", "Other products"),
     ]);
-    add("mixPods", [col("mixPods", "Drink-mix PODs", "number")]);
+    add("mixPods", [col("mixPods", "Kava powder PODs", "number")]);
+    add("extractPods", [col("extractPods", "Kava extract PODs", "number")]);
+    add("flakesPods", [col("flakesPods", "Kava flakes PODs", "number")]);
     add("hubspot", [col("hubspot", "HubSpot link")]);
   } else {
     columns.push(col("name", "Location"));
@@ -89,7 +91,9 @@ export async function directorySheets(
       col("formats", "Formats"),
       col("otherProducts", "Other products"),
     ]);
-    add("mixPods", [col("mixPods", "Drink-mix PODs", "number")]);
+    add("mixPods", [col("mixPods", "Kava powder PODs", "number")]);
+    add("extractPods", [col("extractPods", "Kava extract PODs", "number")]);
+    add("flakesPods", [col("flakesPods", "Kava flakes PODs", "number")]);
     add("hubspot", [col("hubspot", "HubSpot link")]);
   }
 
@@ -105,6 +109,8 @@ export async function directorySheets(
       skus: row.skusCarried,
       cansUnreported: row.skusCarried === 0 && row.cansUnreported ? "Yes" : null,
       mixPods: row.mixPods,
+      extractPods: row.extractPods,
+      flakesPods: row.flakesPods,
       formats: row.skuFormats.join(", "),
       otherProducts: row.otherProducts.join(", "),
       hubspot: row.hubspotUrl,

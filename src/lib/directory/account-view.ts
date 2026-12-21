@@ -123,7 +123,7 @@ function compareSkuRows(a: SkuListRow, b: SkuListRow, order: Map<string, number>
   );
 }
 
-/** Can or drink-mix PODs from the carried rows, and how many flavors of that type the list knows. Never added together. */
+/** Can or Kava powder (drink-mix) PODs from the carried rows, and how many flavors of that type the list knows. Never added together. */
 export function podCount(rows: SkuListRow[], type: "can" | "mix") {
   const group = type === "can" ? CAN_FLAVORS_GROUP : MIX_FLAVORS_GROUP;
   const flavors = rows.filter((row) => row.kind === "flavor" && row.group === group);
@@ -142,6 +142,8 @@ export function locationRecords(locations: AccountLocationRow[]): LocationRecord
     revenue: row.periodRevenue,
     skus: row.skusCarried,
     mixPods: row.mixPods,
+    extractPods: row.extractPods,
+    flakesPods: row.flakesPods,
     cansUnreported: row.cansUnreported,
     hasOrdered: row.hasOrdered,
     hubspotId: row.hubspotId ?? "",
@@ -169,7 +171,7 @@ export function channelTag(row: Pick<AccountChannelRow, "channel" | "partner">) 
   return label ? `DSD: ${label}` : "DSD";
 }
 
-export type LocationSortKey = "name" | "state" | "status" | "lastOrderDate" | "revenue" | "skus" | "mixPods";
+export type LocationSortKey = "name" | "state" | "status" | "lastOrderDate" | "revenue" | "skus" | "mixPods" | "extractPods" | "flakesPods";
 
 const STATUS_ORDER: Record<DirectoryStatus, number> = { key: 0, mature: 1, new: 2, "at-risk": 3, past: 4 };
 

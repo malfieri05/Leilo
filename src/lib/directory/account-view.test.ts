@@ -29,6 +29,8 @@ function location(over: Partial<AccountLocationRow>): AccountLocationRow {
     periodRevenue: 0,
     skusCarried: 0,
     mixPods: 0,
+    extractPods: 0,
+    flakesPods: 0,
     cansUnreported: false,
     canPodsOf: 6,
     mixPodsOf: 3,
@@ -122,7 +124,7 @@ describe("account page lists", () => {
     const rows = skuList(
       [
         sku({ ...flavor("Pina Colada") }),
-        sku({ ...flavor("Berry", "Drink-mix flavors") }),
+        sku({ ...flavor("Berry", "Kava powder flavors") }),
         sku({ ...flavor("Raspberry Hibiscus"), carried: false, carriedLocations: 0, lastOrdered: "2025-01-01" }),
         sku({ sku: "other:Kava Flakes", name: "Kava Flakes", group: "Kava Flakes", carried: false, carriedLocations: 0 }),
         sku({ sku: "other:Drink Mix Berry – Single Stick", name: "Drink Mix Berry – Single Stick" }),
@@ -131,8 +133,8 @@ describe("account page lists", () => {
       [
         flavor("Raspberry Hibiscus"),
         flavor("Pina Colada"),
-        flavor("Berry", "Drink-mix flavors"),
-        flavor("Orange", "Drink-mix flavors"),
+        flavor("Berry", "Kava powder flavors"),
+        flavor("Orange", "Kava powder flavors"),
         { sku: "format:4-packs", name: "4-packs", kind: "format", group: "Formats", note: "KEHE: Pina Colada" },
       ],
     );

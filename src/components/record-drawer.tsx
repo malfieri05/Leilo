@@ -48,7 +48,9 @@ const LOCATION_COLUMNS: { key: keyof LocationRecord; header: string; kind: Expor
   { key: "orders", header: "Orders in period", kind: "number" },
   { key: "revenue", header: "Revenue", kind: "money" },
   { key: "skus", header: "Can PODs", kind: "number" },
-  { key: "mixPods", header: "Drink-mix PODs", kind: "number" },
+  { key: "mixPods", header: "Kava powder PODs", kind: "number" },
+  { key: "extractPods", header: "Kava extract PODs", kind: "number" },
+  { key: "flakesPods", header: "Kava flakes PODs", kind: "number" },
 ];
 
 const SKU_COLUMNS: { key: keyof SkuRecord; header: string; kind: ExportColumn["kind"] }[] = [

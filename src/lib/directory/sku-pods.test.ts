@@ -58,7 +58,7 @@ describe("POD roles from the crosswalk sheet's POD flavors, POD type and Status"
         podType: "Drink mix",
       }),
     );
-    assert.deepEqual([berry.podType, berry.format, berry.otherType, berry.upsell], ["Drink mix", "Drink-mix sticks", null, true]);
+    assert.deepEqual([berry.podType, berry.format, berry.otherType, berry.upsell], ["Drink mix", "Kava powder sticks", null, true]);
   });
 
   it("marks active cans with no flavors as unreported, and lists other active products by type", () => {
@@ -95,11 +95,11 @@ describe("POD roles from the crosswalk sheet's POD flavors, POD type and Status"
       "Lime Margarita",
     ]);
     assert.deepEqual(splitPodFlavors(""), []);
-    assert.deepEqual(sortFormats(["Drink-mix sticks", "Mocktail Variety", "Single cans", "4-packs", "Single cans", "Zeta"]), [
+    assert.deepEqual(sortFormats(["Kava powder sticks", "Mocktail Variety", "Single cans", "4-packs", "Single cans", "Zeta"]), [
       "Single cans",
       "4-packs",
       "Mocktail Variety",
-      "Drink-mix sticks",
+      "Kava powder sticks",
       "Zeta",
     ]);
   });

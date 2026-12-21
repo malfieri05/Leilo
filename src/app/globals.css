@@ -647,6 +647,21 @@ textarea.rounded-\[10px\] {
   margin: 10px 12px 10px;
 }
 
+/* Map info cards in a fixed panel (map-card-panel.tsx): same card styles, scrolled by the panel, never a popup. */
+.map-card-panel .store-map.map-card-body,
+html.dark .map-card-panel .store-map.map-card-body {
+  background: transparent;
+}
+
+.store-map.map-card-body .leaflet-popup-content {
+  max-height: none;
+  overflow: visible;
+}
+
+.store-map.map-card-body .leaflet-popup-content .door-popup-name {
+  padding-right: 28px;
+}
+
 .store-map .leaflet-popup-content .door-popup svg {
   width: 18px !important;
   height: 18px !important;

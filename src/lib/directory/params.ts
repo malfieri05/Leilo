@@ -30,6 +30,8 @@ export const ACCOUNT_SORTS = [
   "change",
   "skus",
   "mixPods",
+  "extractPods",
+  "flakesPods",
 ] as const;
 
 export const LOCATION_SORTS = [
@@ -43,6 +45,8 @@ export const LOCATION_SORTS = [
   "change",
   "skus",
   "mixPods",
+  "extractPods",
+  "flakesPods",
 ] as const;
 
 export const DISTRIBUTOR_SORTS = [
@@ -57,6 +61,8 @@ export const DISTRIBUTOR_SORTS = [
   "change",
   "skus",
   "mixPods",
+  "extractPods",
+  "flakesPods",
   "fillRate",
   "firstOrder",
   "lastOrder",

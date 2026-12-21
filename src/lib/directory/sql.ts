@@ -164,7 +164,7 @@ export function buildCtes(options: CteOptions): Ctes {
       where: options.rootId || options.locationId ? undefined : `p.ship_date > ${t12}::date`,
     })}
   ),
-  -- Can and drink-mix PODs (counted apart) in the last 90 days, plus the formats and other product types bought then.
+  -- Can, Kava powder, Kava extract and Kava flakes PODs (counted apart) in the last 90 days, plus the formats and other product types bought then.
   sku_loc AS (
     SELECT loc_id, ${podCountsSql()}
     FROM pod_line
@@ -197,6 +197,8 @@ export function buildCtes(options: CteOptions): Ctes {
            l.period_revenue, l.prior_revenue, l.lifetime_revenue,
            COALESCE(sl.can_pods, 0) AS skus,
            COALESCE(sl.mix_pods, 0) AS mix_pods,
+           COALESCE(sl.extract_pods, 0) AS extract_pods,
+           COALESCE(sl.flakes_pods, 0) AS flakes_pods,
            COALESCE(sl.unreported, false) AS cans_unreported,
            ${podTotalSql("$1", POD_TYPES.can)} AS can_pods_of,
            ${podTotalSql("$1", POD_TYPES.drinkMix)} AS mix_pods_of,
@@ -252,6 +254,8 @@ export function buildCtes(options: CteOptions): Ctes {
            ac.states,
            COALESCE(sr.can_pods, 0) AS skus,
            COALESCE(sr.mix_pods, 0) AS mix_pods,
+           COALESCE(sr.extract_pods, 0) AS extract_pods,
+           COALESCE(sr.flakes_pods, 0) AS flakes_pods,
            COALESCE(sr.unreported, false) AS cans_unreported,
            ${podTotalSql("$1", POD_TYPES.can)} AS can_pods_of,
            ${podTotalSql("$1", POD_TYPES.drinkMix)} AS mix_pods_of,

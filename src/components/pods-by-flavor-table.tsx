@@ -2,14 +2,14 @@ import { formatMoney } from "@/lib/format/money";
 import type { ChannelPods } from "@/lib/sources/channel-pods";
 
 export const PODS_BY_FLAVOR_TIP =
-  "For each flavor, the LOCATIONS that bought it on a paid line item in this period. Can and drink-mix flavors are listed apart and never added together. A variety pack counts for every flavor in it, its revenue shared between them. What each line item counts as comes from the SKU crosswalk sheet.";
+  "For each flavor, the LOCATIONS that bought it on a paid line item in this period. Can and Kava powder flavors are listed apart and never added together. A variety pack counts for every flavor in it, its revenue shared between them. What each line item counts as comes from the SKU crosswalk sheet.";
 
-/** Locations per flavor, can flavors first, then drink-mix flavors, in the crosswalk sheet's order. */
+/** Locations per flavor, can flavors first, then Kava powder (drink-mix) flavors, in the crosswalk sheet's order. */
 export function PodsByFlavorTable({ pods }: { pods: ChannelPods }) {
   const groups = [
     { label: `Can flavors · ${pods.canPods.toLocaleString("en-US")} PODs`, rows: pods.byFlavor.filter((row) => row.type === "Can") },
     {
-      label: `Drink-mix flavors · ${pods.mixPods.toLocaleString("en-US")} PODs`,
+      label: `Kava powder flavors · ${pods.mixPods.toLocaleString("en-US")} PODs`,
       rows: pods.byFlavor.filter((row) => row.type === "Drink mix"),
     },
   ].filter((group) => group.rows.length > 0);

@@ -32,7 +32,7 @@ export type SearchHit = {
   href: string;
   /** Short facts under the title, e.g. industry type, place, status. */
   detail: string[];
-  /** Can PODs and drink-mix PODs, never added together. Empty when they do not apply. */
+  /** Can, Kava powder, Kava extract and Kava flakes PODs, never added together. Empty when they do not apply. */
   pods: string[];
 };
 

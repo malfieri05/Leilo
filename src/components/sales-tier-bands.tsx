@@ -276,14 +276,16 @@ function TierBandDetails({
         <p className="mt-3 text-sm text-muted">None in this band.</p>
       ) : (
         <ScrollRegion className="mt-3">
-          <table className="sales-table w-full min-w-[880px] text-center text-sm">
+          <table className="sales-table w-full min-w-[1080px] text-center text-sm">
             <thead>
               <tr>
                 <th className="pb-2">{grain === "account" ? "Account" : "Location"}</th>
                 <th className="pb-2">{grain === "account" ? "Locations" : "City, state"}</th>
                 <th className="pb-2">Period revenue</th>
                 <th className="pb-2">Can PODs 90d</th>
-                <th className="pb-2">Drink-mix PODs 90d</th>
+                <th className="pb-2">Kava powder PODs 90d</th>
+                <th className="pb-2">Kava extract PODs 90d</th>
+                <th className="pb-2">Kava flakes PODs 90d</th>
                 <th className="pb-2">Revenue 90d</th>
                 <th className="pb-2">Industry type</th>
               </tr>
@@ -331,6 +333,8 @@ function TierRow({ account, grain }: { account: TierAccount; grain: TierGrain })
         )}
       </td>
       <td className="py-2.5 tabular-nums">{account.mixPods90.toLocaleString()}</td>
+      <td className="py-2.5 tabular-nums">{account.extractPods90.toLocaleString()}</td>
+      <td className="py-2.5 tabular-nums">{account.flakesPods90.toLocaleString()}</td>
       <td className="py-2.5 tabular-nums">{money(account.revenue90d)}</td>
       <td className="py-2.5 text-muted">{account.industryType || "Needs a type"}</td>
     </tr>

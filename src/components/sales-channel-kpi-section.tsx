@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { PodMetricKey } from "@/lib/pod-metrics";
 import { CHANNEL_COLORS, HeroAreaChart, SALES_OVERVIEW_CHART_COLOR } from "@/components/analytics";
 import { InfoTip } from "@/components/info-tip";
 import { KpiCard, type KpiCardMeta } from "@/components/kpi-card";
@@ -28,7 +29,7 @@ type Metric = {
   /** Raw dollars behind a formatted revenue figure. */
   amount?: number;
   /** Opens the POD list by location. `count` is the number of locations it lists. */
-  pods?: { metric: "can-pods" | "mix-pods"; count: number };
+  pods?: { metric: PodMetricKey; count: number };
 };
 
 const REVENUE_TREE_ORDER = ["Direct", "KEHE", "DSD", "UNFI"] as const;

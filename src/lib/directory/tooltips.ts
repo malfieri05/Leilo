@@ -13,9 +13,13 @@ export const DIRECTORY_TIPS = {
   penetration:
     "Penetration is locations ordering divided by total locations. It is capped at 100%, because a store can order in a region that differs from the state HubSpot has on file for it.",
   skusCarried:
-    "Can PODs are the can flavors (out of six) on paid orders in the last 90 days, up to the end of the selected period. A pack counts every flavor in it, retired packs included. Samples and DSD cans with no flavor reported do not count; a store whose only cans had no flavor shows Carries cans. The formats and other products (powders, extract, flakes, shots, tinctures, capsules) bought then are listed under the number. Drink-mix PODs are counted on their own.",
+    "Can PODs are the can flavors (out of six) on paid orders in the last 90 days, up to the end of the selected period. A pack counts every flavor in it, retired packs included. Samples and DSD cans with no flavor reported do not count; a store whose only cans had no flavor shows Carries cans. The formats and other products (powders, extract, flakes, shots, tinctures, capsules) bought then are listed under the number. Kava powder, Kava extract and Kava flakes PODs are counted on their own.",
   mixPods:
-    "Drink-mix PODs are the drink-mix flavors (Berry, Lemon Lime, Orange) on paid orders in the last 90 days, up to the end of the selected period. Sticks and the Drink Mix Variety both count. They are never added to can PODs.",
+    "Kava powder PODs are the drink-mix flavors (Berry, Lemon Lime, Orange) on paid orders in the last 90 days, up to the end of the selected period. Sticks and the Drink Mix Variety both count. Bulk kava powder does not. They are never added to the other PODs.",
+  extractPods:
+    "Kava extract PODs count 1 for each location with a paid Kava Extract line (crosswalk Product Type) in the last 90 days, up to the end of the selected period. For an account, that is how many of its locations bought it. Samples do not count. Never added to the other PODs.",
+  flakesPods:
+    "Kava flakes PODs count 1 for each location with a paid Kava Flakes line (crosswalk Product Type) in the last 90 days, up to the end of the selected period. For an account, that is how many of its locations bought it. Samples do not count. Never added to the other PODs.",
   keheLocations:
     "The KEHE directory count excludes distributor-named companies, so it can be a few lower than the KEHE page, which counts every company on a KEHE order.",
   firstOrderDate: "The date of the first paid order Leilo sold to this distributor (the first paid invoice to them).",
@@ -33,9 +37,13 @@ export const DIRECTORY_TIPS = {
   salesTo: "Paid orders this distributor placed with Leilo in the selected period. Region does not change this number.",
   salesThrough: "Paid retailer orders that went through this distributor in the selected region and period.",
   distributorSkus:
-    "Can PODs are the can flavors (out of six) in the last 12 months: what retailers ordered through this distributor, or what it bought from Leilo when there are no sales through. A pack counts every flavor in it. Samples and DSD cans with no flavor reported do not count. Drink-mix PODs are counted on their own.",
+    "Can PODs are the can flavors (out of six) in the last 12 months: what retailers ordered through this distributor, or what it bought from Leilo when there are no sales through. A pack counts every flavor in it. Samples and DSD cans with no flavor reported do not count. Kava powder, Kava extract and Kava flakes PODs are counted on their own.",
   distributorMixPods:
-    "Drink-mix PODs are the drink-mix flavors (Berry, Lemon Lime, Orange) in the last 12 months, by the same rule as can PODs. They are never added to can PODs.",
+    "Kava powder PODs are the drink-mix flavors (Berry, Lemon Lime, Orange) in the last 12 months, by the same rule as can PODs. They are never added to the other PODs.",
+  distributorExtractPods:
+    "Kava extract PODs are the locations that bought a paid Kava Extract line through this distributor in the last 12 months, or 1 when it bought Kava Extract from Leilo and has no sales through. Never added to the other PODs.",
+  distributorFlakesPods:
+    "Kava flakes PODs are the locations that bought a paid Kava Flakes line through this distributor in the last 12 months, or 1 when it bought Kava Flakes from Leilo and has no sales through. Never added to the other PODs.",
   distributorLastOrder: "The later of the last order this distributor placed and the last retailer order through it.",
   noThroughData:
     "No retailer orders are attributed to this distributor, so sales through, accounts served, and locations served are blank, not zero.",

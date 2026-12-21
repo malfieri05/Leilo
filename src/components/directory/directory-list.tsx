@@ -370,6 +370,10 @@ function Cell({
     }
     case "mixPods":
       return <Td right>{formatCount(row.mixPods)}</Td>;
+    case "extractPods":
+      return <Td right>{formatCount(row.extractPods)}</Td>;
+    case "flakesPods":
+      return <Td right>{formatCount(row.flakesPods)}</Td>;
     case "hubspot":
       return (
         <Td>

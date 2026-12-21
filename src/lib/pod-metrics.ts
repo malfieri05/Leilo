@@ -1,6 +1,6 @@
 import type { ChannelPods } from "@/lib/sources/channel-pods";
 
-/** KPI tile fields for the Can PODs and Drink-mix PODs tiles on the Sales pages. No React, so server and client both use it. */
+/** KPI tile fields for the four POD tiles on the Sales pages. No React, so server and client both use it. */
 export type PodMetric = {
   label: string;
   value: string;
@@ -9,15 +9,21 @@ export type PodMetric = {
   glyph: string;
   infoTip: string;
   /** Opens the POD list by location. `count` is the number of locations it lists. */
-  pods: { metric: "can-pods" | "mix-pods"; count: number };
+  pods: { metric: PodMetricKey; count: number };
 };
 
-export const CAN_PODS_TIP =
-  "Can PODs add up, across LOCATIONS, the can flavors each location bought on a paid line item in the selected period: one location carrying five flavors is five PODs. A variety pack counts every flavor in it. Cans with no flavor reported, samples and non-product lines count for nothing. What each line item counts as comes from the SKU crosswalk sheet. Never added to drink-mix PODs.";
-export const MIX_PODS_TIP =
-  "Drink-mix PODs add up, across LOCATIONS, the drink-mix flavors (Berry, Lemon Lime, Orange) each location bought on a paid line item in the selected period. Sticks and the Drink Mix Variety both count. Never added to can PODs.";
+export type PodMetricKey = "can-pods" | "mix-pods" | "extract-pods" | "flakes-pods";
 
-/** The Can PODs and Drink-mix PODs tiles, each opening its list by location. */
+export const CAN_PODS_TIP =
+  "Can PODs add up, across LOCATIONS, the can flavors each location bought on a paid line item in the selected period: one location carrying five flavors is five PODs. A variety pack counts every flavor in it. Cans with no flavor reported, samples and non-product lines count for nothing. What each line item counts as comes from the SKU crosswalk sheet. Never added to the other PODs.";
+export const MIX_PODS_TIP =
+  "Kava powder PODs add up, across LOCATIONS, the drink-mix flavors (Berry, Lemon Lime, Orange) each location bought on a paid line item in the selected period. Sticks and the Drink Mix Variety both count; bulk kava powder does not. Never added to the other PODs.";
+export const EXTRACT_PODS_TIP =
+  "Kava extract PODs count the LOCATIONS that bought any Kava Extract product (crosswalk Product Type) on a paid line item in the selected period: one per location. Samples and non-product lines count for nothing. Never added to the other PODs.";
+export const FLAKES_PODS_TIP =
+  "Kava flakes PODs count the LOCATIONS that bought any Kava Flakes product (crosswalk Product Type) on a paid line item in the selected period: one per location. Samples and non-product lines count for nothing. Never added to the other PODs.";
+
+/** Can, Kava powder, Kava extract and Kava flakes PODs, in that order, each opening its list by location. */
 export function podMetrics(pods: ChannelPods): PodMetric[] {
   const fmt = (value: number) => value.toLocaleString("en-US");
   return [
@@ -31,13 +37,31 @@ export function podMetrics(pods: ChannelPods): PodMetric[] {
       pods: { metric: "can-pods", count: pods.locations },
     },
     {
-      label: "Drink-mix PODs",
+      label: "Kava powder PODs",
       value: fmt(pods.mixPods),
       delta: `Location × drink-mix flavor · ${fmt(pods.mixLocations)} locations`,
       tone: "flat",
       glyph: "×",
       infoTip: MIX_PODS_TIP,
       pods: { metric: "mix-pods", count: pods.locations },
+    },
+    {
+      label: "Kava extract PODs",
+      value: fmt(pods.extractPods),
+      delta: "One per location",
+      tone: "flat",
+      glyph: "×",
+      infoTip: EXTRACT_PODS_TIP,
+      pods: { metric: "extract-pods", count: pods.extractPods },
+    },
+    {
+      label: "Kava flakes PODs",
+      value: fmt(pods.flakesPods),
+      delta: "One per location",
+      tone: "flat",
+      glyph: "×",
+      infoTip: FLAKES_PODS_TIP,
+      pods: { metric: "flakes-pods", count: pods.flakesPods },
     },
   ];
 }

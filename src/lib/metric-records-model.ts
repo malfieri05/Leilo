@@ -27,6 +27,8 @@ export const METRIC_KEYS = [
   "sku-revenue",
   "can-pods",
   "mix-pods",
+  "extract-pods",
+  "flakes-pods",
 ] as const;
 
 export type MetricKey = (typeof METRIC_KEYS)[number];
@@ -86,8 +88,11 @@ export type LocationRecord = {
   revenue: number;
   /** Can PODs. */
   skus: number;
-  /** Drink-mix PODs, counted apart from can PODs. */
+  /** Kava powder PODs (drink-mix flavors). The four POD counts are never added together. */
   mixPods: number;
+  /** Kava extract / Kava flakes PODs: locations that bought it (1 or 0 for one location). */
+  extractPods: number;
+  flakesPods: number;
   /** Bought cans whose flavor was not reported; shown instead of 0 can PODs. */
   cansUnreported: boolean;
   hasOrdered: boolean;

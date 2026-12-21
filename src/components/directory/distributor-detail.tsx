@@ -22,9 +22,9 @@ import {
   formatMoney,
   formatPct,
   podDetail,
-  canPodText,
   canPodTile,
   mixPodText,
+  podSummaryText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
@@ -57,7 +57,7 @@ export function DistributorDetail({
   const throughHeader = salesLabel(scope, "through");
   const salesTo = formatMoney(distributor.salesTo);
   const salesThrough = formatMoney(distributor.salesThrough);
-  const podSummary = `${canPodText(distributor)} can PODs · ${mixPodText(distributor)} drink-mix PODs`;
+  const podSummary = podSummaryText(distributor);
   const canTile = canPodTile(distributor);
 
   return (
@@ -167,10 +167,36 @@ export function DistributorDetail({
             }}
           />
           <RecordTile
-            label="Drink-mix PODs"
+            label="Kava powder PODs"
             value={mixPodText(distributor)}
             detail="Last 12 months"
             info={DIRECTORY_TIPS.distributorMixPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: podSummary,
+              period: "Last 12 months",
+              revenueHeader: data.skusFrom === "through" ? throughHeader : toHeader,
+            }}
+          />
+          <RecordTile
+            label="Kava extract PODs"
+            value={formatCount(distributor.extractPods)}
+            detail="Locations served that bought it, last 12 months"
+            info={DIRECTORY_TIPS.distributorExtractPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: podSummary,
+              period: "Last 12 months",
+              revenueHeader: data.skusFrom === "through" ? throughHeader : toHeader,
+            }}
+          />
+          <RecordTile
+            label="Kava flakes PODs"
+            value={formatCount(distributor.flakesPods)}
+            detail="Locations served that bought it, last 12 months"
+            info={DIRECTORY_TIPS.distributorFlakesPods}
             records={{
               set: "skus",
               title: "Products carried",

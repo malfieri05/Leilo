@@ -165,7 +165,7 @@ export type SalesOverviewHero = {
   health: HealthSnapshot;
   enrichment: Extract<SalesOverview, { state: "ready" }>["enrichment"];
   sparkline: TrendPoint[];
-  /** Can and drink-mix PODs across ordering LOCATIONS in the period and region (Direct and retail through). */
+  /** Can, Kava powder, Kava extract and Kava flakes PODs across ordering LOCATIONS in the period and region (Direct and retail through). */
   pods: ChannelPods;
 };
 
@@ -668,6 +668,8 @@ async function tierAccounts(
       revenue90d: num(row.revenue_90),
       canPods90: num(row.can_pods_90),
       mixPods90: num(row.mix_pods_90),
+      extractPods90: num(row.extract_pods_90),
+      flakesPods90: num(row.flakes_pods_90),
       cansUnreported90: row.cans_unreported_90 === true,
       city: grain === "location" ? cityFromAccountAddress(address) : null,
       state: grain === "location" ? blank(row.state) : null,

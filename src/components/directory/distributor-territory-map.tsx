@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import type { LatLngBounds, LayerGroup, Map as LeafletMap } from "leaflet";
 import { SERIES_COLORS } from "@/components/analytics/chart-palette";
 import { formatMoney } from "@/components/directory/format";
@@ -12,6 +13,7 @@ import {
   METRO_RADIUS_METERS,
 } from "@/components/dsd-territory-map";
 import { MapBaseToggle } from "@/components/map-base-toggle";
+import { MapCardPanel } from "@/components/map-card-panel";
 import { countyMatchKey, STATE_NAME_TO_CODE, stateFromFips } from "@/lib/dsd/territory-states";
 import type { DistributorDetail } from "@/lib/directory/types";
 import {
@@ -43,6 +45,8 @@ export function DistributorTerritoryMap({ name, territory, pin, stores }: Props)
   const elementRef = useRef<HTMLDivElement>(null);
   const baseRef = useRef<ReturnType<typeof addMapBaseLayers> | null>(null);
   const [baseMode, setBaseMode] = useState<MapBaseMode>("satellite");
+  // A clicked store's card shows in a fixed panel, not a popup, so it never pans or zooms the map.
+  const [card, setCard] = useState<Store | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +62,7 @@ export function DistributorTerritoryMap({ name, territory, pin, stores }: Props)
 
       const area = await drawTerritory(L, map, territory);
       if (cancelled) return;
-      drawPins(L, map, { name, pin, stores });
+      drawPins(L, map, { name, pin, stores }, setCard);
 
       const bounds = area?.isValid() ? area : L.latLngBounds(stores.map((store) => [store.lat, store.lng]));
       if (pin) bounds.extend([pin.lat, pin.lng]);
@@ -82,10 +86,25 @@ export function DistributorTerritoryMap({ name, territory, pin, stores }: Props)
 
   return (
     <div>
-      <section className="relative isolate z-0 h-[320px] overflow-hidden rounded-2xl border border-line bg-paper">
-        <div ref={elementRef} className="store-map h-full w-full" aria-label={`Territory map for ${name}`} />
-        <MapBaseToggle value={baseMode} onChange={setBaseMode} />
-      </section>
+      <div className="relative @container">
+        <section className="relative isolate z-0 h-[320px] overflow-hidden rounded-2xl border border-line bg-paper">
+          <div ref={elementRef} className="store-map h-full w-full" aria-label={`Territory map for ${name}`} />
+          <MapBaseToggle value={baseMode} onChange={setBaseMode} />
+        </section>
+        {card ? (
+          <MapCardPanel label={card.name} onClose={() => setCard(null)}>
+            <div className="px-4 py-3 pr-10 text-sm">
+              <Link href={`/locations/${card.id}`} className="font-semibold text-heading hover:underline">
+                {card.name}
+              </Link>
+              <p className="mt-1 text-xs text-muted">
+                {card.state ? `${card.state} · ` : ""}
+                {formatMoney(card.salesThrough)} through this distributor
+              </p>
+            </div>
+          </MapCardPanel>
+        ) : null}
+      </div>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
         {pin ? <MapKey color={DISTRIBUTOR_COLOR} label="Distributor" /> : null}
         {stores.length ? <MapKey color={STORE_COLOR} label="Served locations" /> : null}
@@ -155,12 +174,19 @@ async function drawTerritory(L: Leaflet, map: LeafletMap, territory: Props["terr
   return bounds;
 }
 
-function drawPins(L: Leaflet, map: LeafletMap, { name, pin, stores }: Pick<Props, "name" | "pin" | "stores">) {
+type Store = Props["stores"][number];
+
+function drawPins(
+  L: Leaflet,
+  map: LeafletMap,
+  { name, pin, stores }: Pick<Props, "name" | "pin" | "stores">,
+  onPick: (store: Store) => void,
+) {
   const layer: LayerGroup = L.layerGroup().addTo(map);
   const border = { color: MAP_PIN_BORDER, fillOpacity: 1 };
   for (const store of stores) {
     L.circleMarker([store.lat, store.lng], { ...border, weight: 1, radius: STORE_RADIUS, fillColor: STORE_COLOR })
-      .bindPopup(storeCard(store))
+      .on("click", () => onPick(store))
       .bindTooltip(textNode(store.name))
       .addTo(layer);
   }
@@ -181,15 +207,4 @@ function textNode(text: string) {
   const element = document.createElement("span");
   element.textContent = text;
   return element;
-}
-
-function storeCard(store: Props["stores"][number]) {
-  const card = document.createElement("div");
-  const link = document.createElement("a");
-  link.href = `/locations/${store.id}`;
-  link.textContent = store.name;
-  const detail = document.createElement("p");
-  detail.textContent = `${store.state ? `${store.state} · ` : ""}${formatMoney(store.salesThrough)} through this distributor`;
-  card.append(link, detail);
-  return card;
 }

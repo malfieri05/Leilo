@@ -18,9 +18,9 @@ import {
   formatMoney,
   formatPct,
   podDetail,
-  canPodText,
   canPodTile,
   mixPodText,
+  podSummaryText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
@@ -160,19 +160,43 @@ export function LocationDetail({
             records={{
               set: "skus",
               title: "Products carried",
-              summary: `${canPodText(location)} can PODs · ${mixPodText(location)} drink-mix PODs`,
+              summary: podSummaryText(location),
               period: "Last 90 days",
             }}
           />
           <RecordTile
-            label="Drink-mix PODs"
+            label="Kava powder PODs"
             value={mixPodText(location)}
             detail={"Last 90 days"}
             info={DIRECTORY_TIPS.mixPods}
             records={{
               set: "skus",
               title: "Products carried",
-              summary: `${canPodText(location)} can PODs · ${mixPodText(location)} drink-mix PODs`,
+              summary: podSummaryText(location),
+              period: "Last 90 days",
+            }}
+          />
+          <RecordTile
+            label="Kava extract PODs"
+            value={formatCount(location.extractPods)}
+            detail="Last 90 days"
+            info={DIRECTORY_TIPS.extractPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: podSummaryText(location),
+              period: "Last 90 days",
+            }}
+          />
+          <RecordTile
+            label="Kava flakes PODs"
+            value={formatCount(location.flakesPods)}
+            detail="Last 90 days"
+            info={DIRECTORY_TIPS.flakesPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: podSummaryText(location),
               period: "Last 90 days",
             }}
           />

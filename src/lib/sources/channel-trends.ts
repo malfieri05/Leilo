@@ -43,9 +43,11 @@ export type TopAccountRow = {
   city: string | null;
   state: string | null;
   revenue: number;
-  /** Can and drink-mix PODs (flavors carried) in the leader window, never added together. */
+  /** Can and Kava powder PODs (flavors carried), and Kava extract and flakes PODs (locations), in the leader window. Never added together. */
   canPods: number;
   mixPods: number;
+  extractPods: number;
+  flakesPods: number;
   /** Bought cans whose flavor was not reported. */
   cansUnreported: boolean;
   industryType: string | null;
@@ -509,6 +511,8 @@ export async function topAccounts(
     revenue: num(row.revenue),
     canPods: num(row.can_pods),
     mixPods: num(row.mix_pods),
+    extractPods: num(row.extract_pods),
+    flakesPods: num(row.flakes_pods),
     cansUnreported: row.cans_unreported === true,
     industryType: text(row.industry_type) || null,
     locationCount: 1,
@@ -564,6 +568,8 @@ export async function topAccountLeaders(
     revenue: num(row.revenue),
     canPods: num(row.can_pods),
     mixPods: num(row.mix_pods),
+    extractPods: num(row.extract_pods),
+    flakesPods: num(row.flakes_pods),
     cansUnreported: row.cans_unreported === true,
     industryType: text(row.industry_type) || null,
     locationCount: num(row.location_count),

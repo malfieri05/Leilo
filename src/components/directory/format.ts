@@ -67,7 +67,15 @@ export function periodNames(scope: DirectoryScope) {
 
 export const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-type PodRow = { skusCarried: number; mixPods: number; cansUnreported: boolean; canPodsOf: number; mixPodsOf: number };
+type PodRow = {
+  skusCarried: number;
+  mixPods: number;
+  extractPods: number;
+  flakesPods: number;
+  cansUnreported: boolean;
+  canPodsOf: number;
+  mixPodsOf: number;
+};
 
 export const CANS_UNREPORTED = "Carries cans (flavors not reported)";
 
@@ -77,9 +85,14 @@ export function canPodText(row: PodRow) {
   return `${formatCount(row.skusCarried)} of ${formatCount(row.canPodsOf)}`;
 }
 
-/** Drink-mix PODs as "2 of 3". Never added to can PODs. */
+/** Kava powder PODs (drink-mix flavors) as "2 of 3". Never added to the other PODs. */
 export function mixPodText(row: PodRow) {
   return `${formatCount(row.mixPods)} of ${formatCount(row.mixPodsOf)}`;
+}
+
+/** All four POD counts side by side, never added: "5 of 6 can · 2 of 3 Kava powder · 1 Kava extract · 0 Kava flakes PODs". */
+export function podSummaryText(row: PodRow) {
+  return `${canPodText(row)} can · ${mixPodText(row)} Kava powder · ${formatCount(row.extractPods)} Kava extract · ${formatCount(row.flakesPods)} Kava flakes PODs`;
 }
 
 /** The value for a Can PODs tile: the count, or "Carries cans" with the note as its detail. */

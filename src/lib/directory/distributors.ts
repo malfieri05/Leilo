@@ -1,4 +1,5 @@
 import { DSD_PARTNER_CONFIG, dsdPartnerForCompanyId } from "@/config/dsd-partners";
+import { PRODUCT_PODS } from "@/config/sku-pods";
 import type { Sql } from "@/lib/db";
 import { asRows, blank, dateOnly, num, round1, str, withDirectoryDb } from "@/lib/directory/db-access";
 import { STATUS_RANK, pageDistributors, territoryStates } from "@/lib/directory/distributor-list";
@@ -142,11 +143,12 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
   const ids = companies.map((row) => str(row.id));
   if (!ids.length) return { rows: [], meta: new Map(), skuRows: [] };
 
-  const [through, invoicesById, skuRows, catalog] = await Promise.all([
+  const [through, invoicesById, skuRows, catalog, productPodLines] = await Promise.all([
     loadThroughStats(sql, organizationId, scope),
     loadSalesTo(sql, organizationId, scope, ids),
     loadSkuRows(sql, organizationId, scope, ids),
     loadPodCatalog(sql, organizationId),
+    loadProductPodLines(sql, organizationId, scope, ids),
   ]);
 
   // One distributor per company name, as the dashboard's Active Distributor card counts them. HubSpot has several
@@ -218,6 +220,7 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
   }
 
   const skuByOwner = skuSetsByDistributor(skuRows, keysFor, groupIds);
+  const productPodsByOwner = productPodsByDistributor(productPodLines, keysFor, groupIds, skuByOwner);
   const fills = await loadKeheFill(sql, organizationId, scope);
   const meta = new Map<string, Meta>();
   const rows = drafts.map((draft): DistributorRow => {
@@ -267,6 +270,8 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
       locationsServed: sum((flow) => flow.locations),
       skusCarried: itemsOf(skuByOwner.get(id), "flavor").filter((info) => info.group === CAN_FLAVORS_GROUP).length,
       mixPods: itemsOf(skuByOwner.get(id), "flavor").filter((info) => info.group === MIX_FLAVORS_GROUP).length,
+      extractPods: productPodsByOwner.get(id)?.extract ?? 0,
+      flakesPods: productPodsByOwner.get(id)?.flakes ?? 0,
       cansUnreported: itemsOf(skuByOwner.get(id), "other").some((info) => info.group === UNREPORTED_GROUP),
       canPodsOf: catalog.can.length,
       mixPodsOf: catalog.mix.length,
@@ -456,6 +461,83 @@ function skuSetsByDistributor(lines: SkuLine[], keysFor: Map<string, string[]>, 
       });
     }
     result.set(id, { items, pipelines: [...new Set(picked.map((line) => line.pipeline))], via: through.length ? "through" : "to" });
+  }
+  return result;
+}
+
+type ProductPodLine = { owner: string; via: SkuLine["via"]; extract: string[]; flakes: string[] };
+
+/**
+ * Kava extract and Kava flakes PODs, 12 months: the locations that bought each product type through an order key, or
+ * the distributor company itself when it bought it from Leilo. Same window and rules as the other distributor PODs.
+ */
+async function loadProductPodLines(
+  sql: Sql,
+  organizationId: string,
+  scope: DirectoryScope,
+  ids: string[],
+): Promise<ProductPodLine[]> {
+  const ctes = buildCtes({ organizationId, scope });
+  const t12 = ctes.bind(addDays(scope.asOf, -365));
+  const extract = ctes.bind(PRODUCT_PODS.extract);
+  const flakes = ctes.bind(PRODUCT_PODS.flakes);
+  const through = asRows(
+    await sql.query(
+      `${ctes.text}
+       SELECT ${THROUGH_KEY_SQL} AS owner,
+              ARRAY_AGG(DISTINCT p.loc_id::text) FILTER (WHERE p.product_type = ${extract}) AS extract,
+              ARRAY_AGG(DISTINCT p.loc_id::text) FILTER (WHERE p.product_type = ${flakes}) AS flakes
+       FROM pod_line p
+       WHERE p.channel <> 'Direct'
+         AND p.product_type IN (${extract}, ${flakes})
+         AND p.ship_date > ${t12}::date AND p.ship_date <= ${ctes.asOfSlot}::date
+       GROUP BY 1`,
+      ctes.params,
+    ),
+  );
+  const to = asRows(
+    await sql.query(
+      `WITH to_orders AS (
+         SELECT o.id AS order_id, o.account_id::text AS owner, o.ship_date
+         FROM orders o
+         WHERE o.organization_id = $1
+           AND o.source = 'hubspot' AND o.direction = 'to'
+           AND o.ordering_method IN ('KEHE', 'UNFI', 'DSD')
+           AND o.account_id = ANY($2::uuid[])
+           AND o.ship_date > $3::date AND o.ship_date <= $4::date
+       ),
+       to_line AS (${podLineSql({ orders: "to_orders", orgSlot: "$1", keep: ["owner", "ship_date"] })})
+       SELECT owner,
+              ARRAY_AGG(DISTINCT owner) FILTER (WHERE product_type = $5) AS extract,
+              ARRAY_AGG(DISTINCT owner) FILTER (WHERE product_type = $6) AS flakes
+       FROM to_line
+       WHERE product_type IN ($5, $6)
+       GROUP BY owner`,
+      [organizationId, ids, addDays(scope.asOf, -365), scope.asOf, PRODUCT_PODS.extract, PRODUCT_PODS.flakes],
+    ),
+  );
+  const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+  const map = (rows: Record<string, unknown>[], via: SkuLine["via"]) =>
+    rows.map((row) => ({ owner: str(row.owner), via, extract: list(row.extract), flakes: list(row.flakes) }));
+  return [...map(through, "through"), ...map(to, "to")];
+}
+
+/** Distinct locations per distributor, from the same source (through or its own orders) its other PODs use. */
+function productPodsByDistributor(
+  lines: ProductPodLine[],
+  keysFor: Map<string, string[]>,
+  groupIds: Map<string, string[]>,
+  skuSets: Map<string, { via: SkuLine["via"] }>,
+) {
+  const result = new Map<string, { extract: number; flakes: number }>();
+  for (const [id, keys] of keysFor) {
+    const own = groupIds.get(id) ?? [id];
+    const via = skuSets.get(id)?.via ?? "to";
+    const picked = lines.filter((line) => line.via === via && (via === "through" ? keys.includes(line.owner) : own.includes(line.owner)));
+    // A distributor buying from Leilo is one location, however many same-name companies it has.
+    const count = (pick: (line: ProductPodLine) => string[]) =>
+      via === "through" ? new Set(picked.flatMap(pick)).size : picked.some((line) => pick(line).length > 0) ? 1 : 0;
+    result.set(id, { extract: count((line) => line.extract), flakes: count((line) => line.flakes) });
   }
   return result;
 }

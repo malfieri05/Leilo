@@ -165,7 +165,7 @@ describe("assignTiers", () => {
       revenue: 20 - index,
       revenue12m: 5,
       revenue90d: 5,
-      canPods90: 1, mixPods90: 0, cansUnreported90: false,
+      canPods90: 1, mixPods90: 0, extractPods90: 0, flakesPods90: 0, cansUnreported90: false,
       city: "Austin",
       state: "TX",
     }));
@@ -184,8 +184,8 @@ describe("assignTiers", () => {
 
   it("still ranks the largest account first", () => {
     const bands = assignTiers([
-      { id: "a", name: "Big", revenue: 80, revenue12m: 80, revenue90d: 40, canPods90: 3, mixPods90: 0, cansUnreported90: false, city: "LA", state: "CA" },
-      { id: "b", name: "Small", revenue: 20, revenue12m: 20, revenue90d: 10, canPods90: 1, mixPods90: 0, cansUnreported90: false, city: "Miami", state: "FL" },
+      { id: "a", name: "Big", revenue: 80, revenue12m: 80, revenue90d: 40, canPods90: 3, mixPods90: 0, extractPods90: 0, flakesPods90: 0, cansUnreported90: false, city: "LA", state: "CA" },
+      { id: "b", name: "Small", revenue: 20, revenue12m: 20, revenue90d: 10, canPods90: 1, mixPods90: 0, extractPods90: 0, flakesPods90: 0, cansUnreported90: false, city: "Miami", state: "FL" },
     ]);
     assert.equal(bands[0].accounts[0].name, "Big");
     assert.equal(bands[0].accounts.length, 1);
@@ -194,8 +194,8 @@ describe("assignTiers", () => {
 
   it("drops zero-revenue accounts from the ranked pool", () => {
     const bands = assignTiers([
-      { id: "a", name: "Live", revenue: 50, revenue12m: 50, revenue90d: 0, canPods90: 0, mixPods90: 0, cansUnreported90: false, city: null, state: null },
-      { id: "b", name: "Past", revenue: 0, revenue12m: 10, revenue90d: 0, canPods90: 0, mixPods90: 0, cansUnreported90: false, city: null, state: null },
+      { id: "a", name: "Live", revenue: 50, revenue12m: 50, revenue90d: 0, canPods90: 0, mixPods90: 0, extractPods90: 0, flakesPods90: 0, cansUnreported90: false, city: null, state: null },
+      { id: "b", name: "Past", revenue: 0, revenue12m: 10, revenue90d: 0, canPods90: 0, mixPods90: 0, extractPods90: 0, flakesPods90: 0, cansUnreported90: false, city: null, state: null },
     ]);
     assert.equal(bands[0].accounts.length, 1);
     assert.equal(bands[0].accounts[0].name, "Live");
@@ -210,7 +210,7 @@ describe("industry filters", () => {
       revenue: 100,
       revenue12m: 100,
       revenue90d: 50,
-      canPods90: 2, mixPods90: 0, cansUnreported90: false,
+      canPods90: 2, mixPods90: 0, extractPods90: 0, flakesPods90: 0, cansUnreported90: false,
       city: null,
       state: null,
       industryType: "Kava Bars",
@@ -221,7 +221,7 @@ describe("industry filters", () => {
       revenue: 80,
       revenue12m: 80,
       revenue90d: 40,
-      canPods90: 1, mixPods90: 0, cansUnreported90: false,
+      canPods90: 1, mixPods90: 0, extractPods90: 0, flakesPods90: 0, cansUnreported90: false,
       city: null,
       state: null,
       industryType: "Cafe",
@@ -232,7 +232,7 @@ describe("industry filters", () => {
       revenue: 40,
       revenue12m: 40,
       revenue90d: 10,
-      canPods90: 1, mixPods90: 0, cansUnreported90: false,
+      canPods90: 1, mixPods90: 0, extractPods90: 0, flakesPods90: 0, cansUnreported90: false,
       city: null,
       state: null,
       industryType: null,

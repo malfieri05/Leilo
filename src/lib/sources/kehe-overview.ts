@@ -595,6 +595,8 @@ async function keheLeaders(
     revenue: num(row.revenue),
     canPods: 0,
     mixPods: 0,
+    extractPods: 0,
+    flakesPods: 0,
     cansUnreported: false,
     industryType: null,
     locationCount: grain === "location" ? 1 : num(row.location_count),

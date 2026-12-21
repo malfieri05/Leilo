@@ -79,7 +79,9 @@ export function AccountLocationLeaders({
                 {showDetail ? (
                   <>
                     <th className="pb-2">Can PODs</th>
-                    <th className="pb-2">Drink-mix PODs</th>
+                    <th className="pb-2">Kava powder PODs</th>
+                    <th className="pb-2">Kava extract PODs</th>
+                    <th className="pb-2">Kava flakes PODs</th>
                     <th className="pb-2">Industry type</th>
                   </>
                 ) : null}
@@ -116,6 +118,8 @@ export function AccountLocationLeaders({
                         )}
                       </td>
                       <td className="py-3 tabular">{row.mixPods.toLocaleString()}</td>
+                      <td className="py-3 tabular">{row.extractPods.toLocaleString()}</td>
+                      <td className="py-3 tabular">{row.flakesPods.toLocaleString()}</td>
                       <td className="py-3 text-muted">{row.industryType || "Needs a type"}</td>
                     </>
                   ) : null}

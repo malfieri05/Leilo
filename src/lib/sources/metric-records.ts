@@ -58,8 +58,14 @@ export async function loadMetricRecords(request: MetricRecordsRequest): Promise<
       return { ok: true, kind: "company", title: "Companies missing Industry Type", rows: await withCompanyHrefs(sql, organizationId, rows) };
     }
     if (request.metric === "can-pods" || request.metric === "mix-pods") {
-      const title = request.metric === "can-pods" ? "Can PODs by location" : "Drink-mix PODs by location";
+      const title = request.metric === "can-pods" ? "Can PODs by location" : "Kava powder PODs by location";
       return { ok: true, kind: "location", title, rows: await loadChannelPodLocations(sql, organizationId, request) };
+    }
+    if (request.metric === "extract-pods" || request.metric === "flakes-pods") {
+      const extract = request.metric === "extract-pods";
+      const title = extract ? "Kava extract PODs by location" : "Kava flakes PODs by location";
+      const rows = await loadChannelPodLocations(sql, organizationId, request, extract ? "extract" : "flakes");
+      return { ok: true, kind: "location", title, rows };
     }
     if (isOrderMetric(request.metric)) {
       const rows = await orderRows(sql, organizationId, request);

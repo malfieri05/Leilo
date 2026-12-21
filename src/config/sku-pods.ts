@@ -7,9 +7,18 @@
  * This file only holds the sheet's own words the app matches on and the order formats are shown in.
  */
 
-/** The sheet's "POD type" values. Can and drink-mix PODs are always counted apart, never added together. */
+/**
+ * The sheet's "POD type" values. "Drink mix" flavors are shown as Kava powder PODs. Can, Kava powder, Kava extract and
+ * Kava flakes PODs are always counted apart, never added together.
+ */
 export const POD_TYPES = { can: "Can", drinkMix: "Drink mix" } as const;
 export type PodType = (typeof POD_TYPES)[keyof typeof POD_TYPES];
+
+/**
+ * The sheet's "Product Type" values for the two one-per-location PODs: a location that bought any paid line of this
+ * product type counts 1 Kava extract or Kava flakes POD.
+ */
+export const PRODUCT_PODS = { extract: "Kava Extract", flakes: "Kava Flakes" } as const;
 
 /** The sheet's "Status" value for items that can be suggested under "Not carried". */
 export const ACTIVE_STATUS = "Active";
@@ -21,11 +30,11 @@ export const CAN_PRODUCT_TYPE = "Cans/RTDs";
 export const FORMAT_LABELS: Record<string, string> = {
   "Single Can": "Single cans",
   "4-Pack": "4-packs",
-  "Drink Mix Stick": "Drink-mix sticks",
+  "Drink Mix Stick": "Kava powder sticks",
 };
 export const VARIETY_FORMAT = "Variety Pack";
 export const SINGLE_CANS = "Single cans";
 export const FOUR_PACKS = "4-packs";
 
 /** Formats are listed in this order; any other label follows, A to Z. */
-export const FORMAT_ORDER = ["Single cans", "4-packs", "Classic Variety", "Mocktail Variety", "Drink-mix sticks", "Drink Mix Variety (60-pack)"];
+export const FORMAT_ORDER = ["Single cans", "4-packs", "Classic Variety", "Mocktail Variety", "Kava powder sticks", "Drink Mix Variety (60-pack)"];

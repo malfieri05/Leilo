@@ -1,4 +1,4 @@
-import { ACTIVE_STATUS, CAN_PRODUCT_TYPE, FORMAT_LABELS, FORMAT_ORDER, POD_TYPES, VARIETY_FORMAT } from "@/config/sku-pods";
+import { ACTIVE_STATUS, CAN_PRODUCT_TYPE, FORMAT_LABELS, FORMAT_ORDER, POD_TYPES, PRODUCT_PODS, VARIETY_FORMAT } from "@/config/sku-pods";
 
 /** One Master SKU row of the crosswalk sheet, with the sheet's POD columns. */
 export type CrosswalkSkuInput = {
@@ -12,7 +12,7 @@ export type CrosswalkSkuInput = {
 
 /**
  * What one Master SKU counts as, from the sheet's own POD flavors, POD type and Status. Stored with the crosswalk.
- * - podFlavors / podType: flavors one order credits, as Can or Drink mix PODs. Retired packs keep theirs.
+ * - podFlavors / podType: flavors one order credits, as Can or Kava powder ("Drink mix" on the sheet) PODs. Retired packs keep theirs.
  * - format: shown under the POD count, for active SKUs that credit flavors ("Single cans", "4-packs", "Classic Variety").
  * - otherType: product type for active SKUs with no flavors that are not cans (powder, extract, flakes, shots ...).
  * - unreportedCans: active cans with no flavors, such as "Assorted – Flavor Not Reported (DSD)".
@@ -73,7 +73,7 @@ export function lineKeySql(column: string) {
  */
 export function podLineSql(input: { orders: string; orgSlot: string; keep: string[]; where?: string }) {
   const keep = input.keep.map((column) => `p.${column}`).join(", ");
-  return `SELECT ${keep}, l.line_pipeline AS pipeline, r.master_sku, r.format_label, r.other_type, r.unreported_cans,
+  return `SELECT ${keep}, l.line_pipeline AS pipeline, r.master_sku, r.product_type, r.format_label, r.other_type, r.unreported_cans,
          r.pod_type, fx.flavor, (fx.n IS NULL OR fx.n = 1) AS first,
          CASE WHEN fx.flavor IS NULL THEN l.revenue ELSE l.revenue / GREATEST(fx.shares, 1) END AS revenue
     FROM ${input.orders} p
@@ -100,7 +100,7 @@ export function podLineSql(input: { orders: string; orgSlot: string; keep: strin
 
 /**
  * Items a target can carry, keyed `flavor:<name>`, `format:<label>` or `other:<master sku>`, from pod lines in `from`.
- * Flavor items are grouped "Can flavors" or "Drink-mix flavors". Columns: kind, item, grp, revenue, ship_date + `extra`.
+ * Flavor items are grouped "Can flavors" or "Kava powder flavors". Columns: kind, item, grp, revenue, ship_date + `extra`.
  */
 export function podItemsSql(from: string, extra: string[] = []) {
   const cols = extra.length ? `, ${extra.join(", ")}` : "";
@@ -114,7 +114,7 @@ export function podItemsSql(from: string, extra: string[] = []) {
     SELECT 'other', master_sku, '${UNREPORTED_GROUP}', revenue, ship_date${cols} FROM ${from} WHERE unreported_cans AND first`;
 }
 
-/** How many distinct flavors of a POD type the Active crosswalk rows list (6 can, 3 drink-mix today). */
+/** How many distinct flavors of a POD type the Active crosswalk rows list (6 can, 3 Kava powder today). */
 export function podTotalSql(orgSlot: string, type: string) {
   return `(SELECT COUNT(DISTINCT f)::int FROM sku_crosswalk_skus s CROSS JOIN LATERAL unnest(s.pod_flavors) f
     WHERE s.organization_id = ${orgSlot} AND s.status = '${ACTIVE_STATUS}' AND s.pod_type = '${type}')`;
@@ -123,20 +123,31 @@ export function podTotalSql(orgSlot: string, type: string) {
 export const CAN_FLAVORS_GROUP = "Can flavors";
 /** Products panel group for active cans whose flavor was not reported (no PODs). */
 export const UNREPORTED_GROUP = "Cans, flavor not reported";
-export const MIX_FLAVORS_GROUP = "Drink-mix flavors";
+export const MIX_FLAVORS_GROUP = "Kava powder flavors";
 
 function flavorGroupSql(column: string) {
   return `(CASE WHEN ${column} = '${POD_TYPES.drinkMix}' THEN '${MIX_FLAVORS_GROUP}' ELSE '${CAN_FLAVORS_GROUP}' END)`;
 }
 
-/** Per-target POD counts from pod lines: can_pods, mix_pods, formats, others and unreported (cans, flavor unknown). */
-export function podCountsSql(column = "") {
+/**
+ * Per-target POD counts from pod lines: can_pods, mix_pods (Kava powder), extract_pods, flakes_pods, formats, others and
+ * unreported (cans, flavor unknown). Extract and flakes count the target's locations (`locColumn`) that bought that
+ * product type: 0 or 1 for a location, the number of its locations for an account or distributor.
+ */
+export function podCountsSql(column = "", locColumn = "loc_id") {
   const p = column ? `${column}.` : "";
   return `COUNT(DISTINCT ${p}flavor) FILTER (WHERE ${p}pod_type = '${POD_TYPES.can}')::int AS can_pods,
            COUNT(DISTINCT ${p}flavor) FILTER (WHERE ${p}pod_type = '${POD_TYPES.drinkMix}')::int AS mix_pods,
+           ${productPodSql(`${p}${locColumn}`, `${p}product_type`, PRODUCT_PODS.extract)} AS extract_pods,
+           ${productPodSql(`${p}${locColumn}`, `${p}product_type`, PRODUCT_PODS.flakes)} AS flakes_pods,
            ARRAY_AGG(DISTINCT ${p}format_label) FILTER (WHERE ${p}format_label IS NOT NULL) AS formats,
            ARRAY_AGG(DISTINCT ${p}other_type) FILTER (WHERE ${p}other_type IS NOT NULL) AS others,
            COALESCE(BOOL_OR(${p}unreported_cans), false) AS unreported`;
+}
+
+/** Locations (distinct `loc`) with a pod line of this crosswalk Product Type. */
+export function productPodSql(loc: string, productType: string, type: string) {
+  return `COUNT(DISTINCT ${loc}) FILTER (WHERE ${productType} = '${type}')::int`;
 }
 
 export function itemKey(kind: string, item: string) {

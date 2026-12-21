@@ -45,7 +45,9 @@ export const ACCOUNT_COLUMNS: readonly DirectoryColumn[] = [
   { id: "revenue", label: "Revenue", sort: "revenue", right: true },
   { id: "change", label: "vs last year", sort: "change", right: true },
   { id: "skus", label: "Can PODs", sort: "skus", right: true },
-  { id: "mixPods", label: "Drink-mix PODs", sort: "mixPods", right: true },
+  { id: "mixPods", label: "Kava powder PODs", sort: "mixPods", right: true },
+  { id: "extractPods", label: "Kava extract PODs", sort: "extractPods", right: true },
+  { id: "flakesPods", label: "Kava flakes PODs", sort: "flakesPods", right: true },
   { id: "hubspot", label: "Open in HubSpot" },
 ];
 
@@ -60,7 +62,9 @@ export const LOCATION_COLUMNS: readonly DirectoryColumn[] = [
   { id: "revenue", label: "Revenue", sort: "revenue", right: true },
   { id: "change", label: "vs last year", sort: "change", right: true },
   { id: "skus", label: "Can PODs", sort: "skus", right: true },
-  { id: "mixPods", label: "Drink-mix PODs", sort: "mixPods", right: true },
+  { id: "mixPods", label: "Kava powder PODs", sort: "mixPods", right: true },
+  { id: "extractPods", label: "Kava extract PODs", sort: "extractPods", right: true },
+  { id: "flakesPods", label: "Kava flakes PODs", sort: "flakesPods", right: true },
   { id: "hubspot", label: "Open in HubSpot" },
 ];
 
@@ -75,7 +79,9 @@ export const DISTRIBUTOR_COLUMNS: readonly DirectoryColumn[] = [
   { id: "salesThrough", label: "Sales through", sort: "salesThrough", right: true },
   { id: "change", label: "Sales through vs last year", sort: "change", right: true, optional: true },
   { id: "skus", label: "Can PODs", sort: "skus", right: true },
-  { id: "mixPods", label: "Drink-mix PODs", sort: "mixPods", right: true },
+  { id: "mixPods", label: "Kava powder PODs", sort: "mixPods", right: true },
+  { id: "extractPods", label: "Kava extract PODs", sort: "extractPods", right: true },
+  { id: "flakesPods", label: "Kava flakes PODs", sort: "flakesPods", right: true },
   { id: "fillRate", label: "Fill rate", sort: "fillRate", right: true, optional: true },
   { id: "firstOrder", label: "First order date", sort: "firstOrder", optional: true },
   { id: "lastOrder", label: "Last order", sort: "lastOrder" },

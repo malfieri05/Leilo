@@ -46,6 +46,8 @@ const SORTS: Record<DirectoryLevel, Record<string, string>> = {
     change: "change_pct",
     skus: "skus",
     mixPods: "mix_pods",
+    extractPods: "extract_pods",
+    flakesPods: "flakes_pods",
   },
   locations: {
     name: "lower(name)",
@@ -58,6 +60,8 @@ const SORTS: Record<DirectoryLevel, Record<string, string>> = {
     change: "change_pct",
     skus: "skus",
     mixPods: "mix_pods",
+    extractPods: "extract_pods",
+    flakesPods: "flakes_pods",
   },
 };
 

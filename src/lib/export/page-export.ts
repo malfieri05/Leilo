@@ -72,6 +72,8 @@ function accountRows(rows: TopAccountRow[]) {
     revenue: row.revenue,
     canPods: row.canPods,
     mixPods: row.mixPods,
+    extractPods: row.extractPods,
+    flakesPods: row.flakesPods,
     industryType: row.industryType,
     locationCount: row.locationCount,
   }));
@@ -90,7 +92,9 @@ const ACCOUNT_COLS = [
   col("state", "State"),
   col("revenue", "Revenue", "money"),
   col("canPods", "Can PODs", "number"),
-  col("mixPods", "Drink-mix PODs", "number"),
+  col("mixPods", "Kava powder PODs", "number"),
+  col("extractPods", "Kava extract PODs", "number"),
+  col("flakesPods", "Kava flakes PODs", "number"),
   col("industryType", "Industry"),
   col("locationCount", "Locations", "number"),
 ];

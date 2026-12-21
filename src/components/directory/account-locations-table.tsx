@@ -20,7 +20,9 @@ export function AccountLocationsTable({ rows, revenueHeader }: { rows: LocationR
     { key: "lastOrderDate", label: "Last order" },
     { key: "revenue", label: revenueHeader, right: true },
     { key: "skus", label: "Can PODs", right: true },
-    { key: "mixPods", label: "Drink-mix PODs", right: true },
+    { key: "mixPods", label: "Kava powder PODs", right: true },
+    { key: "extractPods", label: "Kava extract PODs", right: true },
+    { key: "flakesPods", label: "Kava flakes PODs", right: true },
   ];
   const sorted = sortLocationRecords(rows, sort.key, sort.dir);
   const visible = showAll ? sorted : sorted.slice(0, FIRST_ROWS);
@@ -71,6 +73,8 @@ export function AccountLocationsTable({ rows, revenueHeader }: { rows: LocationR
               <Td right>{formatMoney(row.revenue)}</Td>
               <Td right>{row.skus === 0 && row.cansUnreported ? <span className="text-muted">Flavors not reported</span> : formatCount(row.skus)}</Td>
               <Td right>{formatCount(row.mixPods)}</Td>
+              <Td right>{formatCount(row.extractPods)}</Td>
+              <Td right>{formatCount(row.flakesPods)}</Td>
             </tr>
           ))}
         </tbody>

@@ -197,9 +197,9 @@ export async function loadPodCatalog(sql: Sql, organizationId: string): Promise<
 }
 
 /**
- * What to suggest when it is not carried, all from Active rows of the crosswalk sheet: missing can and drink-mix
+ * What to suggest when it is not carried, all from Active rows of the crosswalk sheet: missing can and Kava powder
  * flavors, 4-packs where the channel sells them (a paid 4-pack line item in that pipeline), and the other active formats
- * (variety packs, drink-mix sticks). Never retired items, samples or non-product lines. Single cans are not suggested
+ * (variety packs, Kava powder sticks). Never retired items, samples or non-product lines. Single cans are not suggested
  * as a format; the missing flavors cover them. `pipelines` are the HubSpot pipelines the target buys through; none
  * means Direct.
  */

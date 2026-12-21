@@ -35,7 +35,7 @@ const SKU_TIPS: Record<Noun | "distributor", string> = {
 };
 
 function skuTip(noun: Noun | "distributor", carried: string) {
-  return `Carried means ${carried}, on a paid line item. Can PODs are the can flavors carried (out of six) and drink-mix PODs the drink-mix flavors (out of three); the two are counted apart. A pack counts every flavor in it. Not carried lists active items this ${noun} could add: missing flavors, 4-packs where its channel sells them, Classic and Mocktail Variety, drink-mix sticks and the Drink Mix Variety. Retired packs still count their flavors but are never suggested. Samples, non-product lines and cans with no flavor reported count for nothing. What each item counts as comes from the SKU crosswalk sheet.`;
+  return `Carried means ${carried}, on a paid line item. Can PODs are the can flavors carried (out of six) and Kava powder PODs the drink-mix flavors (out of three). Kava extract and Kava flakes PODs count 1 for each location that bought them. The four are counted apart. A pack counts every flavor in it. Not carried lists active items this ${noun} could add: missing flavors, 4-packs where its channel sells them, Classic and Mocktail Variety, Kava powder sticks and the Drink Mix Variety. Retired packs still count their flavors but are never suggested. Samples, non-product lines and cans with no flavor reported count for nothing. What each item counts as comes from the SKU crosswalk sheet.`;
 }
 
 export function RevenueChartPanel({
@@ -137,7 +137,9 @@ export function ChainLocationsPanel({
     { label: "Penetration", value: formatPct(account.penetrationPct, 0) },
     { label: "Account status", value: <StatusBadge status={account.status} /> },
     { label: "Can PODs, last 90 days", value: canPodText(account) },
-    { label: "Drink-mix PODs, last 90 days", value: mixPodText(account) },
+    { label: "Kava powder PODs, last 90 days", value: mixPodText(account) },
+    { label: "Kava extract PODs, last 90 days", value: formatCount(account.extractPods) },
+    { label: "Kava flakes PODs, last 90 days", value: formatCount(account.flakesPods) },
   ];
   const breakdown = [
     ...DIRECTORY_STATUSES.map((status) => ({ label: DIRECTORY_STATUS_LABELS[status], count: statusCounts[status] })),
@@ -226,11 +228,11 @@ export function OrderHistoryPanel({
   );
 }
 
-/** "5 of 6 can · 1 of 3 drink-mix PODs": the two counts side by side, never added. */
+/** "5 of 6 can · 1 of 3 Kava powder PODs": the two flavor counts side by side, never added. */
 function podAction(rows: SkuListRow[]) {
   const can = podCount(rows, "can");
   const mix = podCount(rows, "mix");
-  return `${formatCount(can.carried)} of ${formatCount(can.of)} can · ${formatCount(mix.carried)} of ${formatCount(mix.of)} drink-mix PODs`;
+  return `${formatCount(can.carried)} of ${formatCount(can.of)} can · ${formatCount(mix.carried)} of ${formatCount(mix.of)} Kava powder PODs`;
 }
 
 export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun | "distributor" }) {

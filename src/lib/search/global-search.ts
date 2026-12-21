@@ -1,4 +1,5 @@
-import { canPodText, mixPodText } from "@/components/directory/format";
+import { PRODUCT_PODS } from "@/config/sku-pods";
+import { canPodText, formatCount, mixPodText } from "@/components/directory/format";
 import { asRows, num, str, withDirectoryDb } from "@/lib/directory/db-access";
 import { getDistributors } from "@/lib/directory/distributors";
 import { getAccounts, getLocations } from "@/lib/directory/list";
@@ -107,7 +108,12 @@ export function moreHref(kind: SearchKind, query: string) {
 }
 
 function podFacts(row: Parameters<typeof canPodText>[0]) {
-  return [`Can PODs ${canPodText(row)}`, `Drink-mix PODs ${mixPodText(row)}`];
+  return [
+    `Can PODs ${canPodText(row)}`,
+    `Kava powder PODs ${mixPodText(row)}`,
+    `Kava extract PODs ${formatCount(row.extractPods)}`,
+    `Kava flakes PODs ${formatCount(row.flakesPods)}`,
+  ];
 }
 
 function accountHit(row: AccountRow): SearchHit {
@@ -215,8 +221,8 @@ function skuHit(row: Record<string, unknown>, pricelist: string[]): SearchHit {
       listed ? null : "Not on the current pricelist",
     ]),
     pods: flavors
-      ? [`${podType === "Drink mix" ? "Drink-mix" : "Can"} ${flavors.includes(",") ? "PODs" : "POD"}: ${flavors}`]
-      : ["Not a POD"],
+      ? [`${podType === "Drink mix" ? "Kava powder" : "Can"} ${flavors.includes(",") ? "PODs" : "POD"}: ${flavors}`]
+      : productPod(str(row.product_type)),
   };
 }
 
@@ -225,6 +231,13 @@ function skuHit(row: Record<string, unknown>, pricelist: string[]): SearchHit {
  * whose names differ from the crosswalk. A one-flavor can, 4-pack or drink-mix stick is found there by this text;
  * anything else has no pricelist line.
  */
+/** Kava Extract and Kava Flakes SKUs each count one POD per location that buys them. */
+function productPod(productType: string) {
+  if (productType === PRODUCT_PODS.extract) return ["Kava extract POD: one per location"];
+  if (productType === PRODUCT_PODS.flakes) return ["Kava flakes POD: one per location"];
+  return ["Not a POD"];
+}
+
 export function skuSearchTerm(format: string, flavors: string) {
   if (!flavors || flavors.includes(",")) return null;
   if (format === "4-Pack") return `${flavors} (4-Pack)`;

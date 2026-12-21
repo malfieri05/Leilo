@@ -280,6 +280,10 @@ function Cell({ column, row }: { column: DirectoryColumn; row: DistributorRow })
     }
     case "mixPods":
       return <Td right>{formatCount(row.mixPods)}</Td>;
+    case "extractPods":
+      return <Td right>{formatCount(row.extractPods)}</Td>;
+    case "flakesPods":
+      return <Td right>{formatCount(row.flakesPods)}</Td>;
     case "fillRate":
       return <Td right>{row.fillRatePct == null ? "Not tracked" : formatPct(row.fillRatePct)}</Td>;
     case "firstOrder":
