@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { warmSearch } from "@/lib/search/global-search-load";
+import { chartScope, loadCharts } from "@/lib/charts/load";
 import { distributorVelocityScope } from "@/lib/directory/distributors";
 import { parseDirectoryScope } from "@/lib/directory/params";
 import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
@@ -53,6 +54,7 @@ function loadPage(channel: ChannelKey, range: WarmRange, now: Date): Promise<Loa
   const { query, period, today } = parseSalesQuery({ channel, range }, now);
   const utcDay = now.toISOString().slice(0, 10);
   const velocity = () => loadVelocity(velocityScope({ region: query.region, channel, period, today }));
+  const charts = () => loadCharts(chartScope({ region: query.region, channel, period, today }));
   switch (channel) {
     case "all":
       return Promise.all([
@@ -60,12 +62,14 @@ function loadPage(channel: ChannelKey, range: WarmRange, now: Date): Promise<Loa
         loadSalesOverviewTrends(query, period, today),
         loadSalesOverviewBelow(query, period, today),
         velocity(),
+        charts(),
       ]);
     case "direct":
       return Promise.all([
         loadDirectHero(query.region, period, today),
         loadDirectRest(query.region, period, today),
         velocity(),
+        charts(),
       ]);
     case "dsd":
       return Promise.all([
@@ -73,18 +77,21 @@ function loadPage(channel: ChannelKey, range: WarmRange, now: Date): Promise<Loa
         loadDsdRest(query.region, period, null, utcDay),
         loadDsdTerritoryMap(),
         velocity(),
+        charts(),
       ]);
     case "kehe":
       return Promise.all([
         loadKeheSalesHero(query.region, period, today),
         loadKeheSalesRest(query.region, period, today),
         velocity(),
+        charts(),
       ]);
     case "unfi":
       return Promise.all([
         loadUnfiHero(query.region, period, today),
         loadUnfiRest(query.region, period, utcDay),
         velocity(),
+        charts(),
       ]);
   }
 }

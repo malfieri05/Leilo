@@ -11,7 +11,10 @@ import {
   compareLabel,
 } from "@/components/sales-overview-view";
 import { UnfiHeroView, UnfiRestView } from "@/components/unfi-view";
+import { ChartsSection } from "@/components/charts/charts-section";
+import { CohortChart } from "@/components/charts/cohort-chart";
 import { VelocitySection } from "@/components/velocity/velocity-section";
+import { chartScope, loadCharts } from "@/lib/charts/load";
 import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
@@ -56,6 +59,9 @@ export async function SalesChannelBody({
       ) : null}
       <Suspense fallback={<BandPlaceholder rows={2} />}>
         <VelocityBand query={query} period={period} today={today} partner={partner} />
+      </Suspense>
+      <Suspense fallback={<BandPlaceholder rows={2} />}>
+        <ChartsBand query={query} period={period} today={today} partner={partner} />
       </Suspense>
       <Suspense fallback={<BandPlaceholder rows={2} />}>
         <ChannelRest query={query} period={period} today={today} partner={partner} />
@@ -141,6 +147,34 @@ async function VelocityBand({
   return <VelocitySection data={report.data} channel={query.channel} periodLabel={period.label} />;
 }
 
+async function ChartsBand({
+  query,
+  period,
+  today,
+  partner,
+}: {
+  query: SalesQuery;
+  period: ResolvedPeriod;
+  today: string;
+  partner: string | null;
+}) {
+  const scope = chartScope({ region: query.region, channel: query.channel, partner, period, today });
+  const [report, territory] = await Promise.all([loadCharts(scope), query.channel === "dsd" ? loadDsdTerritoryMap() : null]);
+  if (report.state !== "ready") return <DataNotice title="Growth" report={report} />;
+  const territories = (territory?.state === "ready" ? territory.partners : [])
+    .filter((item) => !partner || item.slug === partner)
+    .filter((item) => item.states.length || item.counties.length || item.metros.length)
+    .map(({ id, name, color, states, counties, metros }) => ({ id, name, color, states, counties, metros }));
+  return <ChartsSection data={report.data} scope={scope} periodLabel={period.label} territories={territories} />;
+}
+
+/** The cohort chart sits beside the retention tables on Sales overview. Same cached load as the Growth band. */
+async function OverviewCohorts({ query, period, today }: { query: SalesQuery; period: ResolvedPeriod; today: string }) {
+  const report = await loadCharts(chartScope({ region: query.region, channel: query.channel, period, today }));
+  if (report.state !== "ready") return <DataNotice title="Revenue by first-order quarter" report={report} />;
+  return <CohortChart data={report.data.cohorts} periodLabel={period.label} emptyMessage="No paid store orders in this period." />;
+}
+
 async function ChannelRest({
   query,
   period,
@@ -155,7 +189,19 @@ async function ChannelRest({
   if (query.channel === "all") {
     const report = await loadSalesOverviewBelow(query, period, today);
     if (report.state !== "ready") return <DataNotice title="Sales Overview" report={report} />;
-    return <SalesOverviewBelowView query={query} period={period} today={today} below={report} />;
+    return (
+      <SalesOverviewBelowView
+        query={query}
+        period={period}
+        today={today}
+        below={report}
+        cohorts={
+          <Suspense fallback={<BandPlaceholder rows={1} />}>
+            <OverviewCohorts query={query} period={period} today={today} />
+          </Suspense>
+        }
+      />
+    );
   }
   if (query.channel === "direct") {
     const report = await loadDirectRest(query.region, period, today);

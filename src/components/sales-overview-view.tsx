@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { PodSnapshot } from "@/components/pod-snapshot";
 import { formatMoney as money } from "@/lib/format/money";
@@ -213,11 +214,14 @@ export function SalesOverviewBelowView({
   period,
   today,
   below,
+  cohorts,
 }: {
   query: SalesQuery;
   period: ResolvedPeriod;
   today: string;
   below: SalesOverviewBelow;
+  /** Cohort chart, shown with the retention tables. */
+  cohorts?: ReactNode;
 }) {
   const contentChrome = channelAccent("all").contentChrome;
   return (
@@ -240,6 +244,8 @@ export function SalesOverviewBelowView({
           defaultYear={below.retention.defaultYear}
           contentChrome={contentChrome}
         />
+
+        {cohorts}
 
         {query.cohort && below.cohort ? (
           <Panel

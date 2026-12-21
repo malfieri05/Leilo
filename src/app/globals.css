@@ -42,6 +42,16 @@
   --positive: #2f6b49;
   --negative: #a93e3e;
 
+  /* One-hue ramp for maps and stacked bands, low to high. Runs dark to bright in dark mode. */
+  --seq-1: #78bbde;
+  --seq-2: #53a4ce;
+  --seq-3: #368dba;
+  --seq-4: #2476a0;
+  --seq-5: #1a6087;
+  --seq-6: #124b6b;
+  --seq-7: #0b3750;
+  --seq-8: #062536;
+
   --badge-info-bg: #e3f4fc;
   --badge-info-text: #0b5e86;
   --badge-good-bg: #e8f3ec;
@@ -132,6 +142,15 @@ html.dark {
   --primary-btn-text: #0f172a;
   --positive: #8fd3a9;
   --negative: #f2a3a3;
+
+  --seq-1: #215a77;
+  --seq-2: #286c8f;
+  --seq-3: #3182aa;
+  --seq-4: #3f99c4;
+  --seq-5: #5bb0d9;
+  --seq-6: #80c5e6;
+  --seq-7: #a9d9f1;
+  --seq-8: #d4edf9;
 
   --badge-info-bg: rgba(87, 195, 238, 0.16);
   --badge-info-text: #9fddf5;
