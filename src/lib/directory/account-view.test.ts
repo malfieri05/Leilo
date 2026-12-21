@@ -28,6 +28,10 @@ function location(over: Partial<AccountLocationRow>): AccountLocationRow {
     periodOrders: 0,
     periodRevenue: 0,
     skusCarried: 0,
+    mixPods: 0,
+    cansUnreported: false,
+    canPodsOf: 6,
+    mixPodsOf: 3,
     hasOrdered: true,
     hubspotId: "1",
     ...over,
@@ -114,10 +118,11 @@ describe("account page lists", () => {
   });
 
   it("groups flavors, formats and other products, carried first, and suggests only upsell items", () => {
-    const flavor = (name: string) => ({ sku: `flavor:${name}`, name, kind: "flavor" as const, group: "Flavors" });
+    const flavor = (name: string, group = "Can flavors") => ({ sku: `flavor:${name}`, name, kind: "flavor" as const, group });
     const rows = skuList(
       [
         sku({ ...flavor("Pina Colada") }),
+        sku({ ...flavor("Berry", "Drink-mix flavors") }),
         sku({ ...flavor("Raspberry Hibiscus"), carried: false, carriedLocations: 0, lastOrdered: "2025-01-01" }),
         sku({ sku: "other:Kava Flakes", name: "Kava Flakes", group: "Kava Flakes", carried: false, carriedLocations: 0 }),
         sku({ sku: "other:Drink Mix Berry – Single Stick", name: "Drink Mix Berry – Single Stick" }),
@@ -126,19 +131,24 @@ describe("account page lists", () => {
       [
         flavor("Raspberry Hibiscus"),
         flavor("Pina Colada"),
+        flavor("Berry", "Drink-mix flavors"),
+        flavor("Orange", "Drink-mix flavors"),
         { sku: "format:4-packs", name: "4-packs", kind: "format", group: "Formats", note: "KEHE: Pina Colada" },
       ],
     );
     assert.deepEqual(rows.map((row) => [row.name, row.state]), [
       ["Pina Colada", "carried"],
       ["Raspberry Hibiscus", "not-carried"],
+      ["Berry", "carried"],
+      ["Orange", "not-carried"],
       ["Single cans", "carried"],
       ["4-packs", "not-carried"],
       ["Drink Mix Berry – Single Stick", "carried"],
     ]);
     assert.equal(rows[1].lastOrdered, "2025-01-01");
-    assert.equal(podCount(rows), 1);
-    assert.deepEqual(skuRecords(rows).map((row) => row.name), ["Pina Colada", "Single cans", "Drink Mix Berry – Single Stick"]);
+    assert.deepEqual(podCount(rows, "can"), { carried: 1, of: 2 });
+    assert.deepEqual(podCount(rows, "mix"), { carried: 1, of: 2 });
+    assert.deepEqual(skuRecords(rows).map((row) => row.name), ["Pina Colada", "Berry", "Single cans", "Drink Mix Berry – Single Stick"]);
   });
 
   it("sorts blanks last in both directions", () => {

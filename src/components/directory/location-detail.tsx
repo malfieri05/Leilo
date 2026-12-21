@@ -18,7 +18,9 @@ import {
   formatMoney,
   formatPct,
   podDetail,
-  podText,
+  canPodText,
+  canPodTile,
+  mixPodText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
@@ -151,14 +153,26 @@ export function LocationDetail({
             }}
           />
           <RecordTile
-            label="PODs"
-            value={podText(location)}
-            detail={["Last 90 days", podDetail(location)].filter(Boolean).join(" · ")}
+            label="Can PODs"
+            value={canPodTile(location).value}
+            detail={[canPodTile(location).note, "Last 90 days", podDetail(location)].filter(Boolean).join(" · ")}
             info={DIRECTORY_TIPS.skusCarried}
             records={{
               set: "skus",
               title: "Products carried",
-              summary: `${podText(location)} PODs`,
+              summary: `${canPodText(location)} can PODs · ${mixPodText(location)} drink-mix PODs`,
+              period: "Last 90 days",
+            }}
+          />
+          <RecordTile
+            label="Drink-mix PODs"
+            value={mixPodText(location)}
+            detail={"Last 90 days"}
+            info={DIRECTORY_TIPS.mixPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: `${canPodText(location)} can PODs · ${mixPodText(location)} drink-mix PODs`,
               period: "Last 90 days",
             }}
           />

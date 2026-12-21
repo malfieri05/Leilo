@@ -114,6 +114,8 @@ export function distributorComparator(filters: Pick<DistributorFilters, "sort" |
         return throughChangePct(row);
       case "skus":
         return row.skusCarried;
+      case "mixPods":
+        return row.mixPods;
       case "fillRate":
         return row.fillRatePct;
       case "firstOrder":

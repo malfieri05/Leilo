@@ -1,5 +1,6 @@
 import { dsdPartnerBySlug } from "@/config/dsd-partners";
-import { FORMAT_ORDER, POD_FLAVORS } from "@/config/sku-pods";
+import { FORMAT_ORDER } from "@/config/sku-pods";
+import { CAN_FLAVORS_GROUP, MIX_FLAVORS_GROUP } from "@/lib/directory/sku-pods";
 import type {
   AccountChannelRow,
   AccountLocationRow,
@@ -92,32 +93,41 @@ export function skuList(skus: SkuRow[], suggestions: UpsellItem[]): SkuListRow[]
         state: "not-carried" as const,
       };
     });
-  return [...carried, ...gaps].sort(compareSkuRows);
+  const order = new Map(suggestions.map((item, index) => [item.sku, index]));
+  return [...carried, ...gaps].sort((a, b) => compareSkuRows(a, b, order));
 }
 
 function groupRank(row: SkuListRow) {
   return row.kind === "flavor" ? 0 : row.kind === "format" ? 1 : 2;
 }
 
-function itemRank(row: SkuListRow) {
-  if (row.kind === "flavor") return (POD_FLAVORS as readonly string[]).indexOf(row.name);
-  if (row.kind === "format") return FORMAT_ORDER.indexOf(row.name);
+/** Flavors in the sheet's order (the suggestion order); formats in FORMAT_ORDER. */
+function itemRank(row: SkuListRow, order: Map<string, number>) {
+  if (row.kind === "flavor") return order.get(row.sku) ?? order.size;
+  if (row.kind === "format") return FORMAT_ORDER.includes(row.name) ? FORMAT_ORDER.indexOf(row.name) : FORMAT_ORDER.length;
   return 0;
 }
 
-function compareSkuRows(a: SkuListRow, b: SkuListRow) {
+function groupOrder(group: string) {
+  return group === CAN_FLAVORS_GROUP ? 0 : group === MIX_FLAVORS_GROUP ? 1 : 2;
+}
+
+function compareSkuRows(a: SkuListRow, b: SkuListRow, order: Map<string, number>) {
   return (
     groupRank(a) - groupRank(b) ||
+    groupOrder(a.group) - groupOrder(b.group) ||
     a.group.localeCompare(b.group) ||
     Number(b.state === "carried") - Number(a.state === "carried") ||
-    itemRank(a) - itemRank(b) ||
+    itemRank(a, order) - itemRank(b, order) ||
     a.name.localeCompare(b.name)
   );
 }
 
-/** "5 of 6": PODs from the carried rows. */
-export function podCount(rows: SkuListRow[]) {
-  return rows.filter((row) => row.kind === "flavor" && row.state === "carried").length;
+/** Can or drink-mix PODs from the carried rows, and how many flavors of that type the list knows. Never added together. */
+export function podCount(rows: SkuListRow[], type: "can" | "mix") {
+  const group = type === "can" ? CAN_FLAVORS_GROUP : MIX_FLAVORS_GROUP;
+  const flavors = rows.filter((row) => row.kind === "flavor" && row.group === group);
+  return { carried: flavors.filter((row) => row.state === "carried").length, of: flavors.length };
 }
 
 export function locationRecords(locations: AccountLocationRow[]): LocationRecord[] {
@@ -131,6 +141,8 @@ export function locationRecords(locations: AccountLocationRow[]): LocationRecord
     orders: row.periodOrders,
     revenue: row.periodRevenue,
     skus: row.skusCarried,
+    mixPods: row.mixPods,
+    cansUnreported: row.cansUnreported,
     hasOrdered: row.hasOrdered,
     hubspotId: row.hubspotId ?? "",
   }));
@@ -157,7 +169,7 @@ export function channelTag(row: Pick<AccountChannelRow, "channel" | "partner">) 
   return label ? `DSD: ${label}` : "DSD";
 }
 
-export type LocationSortKey = "name" | "state" | "status" | "lastOrderDate" | "revenue" | "skus";
+export type LocationSortKey = "name" | "state" | "status" | "lastOrderDate" | "revenue" | "skus" | "mixPods";
 
 const STATUS_ORDER: Record<DirectoryStatus, number> = { key: 0, mature: 1, new: 2, "at-risk": 3, past: 4 };
 

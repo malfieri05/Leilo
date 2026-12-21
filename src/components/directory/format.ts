@@ -1,4 +1,3 @@
-import { POD_FLAVORS } from "@/config/sku-pods";
 import type { DirectoryScope, DirectoryStatus } from "@/lib/directory/types";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -68,9 +67,26 @@ export function periodNames(scope: DirectoryScope) {
 
 export const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** PODs as "5 of 6". */
-export function podText(row: { skusCarried: number }) {
-  return `${formatCount(row.skusCarried)} of ${POD_FLAVORS.length}`;
+type PodRow = { skusCarried: number; mixPods: number; cansUnreported: boolean; canPodsOf: number; mixPodsOf: number };
+
+export const CANS_UNREPORTED = "Carries cans (flavors not reported)";
+
+/** Can PODs as "5 of 6", or the unreported-flavor note when its only cans had no flavor reported. */
+export function canPodText(row: PodRow) {
+  if (row.skusCarried === 0 && row.cansUnreported) return CANS_UNREPORTED;
+  return `${formatCount(row.skusCarried)} of ${formatCount(row.canPodsOf)}`;
+}
+
+/** Drink-mix PODs as "2 of 3". Never added to can PODs. */
+export function mixPodText(row: PodRow) {
+  return `${formatCount(row.mixPods)} of ${formatCount(row.mixPodsOf)}`;
+}
+
+/** The value for a Can PODs tile: the count, or "Carries cans" with the note as its detail. */
+export function canPodTile(row: PodRow) {
+  return row.skusCarried === 0 && row.cansUnreported
+    ? { value: "Carries cans", note: "Flavors not reported" }
+    : { value: canPodText(row), note: null };
 }
 
 /** "Single cans, 4-packs · Kava Powders", or null when nothing was bought. */

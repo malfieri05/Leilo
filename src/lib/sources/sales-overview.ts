@@ -1,3 +1,4 @@
+import { loadChannelPods, podCountColumnsSql, podCountCteSql, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import {
@@ -139,6 +140,7 @@ export type SalesOverview =
         needsType: number;
       } | null;
       distributorFlows: DistributorFlowRow[];
+      pods: ChannelPods;
     };
 
 export type IndustryRow = {
@@ -163,6 +165,8 @@ export type SalesOverviewHero = {
   health: HealthSnapshot;
   enrichment: Extract<SalesOverview, { state: "ready" }>["enrichment"];
   sparkline: TrendPoint[];
+  /** Can and drink-mix PODs across ordering LOCATIONS in the period and region (Direct and retail through). */
+  pods: ChannelPods;
 };
 
 export type SalesOverviewTrendsBand = {
@@ -276,7 +280,8 @@ async function cachedOverviewHero(
   cacheLife("hours");
   cacheTag("sales-reports");
   const { sql, organizationId } = await salesDb();
-  const [methodRows, everRows, healthRows, enrichment, sparkline, unfulfilledRevenue] = await Promise.all([
+  const [pods, methodRows, everRows, healthRows, enrichment, sparkline, unfulfilledRevenue] = await Promise.all([
+    loadChannelPods(sql, organizationId, { region: query.region, from: period.from, to: period.to, channel: "all", partner: null }),
     methodTotals(sql, organizationId, query, period),
     everLanded(sql, organizationId),
     healthTotals(sql, organizationId, query, period, today),
@@ -303,6 +308,7 @@ async function cachedOverviewHero(
     health: healthRows,
     enrichment: enrichment.state === "ready" ? enrichment : null,
     sparkline,
+    pods,
   };
 }
 
@@ -590,20 +596,12 @@ async function tierAccounts(
     await sql.query(
       grain === "location"
         ? `WITH ${hubspotIndustryCte()},
-       sku_90 AS (
-         SELECT o.account_id,
-                COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
-         FROM orders o
-         JOIN order_lines l ON l.order_id = o.id
-         JOIN accounts a ON a.id = o.account_id
-         WHERE o.organization_id = $1
-           AND ${directOrder}
-           AND ${rolling90}
-           AND l.revenue > 0
-           ${region}
-           ${NOT_DISTRIBUTOR_ACCOUNT}
-         GROUP BY o.account_id
-       )
+       ${podCountCteSql({
+         name: "sku_90",
+         key: "o.account_id",
+         from: "orders o JOIN accounts a ON a.id = o.account_id",
+         where: `o.organization_id = $1 AND ${directOrder} AND ${rolling90} ${region} ${NOT_DISTRIBUTOR_ACCOUNT}`,
+       })}
        SELECT
          a.id::text AS id,
          a.name,
@@ -615,11 +613,11 @@ async function tierAccounts(
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling12}), 0) AS revenue_12m,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling90}), 0) AS revenue_90,
-         COALESCE(MAX(sk.sku_count), 0)::int AS sku_count_90
+         ${podCountColumnsSql("sk", "_90")}
        FROM orders o
        JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
-       LEFT JOIN sku_90 sk ON sk.account_id = a.id
+       LEFT JOIN sku_90 sk ON sk.pod_key = a.id
        WHERE o.organization_id = $1
          AND ${directOrder}
          ${region}
@@ -628,20 +626,12 @@ async function tierAccounts(
        GROUP BY a.id, a.name, a.address, a.region, 5, 6
        HAVING COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) > 0`
         : `WITH ${hubspotIndustryCte()},
-       sku_90 AS (
-         SELECT ${rollup} AS rollup_key,
-                COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
-         FROM orders o
-         JOIN order_lines l ON l.order_id = o.id
-         JOIN accounts a ON a.id = o.account_id
-         WHERE o.organization_id = $1
-           AND ${directOrder}
-           AND ${rolling90}
-           AND l.revenue > 0
-           ${region}
-           ${NOT_DISTRIBUTOR_ACCOUNT}
-         GROUP BY 1
-       )
+       ${podCountCteSql({
+         name: "sku_90",
+         key: rollup,
+         from: "orders o JOIN accounts a ON a.id = o.account_id",
+         where: `o.organization_id = $1 AND ${directOrder} AND ${rolling90} ${region} ${NOT_DISTRIBUTOR_ACCOUNT}`,
+       })}
        SELECT
          ${rollup} AS id,
          COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), MAX(a.name)) AS name,
@@ -651,12 +641,12 @@ async function tierAccounts(
          COALESCE(SUM(o.revenue) FILTER (WHERE ${current}), 0) AS revenue,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling12}), 0) AS revenue_12m,
          COALESCE(SUM(o.revenue) FILTER (WHERE ${rolling90}), 0) AS revenue_90,
-         COALESCE(MAX(sk.sku_count), 0)::int AS sku_count_90
+         ${podCountColumnsSql("sk", "_90")}
        FROM orders o
        JOIN accounts a ON a.id = o.account_id
        ${accountRootJoinSql("a")}
        ${hubspotIndustryJoin()}
-       LEFT JOIN sku_90 sk ON sk.rollup_key = ${rollup}
+       LEFT JOIN sku_90 sk ON sk.pod_key = ${rollup}
        WHERE o.organization_id = $1
          AND ${directOrder}
          ${region}
@@ -676,7 +666,9 @@ async function tierAccounts(
       revenue: num(row.revenue),
       revenue12m: num(row.revenue_12m),
       revenue90d: num(row.revenue_90),
-      skuCount90: num(row.sku_count_90),
+      canPods90: num(row.can_pods_90),
+      mixPods90: num(row.mix_pods_90),
+      cansUnreported90: row.cans_unreported_90 === true,
       city: grain === "location" ? cityFromAccountAddress(address) : null,
       state: grain === "location" ? blank(row.state) : null,
       industryType: blank(row.industry_type),

@@ -1,5 +1,5 @@
 import type { Sql } from "@/lib/db";
-import { skuRole } from "@/lib/directory/sku-pods";
+import { skuRole, splitPodFlavors } from "@/lib/directory/sku-pods";
 import { GOOGLE_SCOPE, googleAccessToken, readServiceAccount } from "@/lib/sources/google/service-account";
 
 /**
@@ -21,7 +21,16 @@ export const ORDER_PIPELINE = "Order Pipeline";
 export const KEHE_PIPELINE = "KEHE Orders";
 export const DSD_PIPELINE = "DSD to Retailer Orders";
 
-export type CrosswalkSku = { masterSku: string; productType: string; flavor: string; format: string; position: number };
+export type CrosswalkSku = {
+  masterSku: string;
+  productType: string;
+  flavor: string;
+  format: string;
+  podFlavors: string[];
+  podType: string;
+  status: string;
+  position: number;
+};
 export type CrosswalkLine = { pipeline: string; nameKey: string; lineName: string; masterSku: string; lineType: string };
 export type SkuCrosswalk = { skus: CrosswalkSku[]; lines: CrosswalkLine[]; conflicts: string[] };
 
@@ -94,6 +103,9 @@ export function parseSkuCrosswalk(tabs: { crosswalk: string[][]; keheDsd: string
     dsd: headerIndex(cwHeader, "DSD to Retailer Orders line item"),
     paid: headerIndex(cwHeader, "Order Pipeline line items (paid)"),
     sample: headerIndex(cwHeader, "Order Pipeline line items ($0 samples)"),
+    podFlavors: headerIndex(cwHeader, "POD flavors"),
+    podType: headerIndex(cwHeader, "POD type"),
+    status: headerIndex(cwHeader, "Status"),
   };
   cwRows.forEach((row, position) => {
     const masterSku = cell(row, cw.sku);
@@ -103,6 +115,9 @@ export function parseSkuCrosswalk(tabs: { crosswalk: string[][]; keheDsd: string
       productType: cell(row, cw.productType),
       flavor: cell(row, cw.flavor),
       format: cell(row, cw.format),
+      podFlavors: splitPodFlavors(cell(row, cw.podFlavors)),
+      podType: cell(row, cw.podType),
+      status: cell(row, cw.status),
       position,
     });
     const names = (index: number) => cell(row, index).split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
@@ -149,13 +164,15 @@ export async function syncSkuCrosswalk(sql: Sql, organizationId: string): Promis
     sql.query(`DELETE FROM sku_crosswalk_lines WHERE organization_id = $1`, [organizationId]),
     sql.query(
       `INSERT INTO sku_crosswalk_skus (
-         organization_id, master_sku, product_type, flavor, format, position, pod_flavors, format_label, other_type, upsell
+         organization_id, master_sku, product_type, flavor, format, position, pod_flavors, pod_type, status,
+         format_label, other_type, unreported_cans, upsell
        )
        SELECT $1, v.master_sku, v.product_type, v.flavor, v.format, v.position,
-              ARRAY(SELECT jsonb_array_elements_text(v.pod_flavors)), v.format_label, v.other_type, v.upsell
+              ARRAY(SELECT jsonb_array_elements_text(v.pod_flavors)), v.pod_type, v.status,
+              v.format_label, v.other_type, v.unreported_cans, v.upsell
        FROM jsonb_to_recordset($2::jsonb) AS v(
-         master_sku text, product_type text, flavor text, format text, position int,
-         pod_flavors jsonb, format_label text, other_type text, upsell boolean
+         master_sku text, product_type text, flavor text, format text, position int, pod_flavors jsonb, pod_type text,
+         status text, format_label text, other_type text, unreported_cans boolean, upsell boolean
        )
        ON CONFLICT (organization_id, master_sku) DO NOTHING`,
       [
@@ -170,8 +187,11 @@ export async function syncSkuCrosswalk(sql: Sql, organizationId: string): Promis
               format: sku.format,
               position: sku.position,
               pod_flavors: role.podFlavors,
+              pod_type: role.podType,
+              status: sku.status,
               format_label: role.format,
               other_type: role.otherType,
+              unreported_cans: role.unreportedCans,
               upsell: role.upsell,
             };
           }),

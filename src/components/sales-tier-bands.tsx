@@ -281,7 +281,8 @@ function TierBandDetails({
                 <th className="pb-2">{grain === "account" ? "Account" : "Location"}</th>
                 <th className="pb-2">{grain === "account" ? "Locations" : "City, state"}</th>
                 <th className="pb-2">Period revenue</th>
-                <th className="pb-2">SKUs 90d</th>
+                <th className="pb-2">Can PODs 90d</th>
+                <th className="pb-2">Drink-mix PODs 90d</th>
                 <th className="pb-2">Revenue 90d</th>
                 <th className="pb-2">Industry type</th>
               </tr>
@@ -312,7 +313,14 @@ function TierRow({ account, grain }: { account: TierAccount; grain: TierGrain })
         {grain === "account" ? (account.locationCount ?? 0).toLocaleString() : place}
       </td>
       <td className="py-2.5 tabular-nums font-medium">{money(account.revenue)}</td>
-      <td className="py-2.5 tabular-nums">{account.skuCount90.toLocaleString()}</td>
+      <td className="py-2.5 tabular-nums">
+        {account.canPods90 === 0 && account.cansUnreported90 ? (
+          <span className="text-muted">Flavors not reported</span>
+        ) : (
+          account.canPods90.toLocaleString()
+        )}
+      </td>
+      <td className="py-2.5 tabular-nums">{account.mixPods90.toLocaleString()}</td>
       <td className="py-2.5 tabular-nums">{money(account.revenue90d)}</td>
       <td className="py-2.5 text-muted">{account.industryType || "Needs a type"}</td>
     </tr>

@@ -66,10 +66,12 @@ export async function directorySheets(
     add("revenue", [col("revenue", revenueLabel(scope), "money")]);
     add("change", [col("change", "vs last year", "percent")]);
     add("skus", [
-      col("skus", "PODs (of 6)", "number"),
+      col("skus", "Can PODs", "number"),
+      col("cansUnreported", "Can flavors not reported"),
       col("formats", "Formats"),
       col("otherProducts", "Other products"),
     ]);
+    add("mixPods", [col("mixPods", "Drink-mix PODs", "number")]);
     add("hubspot", [col("hubspot", "HubSpot link")]);
   } else {
     columns.push(col("name", "Location"));
@@ -82,10 +84,12 @@ export async function directorySheets(
     add("revenue", [col("revenue", revenueLabel(scope), "money")]);
     add("change", [col("change", "vs last year", "percent")]);
     add("skus", [
-      col("skus", "PODs (of 6)", "number"),
+      col("skus", "Can PODs", "number"),
+      col("cansUnreported", "Can flavors not reported"),
       col("formats", "Formats"),
       col("otherProducts", "Other products"),
     ]);
+    add("mixPods", [col("mixPods", "Drink-mix PODs", "number")]);
     add("hubspot", [col("hubspot", "HubSpot link")]);
   }
 
@@ -99,6 +103,8 @@ export async function directorySheets(
       revenue: row.periodRevenue,
       change: row.changePct == null ? null : row.changePct / 100,
       skus: row.skusCarried,
+      cansUnreported: row.skusCarried === 0 && row.cansUnreported ? "Yes" : null,
+      mixPods: row.mixPods,
       formats: row.skuFormats.join(", "),
       otherProducts: row.otherProducts.join(", "),
       hubspot: row.hubspotUrl,

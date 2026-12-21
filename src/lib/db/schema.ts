@@ -176,11 +176,14 @@ export const schemaStatements = [
     synced_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (organization_id, master_sku)
   )`,
-  // What each Master SKU counts as on the directory pages (src/config/sku-pods.ts), set when the sheet is synced.
+  // What each Master SKU counts as (the sheet's POD flavors, POD type and Status; src/lib/directory/sku-pods.ts), set at sync.
   `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS pod_flavors text[] NOT NULL DEFAULT '{}'`,
   `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS format_label text`,
   `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS other_type text`,
   `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS upsell boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS pod_type text`,
+  `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT ''`,
+  `ALTER TABLE sku_crosswalk_skus ADD COLUMN IF NOT EXISTS unreported_cans boolean NOT NULL DEFAULT false`,
   `CREATE TABLE IF NOT EXISTS sku_crosswalk_lines (
     organization_id uuid NOT NULL REFERENCES organizations (id),
     pipeline text NOT NULL,

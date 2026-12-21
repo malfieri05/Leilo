@@ -270,13 +270,16 @@ function Cell({ column, row }: { column: DirectoryColumn; row: DistributorRow })
       return <Td right>{formatChange(throughChangePct(row))}</Td>;
     case "skus": {
       const detail = podDetail(row);
+      const unreported = row.skusCarried === 0 && row.cansUnreported;
       return (
         <Td right>
-          {formatCount(row.skusCarried)}
+          {unreported ? <span className="text-muted">Flavors not reported</span> : formatCount(row.skusCarried)}
           {detail ? <span className="block text-xs font-normal text-muted">{detail}</span> : null}
         </Td>
       );
     }
+    case "mixPods":
+      return <Td right>{formatCount(row.mixPods)}</Td>;
     case "fillRate":
       return <Td right>{row.fillRatePct == null ? "Not tracked" : formatPct(row.fillRatePct)}</Td>;
     case "firstOrder":

@@ -118,8 +118,15 @@ export type AccountRow = {
   lifetimeRevenue: number;
   changePct: number | null;
   periodOrders: number;
-  /** PODs: distinct can flavors (0 to 6) bought in the last 90 days. The field keeps its old name. */
+  /** Can PODs: distinct can flavors bought in the last 90 days (field keeps its old name). Never added to mixPods. */
   skusCarried: number;
+  /** Drink-mix PODs: distinct drink-mix flavors bought in the last 90 days. */
+  mixPods: number;
+  /** Bought cans whose flavor was not reported (such as DSD "Assorted") in the same 90 days. */
+  cansUnreported: boolean;
+  /** Active can and drink-mix flavors on the crosswalk sheet: the "of 6" and "of 3". */
+  canPodsOf: number;
+  mixPodsOf: number;
   /** Formats bought in the same window: Single cans, 4-packs, Classic Variety, Mocktail Variety. */
   skuFormats: string[];
   /** Non-can product types bought in the same window, such as Kava Powders. */
@@ -152,8 +159,15 @@ export type LocationRow = {
   lifetimeRevenue: number;
   changePct: number | null;
   periodOrders: number;
-  /** PODs: distinct can flavors (0 to 6) bought in the last 90 days. The field keeps its old name. */
+  /** Can PODs: distinct can flavors bought in the last 90 days (field keeps its old name). Never added to mixPods. */
   skusCarried: number;
+  /** Drink-mix PODs: distinct drink-mix flavors bought in the last 90 days. */
+  mixPods: number;
+  /** Bought cans whose flavor was not reported (such as DSD "Assorted") in the same 90 days. */
+  cansUnreported: boolean;
+  /** Active can and drink-mix flavors on the crosswalk sheet: the "of 6" and "of 3". */
+  canPodsOf: number;
+  mixPodsOf: number;
   /** Formats bought in the same window: Single cans, 4-packs, Classic Variety, Mocktail Variety. */
   skuFormats: string[];
   /** Non-can product types bought in the same window, such as Kava Powders. */
@@ -320,8 +334,14 @@ export type DistributorRow = {
   priorSalesThrough: number;
   accountsServed: number;
   locationsServed: number;
-  /** PODs: distinct can flavors in the last 12 months, through it or bought by it. */
+  /** Can PODs: distinct can flavors in the last 12 months, through it or bought by it. Never added to mixPods. */
   skusCarried: number;
+  /** Drink-mix PODs over the same 12 months. */
+  mixPods: number;
+  cansUnreported: boolean;
+  /** Active can and drink-mix flavors on the crosswalk sheet: the "of 6" and "of 3". */
+  canPodsOf: number;
+  mixPodsOf: number;
   skuFormats: string[];
   otherProducts: string[];
   /** Product dollars shipped / ordered. KEHE only; null elsewhere. */

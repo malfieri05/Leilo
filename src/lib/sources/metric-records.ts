@@ -9,6 +9,7 @@ import {
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
 import { dsdThroughPredicate, partnerFilterSql } from "@/lib/sources/dsd-model";
+import { loadChannelPodLocations } from "@/lib/sources/channel-pods";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import {
   hubspotOverviewToSql,
@@ -53,6 +54,10 @@ export async function loadMetricRecords(request: MetricRecordsRequest): Promise<
     const organizationId = await leiloOrganizationId(sql);
     if (request.metric === "missing-industry") {
       return { ok: true, kind: "company", title: "Companies missing Industry Type", rows: await missingIndustry(sql, organizationId, request.today) };
+    }
+    if (request.metric === "can-pods" || request.metric === "mix-pods") {
+      const title = request.metric === "can-pods" ? "Can PODs by location" : "Drink-mix PODs by location";
+      return { ok: true, kind: "location", title, rows: await loadChannelPodLocations(sql, organizationId, request) };
     }
     if (isOrderMetric(request.metric)) {
       return { ok: true, kind: "order", title: orderTitle(request), rows: await orderRows(sql, organizationId, request) };

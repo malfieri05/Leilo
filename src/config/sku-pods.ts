@@ -1,61 +1,31 @@
 /**
- * POD (point of distribution) rules for the Accounts, Locations and Distributors pages. Edit this file, not the code.
+ * POD (point of distribution) settings for the directory and Sales overview pages.
  *
- * Which Master SKU a HubSpot line item is comes from the SKU crosswalk Google Sheet (GOOGLE_SHEET_SKU_CROSSWALK_ID).
- * This file says what each Master SKU counts as. Names must match the sheet's "Master SKU" column exactly.
- * Changes apply on the next HubSpot or Google Sheets sync, which re-reads the sheet.
+ * What each Master SKU counts as comes from the SKU crosswalk Google Sheet (GOOGLE_SHEET_SKU_CROSSWALK_ID), "SKU
+ * Crosswalk" tab: "POD flavors" (semicolon-separated), "POD type" (Can or Drink mix) and "Status" (Active, Retired,
+ * Sample, Non-product). Edit the sheet, not the code; the next HubSpot or Google Sheets sync re-reads it.
+ * This file only holds the sheet's own words the app matches on and the order formats are shown in.
  */
 
-/** The six can flavors. PODs = how many of these a location carries (0 to 6). */
-export const POD_FLAVORS = [
-  "Raspberry Hibiscus",
-  "Blackberry Orange",
-  "Tangerine Mango",
-  "Pina Colada",
-  "Lime Margarita",
-  "Moscow Mule",
-] as const;
+/** The sheet's "POD type" values. Can and drink-mix PODs are always counted apart, never added together. */
+export const POD_TYPES = { can: "Can", drinkMix: "Drink mix" } as const;
+export type PodType = (typeof POD_TYPES)[keyof typeof POD_TYPES];
 
-/** Codes the sheet's Flavor column uses for variety packs, such as "RH / BO / TM". */
-export const FLAVOR_CODES: Record<string, (typeof POD_FLAVORS)[number]> = {
-  RH: "Raspberry Hibiscus",
-  BO: "Blackberry Orange",
-  TM: "Tangerine Mango",
-  PC: "Pina Colada",
-  LM: "Lime Margarita",
-  MM: "Moscow Mule",
-};
+/** The sheet's "Status" value for items that can be suggested under "Not carried". */
+export const ACTIVE_STATUS = "Active";
 
-/** The sheet's Product Type for cans. Every other product type is listed as "other products". */
+/** The sheet's Product Type for cans. Active cans with no POD flavors are cans whose flavor was not reported. */
 export const CAN_PRODUCT_TYPE = "Cans/RTDs";
 
-/** Never counted as a POD, format or other product, and never suggested. Their orders stay in revenue. */
-export const NOT_COUNTED_SKUS = [
-  "Variety Sampler",
-  "Assorted – Flavor Not Reported (DSD)",
-  "Luna Sleep – Single Can",
-  "Luna Sleep – 4-Pack",
-];
-
-/** Retired. Their flavors still count as PODs, but they are not shown as a format and never suggested. */
-export const RETIRED_SKUS = ["General Variety (72-pack, retired)", "Pina Colada Variety (72-pack, retired)"];
-
-/** Formats shown under the POD count, in this order. */
-export const FORMATS = {
-  single: "Single cans",
-  fourPack: "4-packs",
-  classic: "Classic Variety",
-  mocktail: "Mocktail Variety",
-} as const;
-export const FORMAT_ORDER: string[] = Object.values(FORMATS);
-
-/** The sheet's Format column for single cans and 4-packs, and the Master SKUs of the active variety packs. */
-export const SINGLE_CAN_FORMAT = "Single Can";
-export const FOUR_PACK_FORMAT = "4-Pack";
-export const VARIETY_FORMATS: Record<string, string> = {
-  "Classic Variety": FORMATS.classic,
-  "Mocktail Variety": FORMATS.mocktail,
+/** Format labels for the sheet's "Format" column. Variety packs use their Master SKU as the label. */
+export const FORMAT_LABELS: Record<string, string> = {
+  "Single Can": "Single cans",
+  "4-Pack": "4-packs",
+  "Drink Mix Stick": "Drink-mix sticks",
 };
+export const VARIETY_FORMAT = "Variety Pack";
+export const SINGLE_CANS = "Single cans";
+export const FOUR_PACKS = "4-packs";
 
-/** Non-can products suggested in "Not carried" when missing. */
-export const UPSELL_OTHER_SKUS = ["Drink Mix Berry – Single Stick", "Drink Mix Lemon Lime – Single Stick"];
+/** Formats are listed in this order; any other label follows, A to Z. */
+export const FORMAT_ORDER = ["Single cans", "4-packs", "Classic Variety", "Mocktail Variety", "Drink-mix sticks", "Drink Mix Variety (60-pack)"];

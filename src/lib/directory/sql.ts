@@ -4,7 +4,8 @@ import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { overviewLandedSql, storeRegionSql } from "@/lib/sources/landed-state";
 import { addDays } from "@/lib/sources/sales-overview-model";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
-import { podLineSql } from "@/lib/directory/sku-pods";
+import { POD_TYPES } from "@/config/sku-pods";
+import { podCountsSql, podLineSql, podTotalSql } from "@/lib/directory/sku-pods";
 import type { DirectoryScope } from "@/lib/directory/types";
 
 /**
@@ -163,19 +164,15 @@ export function buildCtes(options: CteOptions): Ctes {
       where: options.rootId || options.locationId ? undefined : `p.ship_date > ${t12}::date`,
     })}
   ),
-  -- PODs: distinct can flavors in the last 90 days, plus the formats and other product types bought then.
+  -- Can and drink-mix PODs (counted apart) in the last 90 days, plus the formats and other product types bought then.
   sku_loc AS (
-    SELECT loc_id, COUNT(DISTINCT flavor)::int AS n,
-           ARRAY_AGG(DISTINCT format_label) FILTER (WHERE format_label IS NOT NULL) AS formats,
-           ARRAY_AGG(DISTINCT other_type) FILTER (WHERE other_type IS NOT NULL) AS others
+    SELECT loc_id, ${podCountsSql()}
     FROM pod_line
     WHERE ship_date > ${d90}::date AND ship_date <= ${asOfSlot}::date
     GROUP BY loc_id
   ),
   sku_root AS (
-    SELECT root_id, COUNT(DISTINCT flavor)::int AS n,
-           ARRAY_AGG(DISTINCT format_label) FILTER (WHERE format_label IS NOT NULL) AS formats,
-           ARRAY_AGG(DISTINCT other_type) FILTER (WHERE other_type IS NOT NULL) AS others
+    SELECT root_id, ${podCountsSql()}
     FROM pod_line
     WHERE ship_date > ${d90}::date AND ship_date <= ${asOfSlot}::date
     GROUP BY root_id
@@ -198,7 +195,11 @@ export function buildCtes(options: CteOptions): Ctes {
            (a.parent_account_id IS NULL AND COALESCE(k.child_locations, 0) = 0 AND NULLIF(btrim(a.chain_name), '') IS NOT NULL) AS no_parent_record,
            l.last_order, l.first_order, l.orders_to_date, l.period_orders,
            l.period_revenue, l.prior_revenue, l.lifetime_revenue,
-           COALESCE(sl.n, 0) AS skus,
+           COALESCE(sl.can_pods, 0) AS skus,
+           COALESCE(sl.mix_pods, 0) AS mix_pods,
+           COALESCE(sl.unreported, false) AS cans_unreported,
+           ${podTotalSql("$1", POD_TYPES.can)} AS can_pods_of,
+           ${podTotalSql("$1", POD_TYPES.drinkMix)} AS mix_pods_of,
            COALESCE(sl.formats, ARRAY[]::text[]) AS sku_formats,
            COALESCE(sl.others, ARRAY[]::text[]) AS other_products,
            COALESCE(lk.recent_keys, lk.all_keys, ARRAY[]::text[]) AS keys,
@@ -249,7 +250,11 @@ export function buildCtes(options: CteOptions): Ctes {
            ac.last_order, ac.first_order, ac.period_orders,
            ac.period_revenue, ac.prior_revenue, ac.lifetime_revenue,
            ac.states,
-           COALESCE(sr.n, 0) AS skus,
+           COALESCE(sr.can_pods, 0) AS skus,
+           COALESCE(sr.mix_pods, 0) AS mix_pods,
+           COALESCE(sr.unreported, false) AS cans_unreported,
+           ${podTotalSql("$1", POD_TYPES.can)} AS can_pods_of,
+           ${podTotalSql("$1", POD_TYPES.drinkMix)} AS mix_pods_of,
            COALESCE(sr.formats, ARRAY[]::text[]) AS sku_formats,
            COALESCE(sr.others, ARRAY[]::text[]) AS other_products,
            COALESCE(rk.recent_keys, rk.all_keys, ARRAY[]::text[]) AS keys

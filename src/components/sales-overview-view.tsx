@@ -1,3 +1,4 @@
+import { PodSnapshot } from "@/components/pod-snapshot";
 import { formatMoney as money } from "@/lib/format/money";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { MetricKpiCard } from "@/components/metric-kpi-card";
@@ -132,6 +133,8 @@ export function SalesOverviewHeroView({
             <LifetimeSnapshotCard value={hero.health.lifetime} />
           }
         />
+
+        <PodSnapshot pods={hero.pods} periodLabel={period.label} />
       </section>
     </div>
   );

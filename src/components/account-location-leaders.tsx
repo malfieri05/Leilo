@@ -77,7 +77,8 @@ export function AccountLocationLeaders({
                 {active === "account" ? <th className="pb-2">Avg revenue / location</th> : null}
                 {showDetail ? (
                   <>
-                    <th className="pb-2">SKUs</th>
+                    <th className="pb-2">Can PODs</th>
+                    <th className="pb-2">Drink-mix PODs</th>
                     <th className="pb-2">Industry type</th>
                   </>
                 ) : null}
@@ -98,7 +99,14 @@ export function AccountLocationLeaders({
                   ) : null}
                   {showDetail ? (
                     <>
-                      <td className="py-3 tabular">{row.skuCount.toLocaleString()}</td>
+                      <td className="py-3 tabular">
+                        {row.canPods === 0 && row.cansUnreported ? (
+                          <span className="text-muted">Flavors not reported</span>
+                        ) : (
+                          row.canPods.toLocaleString()
+                        )}
+                      </td>
+                      <td className="py-3 tabular">{row.mixPods.toLocaleString()}</td>
                       <td className="py-3 text-muted">{row.industryType || "Needs a type"}</td>
                     </>
                   ) : null}

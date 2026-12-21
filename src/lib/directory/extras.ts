@@ -14,8 +14,8 @@ import type {
   UpsellItem,
 } from "@/lib/directory/types";
 import { addDays, shiftYears } from "@/lib/sources/sales-overview-model";
-import { POD_FLAVORS, FORMATS } from "@/config/sku-pods";
-import { itemKey, podItemsSql } from "@/lib/directory/sku-pods";
+import { ACTIVE_STATUS, FOUR_PACKS, POD_TYPES, SINGLE_CANS } from "@/config/sku-pods";
+import { CAN_FLAVORS_GROUP, itemKey, MIX_FLAVORS_GROUP, podItemsSql } from "@/lib/directory/sku-pods";
 import { DSD_PIPELINE, KEHE_PIPELINE, ORDER_PIPELINE } from "@/lib/sources/sku-crosswalk";
 
 export type ExtrasTarget = {
@@ -178,50 +178,69 @@ const PIPELINE_LABELS: Record<string, string> = {
   [DSD_PIPELINE]: "DSD",
 };
 
+/** Active POD flavors from the crosswalk sheet, in sheet order: the "of 6" and "of 3" totals. */
+export type PodCatalog = { can: string[]; mix: string[] };
+
+export async function loadPodCatalog(sql: Sql, organizationId: string): Promise<PodCatalog> {
+  const rows = asRows(
+    await sql.query(
+      `SELECT s.pod_type, f.flavor
+       FROM sku_crosswalk_skus s
+       CROSS JOIN LATERAL unnest(s.pod_flavors) WITH ORDINALITY AS f(flavor, n)
+       WHERE s.organization_id = $1 AND s.status = $2 AND s.pod_type IS NOT NULL
+       ORDER BY s.position, f.n`,
+      [organizationId, ACTIVE_STATUS],
+    ),
+  );
+  const pick = (type: string) => [...new Set(rows.filter((row) => row.pod_type === type).map((row) => str(row.flavor)))];
+  return { can: pick(POD_TYPES.can), mix: pick(POD_TYPES.drinkMix) };
+}
+
 /**
- * What to suggest when it is not carried: the six flavors, 4-packs where the channel sells them (a paid 4-pack line
- * item in that pipeline on the crosswalk), and the active variety packs and products marked for upsell. Never retired
- * items or samplers. \`pipelines\` are the HubSpot pipelines the target buys through; none means Direct.
+ * What to suggest when it is not carried, all from Active rows of the crosswalk sheet: missing can and drink-mix
+ * flavors, 4-packs where the channel sells them (a paid 4-pack line item in that pipeline), and the other active formats
+ * (variety packs, drink-mix sticks). Never retired items, samples or non-product lines. Single cans are not suggested
+ * as a format; the missing flavors cover them. `pipelines` are the HubSpot pipelines the target buys through; none
+ * means Direct.
  */
 export async function loadUpsellItems(sql: Sql, organizationId: string, pipelines: string[]): Promise<UpsellItem[]> {
   const channels = pipelines.length ? pipelines : [ORDER_PIPELINE];
-  const [marked, fourPacks] = await Promise.all([
+  const [catalog, marked, fourPacks] = await Promise.all([
+    loadPodCatalog(sql, organizationId),
     sql.query(
-      `SELECT master_sku, format_label, other_type FROM sku_crosswalk_skus
-       WHERE organization_id = $1 AND upsell ORDER BY position`,
-      [organizationId],
+      `SELECT format_label, MIN(position) AS position FROM sku_crosswalk_skus
+       WHERE organization_id = $1 AND upsell AND format_label <> ALL ($2::text[])
+       GROUP BY format_label ORDER BY 2`,
+      [organizationId, [SINGLE_CANS, FOUR_PACKS]],
     ),
     sql.query(
       `SELECT DISTINCT cl.pipeline, r.pod_flavors[1] AS flavor
        FROM sku_crosswalk_lines cl
        JOIN sku_crosswalk_skus r ON r.organization_id = cl.organization_id AND r.master_sku = cl.master_sku
-       WHERE cl.organization_id = $1 AND cl.pipeline = ANY ($2::text[])
+       WHERE cl.organization_id = $1 AND cl.pipeline = ANY ($2::text[]) AND r.upsell
          AND r.format_label = $3 AND cardinality(r.pod_flavors) = 1 AND cl.line_type NOT ILIKE 'sample%'`,
-      [organizationId, channels, FORMATS.fourPack],
+      [organizationId, channels, FOUR_PACKS],
     ),
   ]);
-  const items: UpsellItem[] = POD_FLAVORS.map((flavor) => ({
-    sku: itemKey("flavor", flavor),
-    name: flavor,
-    kind: "flavor",
-    group: "Flavors",
-  }));
+  const flavor = (name: string, group: string): UpsellItem => ({ sku: itemKey("flavor", name), name, kind: "flavor", group });
+  const items: UpsellItem[] = [
+    ...catalog.can.map((name) => flavor(name, CAN_FLAVORS_GROUP)),
+    ...catalog.mix.map((name) => flavor(name, MIX_FLAVORS_GROUP)),
+  ];
   const packs = asRows(fourPacks);
   if (packs.length) {
     const note = channels
       .map((pipeline) => {
-        const flavors = POD_FLAVORS.filter((flavor) => packs.some((row) => row.pipeline === pipeline && row.flavor === flavor));
+        const flavors = catalog.can.filter((name) => packs.some((row) => row.pipeline === pipeline && row.flavor === name));
         return flavors.length ? `${PIPELINE_LABELS[pipeline] ?? pipeline}: ${flavors.join(", ")}` : "";
       })
       .filter(Boolean)
       .join(". ");
-    items.push({ sku: itemKey("format", FORMATS.fourPack), name: FORMATS.fourPack, kind: "format", group: "Formats", note });
+    items.push({ sku: itemKey("format", FOUR_PACKS), name: FOUR_PACKS, kind: "format", group: "Formats", note });
   }
   for (const row of asRows(marked)) {
-    const format = blank(row.format_label);
-    const other = blank(row.other_type);
-    if (format) items.push({ sku: itemKey("format", format), name: format, kind: "format", group: "Formats" });
-    else if (other) items.push({ sku: itemKey("other", str(row.master_sku)), name: str(row.master_sku), kind: "other", group: other });
+    const format = str(row.format_label);
+    items.push({ sku: itemKey("format", format), name: format, kind: "format", group: "Formats" });
   }
   return items;
 }

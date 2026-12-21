@@ -71,6 +71,10 @@ export function toAccountRow(row: Record<string, unknown>): AccountRow {
     changePct: changePct(periodRevenue, priorRevenue),
     periodOrders: num(row.period_orders),
     skusCarried: num(row.skus),
+    mixPods: num(row.mix_pods),
+    cansUnreported: row.cans_unreported === true,
+    canPodsOf: num(row.can_pods_of),
+    mixPodsOf: num(row.mix_pods_of),
     skuFormats: sortFormats(textArray(row.sku_formats)),
     otherProducts: textArray(row.other_products).sort(),
   };
@@ -104,6 +108,10 @@ export function toLocationRow(row: Record<string, unknown>): LocationRow & { has
     changePct: changePct(periodRevenue, priorRevenue),
     periodOrders: num(row.period_orders),
     skusCarried: num(row.skus),
+    mixPods: num(row.mix_pods),
+    cansUnreported: row.cans_unreported === true,
+    canPodsOf: num(row.can_pods_of),
+    mixPodsOf: num(row.mix_pods_of),
     skuFormats: sortFormats(textArray(row.sku_formats)),
     otherProducts: textArray(row.other_products).sort(),
     // Rows from the order scope have ordered; only the "never ordered" child rows carry `has_ordered = false`.

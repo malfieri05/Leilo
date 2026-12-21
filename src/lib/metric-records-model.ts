@@ -25,6 +25,8 @@ export const METRIC_KEYS = [
   "industry-accounts",
   "industry-revenue",
   "sku-revenue",
+  "can-pods",
+  "mix-pods",
 ] as const;
 
 export type MetricKey = (typeof METRIC_KEYS)[number];
@@ -77,7 +79,12 @@ export type LocationRecord = {
   /** Orders and revenue in the selected period. */
   orders: number;
   revenue: number;
+  /** Can PODs. */
   skus: number;
+  /** Drink-mix PODs, counted apart from can PODs. */
+  mixPods: number;
+  /** Bought cans whose flavor was not reported; shown instead of 0 can PODs. */
+  cansUnreported: boolean;
   hasOrdered: boolean;
   hubspotId: string;
 };
@@ -102,6 +109,7 @@ export type DrawerResult =
 
 export type MetricRecordsResult =
   | { ok: true; kind: "company" | "order"; title: string; rows: Array<CompanyRecord | OrderRecord> }
+  | { ok: true; kind: "location"; title: string; rows: LocationRecord[] }
   | { ok: false; message: string };
 
 export function isMetricKey(value: string): value is MetricKey {

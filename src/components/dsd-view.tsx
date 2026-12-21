@@ -1,3 +1,4 @@
+import { PodsByFlavorTable, PODS_BY_FLAVOR_TIP } from "@/components/pods-by-flavor-table";
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { DsdTerritoryPanel, DsdTerritoryPlaceholder } from "@/components/dsd-territory-panel";
@@ -6,6 +7,7 @@ import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { ChannelCustomerTypeTrend } from "@/components/channel-customer-type-trend";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
+import { podMetrics } from "@/lib/pod-metrics";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
@@ -23,9 +25,7 @@ import {
   DSD_INTAKE_TIP,
   DSD_LEADERS_TIP,
   DSD_LOCATIONS_TIP,
-  DSD_PODS_BY_SKU_TIP,
   DSD_SALES_TO_TREND_TIP,
-  DSD_PODS_TIP,
   DSD_PRODUCT_TYPE_TIP,
   DSD_SKU_TIP,
   DSD_SKUS_TIP,
@@ -158,7 +158,7 @@ export function DsdHeroView({
               infoTip: DSD_ACCOUNTS_TIP,
             },
             { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat", infoTip: DSD_SKUS_TIP },
-            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×", infoTip: DSD_PODS_TIP },
+            ...podMetrics(report.pods),
           ]}
         />
         <CustomerTypeSection
@@ -249,12 +249,12 @@ export function DsdRestView({
           </MixRevenuePanel>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="PODs by SKU" action={period.label} variant="refined" infoTip={DSD_PODS_BY_SKU_TIP}>
-            {report.skus.length === 0 ? (
+          <Panel title="PODs by flavor" action={period.label} variant="refined" infoTip={PODS_BY_FLAVOR_TIP}>
+            {report.pods.byFlavor.length === 0 ? (
               <Empty />
             ) : (
               <ScrollRegion>
-                <SkuTable rows={report.skus} pods />
+                <PodsByFlavorTable pods={report.pods} />
               </ScrollRegion>
             )}
           </Panel>
@@ -336,7 +336,7 @@ function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number
       <thead>
         <tr>
           <th className="pb-2">SKU</th>
-          <th className="pb-2">{pods ? "PODs" : "Revenue"}</th>
+          <th className="pb-2">{pods ? "Locations" : "Revenue"}</th>
           {pods ? <th className="pb-2">Revenue</th> : null}
         </tr>
       </thead>

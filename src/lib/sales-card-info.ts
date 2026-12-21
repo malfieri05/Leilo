@@ -54,9 +54,6 @@ export const OVERVIEW_TIERED_TIP =
 export const DIRECT_TOTAL_TIP =
   "HubSpot revenue on Direct orders in this period and region: #B- and RepRally or Faire retailer orders, excluding KEHE, UNFI, and DSD distributor companies. The chart uses the same orders by ship date.";
 
-export const DIRECT_PODS_TIP =
-  "Distinct Direct location and SKU pairs on orders in the selected period. A store that ordered the same SKU more than once still counts once.";
-
 export function directActivityTip(kind: "locations" | "accounts", days: number) {
   const who =
     kind === "locations"
@@ -83,9 +80,6 @@ export const DIRECT_PRODUCT_TYPE_TIP =
 export const DIRECT_INDUSTRY_TIP =
   "Direct revenue and location counts by HubSpot industry type for Direct orders in this period. The count is LOCATIONS, not parent accounts.";
 
-export const DIRECT_PODS_BY_PRODUCT_TIP =
-  "For each product, distinct Direct locations that ordered that SKU in this period, with the line revenue beside it.";
-
 export function channelLifetimeTip(channel: string) {
   return `Distinct ${channel} companies with at least one ${channel} order in this sales view. Each company is counted once.`;
 }
@@ -104,9 +98,6 @@ export const KEHE_ACCOUNTS_TIP =
 
 export const KEHE_SKUS_TIP =
   "Distinct SKUs shipped on KEHE #K- orders in this period.";
-
-export const KEHE_PODS_TIP =
-  "Distinct retailer and SKU pairs on KEHE #K- orders in this period.";
 
 export const KEHE_FILL_CARD_TIP =
   "Dollars shipped divided by dollars ordered on KEHE #K- orders in this period. Weeks that shipped $0 stay in the total.";
@@ -129,9 +120,6 @@ export const KEHE_SKU_TIP =
 export const KEHE_PRODUCT_TYPE_TIP =
   "KEHE #K- line-item revenue in this period, grouped into product families.";
 
-export const KEHE_PODS_BY_SKU_TIP =
-  "For each SKU, distinct KEHE retailer locations that ordered it in this period, with the line revenue beside it.";
-
 export const KEHE_INDUSTRY_TIP =
   "KEHE through revenue and location counts by the retailer HubSpot industry type in this period. The count is LOCATIONS, not parent accounts.";
 
@@ -153,9 +141,6 @@ export const DSD_ACCOUNTS_TIP =
 export const DSD_SKUS_TIP =
   "Distinct SKUs shipped on DSD through orders in this period.";
 
-export const DSD_PODS_TIP =
-  "Distinct retailer and SKU pairs on DSD through orders in this period.";
-
 export const DSD_TERRITORY_TIP =
   "HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. A pin is the Census match for that company's HubSpot street, city, state, and postal code. A company with no match stays in the list and is not pinned. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A shared state is filled more lightly. Hover a pin or a shaded territory for industry type, sales to, sales through, locations served (all time), first order date, and SKUs. First order date is the date of the first paid order from Leilo to that distributor. SKUs are sales through when the partner has through lines, otherwise the SKUs on that distributor's orders from Leilo. This map is coverage, not period revenue.";
 
@@ -176,9 +161,6 @@ export const DSD_SKU_TIP =
 
 export const DSD_PRODUCT_TYPE_TIP =
   "DSD through line-item revenue in this period, grouped into product families.";
-
-export const DSD_PODS_BY_SKU_TIP =
-  "For each SKU, distinct DSD retailer locations that ordered it in this period, with the line revenue beside it.";
 
 export const DSD_INDUSTRY_TIP =
   "DSD through revenue and location counts by the retailer HubSpot industry type in this period. The count is LOCATIONS, not parent accounts.";
@@ -216,9 +198,6 @@ export const UNFI_ACCOUNTS_TIP =
 export const UNFI_SKUS_TIP =
   "Distinct SKUs shipped on UNFI #U- orders in this period.";
 
-export const UNFI_PODS_TIP =
-  "Distinct retailer and SKU pairs on UNFI #U- orders in this period.";
-
 export const UNFI_RETAILERS_TIP =
   "Distinct UNFI through store companies or parent accounts in each bucket. The period total counts each one once for the whole period.";
 
@@ -227,9 +206,6 @@ export const UNFI_SKU_TIP =
 
 export const UNFI_PRODUCT_TYPE_TIP =
   "UNFI #U- line-item revenue in this period, grouped into product families.";
-
-export const UNFI_PODS_BY_SKU_TIP =
-  "For each SKU, distinct UNFI retailer locations that ordered it in this period, with the line revenue beside it.";
 
 export const UNFI_INDUSTRY_TIP =
   "UNFI through revenue and location counts by the retailer HubSpot industry type in this period. The count is LOCATIONS, not parent accounts.";

@@ -18,7 +18,6 @@ export type ThroughSalesTotals = {
   revenue: number;
   priorRevenue: number;
   skus: number;
-  pods: number;
   latestShip: string | null;
 };
 
@@ -66,10 +65,7 @@ export async function salesTotals(
   const cuts = first(
     await sql.query(
       `SELECT
-         COUNT(DISTINCT l.sku) FILTER (WHERE l.sku IS NOT NULL AND btrim(l.sku) <> '')::int AS skus,
-         COUNT(DISTINCT (o.account_id::text || '|' || l.sku)) FILTER (
-           WHERE o.account_id IS NOT NULL AND l.sku IS NOT NULL AND btrim(l.sku) <> ''
-         )::int AS pods
+         COUNT(DISTINCT l.sku) FILTER (WHERE l.sku IS NOT NULL AND btrim(l.sku) <> '')::int AS skus
        FROM orders o
        JOIN order_lines l ON l.order_id = o.id
        LEFT JOIN accounts a ON a.id = o.account_id
@@ -86,7 +82,6 @@ export async function salesTotals(
     revenue: num(money.revenue),
     priorRevenue: num(money.prior_revenue),
     skus: num(cuts.skus),
-    pods: num(cuts.pods),
     latestShip: dateOnly(money.latest_ship),
   };
 }

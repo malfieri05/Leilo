@@ -65,7 +65,10 @@ export type TierAccount = {
   revenue: number;
   revenue12m: number;
   revenue90d: number;
-  skuCount90: number;
+  /** Can and drink-mix PODs (flavors carried) in the last 90 days, never added together. */
+  canPods90: number;
+  mixPods90: number;
+  cansUnreported90: boolean;
   city: string | null;
   state: string | null;
   industryType?: string | null;

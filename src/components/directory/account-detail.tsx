@@ -19,7 +19,9 @@ import {
   formatMoney,
   formatPct,
   podDetail,
-  podText,
+  canPodText,
+  canPodTile,
+  mixPodText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { channelTag, locationRecords, locationStatusCounts, skuList, skuRecords } from "@/lib/directory/account-view";
@@ -139,14 +141,26 @@ export function AccountDetail({
             }}
           />
           <RecordTile
-            label="PODs"
-            value={podText(account)}
-            detail={[multi ? "Last 90 days, all locations" : "Last 90 days", podDetail(account)].filter(Boolean).join(" · ")}
+            label="Can PODs"
+            value={canPodTile(account).value}
+            detail={[canPodTile(account).note, multi ? "Last 90 days, all locations" : "Last 90 days", podDetail(account)].filter(Boolean).join(" · ")}
             info={DIRECTORY_TIPS.skusCarried}
             records={{
               set: "skus",
               title: "Products carried",
-              summary: `${podText(account)} PODs`,
+              summary: `${canPodText(account)} can PODs · ${mixPodText(account)} drink-mix PODs`,
+              period: "Last 90 days",
+            }}
+          />
+          <RecordTile
+            label="Drink-mix PODs"
+            value={mixPodText(account)}
+            detail={multi ? "Last 90 days, all locations" : "Last 90 days"}
+            info={DIRECTORY_TIPS.mixPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: `${canPodText(account)} can PODs · ${mixPodText(account)} drink-mix PODs`,
               period: "Last 90 days",
             }}
           />

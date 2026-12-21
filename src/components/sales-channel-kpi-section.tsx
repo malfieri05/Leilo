@@ -27,6 +27,8 @@ type Metric = {
   infoTip?: string;
   /** Raw dollars behind a formatted revenue figure. */
   amount?: number;
+  /** Opens the POD list by location. `count` is the number of locations it lists. */
+  pods?: { metric: "can-pods" | "mix-pods"; count: number };
 };
 
 const REVENUE_TREE_ORDER = ["Direct", "KEHE", "DSD", "UNFI"] as const;
@@ -517,6 +519,15 @@ function HeroRevenueCard({
                   to={skus.to}
                   partner={skus.partner}
                   count={skus.count}
+                />
+              ) : metric.pods ? (
+                <MetricKpiCard
+                  key={metric.label}
+                  {...shared}
+                  metric={metric.pods.metric}
+                  title={`${metric.label} by location`}
+                  tileValue={metric.pods.count}
+                  tileKind="count"
                 />
               ) : (
                 <KpiCard key={metric.label} {...shared} />

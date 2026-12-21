@@ -1,3 +1,4 @@
+import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { industryTotals, salesSyncedAt, salesTotals, skuCuts } from "@/lib/sources/distributor-through-queries";
@@ -63,7 +64,7 @@ export type KeheOverview =
       throughRevenue: number;
       throughPriorRevenue: number | null;
       skusCarried: number;
-      pods: number;
+      pods: ChannelPods;
       fillRate: number | null;
       dollarsOrdered: number;
       dollarsShipped: number;
@@ -115,6 +116,7 @@ export type KeheSalesHero = Pick<
 export type KeheSalesRest = Pick<
   KeheReady,
   | "skus"
+  | "pods"
   | "topRetailers"
   | "accountLeaders"
   | "families"
@@ -176,7 +178,8 @@ async function cachedKeheSalesHero(
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
   const salesToScope = keheSalesToScope(organizationId, region);
-  const [sales, salesTo, fill, salesSync, distributorFlow, revenueTrend, health] = await Promise.all([
+  const [pods, sales, salesTo, fill, salesSync, distributorFlow, revenueTrend, health] = await Promise.all([
+    loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "kehe", partner: null }),
     salesTotals(sql, organizationId, "kehe", region, period),
     invoiceChannelRevenue(sql, organizationId, "KEHE", region, period),
     loadKeheFill(sql, organizationId, region, period, today, storeId),
@@ -193,7 +196,7 @@ async function cachedKeheSalesHero(
     throughRevenue: sales.revenue,
     throughPriorRevenue: period.compareFrom ? sales.priorRevenue : null,
     skusCarried: sales.skus,
-    pods: sales.pods,
+    pods,
     fillRate: fill.period.fill,
     dollarsOrdered: fill.period.ordered,
     dollarsShipped: fill.period.shipped,
@@ -211,6 +214,7 @@ async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, to
   cacheTag("sales-reports");
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
+  const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "kehe", partner: null });
   const [cuts, industry, skuNames, topRetailers, revenueTrend, accountsTrend, salesToByDc, customerTypes] = await Promise.all([
     skuCuts(sql, organizationId, "kehe", region, period),
     industryTotals(sql, organizationId, "kehe", region, period),
@@ -228,6 +232,7 @@ async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, to
       revenue: row.revenue,
       pods: row.pods,
     })),
+    pods: await podsLoad,
     topRetailers: topRetailers.locations,
     accountLeaders: topRetailers.accounts,
     families: cuts.families,
@@ -253,8 +258,9 @@ async function cachedKeheOverview(
   await ensureSchema();
   const organizationId = await leiloOrganizationId(sql);
     const trendScope = keheScope(organizationId, region);
-    const [sales, cuts, fill, industry, salesSync, stockSync, stockRawUrl, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, salesToByDc, historyRows, health, customerTypes] =
+    const [pods, sales, cuts, fill, industry, salesSync, stockSync, stockRawUrl, stockPair, growth, distributorFlow, skuNames, topRetailers, revenueTrend, accountsTrend, salesToByDc, historyRows, health, customerTypes] =
       await Promise.all([
+      loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "kehe", partner: null }),
       salesTotals(sql, organizationId, "kehe", region, period),
       skuCuts(sql, organizationId, "kehe", region, period),
       loadKeheFill(sql, organizationId, region, period, today, storeId),
@@ -285,7 +291,7 @@ async function cachedKeheOverview(
       throughRevenue: sales.revenue,
       throughPriorRevenue: period.compareFrom ? sales.priorRevenue : null,
       skusCarried: sales.skus,
-      pods: sales.pods,
+      pods,
       fillRate: fill.period.fill,
       dollarsOrdered: fill.period.ordered,
       dollarsShipped: fill.period.shipped,
@@ -583,7 +589,9 @@ async function keheLeaders(
     city: grain === "location" ? cityFromAccountAddress(text(row.address) || null) : null,
     state: grain === "location" ? text(row.state) || null : null,
     revenue: num(row.revenue),
-    skuCount: 0,
+    canPods: 0,
+    mixPods: 0,
+    cansUnreported: false,
     industryType: null,
     locationCount: grain === "location" ? 1 : num(row.location_count),
     postalCode: grain === "location" ? text(row.postal_code) || null : null,

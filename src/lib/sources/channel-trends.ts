@@ -1,3 +1,4 @@
+import { podCountColumnsSql, podCountCteSql } from "@/lib/sources/channel-pods";
 import type { Sql } from "@/lib/db";
 import { accountRollupKeySql, accountRootJoinSql } from "@/lib/sources/account-hierarchy";
 import { customerTypeLabel, mergeHealthTypes, type HealthTypeRow } from "@/lib/sources/account-status";
@@ -39,7 +40,11 @@ export type TopAccountRow = {
   city: string | null;
   state: string | null;
   revenue: number;
-  skuCount: number;
+  /** Can and drink-mix PODs (flavors carried) in the leader window, never added together. */
+  canPods: number;
+  mixPods: number;
+  /** Bought cans whose flavor was not reported. */
+  cansUnreported: boolean;
   industryType: string | null;
   locationCount: number;
   postalCode: string | null;
@@ -464,18 +469,12 @@ export async function topAccounts(
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
-       sku_counts AS (
-         SELECT o.account_id, COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
-         FROM orders o
-         JOIN order_lines l ON l.order_id = o.id
-         JOIN accounts a ON a.id = o.account_id
-         ${hubspotIndustryJoin()}
-         WHERE o.organization_id = $1
-           AND ${window.sql}
-           AND l.revenue > 0
-           AND ${scope.whereSql}
-         GROUP BY o.account_id
-       )
+       ${podCountCteSql({
+         name: "sku_counts",
+         key: "o.account_id",
+         from: `orders o JOIN accounts a ON a.id = o.account_id ${hubspotIndustryJoin()}`,
+         where: `o.organization_id = $1 AND ${window.sql} AND ${scope.whereSql}`,
+       })}
        SELECT
          a.name,
          NULLIF(btrim(a.address), '') AS address,
@@ -483,11 +482,11 @@ export async function topAccounts(
          NULLIF(btrim(a.postal_code), '') AS postal_code,
          NULLIF(btrim(${resolvedIndustrySql()}), '') AS industry_type,
          COALESCE(SUM(o.revenue), 0) AS revenue,
-         COALESCE(MAX(sk.sku_count), 0)::int AS sku_count
+         ${podCountColumnsSql("sk")}
        FROM orders o
        JOIN accounts a ON a.id = o.account_id
        ${hubspotIndustryJoin()}
-       LEFT JOIN sku_counts sk ON sk.account_id = a.id
+       LEFT JOIN sku_counts sk ON sk.pod_key = a.id
        WHERE o.organization_id = $1
          AND ${window.sql}
          AND ${scope.whereSql}
@@ -503,7 +502,9 @@ export async function topAccounts(
     city: cityFromAccountAddress(text(row.address) || null),
     state: text(row.state) || null,
     revenue: num(row.revenue),
-    skuCount: num(row.sku_count),
+    canPods: num(row.can_pods),
+    mixPods: num(row.mix_pods),
+    cansUnreported: row.cans_unreported === true,
     industryType: text(row.industry_type) || null,
     locationCount: 1,
     postalCode: text(row.postal_code) || null,
@@ -522,30 +523,23 @@ export async function topAccountLeaders(
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
-       sku_counts AS (
-         SELECT ${rollup} AS rollup_key,
-                COUNT(DISTINCT NULLIF(btrim(l.sku), ''))::int AS sku_count
-         FROM orders o
-         JOIN order_lines l ON l.order_id = o.id
-         JOIN accounts a ON a.id = o.account_id
-         ${hubspotIndustryJoin()}
-         WHERE o.organization_id = $1
-           AND ${window.sql}
-           AND l.revenue > 0
-           AND ${scope.whereSql}
-         GROUP BY 1
-       )
+       ${podCountCteSql({
+         name: "sku_counts",
+         key: rollup,
+         from: `orders o JOIN accounts a ON a.id = o.account_id ${hubspotIndustryJoin()}`,
+         where: `o.organization_id = $1 AND ${window.sql} AND ${scope.whereSql}`,
+       })}
        SELECT
          COALESCE(NULLIF(btrim(MAX(parent.name)), ''), NULLIF(btrim(MAX(a.chain_name)), ''), MAX(a.name)) AS name,
          COALESCE(NULLIF(btrim(MAX(parent.industry_type)), ''), NULLIF(btrim(MAX(${resolvedIndustrySql()})), ''), '') AS industry_type,
          COUNT(DISTINCT a.id)::int AS location_count,
          COALESCE(SUM(o.revenue), 0) AS revenue,
-         COALESCE(MAX(sk.sku_count), 0)::int AS sku_count
+         ${podCountColumnsSql("sk")}
        FROM orders o
        JOIN accounts a ON a.id = o.account_id
        ${accountRootJoinSql("a")}
        ${hubspotIndustryJoin()}
-       LEFT JOIN sku_counts sk ON sk.rollup_key = ${rollup}
+       LEFT JOIN sku_counts sk ON sk.pod_key = ${rollup}
        WHERE o.organization_id = $1
          AND ${window.sql}
          AND ${scope.whereSql}
@@ -561,7 +555,9 @@ export async function topAccountLeaders(
     city: null,
     state: null,
     revenue: num(row.revenue),
-    skuCount: num(row.sku_count),
+    canPods: num(row.can_pods),
+    mixPods: num(row.mix_pods),
+    cansUnreported: row.cans_unreported === true,
     industryType: text(row.industry_type) || null,
     locationCount: num(row.location_count),
     postalCode: null,

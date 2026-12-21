@@ -1,3 +1,4 @@
+import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
@@ -35,7 +36,7 @@ export type DirectOverview =
       state: "ready";
       revenue: number;
       priorRevenue: number | null;
-      pods: number;
+      pods: ChannelPods;
       skus: { sku: string; productName: string; revenue: number; pods: number }[];
       revenueTrend: TrendPoint[];
       accountsTrend: RetailerPresenceTrend;
@@ -76,6 +77,7 @@ export type DirectHero = Pick<
 export type DirectRest = Pick<
   DirectReady,
   | "skus"
+  | "pods"
   | "families"
   | "industry"
   | "revenueTrend"
@@ -134,7 +136,8 @@ async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today
   cacheTag("sales-reports");
   const { sql, organizationId } = await directDb();
   const trendScope = directScope(organizationId, region);
-  const [sales, activity, syncs, revenueTrend, health] = await Promise.all([
+  const [pods, sales, activity, syncs, revenueTrend, health] = await Promise.all([
+    loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "direct", partner: null }),
     salesTotals(sql, organizationId, region, period),
     activityWindows(sql, organizationId, region, today),
     syncTimes(sql, organizationId),
@@ -144,7 +147,7 @@ async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today
   return {
     revenue: sales.revenue,
     priorRevenue: period.compareFrom ? sales.priorRevenue : null,
-    pods: sales.pods,
+    pods,
     revenueTrend,
     health,
     active30: activity.d30,
@@ -164,6 +167,7 @@ async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today
   const { sql, organizationId } = await directDb();
   const trendScope = directScope(organizationId, region);
   const skuNames = loadSkuDisplayMap(sql, organizationId);
+  const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "direct", partner: null });
   const [cuts, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders, customerTypes] =
     await Promise.all([
     skuNames.then((names) => skuCuts(sql, organizationId, region, period, names)),
@@ -177,6 +181,7 @@ async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today
   ]);
   return {
     skus: cuts.skus,
+    pods: await podsLoad,
     families: cuts.families,
     industry,
     revenueTrend,
@@ -217,30 +222,9 @@ async function salesTotals(sql: Sql, organizationId: string, region: RegionKey, 
       params,
     ),
   );
-  const cutParams: unknown[] = [organizationId];
-  const cutWhere = scope(region, cutParams);
-  const cutCurrent = between("o.ship_date", period.from, period.to, cutParams);
-  const cuts = first(
-    await sql.query(
-      `WITH ${hubspotIndustryCte()}
-       SELECT
-         COUNT(DISTINCT (o.account_id::text || '|' || l.sku)) FILTER (
-           WHERE o.account_id IS NOT NULL AND l.sku IS NOT NULL AND btrim(l.sku) <> ''
-         )::int AS pods
-       FROM orders o
-       JOIN order_lines l ON l.order_id = o.id
-       LEFT JOIN accounts a ON a.id = o.account_id
-       ${hubspotIndustryJoin()}
-       WHERE o.organization_id = $1
-         AND ${cutWhere}
-         AND ${cutCurrent}`,
-      cutParams,
-    ),
-  );
   return {
     revenue: num(money.revenue),
     priorRevenue: num(money.prior_revenue),
-    pods: num(cuts.pods),
   };
 }
 

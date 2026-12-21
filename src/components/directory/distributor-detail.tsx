@@ -22,7 +22,9 @@ import {
   formatMoney,
   formatPct,
   podDetail,
-  podText,
+  canPodText,
+  canPodTile,
+  mixPodText,
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
@@ -55,7 +57,8 @@ export function DistributorDetail({
   const throughHeader = salesLabel(scope, "through");
   const salesTo = formatMoney(distributor.salesTo);
   const salesThrough = formatMoney(distributor.salesThrough);
-  const skuCount = podText(distributor);
+  const podSummary = `${canPodText(distributor)} can PODs · ${mixPodText(distributor)} drink-mix PODs`;
+  const canTile = canPodTile(distributor);
 
   return (
     <AccountRecordsProvider
@@ -151,14 +154,27 @@ export function DistributorDetail({
             ))
           )}
           <RecordTile
-            label="PODs"
-            value={skuCount}
-            detail={["Last 12 months", podDetail(distributor)].filter(Boolean).join(" · ")}
+            label="Can PODs"
+            value={canTile.value}
+            detail={[canTile.note, "Last 12 months", podDetail(distributor)].filter(Boolean).join(" · ")}
             info={DIRECTORY_TIPS.distributorSkus}
             records={{
               set: "skus",
               title: "Products carried",
-              summary: `${skuCount} PODs`,
+              summary: podSummary,
+              period: "Last 12 months",
+              revenueHeader: data.skusFrom === "through" ? throughHeader : toHeader,
+            }}
+          />
+          <RecordTile
+            label="Drink-mix PODs"
+            value={mixPodText(distributor)}
+            detail="Last 12 months"
+            info={DIRECTORY_TIPS.distributorMixPods}
+            records={{
+              set: "skus",
+              title: "Products carried",
+              summary: podSummary,
               period: "Last 12 months",
               revenueHeader: data.skusFrom === "through" ? throughHeader : toHeader,
             }}

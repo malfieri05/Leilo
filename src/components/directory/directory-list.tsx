@@ -360,13 +360,16 @@ function Cell({
       return <Td right>{formatChange(row.changePct)}</Td>;
     case "skus": {
       const detail = podDetail(row);
+      const unreported = row.skusCarried === 0 && row.cansUnreported;
       return (
         <Td right>
-          {formatCount(row.skusCarried)}
+          {unreported ? <span className="text-muted">Flavors not reported</span> : formatCount(row.skusCarried)}
           {detail ? <span className="block text-xs font-normal text-muted">{detail}</span> : null}
         </Td>
       );
     }
+    case "mixPods":
+      return <Td right>{formatCount(row.mixPods)}</Td>;
     case "hubspot":
       return (
         <Td>

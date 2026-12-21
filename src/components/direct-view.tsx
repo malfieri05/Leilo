@@ -1,3 +1,4 @@
+import { PodsByFlavorTable, PODS_BY_FLAVOR_TIP } from "@/components/pods-by-flavor-table";
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { CHANNEL_COLORS } from "@/components/analytics";
@@ -19,7 +20,6 @@ import { ScrollRegion } from "@/components/scroll-region";
 import {
   DIRECT_INDUSTRY_TIP,
   DIRECT_LEADERS_TIP,
-  DIRECT_PODS_BY_PRODUCT_TIP,
   DIRECT_PRODUCT_TYPE_TIP,
   DIRECT_RETAILERS_TIP,
   DIRECT_SKU_TIP,
@@ -230,12 +230,12 @@ export function DirectRestView({ report, period }: { report: DirectRest; period:
 
       <ChannelCustomerTypeTrend series={report.customerTypes} periodLabel={period.label} method="Direct" />
 
-      <Panel title="PODs by product" action={period.label} variant="refined" infoTip={DIRECT_PODS_BY_PRODUCT_TIP}>
-        {report.skus.length === 0 ? (
+      <Panel title="PODs by flavor" action={period.label} variant="refined" infoTip={PODS_BY_FLAVOR_TIP}>
+        {report.pods.byFlavor.length === 0 ? (
           <Empty />
         ) : (
           <ScrollRegion>
-            <SkuTable rows={report.skus} pods />
+            <PodsByFlavorTable pods={report.pods} />
           </ScrollRegion>
         )}
       </Panel>
@@ -255,7 +255,7 @@ function SkuTable({
       <thead>
         <tr>
           <th className="pb-2">Product</th>
-          <th className="pb-2">{pods ? "PODs" : "Revenue"}</th>
+          <th className="pb-2">{pods ? "Locations" : "Revenue"}</th>
           {pods ? <th className="pb-2">Revenue</th> : null}
         </tr>
       </thead>

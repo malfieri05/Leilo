@@ -1,3 +1,4 @@
+import { PodsByFlavorTable, PODS_BY_FLAVOR_TIP } from "@/components/pods-by-flavor-table";
 import Link from "next/link";
 import { formatMoney as money } from "@/lib/format/money";
 import { CHANNEL_COLORS, ChartEmpty } from "@/components/analytics";
@@ -7,6 +8,7 @@ import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { TrendTrackPanel } from "@/components/trend-track-panel";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
+import { podMetrics } from "@/lib/pod-metrics";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
@@ -22,8 +24,6 @@ import {
   UNFI_INDUSTRY_TIP,
   UNFI_LEADERS_TIP,
   UNFI_LOCATIONS_TIP,
-  UNFI_PODS_BY_SKU_TIP,
-  UNFI_PODS_TIP,
   UNFI_PRODUCT_TYPE_TIP,
   UNFI_RETAILERS_TIP,
   UNFI_REVENUE_TREND_TIP,
@@ -134,7 +134,7 @@ export function UnfiHeroView({
             { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat", infoTip: UNFI_LOCATIONS_TIP },
             { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat", infoTip: UNFI_ACCOUNTS_TIP },
             { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat", infoTip: UNFI_SKUS_TIP },
-            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×", infoTip: UNFI_PODS_TIP },
+            ...podMetrics(report.pods),
           ]}
         />
         <CustomerTypeSection
@@ -246,12 +246,12 @@ export function UnfiRestView({ report, period }: { report: UnfiRest; period: Res
           </MixRevenuePanel>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="PODs by SKU" action={period.label} variant="refined" infoTip={UNFI_PODS_BY_SKU_TIP}>
-            {report.skus.length === 0 ? (
+          <Panel title="PODs by flavor" action={period.label} variant="refined" infoTip={PODS_BY_FLAVOR_TIP}>
+            {report.pods.byFlavor.length === 0 ? (
               <EmptySales />
             ) : (
               <ScrollRegion>
-                <SkuTable rows={report.skus} pods />
+                <PodsByFlavorTable pods={report.pods} />
               </ScrollRegion>
             )}
           </Panel>
@@ -277,7 +277,7 @@ function SkuTable({ rows, pods = false }: { rows: { sku: string; revenue: number
       <thead>
         <tr>
           <th className="pb-2">SKU</th>
-          <th className="pb-2">{pods ? "PODs" : "Revenue"}</th>
+          <th className="pb-2">{pods ? "Locations" : "Revenue"}</th>
           {pods ? <th className="pb-2">Revenue</th> : null}
         </tr>
       </thead>

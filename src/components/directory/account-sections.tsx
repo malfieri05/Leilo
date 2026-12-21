@@ -4,9 +4,8 @@ import { CURRENT_PERIOD_LINE } from "@/components/analytics/chart-palette";
 import { AccountLocationsTable } from "@/components/directory/account-locations-table";
 import { RecordsButton } from "@/components/directory/account-records";
 import { DataTable, EmptyRows, NameLink, StatusBadge, Td, Th } from "@/components/directory/directory-ui";
-import { formatCount, formatDay, formatMoney, formatPct, podText } from "@/components/directory/format";
+import { canPodText, formatCount, formatDay, formatMoney, formatPct, mixPodText } from "@/components/directory/format";
 import { Panel } from "@/components/panel";
-import { POD_FLAVORS } from "@/config/sku-pods";
 import { monthlyPoints, podCount, type LocationStatusKey, type SkuListRow } from "@/lib/directory/account-view";
 import { revenueLabel } from "@/lib/directory/columns";
 import { DIRECTORY_TIPS } from "@/lib/directory/tooltips";
@@ -36,7 +35,7 @@ const SKU_TIPS: Record<Noun | "distributor", string> = {
 };
 
 function skuTip(noun: Noun | "distributor", carried: string) {
-  return `Carried means ${carried}, on a paid line item. PODs are the can flavors carried, out of six; single cans, 4-packs and variety packs all count. Samples, sampler kits, Luna Sleep and DSD cans with no flavor reported do not. Not carried lists what this ${noun} could add: missing flavors, 4-packs where its channel sells them, Classic and Mocktail Variety, and the Berry and Lemon Lime drink-mix sticks. Line items map to products through the SKU crosswalk sheet.`;
+  return `Carried means ${carried}, on a paid line item. Can PODs are the can flavors carried (out of six) and drink-mix PODs the drink-mix flavors (out of three); the two are counted apart. A pack counts every flavor in it. Not carried lists active items this ${noun} could add: missing flavors, 4-packs where its channel sells them, Classic and Mocktail Variety, drink-mix sticks and the Drink Mix Variety. Retired packs still count their flavors but are never suggested. Samples, non-product lines and cans with no flavor reported count for nothing. What each item counts as comes from the SKU crosswalk sheet.`;
 }
 
 export function RevenueChartPanel({
@@ -137,7 +136,8 @@ export function ChainLocationsPanel({
     { label: `Ordering locations, ${scope.periodLabel}`, value: formatCount(account.orderingLocations) },
     { label: "Penetration", value: formatPct(account.penetrationPct, 0) },
     { label: "Account status", value: <StatusBadge status={account.status} /> },
-    { label: "PODs, last 90 days", value: podText(account) },
+    { label: "Can PODs, last 90 days", value: canPodText(account) },
+    { label: "Drink-mix PODs, last 90 days", value: mixPodText(account) },
   ];
   const breakdown = [
     ...DIRECTORY_STATUSES.map((status) => ({ label: DIRECTORY_STATUS_LABELS[status], count: statusCounts[status] })),
@@ -226,17 +226,24 @@ export function OrderHistoryPanel({
   );
 }
 
+/** "5 of 6 can · 1 of 3 drink-mix PODs": the two counts side by side, never added. */
+function podAction(rows: SkuListRow[]) {
+  const can = podCount(rows, "can");
+  const mix = podCount(rows, "mix");
+  return `${formatCount(can.carried)} of ${formatCount(can.of)} can · ${formatCount(mix.carried)} of ${formatCount(mix.of)} drink-mix PODs`;
+}
+
 export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun | "distributor" }) {
   const groups: { name: string; rows: SkuListRow[] }[] = [];
   for (const row of rows) {
-    const name = row.kind === "flavor" ? "Flavors (PODs)" : row.kind === "format" ? "Formats" : row.group;
+    const name = row.kind === "flavor" ? `${row.group} (PODs)` : row.kind === "format" ? "Formats" : row.group;
     const last = groups.at(-1);
     if (last && last.name === name) last.rows.push(row);
     else groups.push({ name, rows: [row] });
   }
   const others = rows.some((row) => row.kind === "other");
   return (
-    <Panel title="PODs and products" action={`${formatCount(podCount(rows))} of ${POD_FLAVORS.length} PODs`} infoTip={SKU_TIPS[noun]}>
+    <Panel title="PODs and products" action={podAction(rows)} infoTip={SKU_TIPS[noun]}>
       {rows.length === 0 ? (
         <EmptyRows>No products to show.</EmptyRows>
       ) : (

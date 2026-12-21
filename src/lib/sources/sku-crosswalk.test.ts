@@ -13,9 +13,13 @@ const crosswalk = [
     "DSD to Retailer Orders line item",
     "Order Pipeline line items (paid)",
     "Order Pipeline line items ($0 samples)",
+    "POD flavors",
+    "POD type",
+    "Status",
   ],
-  ["Pina Colada – 4-Pack", "Cans/RTDs", "Pina Colada", "4-Pack", "48 fo kava pina colada rtd 4pk", "—", "single carton (4-pack) | pina colada", "sample single carton (4-pack) | pina colada"],
-  ["Kava Extract (bulk/sample)", "Kava Extract", "Unflavored", "Extract", "—", "—", "noble kava extract (25kg)\nkava extract (1kg)", ""],
+  ["Pina Colada – 4-Pack", "Cans/RTDs", "Pina Colada", "4-Pack", "48 fo kava pina colada rtd 4pk", "—", "single carton (4-pack) | pina colada", "sample single carton (4-pack) | pina colada", "Pina Colada", "Can", "Active"],
+  ["Kava Extract (bulk/sample)", "Kava Extract", "Unflavored", "Extract", "—", "—", "noble kava extract (25kg)\nkava extract (1kg)", "", "", "", "Active"],
+  ["Mocktail Variety", "Cans/RTDs", "MM / PC / LM", "Variety Pack", "—", "—", "", "", "Moscow Mule; Pina Colada; Lime Margarita", "Can", "Active"],
 ];
 const keheDsd = [
   ["Pipeline", "Line item name", "Master SKU", "Product Type"],
@@ -30,7 +34,7 @@ const orderPipeline = [
 describe("SKU crosswalk sheet", () => {
   it("reads Master SKUs and every line item name by pipeline", () => {
     const sheet = parseSkuCrosswalk({ crosswalk, keheDsd, orderPipeline });
-    assert.deepEqual(sheet.skus.map((sku) => sku.masterSku), ["Pina Colada – 4-Pack", "Kava Extract (bulk/sample)"]);
+    assert.deepEqual(sheet.skus.map((sku) => sku.masterSku), ["Pina Colada – 4-Pack", "Kava Extract (bulk/sample)", "Mocktail Variety"]);
     const names = sheet.lines.map((line) => `${line.pipeline}|${line.lineName}|${line.lineType}`).sort();
     assert.deepEqual(names, [
       "DSD to Retailer Orders|dsd – pina colada 12oz can (4-pack case)|Product (paid)",
@@ -46,12 +50,25 @@ describe("SKU crosswalk sheet", () => {
 
   it("keeps the line tab when a crosswalk cell disagrees, and reports it", () => {
     const sheet = parseSkuCrosswalk({
-      crosswalk: [crosswalk[0], ["Kava Flakes", "Kava Flakes", "Unflavored", "Flakes", "—", "—", "kava extract (1kg)", ""]],
+      crosswalk: [crosswalk[0], ["Kava Flakes", "Kava Flakes", "Unflavored", "Flakes", "—", "—", "kava extract (1kg)", "", "", "", "Active"]],
       keheDsd,
       orderPipeline,
     });
     assert.equal(sheet.lines.find((line) => line.lineName === "kava extract (1kg)")?.masterSku, "Kava Extract (bulk/sample)");
     assert.equal(sheet.conflicts.length, 1);
+  });
+
+  it("reads POD flavors, POD type and Status from the sheet", () => {
+    const sheet = parseSkuCrosswalk({ crosswalk, keheDsd, orderPipeline });
+    const [pack, extract, mocktail] = sheet.skus;
+    assert.deepEqual([pack.podFlavors, pack.podType, pack.status], [["Pina Colada"], "Can", "Active"]);
+    assert.deepEqual([extract.podFlavors, extract.podType], [[], ""]);
+    assert.deepEqual(mocktail.podFlavors, ["Moscow Mule", "Pina Colada", "Lime Margarita"]);
+  });
+
+  it("refuses a sheet with no POD columns", () => {
+    const old = crosswalk.map((row) => row.slice(0, 8));
+    assert.throws(() => parseSkuCrosswalk({ crosswalk: old, keheDsd, orderPipeline }), /POD flavors/);
   });
 
   it("matches names case-insensitively, ignoring extra spaces", () => {

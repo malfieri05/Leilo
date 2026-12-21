@@ -2,8 +2,16 @@ import { DSD_PARTNER_CONFIG, dsdPartnerForCompanyId } from "@/config/dsd-partner
 import type { Sql } from "@/lib/db";
 import { asRows, blank, dateOnly, num, round1, str, withDirectoryDb } from "@/lib/directory/db-access";
 import { STATUS_RANK, pageDistributors, territoryStates } from "@/lib/directory/distributor-list";
-import { loadContacts, loadUpsellItems } from "@/lib/directory/extras";
-import { itemKey, podItemsSql, podLineSql, sortFormats } from "@/lib/directory/sku-pods";
+import { loadContacts, loadPodCatalog, loadUpsellItems } from "@/lib/directory/extras";
+import {
+  CAN_FLAVORS_GROUP,
+  itemKey,
+  MIX_FLAVORS_GROUP,
+  podItemsSql,
+  podLineSql,
+  sortFormats,
+  UNREPORTED_GROUP,
+} from "@/lib/directory/sku-pods";
 import { isUuid } from "@/lib/directory/params";
 import { statusFromKey } from "@/lib/directory/rows";
 import { buildCtes, hubspotTypeSql, industrySql, windowSql, type Ctes } from "@/lib/directory/sql";
@@ -134,10 +142,11 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
   const ids = companies.map((row) => str(row.id));
   if (!ids.length) return { rows: [], meta: new Map(), skuRows: [] };
 
-  const [through, invoicesById, skuRows] = await Promise.all([
+  const [through, invoicesById, skuRows, catalog] = await Promise.all([
     loadThroughStats(sql, organizationId, scope),
     loadSalesTo(sql, organizationId, scope, ids),
     loadSkuRows(sql, organizationId, scope, ids),
+    loadPodCatalog(sql, organizationId),
   ]);
 
   // One distributor per company name, as the dashboard's Active Distributor card counts them. HubSpot has several
@@ -256,9 +265,15 @@ async function loadDistributors(sql: Sql, organizationId: string, scope: Directo
       // except when a store buys the same partner under two spellings, so the sum is an upper bound.
       accountsServed: sum((flow) => flow.accounts),
       locationsServed: sum((flow) => flow.locations),
-      skusCarried: itemsOf(skuByOwner.get(id), "flavor").length,
+      skusCarried: itemsOf(skuByOwner.get(id), "flavor").filter((info) => info.group === CAN_FLAVORS_GROUP).length,
+      mixPods: itemsOf(skuByOwner.get(id), "flavor").filter((info) => info.group === MIX_FLAVORS_GROUP).length,
+      cansUnreported: itemsOf(skuByOwner.get(id), "other").some((info) => info.group === UNREPORTED_GROUP),
+      canPodsOf: catalog.can.length,
+      mixPodsOf: catalog.mix.length,
       skuFormats: sortFormats(itemsOf(skuByOwner.get(id), "format").map((info) => info.item)),
-      otherProducts: [...new Set(itemsOf(skuByOwner.get(id), "other").map((info) => info.group))].sort(),
+      otherProducts: [
+        ...new Set(itemsOf(skuByOwner.get(id), "other").filter((info) => info.group !== UNREPORTED_GROUP).map((info) => info.group)),
+      ].sort(),
       fillRatePct: keys.includes("kehe") ? fills : null,
     };
   });

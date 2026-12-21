@@ -1,3 +1,4 @@
+import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError } from "@/lib/db";
 import {
@@ -39,7 +40,7 @@ export type UnfiOverview =
       throughRevenue: number;
       throughPriorRevenue: number | null;
       skusCarried: number;
-      pods: number;
+      pods: ChannelPods;
       skus: ThroughSkuRow[];
       families: { family: ProductFamily; revenue: number }[];
       industry: ThroughIndustryRow[];
@@ -77,6 +78,7 @@ export type UnfiHero = Pick<
 export type UnfiRest = Pick<
   UnfiReady,
   | "skus"
+  | "pods"
   | "families"
   | "industry"
   | "revenueTrend"
@@ -129,7 +131,8 @@ async function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: 
   const { sql, organizationId } = await unfiDb();
   const trendScope = unfiScope(organizationId, region);
   const salesToScope = unfiSalesToScope(organizationId, region);
-  const [sales, salesTo, synced, distributorFlow, revenueTrend, health] = await Promise.all([
+  const [pods, sales, salesTo, synced, distributorFlow, revenueTrend, health] = await Promise.all([
+    loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "unfi", partner: null }),
     salesTotals(sql, organizationId, "unfi", region, period),
     invoiceChannelRevenue(sql, organizationId, "UNFI", region, period),
     salesSyncedAt(sql, organizationId, "unfi"),
@@ -145,7 +148,7 @@ async function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: 
     throughRevenue: sales.revenue,
     throughPriorRevenue: period.compareFrom ? sales.priorRevenue : null,
     skusCarried: sales.skus,
-    pods: sales.pods,
+    pods,
     salesSyncedAt: synced,
     latestShip: sales.latestShip,
     distributorFlow,
@@ -161,6 +164,7 @@ async function cachedUnfiRest(region: RegionKey, period: ResolvedPeriod): Promis
   const { sql, organizationId } = await unfiDb();
   const today = new Date().toISOString().slice(0, 10);
   const trendScope = unfiScope(organizationId, region);
+  const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "unfi", partner: null });
   const [cuts, industry, revenueTrend, accountsTrend, salesToByDc, topRetailers, accountLeaders, customerTypes] =
     await Promise.all([
       skuCuts(sql, organizationId, "unfi", region, period),
@@ -174,6 +178,7 @@ async function cachedUnfiRest(region: RegionKey, period: ResolvedPeriod): Promis
     ]);
   return {
     skus: cuts.skus,
+    pods: await podsLoad,
     families: cuts.families,
     industry,
     revenueTrend,

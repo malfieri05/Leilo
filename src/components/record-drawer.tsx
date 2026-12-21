@@ -47,7 +47,8 @@ const LOCATION_COLUMNS: { key: keyof LocationRecord; header: string; kind: Expor
   { key: "lastOrderDate", header: "Last order date", kind: "date" },
   { key: "orders", header: "Orders in period", kind: "number" },
   { key: "revenue", header: "Revenue", kind: "money" },
-  { key: "skus", header: "PODs", kind: "number" },
+  { key: "skus", header: "Can PODs", kind: "number" },
+  { key: "mixPods", header: "Drink-mix PODs", kind: "number" },
 ];
 
 const SKU_COLUMNS: { key: keyof SkuRecord; header: string; kind: ExportColumn["kind"] }[] = [
@@ -72,11 +73,14 @@ const FIRST_SORT: Record<DrawerRecord["kind"], { key: string; dir: "asc" | "desc
   sku: { key: "lastOrderDate", dir: "desc" },
 };
 
+const CANS_UNREPORTED = "Carries cans (flavors not reported)";
+
 /** The value as it is shown, sorted, searched, and downloaded. */
 function cellValue(row: DrawerRecord, key: string): string | number {
   if (row.kind === "location" && key === "status") {
     return row.status ? DIRECTORY_STATUS_LABELS[row.status] : row.hasOrdered ? "" : "Never ordered";
   }
+  if (row.kind === "location" && key === "skus" && row.skus === 0 && row.cansUnreported) return CANS_UNREPORTED;
   const value = (row as unknown as Record<string, string | number | null>)[key];
   return value ?? "";
 }

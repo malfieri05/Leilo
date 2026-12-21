@@ -1,8 +1,10 @@
+import { PodsByFlavorTable, PODS_BY_FLAVOR_TIP } from "@/components/pods-by-flavor-table";
 import Link from "next/link";
 import { formatFillMoney, formatFillPercent } from "@/components/kehe-fill-section";
 import { KeheTrendPanels } from "@/components/kehe-trend-panels";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
+import { podMetrics } from "@/lib/pod-metrics";
 import { SalesChannelSynopsis } from "@/components/sales-channel-synopsis";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
@@ -24,9 +26,7 @@ import {
   KEHE_INDUSTRY_TIP,
   KEHE_LEADERS_TIP,
   KEHE_LOCATIONS_TIP,
-  KEHE_PODS_BY_SKU_TIP,
   KEHE_SALES_TO_TREND_TIP,
-  KEHE_PODS_TIP,
   KEHE_PRODUCT_TYPE_TIP,
   KEHE_SKU_TIP,
   KEHE_SKUS_TIP,
@@ -149,7 +149,7 @@ export function KeheHeroView({
             { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat", infoTip: KEHE_LOCATIONS_TIP },
             { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat", infoTip: KEHE_ACCOUNTS_TIP },
             { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat", infoTip: KEHE_SKUS_TIP },
-            { label: "Total PODs", value: count(report.pods), delta: "Retailer × SKU", tone: "flat", glyph: "×", infoTip: KEHE_PODS_TIP },
+            ...podMetrics(report.pods),
             {
               label: "Fill rate",
               infoTip: KEHE_FILL_CARD_TIP,
@@ -247,12 +247,12 @@ export function KeheRestView({ report, period }: { report: KeheSalesRest; period
           </MixRevenuePanel>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel variant="refined" title="KEHE PODs by SKU" action={period.label} infoTip={KEHE_PODS_BY_SKU_TIP}>
-            {report.skus.length === 0 ? (
+          <Panel variant="refined" title="KEHE PODs by flavor" action={period.label} infoTip={PODS_BY_FLAVOR_TIP}>
+            {report.pods.byFlavor.length === 0 ? (
               <EmptySales />
             ) : (
               <ScrollRegion>
-                <SkuTable rows={report.skus} pods />
+                <PodsByFlavorTable pods={report.pods} />
               </ScrollRegion>
             )}
           </Panel>
@@ -284,7 +284,7 @@ function SkuTable({
       <thead>
         <tr>
           <th className="pb-2">Product</th>
-          <th className="pb-2">{pods ? "PODs" : "Revenue"}</th>
+          <th className="pb-2">{pods ? "Locations" : "Revenue"}</th>
           {pods ? <th className="pb-2">Revenue</th> : null}
         </tr>
       </thead>

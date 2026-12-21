@@ -1,3 +1,4 @@
+import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { hubspotIndustryCte, hubspotIndustryJoin, resolvedIndustrySql } from "@/lib/sources/direct-model";
@@ -52,7 +53,7 @@ export type DsdOverview =
       locations: number;
       accounts: number;
       skusCarried: number;
-      pods: number;
+      pods: ChannelPods;
       revenueTrend: TrendPoint[];
       accountsTrend: RetailerPresenceTrend;
       salesToTrend: TrendPoint[];
@@ -88,6 +89,7 @@ export type DsdHero = Pick<
 
 export type DsdRest = Pick<
   DsdReady,
+  | "pods"
   | "revenueTrend"
   | "accountsTrend"
   | "salesToTrend"
@@ -154,7 +156,8 @@ async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner:
   const { sql, organizationId } = await dsdDb();
   const today = new Date().toISOString().slice(0, 10);
   const scope = dsdScope(organizationId, region, partner);
-  const [sales, salesTo, seen, distributorFlow, revenueTrend, health] = await Promise.all([
+  const [pods, sales, salesTo, seen, distributorFlow, revenueTrend, health] = await Promise.all([
+    loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "dsd", partner: partner }),
     salesTotals(sql, organizationId, region, period, partner),
     invoiceChannelRevenue(sql, organizationId, "DSD", region, period),
     seenPartners(sql, organizationId),
@@ -170,7 +173,7 @@ async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner:
     locations: sales.locations,
     accounts: sales.accounts,
     skusCarried: sales.skus,
-    pods: sales.pods,
+    pods,
     revenueTrend,
     health,
     knownPartners: knownPartnerList(seen),
@@ -190,6 +193,7 @@ async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner:
     params: accountsParams,
     whereSql: scope(region, partner, accountsParams),
   };
+  const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "dsd", partner: partner });
   const [cuts, industry, revenueTrend, accountsTrend, leaders, accountLeaders, customerTypes, salesTo] =
     await Promise.all([
     skuCuts(sql, organizationId, region, period, partner),
@@ -207,6 +211,7 @@ async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner:
     salesToTrend: salesTo.total,
     salesToByPartner: salesTo.byPartner,
     skus: cuts.skus,
+    pods: await podsLoad,
     families: cuts.families,
     industry,
     topRetailers: leaders,
@@ -259,10 +264,7 @@ async function salesTotals(
   const cuts = first(
     await sql.query(
       `SELECT
-         COUNT(DISTINCT l.sku) FILTER (WHERE l.sku IS NOT NULL AND btrim(l.sku) <> '')::int AS skus,
-         COUNT(DISTINCT (o.account_id::text || '|' || l.sku)) FILTER (
-           WHERE o.account_id IS NOT NULL AND l.sku IS NOT NULL AND btrim(l.sku) <> ''
-         )::int AS pods
+         COUNT(DISTINCT l.sku) FILTER (WHERE l.sku IS NOT NULL AND btrim(l.sku) <> '')::int AS skus
        FROM orders o
        JOIN order_lines l ON l.order_id = o.id
        LEFT JOIN accounts a ON a.id = o.account_id
@@ -278,7 +280,6 @@ async function salesTotals(
     locations: num(money.locations),
     accounts: num(money.accounts),
     skus: num(cuts.skus),
-    pods: num(cuts.pods),
   };
 }
 

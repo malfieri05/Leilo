@@ -13,7 +13,9 @@ export const DIRECTORY_TIPS = {
   penetration:
     "Penetration is locations ordering divided by total locations. It is capped at 100%, because a store can order in a region that differs from the state HubSpot has on file for it.",
   skusCarried:
-    "PODs are the can flavors (out of six) on paid orders in the last 90 days, up to the end of the selected period. Single cans, 4-packs and variety packs all count; samples, sampler kits, Luna Sleep and DSD cans with no flavor reported do not. The formats and other products (powders, extract, flakes, shots, tinctures, capsules) bought then are listed under the number.",
+    "Can PODs are the can flavors (out of six) on paid orders in the last 90 days, up to the end of the selected period. A pack counts every flavor in it, retired packs included. Samples and DSD cans with no flavor reported do not count; a store whose only cans had no flavor shows Carries cans. The formats and other products (powders, extract, flakes, shots, tinctures, capsules) bought then are listed under the number. Drink-mix PODs are counted on their own.",
+  mixPods:
+    "Drink-mix PODs are the drink-mix flavors (Berry, Lemon Lime, Orange) on paid orders in the last 90 days, up to the end of the selected period. Sticks and the Drink Mix Variety both count. They are never added to can PODs.",
   keheLocations:
     "The KEHE directory count excludes distributor-named companies, so it can be a few lower than the KEHE page, which counts every company on a KEHE order.",
   firstOrderDate: "The date of the first paid order Leilo sold to this distributor (the first paid invoice to them).",
@@ -31,7 +33,9 @@ export const DIRECTORY_TIPS = {
   salesTo: "Paid orders this distributor placed with Leilo in the selected period. Region does not change this number.",
   salesThrough: "Paid retailer orders that went through this distributor in the selected region and period.",
   distributorSkus:
-    "PODs are the can flavors (out of six) in the last 12 months: what retailers ordered through this distributor, or what it bought from Leilo when there are no sales through. Single cans, 4-packs and variety packs all count; samples, sampler kits, Luna Sleep and DSD cans with no flavor reported do not.",
+    "Can PODs are the can flavors (out of six) in the last 12 months: what retailers ordered through this distributor, or what it bought from Leilo when there are no sales through. A pack counts every flavor in it. Samples and DSD cans with no flavor reported do not count. Drink-mix PODs are counted on their own.",
+  distributorMixPods:
+    "Drink-mix PODs are the drink-mix flavors (Berry, Lemon Lime, Orange) in the last 12 months, by the same rule as can PODs. They are never added to can PODs.",
   distributorLastOrder: "The later of the last order this distributor placed and the last retailer order through it.",
   noThroughData:
     "No retailer orders are attributed to this distributor, so sales through, accounts served, and locations served are blank, not zero.",
