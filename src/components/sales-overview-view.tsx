@@ -49,10 +49,12 @@ import { sumTrendSeries, type TrendPoint } from "@/lib/sources/trend-buckets";
 export function SalesOverviewView({
   query,
   period,
+  today,
   report,
 }: {
   query: SalesQuery;
   period: ResolvedPeriod;
+  today: string;
   report: Extract<SalesOverview, { state: "ready" }>;
 }) {
   return (
@@ -70,7 +72,7 @@ export function SalesOverviewView({
           industryMonthly: report.industryMonthly,
         }}
       />
-      <SalesOverviewBelowView query={query} period={period} below={report} />
+      <SalesOverviewBelowView query={query} period={period} today={today} below={report} />
     </div>
   );
 }
@@ -209,10 +211,12 @@ export function SalesOverviewTrendsView({
 export function SalesOverviewBelowView({
   query,
   period,
+  today,
   below,
 }: {
   query: SalesQuery;
   period: ResolvedPeriod;
+  today: string;
   below: SalesOverviewBelow;
 }) {
   const contentChrome = channelAccent("all").contentChrome;
@@ -223,8 +227,10 @@ export function SalesOverviewBelowView({
           periodRevenue={below.retention.periodRevenue}
           locationCount={below.retention.locationCount}
           breakout={below.retention.breakout}
-          locations={below.retention.locations}
-          accounts={below.retention.accounts}
+          region={query.region}
+          from={period.from}
+          to={period.to}
+          listVersion={below.listVersion}
           periodLabel={period.label}
           contentChrome={contentChrome}
         />
@@ -257,8 +263,11 @@ export function SalesOverviewBelowView({
         <Panel title="Bands" action={period.label} variant="refined" infoTip={OVERVIEW_TIERED_TIP}>
           <TieredDirectPanel
             query={query}
-            accounts={below.tierAccounts}
-            locations={below.tierLocations}
+            summary={below.tiers}
+            from={period.from}
+            to={period.to}
+            today={today}
+            listVersion={below.listVersion}
             periodLabel={period.label}
           />
         </Panel>

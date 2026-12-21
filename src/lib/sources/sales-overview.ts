@@ -5,12 +5,12 @@ import {
   distributorIndustryPredicate,
   hubspotIndustryCte,
   hubspotIndustryJoin,
+  isDirectDistributorIndustry,
   resolvedCustomerSql,
   resolvedIndustrySql,
 } from "@/lib/sources/direct-model";
 import { directRegionSql, overviewLandedSql, shipStateRegionSql } from "@/lib/sources/landed-state";
 import { accountEnrichmentStats, hubspotCompanyUrl } from "@/lib/sources/accounts";
-import { distributorToThroughRows, type DistributorFlowRow } from "@/lib/sources/sales-to-through";
 import {
   ACTIVE_DISTRIBUTOR_INDUSTRIES,
   lookupAccountStatus,
@@ -46,9 +46,12 @@ import {
   addDays,
   cityFromAccountAddress,
   type ProductFamily,
+  type RegionKey,
   type ResolvedPeriod,
   type SalesQuery,
   type TierAccount,
+  type TierSummary,
+  tierSummary,
 } from "@/lib/sources/sales-overview-model";
 
 import {
@@ -100,12 +103,6 @@ export type RetentionSections = {
   periodRevenue: number;
   locationCount: number;
   breakout: RetentionBreakout[];
-  /** Store-door rows (Locations grain). */
-  locations: AccountDetailRetailer[];
-  /** Parent / standalone rows (Accounts grain). */
-  accounts: AccountDetailRetailer[];
-  /** @deprecated Prefer accounts */
-  retailers: AccountDetailRetailer[];
   reorderYears: { year: number; rows: ReorderRow[] }[];
   defaultYear: number;
 };
@@ -129,8 +126,8 @@ export type SalesOverview =
       retention: RetentionSections;
       trends: SalesTrends;
       cohort: { total: number; names: AccountName[] } | null;
-      tierAccounts: TierAccount[];
-      tierLocations: TierAccount[];
+      tiers: TierSummary;
+      listVersion: string;
       industry: IndustryRow[];
       industryMonthly: { type: string; locations: number; monthly: number; aov: number }[];
       enrichment: {
@@ -139,7 +136,6 @@ export type SalesOverview =
         withIndustry: number;
         needsType: number;
       } | null;
-      distributorFlows: DistributorFlowRow[];
       pods: ChannelPods;
     };
 
@@ -182,10 +178,14 @@ export type SalesOverviewTrendsBand = {
 export type SalesOverviewBelow = {
   retention: RetentionSections;
   cohort: { total: number; names: AccountName[] } | null;
-  tierAccounts: TierAccount[];
-  tierLocations: TierAccount[];
-  distributorFlows: DistributorFlowRow[];
+  tiers: TierSummary;
+  /** When these numbers were computed. Lists opened on the page reload when it changes. */
+  listVersion: string;
 };
+
+export type OverviewGrain = "location" | "account";
+
+export type OverviewListPeriod = { from: string | null; to: string | null };
 
 export type SalesOverviewBand<T> =
   | { state: "no-database" }
@@ -355,16 +355,16 @@ async function cachedOverviewBelow(
   cacheLife("hours");
   cacheTag("sales-reports");
   const { sql, organizationId } = await salesDb();
-  const [retention, tierRows, tierLocationRows, distributorFlows, statusLookup, healthRows] = await Promise.all([
-    loadRetentionSections(sql, organizationId, query, period, today),
-    tierAccounts(sql, organizationId, query, period, today, "account"),
-    tierAccounts(sql, organizationId, query, period, today, "location"),
-    distributorToThroughRows(sql, organizationId, query.region, period),
-    loadAccountStatusLookup(organizationId),
+  const list = { from: period.from, to: period.to };
+  const [retention, tierAccountRows, tierLocationRows, statusLookup, healthRows] = await Promise.all([
+    loadRetentionSections(sql, organizationId, query, list, today),
+    cachedTierRows(query.region, list, today, "account"),
+    cachedTierRows(query.region, list, today, "location"),
+    query.cohort ? loadAccountStatusLookup(organizationId) : Promise.resolve(null),
     query.cohort ? healthTotals(sql, organizationId, query, period, today) : Promise.resolve(null),
   ]);
   const cohort = query.cohort && healthRows ? await cohortNames(sql, organizationId, query, healthRows) : null;
-  const cohortWithStatus = cohort
+  const cohortWithStatus = cohort && statusLookup
     ? {
         total: cohort.total,
         names: cohort.names.map((account) => ({
@@ -376,10 +376,45 @@ async function cachedOverviewBelow(
   return {
     retention,
     cohort: cohortWithStatus,
-    tierAccounts: mapTierRows(tierRows, statusLookup),
-    tierLocations: mapTierRows(tierLocationRows, statusLookup),
-    distributorFlows,
+    tiers: tierSummary(tierAccountRows, tierLocationRows),
+    listVersion: new Date().toISOString(),
   };
+}
+
+/** Account details rows for one grain. The page loads them when someone opens the list. */
+export function loadOverviewDetailRows(region: RegionKey, period: OverviewListPeriod, grain: OverviewGrain) {
+  return cachedDetailRows(region, period, grain);
+}
+
+/** Tiered Direct rows for both lists. The page loads them when someone opens a band or picks an industry. */
+export async function loadOverviewTierRows(region: RegionKey, period: OverviewListPeriod, today: string) {
+  const [accounts, locations] = await Promise.all([
+    cachedTierRows(region, period, today, "account"),
+    cachedTierRows(region, period, today, "location"),
+  ]);
+  return { accounts, locations };
+}
+
+async function cachedDetailRows(region: RegionKey, period: OverviewListPeriod, grain: OverviewGrain) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await salesDb();
+  return mapAccountDetailRows(await loadAccountDetailGrain(sql, organizationId, region, period, grain));
+}
+
+async function cachedTierRows(region: RegionKey, period: OverviewListPeriod, today: string, grain: OverviewGrain) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("sales-reports");
+  const { sql, organizationId } = await salesDb();
+  const [tierRows, statusLookup] = await Promise.all([
+    tierAccounts(sql, organizationId, region, period, today, grain),
+    loadAccountStatusLookup(organizationId),
+  ]);
+  return mapTierRows(tierRows, statusLookup).filter(
+    (account) => account.revenue > 0 && !isDirectDistributorIndustry(account.industryType),
+  );
 }
 
 /** Overview orders in the period with no fulfill date, or a fulfill date still ahead of today. */
@@ -577,13 +612,13 @@ function mapTierRows(rows: TierSource[], statusLookup: AccountStatusLookup): Tie
 async function tierAccounts(
   sql: Sql,
   organizationId: string,
-  query: SalesQuery,
-  period: ResolvedPeriod,
+  regionKey: RegionKey,
+  period: OverviewListPeriod,
   today: string,
-  grain: "account" | "location",
+  grain: OverviewGrain,
 ) {
   const params: unknown[] = [organizationId];
-  const region = directRegionSql(query.region, params);
+  const region = directRegionSql(regionKey, params);
   const current = between("o.ship_date", period.from, period.to, params);
   const yearStart = bind(params, addDays(today, -365));
   const yearEnd = bind(params, today);
@@ -851,17 +886,14 @@ async function loadRetentionSections(
   sql: Sql,
   organizationId: string,
   query: SalesQuery,
-  period: ResolvedPeriod,
+  period: OverviewListPeriod,
   today: string,
 ): Promise<RetentionSections> {
-  const [locationRows, accountRows, reorderRows] = await Promise.all([
-    loadAccountDetailGrain(sql, organizationId, query, period, "location"),
-    loadAccountDetailGrain(sql, organizationId, query, period, "account"),
+  const [locations, reorderRows] = await Promise.all([
+    cachedDetailRows(query.region, period, "location"),
     loadReorderAccounts(sql, organizationId, query, today),
   ]);
   const breakoutAccounts: AccountDetailAccount[] = [];
-  const locations = mapAccountDetailRows(locationRows);
-  const accounts = mapAccountDetailRows(accountRows);
   for (const row of locations) {
     breakoutAccounts.push({
       industry: row.industryType,
@@ -889,9 +921,6 @@ async function loadRetentionSections(
     periodRevenue: summary.totalRevenue,
     locationCount: summary.locations,
     breakout: summary.rows,
-    locations,
-    accounts,
-    retailers: accounts,
     reorderYears: years.map((year) => ({
       year,
       rows: reorderCurveRows(grouped.get(year) ?? [], today),
@@ -931,12 +960,12 @@ function mapAccountDetailRows(detailRows: Record<string, unknown>[]): AccountDet
 async function loadAccountDetailGrain(
   sql: Sql,
   organizationId: string,
-  query: SalesQuery,
-  period: ResolvedPeriod,
-  grain: "location" | "account",
+  regionKey: RegionKey,
+  period: OverviewListPeriod,
+  grain: OverviewGrain,
 ) {
   const params: unknown[] = [organizationId];
-  const region = overviewLandedSql(query.region, params);
+  const region = overviewLandedSql(regionKey, params);
   const periodSql = between("o.ship_date", period.from, period.to, params);
   if (grain === "location") {
     return rows(

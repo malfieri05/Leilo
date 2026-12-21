@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { loadOverviewDetailAction, type OverviewDetailInput } from "@/app/(dashboard)/sales/actions";
 import { InfoTip } from "@/components/info-tip";
+import { ListPending, useOnDemand } from "@/components/on-demand-list";
 import { SalesInset } from "@/components/sales-section";
 import { OVERVIEW_ACCOUNT_DETAILS_TIP } from "@/lib/sales-card-info";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SlideToggle } from "@/components/slide-toggle";
 import { formatMoney } from "@/lib/format/money";
 import type { RetentionBreakout } from "@/lib/sources/cohort-retention";
-import type { AccountDetailRetailer } from "@/lib/sources/sales-overview";
+import type { RegionKey } from "@/lib/sources/sales-overview-model";
 
 type View = "industry" | "locations" | "accounts";
 type Filter = { kind: "industry"; group: string } | null;
@@ -17,23 +19,29 @@ export function RetentionWinBack({
   periodRevenue,
   locationCount,
   breakout,
-  locations,
-  accounts,
+  region,
+  from,
+  to,
+  listVersion,
   periodLabel,
   contentChrome = "",
 }: {
   periodRevenue: number;
   locationCount: number;
   breakout: RetentionBreakout[];
-  locations: AccountDetailRetailer[];
-  accounts: AccountDetailRetailer[];
+  region: RegionKey;
+  from: string | null;
+  to: string | null;
+  listVersion: string;
   periodLabel: string;
   contentChrome?: string;
 }) {
   const [view, setView] = useState<View>("industry");
   const [filter, setFilter] = useState<Filter>(null);
   const industries = breakout.filter((row) => row.kind === "industry");
-  const rows = view === "locations" ? locations : accounts;
+  const input: OverviewDetailInput = { region, from, to, grain: view === "locations" ? "location" : "account" };
+  const list = useOnDemand(listVersion, input, view !== "industry", loadOverviewDetailAction);
+  const rows = list.data ?? [];
   const shown = filter ? rows.filter((row) => row.industryType === filter.group) : rows;
 
   function pick(next: Filter) {
@@ -91,7 +99,9 @@ export function RetentionWinBack({
               </button>
             ) : null}
           </div>
-          {shown.length === 0 ? (
+          {!list.data ? (
+            <ListPending noun={view} error={list.error} onRetry={list.retry} />
+          ) : shown.length === 0 ? (
             <p className="text-sm text-muted">
               {filter
                 ? `No ${view} in this industry.`

@@ -88,6 +88,11 @@ export type TierBand = {
   share: number;
 };
 
+/** A band's heading, without its rows. */
+export type TierBandSummary = Omit<TierBand, "accounts"> & { count: number };
+
+export type TierSummary = { options: string[]; accounts: TierBandSummary[]; locations: TierBandSummary[] };
+
 /** Cumulative tops of the period-ranked list (Top 30% includes Top 15%). */
 const BANDS: { id: TierBandId; label: string; fraction: number }[] = [
   { id: "top15", label: "Top 15%", fraction: 0.15 },
@@ -166,6 +171,17 @@ export function assignTiers(accounts: TierAccount[]): TierBand[] {
       share: total === 0 ? 0 : revenue / total,
     };
   });
+}
+
+/** The unfiltered bands and the industry filter, computed on the server so the rows can wait until a band opens. */
+export function tierSummary(accounts: TierAccount[], locations: TierAccount[]): TierSummary {
+  const summarize = (rows: TierAccount[]) =>
+    assignTiers(rows).map(({ accounts: ranked, ...band }) => ({ ...band, count: ranked.length }));
+  return {
+    options: industryFilterOptions([...accounts, ...locations]),
+    accounts: summarize(accounts),
+    locations: summarize(locations),
+  };
 }
 
 /** Multi-select industry filter. Empty selection = all industries (distributors already excluded upstream). */

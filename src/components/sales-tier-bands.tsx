@@ -3,70 +3,68 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { resolveSalesContentBorder, useSalesContentChrome } from "@/components/sales-channel-context";
 import Link from "next/link";
+import { loadOverviewTiersAction, type OverviewTierInput } from "@/app/(dashboard)/sales/actions";
 import { AccountStatusBadge } from "@/components/account-status-badge";
+import { ListPending, useOnDemand } from "@/components/on-demand-list";
 import { ScrollRegion } from "@/components/scroll-region";
 import { entityHref } from "@/lib/directory/links";
 import { salesHref } from "@/lib/sales-channel";
-import { isDirectDistributorIndustry } from "@/lib/sources/direct-model";
 import {
   assignTiers,
-  industryFilterOptions,
   matchesIndustryFilter,
   segmentLabel,
   type SalesQuery,
   type TierAccount,
-  type TierBand,
+  type TierBandSummary,
+  type TierSummary,
 } from "@/lib/sources/sales-overview-model";
 
 type TierGrain = "account" | "location";
 
+/** A band's heading and rows. Null means still loading. */
+type TierBandView = Pick<TierBandSummary, "id" | "label"> & {
+  totals: Pick<TierBandSummary, "count" | "revenue" | "share"> | null;
+  rows: TierAccount[] | null;
+};
+
+type TierPending = { error: string | null; onOpen: () => void; onRetry: () => void };
+
 export function TieredDirectPanel({
   query,
-  accounts,
-  locations,
+  summary,
+  from,
+  to,
+  today,
+  listVersion,
   periodLabel,
 }: {
   query: SalesQuery;
-  accounts: TierAccount[];
-  locations: TierAccount[];
+  summary: TierSummary;
+  from: string | null;
+  to: string | null;
+  today: string;
+  listVersion: string;
   periodLabel: string;
 }) {
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
+  const [opened, setOpened] = useState(false);
+  const input: OverviewTierInput = { region: query.region, from, to, today };
+  const list = useOnDemand(listVersion, input, opened || selectedIndustries.length > 0, loadOverviewTiersAction);
 
   useEffect(() => {
     setSelectedIndustries([]);
   }, [query.region, query.range, query.from, query.to, query.channel]);
 
-  const eligibleAccounts = useMemo(
-    () =>
-      accounts.filter(
-        (account) => account.revenue > 0 && !isDirectDistributorIndustry(account.industryType),
-      ),
-    [accounts],
+  const data = list.data;
+  const accountBands = useMemo(
+    () => bandViews(summary.accounts, data?.accounts ?? null, selectedIndustries),
+    [data, selectedIndustries, summary],
   );
-  const eligibleLocations = useMemo(
-    () =>
-      locations.filter(
-        (account) => account.revenue > 0 && !isDirectDistributorIndustry(account.industryType),
-      ),
-    [locations],
+  const locationBands = useMemo(
+    () => bandViews(summary.locations, data?.locations ?? null, selectedIndustries),
+    [data, selectedIndustries, summary],
   );
-  const industryOptions = useMemo(
-    () => industryFilterOptions([...eligibleAccounts, ...eligibleLocations]),
-    [eligibleAccounts, eligibleLocations],
-  );
-
-  const filteredAccounts = useMemo(
-    () => eligibleAccounts.filter((account) => matchesIndustryFilter(account, selectedIndustries)),
-    [eligibleAccounts, selectedIndustries],
-  );
-  const filteredLocations = useMemo(
-    () => eligibleLocations.filter((account) => matchesIndustryFilter(account, selectedIndustries)),
-    [eligibleLocations, selectedIndustries],
-  );
-
-  const accountBands = assignTiers(filteredAccounts);
-  const locationBands = assignTiers(filteredLocations);
+  const pending: TierPending = { error: list.error, onOpen: () => setOpened(true), onRetry: list.retry };
 
   function toggleIndustry(value: string) {
     setSelectedIndustries((prev) => {
@@ -78,7 +76,7 @@ export function TieredDirectPanel({
   return (
     <>
       <IndustryFilterToggles
-        options={industryOptions}
+        options={summary.options}
         selected={selectedIndustries}
         onToggle={toggleIndustry}
         onClear={() => setSelectedIndustries([])}
@@ -96,6 +94,7 @@ export function TieredDirectPanel({
           grain="account"
           query={query}
           bands={accountBands}
+          pending={pending}
           periodLabel={periodLabel}
         />
         <TierList
@@ -105,11 +104,25 @@ export function TieredDirectPanel({
           grain="location"
           query={query}
           bands={locationBands}
+          pending={pending}
           periodLabel={periodLabel}
         />
       </div>
     </>
   );
+}
+
+/** Unfiltered headings come from the page. Rows, and headings for a filtered list, need the loaded rows. */
+function bandViews(summary: TierBandSummary[], rows: TierAccount[] | null, selected: string[]): TierBandView[] {
+  if (!rows) {
+    return summary.map((band) => ({ id: band.id, label: band.label, totals: selected.length ? null : band, rows: null }));
+  }
+  return assignTiers(rows.filter((account) => matchesIndustryFilter(account, selected))).map((band) => ({
+    id: band.id,
+    label: band.label,
+    totals: { count: band.accounts.length, revenue: band.revenue, share: band.share },
+    rows: band.accounts,
+  }));
 }
 
 function IndustryFilterToggles({
@@ -168,6 +181,7 @@ function TierList({
   grain,
   query,
   bands,
+  pending,
   periodLabel,
 }: {
   title: string;
@@ -175,7 +189,8 @@ function TierList({
   empty: string;
   grain: TierGrain;
   query: SalesQuery;
-  bands: TierBand[];
+  bands: TierBandView[];
+  pending: TierPending;
   periodLabel: string;
 }) {
   const anchor = grain === "account" ? "tier-accounts" : "tier-locations";
@@ -184,25 +199,27 @@ function TierList({
       <h3 className="text-sm font-medium text-heading">{title}</h3>
       <p className="mt-1 text-sm text-muted">{note}</p>
       <div id={anchor} className="mt-3">
-        {bands.every((band) => band.accounts.length === 0) ? (
+        {bands.every((band) => band.totals?.count === 0) ? (
           <p className="text-sm text-muted">{empty}</p>
         ) : (
-          <SalesTierBands query={query} bands={bands} periodLabel={periodLabel} grain={grain} anchor={anchor} />
+          <SalesTierBands query={query} bands={bands} pending={pending} periodLabel={periodLabel} grain={grain} anchor={anchor} />
         )}
       </div>
     </div>
   );
 }
 
-export function SalesTierBands({
+function SalesTierBands({
   query,
   bands,
+  pending,
   periodLabel,
   grain,
   anchor,
 }: {
   query: SalesQuery;
-  bands: TierBand[];
+  bands: TierBandView[];
+  pending: TierPending;
   periodLabel: string;
   grain: TierGrain;
   anchor: string;
@@ -214,6 +231,7 @@ export function SalesTierBands({
           key={band.id}
           query={query}
           band={band}
+          pending={pending}
           periodLabel={periodLabel}
           grain={grain}
           anchor={anchor}
@@ -227,13 +245,15 @@ export function SalesTierBands({
 function TierBandDetails({
   query,
   band,
+  pending,
   periodLabel,
   grain,
   anchor,
   openDefault,
 }: {
   query: SalesQuery;
-  band: TierBand;
+  band: TierBandView;
+  pending: TierPending;
   periodLabel: string;
   grain: TierGrain;
   anchor: string;
@@ -243,7 +263,7 @@ function TierBandDetails({
 
   useEffect(() => {
     if (!openDefault || !ref.current) return;
-    ref.current.open = true;
+    ref.current.open = true; // Fires the toggle event, which loads the rows.
     if (window.location.hash === `#${anchor}`) {
       ref.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -251,19 +271,30 @@ function TierBandDetails({
 
   const href = `${salesHref(query, { tier: query.tier === band.id ? null : band.id })}#${anchor}`;
   const noun = grain === "account" ? "account" : "location";
-  const accountLabel =
-    band.accounts.length === 1 ? `1 ${noun}` : `${band.accounts.length.toLocaleString()} ${noun}s`;
+  const { totals, rows } = band;
+  const { onOpen } = pending;
+
+  // A band opened before the page was interactive has already fired its toggle event.
+  useEffect(() => {
+    if (ref.current?.open) onOpen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
   const borderClass = resolveSalesContentBorder(useSalesContentChrome(), "border-line/85");
 
   return (
     <details
       ref={ref}
+      onToggle={(event) => {
+        if (event.currentTarget.open) onOpen();
+      }}
       className={`ark-surface ark-surface-flat rounded-xl px-4 py-3 ${borderClass}`}
     >
       <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3 marker:text-muted">
         <span className="font-medium text-heading">{band.label}</span>
         <span className="text-sm text-muted">
-          {accountLabel} · {money(band.revenue)} · {share(band.share)} of period Direct
+          {totals
+            ? `${totals.count === 1 ? `1 ${noun}` : `${totals.count.toLocaleString()} ${noun}s`} · ${money(totals.revenue)} · ${share(totals.share)} of period Direct`
+            : pending.error ?? "Loading…"}
         </span>
       </summary>
       <p className="mt-2 text-xs leading-relaxed text-muted">
@@ -272,7 +303,9 @@ function TierBandDetails({
           {query.tier === band.id ? "Clear bookmark" : "Bookmark band"}
         </Link>
       </p>
-      {band.accounts.length === 0 ? (
+      {!rows ? (
+        <ListPending noun={`${noun}s`} error={pending.error} onRetry={pending.onRetry} />
+      ) : rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted">None in this band.</p>
       ) : (
         <ScrollRegion className="mt-3">
@@ -291,7 +324,7 @@ function TierBandDetails({
               </tr>
             </thead>
             <tbody>
-              {band.accounts.map((account) => (
+              {rows.map((account) => (
                 <TierRow key={account.id} account={account} grain={grain} />
               ))}
             </tbody>

@@ -10,6 +10,7 @@ import {
   headerPeriodLabel,
   industryFilterOptions,
   matchesIndustryFilter,
+  tierSummary,
   parseSalesQuery,
   productFamily,
   regionStates,
@@ -256,5 +257,23 @@ describe("industry filters", () => {
 
   it("lists unique industry options including blank", () => {
     assert.deepEqual(industryFilterOptions(sample), ["Cafe", "Kava Bars", BLANK_SEGMENT]);
+  });
+});
+
+describe("tierSummary", () => {
+  it("gives the same headings and industry filter as the full rows", () => {
+    const row = (id: string, revenue: number, industryType: string | null) => ({
+      id, name: id, revenue, revenue12m: 0, revenue90d: 0, canPods90: 0, mixPods90: 0, extractPods90: 0, flakesPods90: 0,
+      cansUnreported90: false, city: null, state: null, industryType,
+    });
+    const accounts = Array.from({ length: 10 }, (_, index) => row(`a${index}`, 100 - index, index % 2 ? "Kava Bar" : null));
+    const locations = [row("l1", 5, "Smoke/Head Shop")];
+    const summary = tierSummary(accounts, locations);
+    const bands = assignTiers(accounts);
+    assert.deepEqual(summary.accounts.map((band) => [band.id, band.count, band.revenue, band.share]),
+      bands.map((band) => [band.id, band.accounts.length, band.revenue, band.share]));
+    assert.equal(summary.locations[0].count, 1);
+    assert.deepEqual(summary.options, industryFilterOptions([...accounts, ...locations]));
+    assert.ok(!("accounts" in summary.accounts[0]));
   });
 });

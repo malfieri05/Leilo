@@ -33,6 +33,11 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Sales overview lists load when opened (Dec 20, 2026)
+- The Account details Locations and Accounts lists, and the Tiered Direct rows, load when someone opens a list, opens a band or picks an industry. The page itself now sends about 460 KB instead of 5,800 KB. Totals, band headings and the industry filter still come with the page. No numbers changed.
+- An open list reloads when the page numbers are recomputed (`listVersion`), so it always matches the totals above it.
+- **Files:** `src/components/on-demand-list.tsx` (loader hook, loading and error states), `retention-winback.tsx`, `sales-tier-bands.tsx`, `sales-overview-view.tsx`, `sales-channel-body.tsx`, `src/app/(dashboard)/sales/actions.ts`, `src/lib/sources/sales-overview.ts`, `sales-overview-model.ts` (+ test).
+
 ### Final UI pass (Dec 20, 2026, style only, approved)
 - No data, numbers, logic or routes changed. It covers the pages built since the Stage E restyle: the three directories, the account, location and distributor detail pages, the POD cards and drawers, PODs by flavor, global search, the map card, and Data issues.
 - **Tooltips stay on the screen.** `src/components/floating-tip.tsx` draws the panel on top of the page and keeps it 12px inside every edge; it flips when there is no room. `InfoTip`, `HubSpotSyncInfoTip` and `SourceInfoLink` all use it, and they open on tap. The old workarounds on the detail pages and tiles are gone.

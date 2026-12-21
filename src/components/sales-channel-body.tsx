@@ -134,7 +134,7 @@ async function ChannelRest({
   if (query.channel === "all") {
     const report = await loadSalesOverviewBelow(query, period, today);
     if (report.state !== "ready") return <DataNotice title="Sales Overview" report={report} />;
-    return <SalesOverviewBelowView query={query} period={period} below={report} />;
+    return <SalesOverviewBelowView query={query} period={period} today={today} below={report} />;
   }
   if (query.channel === "direct") {
     const report = await loadDirectRest(query.region, period, today);

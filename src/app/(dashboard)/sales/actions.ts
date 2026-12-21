@@ -19,12 +19,67 @@ import {
   type DistributorChannel,
   type ThroughRetailerRow,
 } from "@/lib/sources/sales-to-through";
-import type { RegionKey } from "@/lib/sources/sales-overview-model";
+import {
+  loadOverviewDetailRows,
+  loadOverviewTierRows,
+  type AccountDetailRetailer,
+  type OverviewGrain,
+} from "@/lib/sources/sales-overview";
+import type { RegionKey, TierAccount } from "@/lib/sources/sales-overview-model";
 
 const CHANNELS = new Set<DistributorChannel>(["KEHE", "DSD", "UNFI"]);
 const REGIONS = new Set<RegionKey>(["nationwide", "california", "southeast"]);
 const ACTIVITY_KINDS = new Set<DirectActivityKind>(["locations", "accounts"]);
 const ACTIVITY_DAYS = new Set<DirectActivityDays>([30, 60, 90]);
+
+const GRAINS = new Set<OverviewGrain>(["location", "account"]);
+
+export type OverviewDetailInput = {
+  region: RegionKey;
+  from: string | null;
+  to: string | null;
+  grain: OverviewGrain;
+};
+
+/** Rows for the Sales overview Account details lists, loaded when a list is opened. */
+export async function loadOverviewDetailAction(
+  input: OverviewDetailInput,
+): Promise<{ ok: true; data: AccountDetailRetailer[] } | { ok: false; message: string }> {
+  await connection();
+  const session = await requireSessionUser();
+  if ("error" in session) return { ok: false, message: session.error };
+  if (!REGIONS.has(input.region)) return { ok: false, message: "Unknown region." };
+  if (!GRAINS.has(input.grain)) return { ok: false, message: "Unknown list." };
+  if (!dateOrEmpty(input.from) || !dateOrEmpty(input.to)) return { ok: false, message: "Unknown period." };
+  if (!hasDatabase()) return { ok: false, message: "The database is not connected." };
+  try {
+    return { ok: true, data: await loadOverviewDetailRows(input.region, { from: input.from, to: input.to }, input.grain) };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, message: input.grain === "location" ? "Could not load locations." : "Could not load accounts." };
+  }
+}
+
+export type OverviewTierInput = { region: RegionKey; from: string | null; to: string | null; today: string };
+
+/** Rows for the Sales overview Tiered Direct bands, loaded when a band is opened or an industry is picked. */
+export async function loadOverviewTiersAction(
+  input: OverviewTierInput,
+): Promise<{ ok: true; data: { accounts: TierAccount[]; locations: TierAccount[] } } | { ok: false; message: string }> {
+  await connection();
+  const session = await requireSessionUser();
+  if ("error" in session) return { ok: false, message: session.error };
+  if (!REGIONS.has(input.region)) return { ok: false, message: "Unknown region." };
+  if (!dateOrEmpty(input.from) || !dateOrEmpty(input.to)) return { ok: false, message: "Unknown period." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.today)) return { ok: false, message: "Unknown period." };
+  if (!hasDatabase()) return { ok: false, message: "The database is not connected." };
+  try {
+    return { ok: true, data: await loadOverviewTierRows(input.region, { from: input.from, to: input.to }, input.today) };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, message: "Could not load the bands." };
+  }
+}
 
 export type ThroughRetailersResult =
   | { ok: true; retailers: ThroughRetailerRow[] }
