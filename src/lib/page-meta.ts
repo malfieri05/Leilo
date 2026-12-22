@@ -161,6 +161,12 @@ const pages: ({ href: string } & PageMeta)[] = [
       "One rep's book of business. Your sign-in email is matched to your HubSpot owner. Revenue, locations and PODs follow the owner of each location. Accounts follow the owner of the account. The reps and Unassigned add up to the total. Sales are paid retailer orders, direct or through a distributor.",
   },
   {
+    href: "/admin/users",
+    title: "Users",
+    description:
+      "Who can sign in, who is an admin, and whose accounts open on My Accounts. Admins only. Removing someone ends their access within a minute.",
+  },
+  {
     href: "/admin/needs-attention",
     title: "Needs Attention",
     description:

@@ -26,7 +26,11 @@ Google currently uses Neon’s shared OAuth app, which is for development. For p
 
 ## Invite a person
 
+Admins manage this on **Admin ▾ → Users** (`/admin/users`): invite, remove, admin on or off, and HubSpot owner. The rules are in `src/lib/users/rules.ts` and checked again inside each write (`src/lib/users/store.ts`): only admins, never yourself, always at least one admin. Every change is logged in `access_log` and shown on the page.
+
 The invite list is the `access_emails` table. Google sign-in creates a Neon Auth user for any Google account, and Neon's "disable sign-up" setting only covers email and password. So the app checks this list itself, in `src/proxy.ts` on every request and again in `getSessionUser`. There is no guest access.
+
+`scripts/access.mjs` does the same from a terminal. Use it only when no admin can open the page:
 
 ```powershell
 node --env-file=.env.local scripts/access.mjs add person@leilo.com
@@ -34,11 +38,13 @@ node --env-file=.env.local scripts/access.mjs add person@leilo.com
 
 They open `/login` and choose Continue with Google, using that same email. Anyone else is signed out and sent back to the login page.
 
-If you create a Neon Auth user ahead of time (through the Neon API or Console), mark its email as verified (`"emailVerified" = true` in `neon_auth."user"`). Otherwise Neon Auth refuses to attach the person's Google login to it, and the login page sends them back with `error=account_not_linked` in the address. The 8 users created for the database move on Dec 20, 2026 were fixed this way.
+Inviting someone also gives them a verified Neon Auth user, so Google sign-in works the first time. If you create a Neon Auth user another way (through the Neon API or Console), mark its email as verified (`"emailVerified" = true` in `neon_auth."user"`). Otherwise Neon Auth refuses to attach the person's Google login to it, and the login page sends them back with `error=account_not_linked` in the address. The 8 users created for the database move on Dec 20, 2026 were fixed this way.
 
-My Accounts opens the book of the HubSpot owner with the same email. When the two emails differ, set the owner with `owner person@leilo.com <HubSpot owner id>`. `admin person@leilo.com` lets someone open every rep's book. Both are stored in `access_emails`, not in code, because the repositories are public.
+My Accounts opens the book of the HubSpot owner with the same email. When the two emails differ, pick the HubSpot owner on the Users page. An admin can open every rep's book and the Users page (`my_accounts_admin`; there is one kind of admin). Both are stored in `access_emails`, not in code, because the repositories are public.
 
-To remove access, use `remove` in place of `add`. It takes effect within a minute. `list` shows everyone who is invited.
+**Emailing invites:** "Send invite" emails the site link through Resend once `RESEND_API_KEY` and `EMAIL_FROM` are set in Vercel. Until then the button says "Copy invite" and copies the message. The Monday digest will use the same service (`src/lib/users/email.ts`).
+
+Removing someone takes effect within a minute. Their Neon Auth user stays, but the app turns them away.
 
 ## Rotate Google OAuth
 

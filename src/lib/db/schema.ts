@@ -588,9 +588,19 @@ export const schemaStatements = [
     email text PRIMARY KEY,
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
-  // My Accounts: who can open every rep's book, and whose book opens when the sign-in email is not the HubSpot one.
+  // my_accounts_admin: admins, who manage the Users page and can open every rep's book on My Accounts.
+  // hubspot_owner_id: whose book opens when the sign-in email is not the HubSpot one.
   `ALTER TABLE access_emails ADD COLUMN IF NOT EXISTS my_accounts_admin boolean NOT NULL DEFAULT false`,
   `ALTER TABLE access_emails ADD COLUMN IF NOT EXISTS hubspot_owner_id text`,
+  // Who changed the invite list, and when. Kept after the person is removed.
+  `CREATE TABLE IF NOT EXISTS access_log (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    actor text NOT NULL,
+    action text NOT NULL,
+    target text NOT NULL,
+    detail text
+  )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

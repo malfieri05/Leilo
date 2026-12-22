@@ -18,3 +18,4 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 12 | Goals tab in the sidebar (after 2027 goals are set) | Not started |
 | 13 | New Customers page (`/new-customers`): new customers and new-to-a-channel locations, with My Accounts tiles and account/location badges | Done |
 | 14 | Split Map into Retailer Map (`/retailer-map`, under Accounts) and DSD Map (`/dsd-map`, under Distribution) | Done |
+| 15 | Users page (`/admin/users`, admins only): invite, remove, admin switch, HubSpot owner, change log. Emailing invites needs Resend (`RESEND_API_KEY`, `EMAIL_FROM`), the same service as item 10 | Done |

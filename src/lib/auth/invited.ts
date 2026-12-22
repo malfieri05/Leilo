@@ -23,6 +23,11 @@ export async function isInvitedEmail(email: string, lookup = lookupInvite, now =
   return invited;
 }
 
+/** After a removal, so this server stops letting them in now. Other running servers follow within a minute. */
+export function forgetInvite(email: string) {
+  invitedUntil.delete(normalizedEmail(email));
+}
+
 async function lookupInvite(address: string) {
   const sql = getSql();
   if (!sql) return false;

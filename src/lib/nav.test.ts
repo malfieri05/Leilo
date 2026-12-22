@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { accountsNavGroup, allNavItems, distributionNavGroup, oldMapHref, renamedRoutes, sidebarNav } from "./nav";
+import { accountsNavGroup, allNavItems, distributionNavGroup, oldMapHref, renamedRoutes, sidebarFor, sidebarNav } from "./nav";
 import { pageMetaFor } from "./page-meta";
 
 const pagesDir = join(process.cwd(), "src", "app", "(dashboard)");
@@ -45,6 +45,13 @@ describe("sidebar", () => {
     assert.equal(distributionNavGroup.items.at(-1)?.href, "/dsd-map");
     assert.equal(pageMetaFor("/retailer-map").title, "Retailer Map");
     assert.equal(pageMetaFor("/dsd-map").title, "DSD Map");
+  });
+
+  it("shows Users to admins only, and nothing else changes", () => {
+    const hrefs = (admin: boolean) =>
+      sidebarFor(admin).flatMap((entry) => (entry.kind === "group" ? entry.group.items.map((item) => item.href) : []));
+    assert.ok(hrefs(true).includes("/admin/users"));
+    assert.deepEqual(hrefs(false), hrefs(true).filter((href) => href !== "/admin/users"));
   });
 
   it("links only to pages that exist, each with its own title", () => {

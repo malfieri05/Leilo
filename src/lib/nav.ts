@@ -5,6 +5,8 @@ export type NavItem = {
   label: string;
   hint: string;
   icon: NavIconId;
+  /** Left out of the menu for everyone else. The page checks for itself. */
+  adminOnly?: boolean;
 };
 
 export const salesNavGroup: NavItem & { children: NavItem[] } = {
@@ -87,6 +89,7 @@ export const adminNavGroup: NavGroup = {
   label: "Admin",
   icon: "sources",
   items: [
+    { href: "/admin/users", label: "Users", hint: "Admins: who can sign in", icon: "users", adminOnly: true },
     { href: "/sources", label: "Data Sources", hint: "Connections and syncs", icon: "sources" },
     { href: "/locator", label: "Store List", hint: "Leilo locations sheet", icon: "locator" },
     { href: "/admin/needs-attention", label: "Needs Attention", hint: "Admin: everything the app flags", icon: "sources" },
@@ -105,6 +108,14 @@ export const sidebarNav: NavEntry[] = [
   { kind: "link", item: financeNav },
   { kind: "group", group: adminNavGroup },
 ];
+
+/** The sidebar as this person sees it. */
+export function sidebarFor(admin: boolean): NavEntry[] {
+  if (admin) return sidebarNav;
+  return sidebarNav.map((entry) =>
+    entry.kind === "group" ? { ...entry, group: { ...entry.group, items: entry.group.items.filter((item) => !item.adminOnly) } } : entry,
+  );
+}
 
 /** Every page the sidebar links to, in sidebar order. */
 export function allNavItems(): NavItem[] {

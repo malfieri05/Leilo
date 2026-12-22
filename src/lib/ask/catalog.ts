@@ -8,7 +8,7 @@ export type AskTab = {
 };
 
 export function askNavItems(): NavItem[] {
-  return allNavItems();
+  return allNavItems().filter((item) => !item.adminOnly);
 }
 
 export function askCatalog(): AskTab[] {

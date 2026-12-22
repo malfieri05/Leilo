@@ -183,14 +183,13 @@ export function matchRep(
   email: string,
   owners: readonly { id: string; name: string; email: string | null }[],
   grant: RepGrant,
-  adminOwners: readonly string[],
 ): RepViewer {
   const address = email.trim().toLowerCase();
   const owner = grant.ownerId
     ? owners.find((entry) => entry.id === grant.ownerId)
     : owners.find((entry) => entry.email === address);
   if (!owner) return { me: null, admin: grant.admin, reason: owners.length ? "no-owner" : "owners-unavailable" };
-  return { me: owner.name, admin: grant.admin || adminOwners.includes(owner.name), reason: null };
+  return { me: owner.name, admin: grant.admin, reason: null };
 }
 
 /**

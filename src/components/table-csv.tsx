@@ -101,7 +101,7 @@ export function saveCsv(title: string, csv: string) {
 function readTable(table: HTMLTableElement): string[][] {
   const rows: RawCell[][] = [];
   for (const row of table.rows) {
-    const cells = [...row.cells].filter((cell) => getComputedStyle(cell).display !== "none");
+    const cells = [...row.cells].filter((cell) => getComputedStyle(cell).display !== "none" && !cell.hasAttribute("data-csv-skip"));
     if (cells.length && getComputedStyle(row).display !== "none") {
       rows.push(
         cells.map((cell) => ({
@@ -123,6 +123,8 @@ function cellText(node: Node): string {
   if (node.matches("[role=tooltip], .sr-only, .ark-scroll-panel, script, style")) return "";
   const style = getComputedStyle(node);
   if (style.display === "none" || style.visibility === "hidden") return "";
+  // A toggle reads as its selected choice.
+  if (node.matches(".ark-tabs")) return node.querySelector("[aria-selected=true]")?.textContent ?? "";
   if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.text ?? "";
   if (node instanceof HTMLInputElement) return node.type === "checkbox" ? (node.checked ? "Yes" : "No") : node.value;
   const text = [...node.childNodes].map(cellText).join("");

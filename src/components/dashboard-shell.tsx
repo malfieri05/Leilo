@@ -14,7 +14,7 @@ import { GlobalSearch } from "@/components/global-search";
 import { ProfileMenu } from "@/components/profile-menu";
 import { salesSiblingHrefs, salesTabHref } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import { salesNavGroup, sidebarNav, type NavGroup } from "@/lib/nav";
+import { salesNavGroup, sidebarFor, sidebarNav, type NavGroup } from "@/lib/nav";
 import type { ChannelKey } from "@/lib/sources/sales-overview-model";
 import type { SessionUser } from "@/lib/auth/types";
 import type { SyncStatus } from "@/lib/sync-status";
@@ -481,10 +481,12 @@ function SalesNavLinks({
 export function DashboardShell({
   children,
   user,
+  admin,
   syncStatus,
 }: {
   children: React.ReactNode;
   user: SessionUser | null;
+  admin: boolean;
   syncStatus: SyncStatus | null;
 }) {
   const pathname = usePathname();
@@ -620,7 +622,7 @@ export function DashboardShell({
           aria-label="Primary"
         >
           <div className={desktopCollapsed ? "flex flex-col items-center gap-1" : "flex flex-col gap-1"}>
-            {sidebarNav.map((entry, index) => {
+            {sidebarFor(admin).map((entry, index) => {
               const rule =
                 desktopCollapsed && index > 0 ? <div className="nav-rule my-1.5 w-8" role="separator" /> : null;
               if (entry.kind === "sales") {

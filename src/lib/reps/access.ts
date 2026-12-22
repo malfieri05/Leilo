@@ -1,4 +1,3 @@
-import { MY_ACCOUNTS_ADMINS } from "@/config/sales-reps";
 import { readOwners } from "@/lib/activity/hubspot-read";
 import { getSessionUser } from "@/lib/auth/server";
 import { ensureSchema, getSql } from "@/lib/db";
@@ -11,10 +10,10 @@ export async function currentRep(): Promise<RepViewer> {
   if (!user) return { me: null, admin: false, reason: "no-owner" };
   const token = hubspotAccessToken();
   const [owners, grant] = await Promise.all([token ? readOwners(token).catch(() => []) : [], repGrant(user.email)]);
-  return matchRep(user.email, owners, grant, MY_ACCOUNTS_ADMINS);
+  return matchRep(user.email, owners, grant);
 }
 
-/** Set with scripts/access.mjs. */
+/** Set on Admin > Users. */
 async function repGrant(email: string): Promise<RepGrant> {
   const sql = getSql();
   if (!sql) return { admin: false, ownerId: null };

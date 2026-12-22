@@ -47,6 +47,16 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Elsewhere:** My Accounts has "New customers (30 days)" and "New to a channel (30 days)" tiles for the selected rep, linking to the page filtered to that rep. Account and location pages show "New customer" or "New to [channel]" for 90 days after the first order; a chain also shows how many of its locations are new. Ctrl+K search covers records, not pages, so nothing was added there.
 - **Known:** some Direct orders have a marketplace-style number instead of `#B-` (for example `#JLAX7P4GSG684I`). The app already counts them as Direct paid orders, so this page does too. DSD lines reported as "Assorted Flavors (not reported)" show as "Can (flavors not reported)". UNFI has no orders in the data yet; the By channel tile shows UNFI only once it has a new customer.
 
+### Users page (Dec 21, 2026)
+Admin ▾ → Users (`/admin/users`), for admins only. Other people do not see it in the menu, get "Not authorized" at the URL, and every action checks again on the server. How it works is in [`auth.md`](auth.md).
+
+- Lists everyone invited: email, name, admin, HubSpot owner, date added, last Google sign-in. Admins can invite, remove (with a confirm step), switch admin, pick the owner, and send or copy the invite. The last 50 changes show below.
+- An admin cannot remove themselves or turn off their own admin, so there is always at least one. Each write locks the admin rows and checks this again.
+- **Nothing was lost in the move.** Invites, admins and owner matches were already in `access_emails`. The one setting in code, `MY_ACCOUNTS_ADMINS` (by owner name), is gone; everyone it covered was already an admin in the table.
+- **One kind of admin:** the My Accounts admins (Weston's three sign-ins, Michael, Ethan and Brian) can now also manage users.
+- **Email is not set up.** The button copies the invite until `RESEND_API_KEY` and `EMAIL_FROM` exist. Use Resend for the Monday digest too.
+- Files: `src/lib/users/`, `src/lib/auth/admin.ts`, `src/components/users/users-page.tsx`, `src/config/users.ts`.
+
 ### Map split into Retailer Map and DSD Map (Dec 21, 2026)
 Navigation and labels only; no data changed.
 
@@ -65,7 +75,7 @@ Navigation and labels only; no data or numbers changed. The sidebar is defined i
 5. Lead Gen
 6. Resources ▾ (ARK Brain, SKU Info, SPINS, Promo Calendar, Sales Assets, Order Tracking, Customer Service)
 7. Finance
-8. Admin ▾ (Data Sources, Store List, Needs Attention, Data Issues)
+8. Admin ▾ (Users for admins only, Data Sources, Store List, Needs Attention, Data Issues)
 
 - Every dropdown works like Sales Overview: it opens when you are on one of its pages, the current page is highlighted, and the open or closed state of each dropdown is saved in the browser (`leilo-nav-groups`). A closed dropdown that holds the current page shows its name in blue. The collapsed rail shows every page as an icon, with a line between groups.
 - Renamed pages, with new URLs. The old URL redirects to the new one and keeps its query string (`renamedRoutes` in `src/lib/nav.ts`, applied in `next.config.ts`):
@@ -75,7 +85,7 @@ Navigation and labels only; no data or numbers changed. The sidebar is defined i
   - Tracking → Order Tracking: `/tracking` → `/order-tracking`
 - Competition → SPINS keeps its URL, `/spins`. Accounts is "All Accounts" in the menu and the breadcrumbs; the page title stays "Accounts".
 - Title case for Store List, SKU Info, Needs Attention, Data Issues, Customer Service and Data Sources, in the menu and page titles.
-- ARK Brain and SKU Info moved from Admin to Resources. No page checks an admin flag (only My Accounts reads one, for its rep picker), so every invited user can open them.
+- ARK Brain and SKU Info moved from Admin to Resources. Every invited user can open every page except Users.
 - Where new work goes: weeks of supply goes on Stock Status / Fill Rates; the promo tracker goes on Promo Calendar (backlog items 6 and 7).
 
 ### Five fixes (Dec 21, 2026)
@@ -91,7 +101,7 @@ One commit each.
 Seven items from [`backlog.md`](backlog.md), one commit each. No existing number or calculation changed: about 2.35 million values (every page total, list row, detail page and search result, by region and period) were compared with a snapshot taken before the first commit.
 
 - **Reorder Radar** (`/reorder-radar`, `src/lib/reorder/`): locations with 3 or more paid orders whose days since the last order are more than 1.5x their median gap between orders. Past customers are hidden until you pick them in the filter. Account and location pages show an "Overdue to reorder" badge, and the Accounts and Locations lists have an Overdue filter.
-- **My Accounts** (`/my-accounts`, `src/lib/reps/`): matches the signed-in email to a HubSpot owner. Admins can open any rep. Admins are set in `src/config/sales-reps.ts` (by owner name) or with `scripts/access.mjs` (by email). Someone with no HubSpot owner gets a note and sees all reps. The rows, with Unassigned, add up to the total.
+- **My Accounts** (`/my-accounts`, `src/lib/reps/`): matches the signed-in email to a HubSpot owner. Admins can open any rep. Admins are set on Admin ▾ → Users. Someone with no HubSpot owner gets a note and sees all reps. The rows, with Unassigned, add up to the total.
 - **Velocity** (`src/lib/pods/velocity*.ts`): revenue or units, divided by average active PODs, divided by weeks. Can, Kava powder, Kava extract and Kava flakes stay separate. It is on Sales overview, the four channel pages and the distributor list and pages.
 - **Charts** (`src/lib/charts/`, `src/components/charts/`): new vs lost locations, POD growth, sales by state, and revenue by first-order quarter. They use store sales, not invoices to distributors, so they add up to less than Total revenue. The info tips say so.
 - **Page heads** (`src/components/page-head.tsx`, `page-note.tsx`): title and filters share one row, and page explanations moved into the title's info tip. See `docs/ark-ui.md`.
