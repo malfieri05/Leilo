@@ -23,6 +23,7 @@ import {
   type RepNumbers,
 } from "@/lib/reps/model";
 import { REP_TIPS } from "@/lib/reps/tips";
+import { NC_TIPS } from "@/lib/new-customers/tips";
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
 
 const BASE = "/my-accounts";
@@ -35,6 +36,8 @@ type Props = {
   rep: string | null;
   reps: string[];
   numbers: RepNumbers;
+  /** From the New Customers page, for the default window; null when it could not be read. */
+  newCustomers: { newCustomers: number; newChannel: number; days: number } | null;
   table: { rows: RepNumbers[]; total: RepNumbers } | null;
   lists: RepLists;
   /** The one list shown in full, or null for all four in short. */
@@ -62,6 +65,7 @@ export function MyAccounts(props: Props) {
   const ownerColumn = rep ? [] : ["owner"];
   // The Overdue tile counts past customers too, so the link shows them.
   const radarHref = query("/reorder-radar", { owner: rep, region: regionParam, age: "all" });
+  const newCustomersHref = query("/new-customers", { owner: rep, region: regionParam });
   const listHref = (level: string | null, status: string | null = null) =>
     canLink ? directoryHref("/accounts", scopeOnly(input), { level, owner, status }) : null;
   const notPast = lists.noContact.filter((row) => row.status !== "past").length;
@@ -96,6 +100,24 @@ export function MyAccounts(props: Props) {
             value={formatCount(numbers.newLocations)}
             detail={`First order in ${periodLabel}`}
           />
+          {props.newCustomers ? (
+            <>
+              <Tile
+                href={newCustomersHref}
+                label={`New customers (${props.newCustomers.days} days)`}
+                info={NC_TIPS.myAccounts}
+                value={formatCount(props.newCustomers.newCustomers)}
+                detail="Locations, first order in any channel"
+              />
+              <Tile
+                href={newCustomersHref}
+                label={`New to a channel (${props.newCustomers.days} days)`}
+                info={NC_TIPS.myAccounts}
+                value={formatCount(props.newCustomers.newChannel)}
+                detail="Existing locations, first order in a new channel"
+              />
+            </>
+          ) : null}
           <Tile
             href={radarHref}
             label="Overdue locations"

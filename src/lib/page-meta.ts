@@ -142,6 +142,13 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Locations late for their usual reorder, as of today. The typical gap is the middle number of days between a location's paid orders. A location is overdue once the days since its last order pass 1.5 times that gap. Locations with fewer than 3 orders are not scored. Orders on the same day count once, and credits are left out. Past customers (180 days or more without an order) are left out until you pick Past or All.",
   },
   {
+    href: "/new-customers",
+    title: "New Customers",
+    infoTitle: "How this is counted",
+    description:
+      "Locations whose first-ever paid order, in any channel, falls in the window, and existing customers whose first paid order in a different channel falls in it. Direct orders are dated by fulfilled date, KEHE and DSD orders by created date. Orders of $0, such as samples, never count. Distributors and sub-distributors are left out. A location is on one list or the other, never both.",
+  },
+  {
     href: "/my-accounts",
     title: "My Accounts",
     infoTitle: "How this is counted",

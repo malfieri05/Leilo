@@ -8,6 +8,7 @@ import { distributorVelocityScope } from "@/lib/directory/distributors";
 import { parseDirectoryScope } from "@/lib/directory/params";
 import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
+import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
 import { loadRepSnapshot } from "@/lib/reps/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
@@ -39,6 +40,7 @@ function warmViews(now: Date): WarmView[] {
   return [
     ...pages("ytd"),
     { name: "reorder radar", load: async () => [await loadReorderSnapshot(todayIso(now))] },
+    { name: "new customers", load: async () => [await loadNewCustomerSnapshot(todayIso(now))] },
     { name: "my accounts ytd", load: async () => [await loadRepSnapshot(parseDirectoryScope({}, now).scope)] },
     {
       name: "distributor velocity ytd",

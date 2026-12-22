@@ -2,6 +2,7 @@ import { statusWords } from "@/lib/directory/distributor-list";
 import { parseDistributorFilters } from "@/lib/directory/params";
 import { DISTRIBUTOR_KIND_LABELS } from "@/lib/directory/types";
 import { parseReorderFilters } from "@/lib/reorder/model";
+import { parseNcFilters } from "@/lib/new-customers/model";
 import { pageMetaFor } from "@/lib/page-meta";
 import { parsePromoQuery } from "@/lib/sources/promo-model";
 import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
@@ -64,6 +65,10 @@ export function viewExportParts(pathname: string, search: string) {
     return { page, region: input.filter || input.view || "all", period: "current" };
   }
   if (pathname === "/reorder-radar") return { page, region: parseReorderFilters(input).region, period: "today" };
+  if (pathname === "/new-customers") {
+    const filters = parseNcFilters(input);
+    return { page, region: filters.region, period: `last-${filters.days}-days` };
+  }
   if (usesSalesFilters(pathname)) {
     const { query, period } = parseSalesQuery(input);
     const periodKey =
@@ -123,6 +128,16 @@ export function viewFilterSummary(pathname: string, search: string) {
     if (filters.industry.length) bits.push(`Industry type ${filters.industry.join(", ")}`);
     if (filters.partner.length) bits.push(`DSD partner ${filters.partner.join(", ")}`);
     if (filters.age !== "recent") bits.push(filters.age === "past" ? "Past customers only" : "Past customers included");
+    return bits.join(" · ");
+  }
+  if (pathname === "/new-customers") {
+    const filters = parseNcFilters(input);
+    bits.push(REGION_LABEL[filters.region], `Last ${filters.days} days`);
+    if (filters.channel.length) bits.push(`Channel ${filters.channel.join(", ")}`);
+    if (filters.owner) bits.push(`Owner ${filters.owner}`);
+    if (filters.state) bits.push(`State ${filters.state}`);
+    if (filters.industry.length) bits.push(`Industry type ${filters.industry.join(", ")}`);
+    if (filters.partner.length) bits.push(`DSD partner ${filters.partner.join(", ")}`);
     return bits.join(" · ");
   }
   if (pathname === "/distributors") {

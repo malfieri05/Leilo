@@ -33,12 +33,26 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### New Customers page (Dec 21, 2026)
+`/new-customers`, under Accounts ▾ after Reorder Radar. No existing number or calculation changed.
+
+- **Rules** (pure functions in `src/lib/new-customers/model.ts`, tested in `model.test.ts`):
+  - Orders are the paid retailer orders every directory page counts (`hubspotRetailerPaidSql`, `RETAILER_CHANNEL_SQL`), dated by `ship_date` like the rest of the app. Only orders over $0 count, so a free sample is never a first order. Everything a location orders through one channel on one day is one order.
+  - Distributors and sub-distributors are left out everywhere: the app's distributor names and company IDs (`excludeDistributorAccountSql`) plus the Industry Types in `src/config/new-customers.ts`.
+  - **New customer:** a location (HubSpot company) whose first-ever paid order, in any channel, is in the window. It stays on the list for the whole window after it reorders. New stores of chains count.
+  - **New to a channel:** a location with paid orders before the window in at least one channel whose first paid order in a different channel is in the window. A location is never on both lists.
+  - Windows are 30, 60 or 90 days ending today (today counts as day 0). The tile compares with the same count for the window just before.
+- **Page:** one-row header (30/60/90 `SlideToggle`, region, channel, owner, state, Industry Type, DSD partner, all in the URL), tiles, a 13-week chart stacked by channel (with a table view), both tables (sortable, CSV through `src/lib/export/new-customers-export.ts`), and a row drawer with the first order's line items and every order since (`loadNewCustomerOrdersAction`, read-only).
+- **Data:** `loadNewCustomerSnapshot` in `src/lib/new-customers/load.ts`, shared cache (`SALES_REPORTS_TAG`), warmed after syncs and deploys (`src/lib/sales-warm.ts`). It holds the locations and accounts with a first order, overall or in a channel, in the last 180 days.
+- **Elsewhere:** My Accounts has "New customers (30 days)" and "New to a channel (30 days)" tiles for the selected rep, linking to the page filtered to that rep. Account and location pages show "New customer" or "New to [channel]" for 90 days after the first order; a chain also shows how many of its locations are new. Ctrl+K search covers records, not pages, so nothing was added there.
+- **Known:** some Direct orders have a marketplace-style number instead of `#B-` (for example `#JLAX7P4GSG684I`). The app already counts them as Direct paid orders, so this page does too. DSD lines reported as "Assorted Flavors (not reported)" show as "Can (flavors not reported)". UNFI has no orders in the data yet; the By channel tile shows UNFI only once it has a new customer.
+
 ### Sidebar reorganized (Dec 21, 2026)
 Navigation and labels only; no data or numbers changed. The sidebar is defined in one place, `sidebarNav` in `src/lib/nav.ts`, in this order:
 
 1. My Accounts
 2. Sales Overview ▾ (All Channels, Direct, DSD, KEHE, UNFI)
-3. Accounts ▾ (All Accounts, Chain Accounts, Reorder Radar)
+3. Accounts ▾ (All Accounts, Chain Accounts, Reorder Radar, New Customers)
 4. Distribution ▾ (Distributors, Stock Status / Fill Rates, Map)
 5. Lead Gen
 6. Resources ▾ (ARK Brain, SKU Info, SPINS, Promo Calendar, Sales Assets, Order Tracking, Customer Service)

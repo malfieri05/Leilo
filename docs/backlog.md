@@ -16,4 +16,5 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 10 | Monday email digest | Not started |
 | 11 | CSV export on every table | Done |
 | 12 | Goals tab in the sidebar (after 2027 goals are set) | Not started |
+| 13 | New Customers page (`/new-customers`): new customers and new-to-a-channel locations, with My Accounts tiles and account/location badges | Done |
 

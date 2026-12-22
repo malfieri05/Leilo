@@ -38,6 +38,7 @@ export function LocationDetail({
   fillHref,
   canAddNote,
   overdue,
+  newBadges,
   activity,
 }: {
   data: LocationDetailData;
@@ -48,6 +49,8 @@ export function LocationDetail({
   canAddNote: boolean;
   /** Overdue locations from the Reorder Radar, most overdue first. */
   overdue: ReorderRow[];
+  /** "New customer" and "New to [channel]", from the New Customers page. */
+  newBadges?: React.ReactNode;
   activity: ReactNode;
 }) {
   const { location, account, extras, scope, channels, fill } = data;
@@ -111,6 +114,7 @@ export function LocationDetail({
             )}
             {location.noParentRecord ? <NoParentBadge /> : null}
             <OverdueBadge rows={overdue} multi={false} />
+            {newBadges}
           </div>
           {address ? <p className="mt-3 text-sm text-heading">{address}</p> : null}
           <p className="mt-2 text-sm text-muted">

@@ -37,6 +37,7 @@ export function AccountDetail({
   input,
   canAddNote,
   overdue,
+  newBadges,
   activity,
 }: {
   data: AccountDetailData;
@@ -45,6 +46,8 @@ export function AccountDetail({
   canAddNote: boolean;
   /** Overdue locations from the Reorder Radar, most overdue first. */
   overdue: ReorderRow[];
+  /** "New customer" and "New to [channel]", from the New Customers page. */
+  newBadges?: React.ReactNode;
   activity: ReactNode;
 }) {
   const { account, locations, extras, scope, channels, address } = data;
@@ -94,6 +97,7 @@ export function AccountDetail({
             </span>
             {account.noParentRecord ? <NoParentBadge /> : null}
             <OverdueBadge rows={overdue} multi={multi} accountId={account.id} />
+            {newBadges}
           </div>
           {storeAddress ? <p className="mt-3 text-sm text-heading">{storeAddress}</p> : null}
           <p className="mt-2 text-sm text-muted">

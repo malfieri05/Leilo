@@ -58,7 +58,7 @@ export function csvFileName(pathname: string, search: string, table?: string, re
     const named = ["Nationwide", "California", "Southeast", "Accounts", "Locations", "As of today", parts.periodLabel ?? ""];
     extra = viewFilterSummary(pathname, search)
       .split(" · ")
-      .filter((bit) => parts.periodLabel || pathname === "/reorder-radar" ? !named.includes(bit) : false);
+      .filter((bit) => parts.periodLabel || pathname === "/reorder-radar" || pathname === "/new-customers" ? !named.includes(bit) && !/^Last \d+ days$/.test(bit) : false);
   }
   const words = [page, table && slugPart(table) !== slugPart(page) ? table : null, ...scope.filter((bit) => bit !== "all" || bit === scope[1]), ...extra];
   const name = words

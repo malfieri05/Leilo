@@ -47,6 +47,7 @@ export const accountsNavGroup: NavGroup = {
     { href: "/accounts", label: "All Accounts", hint: "Every account and location that has ordered", icon: "accounts" },
     { href: "/chain-accounts", label: "Chain Accounts", hint: "HubSpot parent companies and locations", icon: "sales" },
     { href: "/reorder-radar", label: "Reorder Radar", hint: "Locations late for their usual reorder", icon: "reorder" },
+    { href: "/new-customers", label: "New Customers", hint: "First orders and first orders in a new channel", icon: "new-customer" },
   ],
 };
 

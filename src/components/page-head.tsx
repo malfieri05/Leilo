@@ -45,11 +45,14 @@ export function HeadSelect({
   value,
   onChange,
   children,
+  fit = false,
 }: {
   label: string;
   value: string;
   onChange: (next: string) => void;
   children: ReactNode;
+  /** As wide as the choice shown, not the longest option, so more controls fit on one row. */
+  fit?: boolean;
 }) {
   return (
     <select
@@ -57,7 +60,7 @@ export function HeadSelect({
       title={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="field !min-h-8 w-auto max-w-[11rem] shrink-0 !py-1 text-sm"
+      className={`field !min-h-8 w-auto max-w-[11rem] shrink-0 !py-1 text-sm${fit ? " [field-sizing:content]" : ""}`}
     >
       {children}
     </select>

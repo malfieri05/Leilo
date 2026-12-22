@@ -7,6 +7,9 @@ import { DirectoryLoading, EmptyRows, stateNotice } from "@/components/directory
 import { LocationDetail } from "@/components/directory/location-detail";
 import { Panel } from "@/components/panel";
 import { activityWritesEnabled } from "@/lib/activity/write";
+import { NewCustomerBadges } from "@/components/new-customers/new-customer-badge";
+import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
+import { locationBadgeView } from "@/lib/new-customers/model";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { isOverdue } from "@/lib/reorder/model";
 import { todayIso } from "@/lib/sources/sales-overview-model";
@@ -35,7 +38,11 @@ async function LocationDetailResults({
   const { id } = await params;
   const input = await searchParams;
   const { scope, query } = parseDirectoryScope(input, new Date());
-  const [result, radar] = await Promise.all([getLocation(id, scope), loadReorderSnapshot(todayIso())]);
+  const [result, radar, fresh] = await Promise.all([
+    getLocation(id, scope),
+    loadReorderSnapshot(todayIso()),
+    loadNewCustomerSnapshot(todayIso()),
+  ]);
   if (result.state === "redirect") redirect(result.to);
   const notice = stateNotice(result, "Location");
   if (notice) return notice;
@@ -48,6 +55,7 @@ async function LocationDetailResults({
       fillHref={fillStoreHref(query, result.data.location.id)}
       canAddNote={activityWritesEnabled()}
       overdue={radar.state === "ready" ? radar.data.rows.filter((row) => row.id === result.data.location.id && isOverdue(row)) : []}
+      newBadges={fresh.state === "ready" ? <NewCustomerBadges badges={locationBadgeView(fresh.data, result.data.location.id)} /> : null}
       activity={
         <Suspense
           fallback={

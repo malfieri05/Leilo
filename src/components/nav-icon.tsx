@@ -26,6 +26,7 @@ export type NavIconId =
   | "accounts"
   | "distributors"
   | "reorder"
+  | "new-customer"
   | "rep";
 
 export function NavIcon({ id, className = "h-[18px] w-[18px]" }: { id: NavIconId; className?: string }) {
@@ -142,6 +143,13 @@ const glyph: Record<NavIconId, ReactNode> = {
       <path {...stroke} d="M16 10a6 6 0 1 1-1.9-4.4" />
       <path {...stroke} d="M16 3.5v3.25h-3.25" />
       <path {...stroke} d="M10 7v3.25l2.25 1.5" />
+    </>
+  ),
+  "new-customer": (
+    <>
+      <circle {...stroke} cx="8" cy="7" r="3" />
+      <path {...stroke} d="M2.75 16.5c.6-2.9 2.75-4.5 5.25-4.5s4.65 1.6 5.25 4.5" />
+      <path {...stroke} d="M15.5 6.5v5M13 9h5" />
     </>
   ),
   rep: (
