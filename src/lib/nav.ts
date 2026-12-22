@@ -48,6 +48,7 @@ export const accountsNavGroup: NavGroup = {
     { href: "/chain-accounts", label: "Chain Accounts", hint: "HubSpot parent companies and locations", icon: "sales" },
     { href: "/reorder-radar", label: "Reorder Radar", hint: "Locations late for their usual reorder", icon: "reorder" },
     { href: "/new-customers", label: "New Customers", hint: "First orders and first orders in a new channel", icon: "new-customer" },
+    { href: "/retailer-map", label: "Retailer Map", hint: "Retail doors and recent orders", icon: "retailer-map" },
   ],
 };
 
@@ -58,7 +59,7 @@ export const distributionNavGroup: NavGroup = {
   items: [
     { href: "/distributors", label: "Distributors", hint: "DSD partners, KEHE, and UNFI", icon: "distributors" },
     { href: "/stock-status", label: "Stock Status / Fill Rates", hint: "KEHE fill rate and DC stock", icon: "sales" },
-    { href: "/map", label: "Map", hint: "Doors and coverage", icon: "map" },
+    { href: "/dsd-map", label: "DSD Map", hint: "DSD partners and territories", icon: "map" },
   ],
 };
 
@@ -127,6 +128,18 @@ export const renamedRoutes: { from: string; to: string }[] = [
   { from: "/promos", to: "/promo-calendar" },
   { from: "/tracking", to: "/order-tracking" },
 ];
+
+/**
+ * Where the old Map page (/map) sends a visitor: `view=retail` to the Retailer Map, `view=dsd` or no view to the
+ * DSD Map. The other parameters come along; `view` is dropped because each map now has its own page.
+ */
+export function oldMapHref(search: string) {
+  const params = new URLSearchParams(search);
+  const page = params.get("view")?.startsWith("retail") ? "/retailer-map" : "/dsd-map";
+  params.delete("view");
+  const rest = params.toString();
+  return rest ? `${page}?${rest}` : page;
+}
 
 const allNav = allNavItems();
 

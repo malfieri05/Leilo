@@ -51,10 +51,6 @@ export function viewExportParts(pathname: string, search: string) {
     const period = query.month === "all" ? String(query.year) : `${query.year}-${String(query.month).padStart(2, "0")}`;
     return { page, region: query.channel, period };
   }
-  if (pathname === "/map") {
-    const view = input.view === "dsd" ? "dsd" : "retail";
-    return { page, region: view, period: "current" };
-  }
   if (pathname === "/chain-accounts") {
     return { page, region: input.industry?.trim() || "all", period: "current" };
   }
@@ -91,10 +87,8 @@ export function viewFilterSummary(pathname: string, search: string) {
     bits.push(`Year ${query.year}`, query.month === "all" ? "All months" : `Month ${query.month}`, `Channel ${query.channel}`);
     return bits.join(" · ");
   }
-  if (pathname === "/map") {
-    bits.push(input.view === "dsd" ? "DSD territories" : "Retail doors");
-    return bits.join(" · ");
-  }
+  if (pathname === "/retailer-map") return "Retail doors";
+  if (pathname === "/dsd-map") return "DSD territories";
   if (pathname === "/chain-accounts") {
     bits.push(input.industry?.trim() ? `Industry ${input.industry}` : "All industries");
     return bits.join(" · ");

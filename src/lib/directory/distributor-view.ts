@@ -36,7 +36,7 @@ export function servedListHref(input: SearchInput, keys: string[], level: Direct
   });
 }
 
-/** The DSD coverage map holds active DSD partners only. Everyone else links to the store map. */
+/** The DSD coverage map holds active DSD partners only. Everyone else links to the Retailer Map. */
 export function fullMapHref(distributor: Pick<DistributorRow, "kind" | "status">) {
-  return distributor.kind === "dsd" && distributor.status === "active" ? "/map?view=dsd" : "/map";
+  return distributor.kind === "dsd" && distributor.status === "active" ? "/dsd-map" : "/retailer-map";
 }

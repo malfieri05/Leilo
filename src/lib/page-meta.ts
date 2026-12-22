@@ -118,10 +118,15 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Each system, how it connects, and the last time a sync succeeded. Credentials are created in the vendor admin and kept in environment variables. Staff portal passwords are not used.",
   },
   {
-    href: "/map",
-    title: "Map",
+    href: "/retailer-map",
+    title: "Retailer Map",
     description:
-      "Retail doors from the Leilo locations sheet plus DSD coverage from HubSpot Distributor Territory. Filter pins by 90, 150, or 180-day order activity (all channels).",
+      "Retail doors from the Leilo locations sheet. Filter pins by 90, 150, or 180-day order activity (all channels).",
+  },
+  {
+    href: "/dsd-map",
+    title: "DSD Map",
+    description: "DSD partners and the territory each one covers, from HubSpot Distributor Territory.",
   },
   {
     href: "/pipeline",
@@ -192,7 +197,7 @@ const pages: ({ href: string } & PageMeta)[] = [
   {
     href: "/territories",
     title: "Territories",
-    description: "Regional revenue, door count, and a coarse velocity flag. Door locations are on the Map tab.",
+    description: "Regional revenue, door count, and a coarse velocity flag. Door locations are on the Retailer Map.",
   },
   {
     href: "/team",

@@ -18,7 +18,8 @@ export async function GET(request: Request) {
     const result = await runHubSpotConnector();
     if (result.ok) {
       revalidatePath("/sales");
-      revalidatePath("/map");
+      revalidatePath("/retailer-map");
+      revalidatePath("/dsd-map");
       revalidatePath("/accounts");
       revalidatePath("/accounts/enrichment");
     }

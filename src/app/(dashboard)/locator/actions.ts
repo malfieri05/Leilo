@@ -13,7 +13,7 @@ export async function publishStoreLocatorAction(_prev: SyncState): Promise<SyncS
   const result = await publishStoreLocatorToSheet();
   if (result.ok) {
     revalidatePath("/locator");
-    revalidatePath("/map");
+    revalidatePath("/retailer-map");
   }
   return result;
 }

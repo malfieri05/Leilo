@@ -151,6 +151,8 @@ export function StoreMap({
 
     return () => {
       cancelled = true;
+      // Next keeps this page's state when you leave it, so the map made on return must redraw its pins and base style.
+      setMapReady(false);
       groupRef.current?.remove();
       groupRef.current = null;
       markersRef.current.clear();

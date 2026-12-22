@@ -81,14 +81,14 @@ export function LocatorView({
           </table>
         </div>
         {report.rows.length > 500 ? (
-          <p className="mt-3 text-xs text-muted">First 500 rows shown. Open the Map tab for the full geocoded list.</p>
+          <p className="mt-3 text-xs text-muted">First 500 rows shown. Open the Retailer Map for the full geocoded list.</p>
         ) : null}
       </Panel>
 
       <p className="text-sm text-muted">
         Map pins use rows with latitude and longitude.{" "}
-        <Link href="/map" className="text-heading underline">
-          Open map
+        <Link href="/retailer-map" className="text-heading underline">
+          Open Retailer Map
         </Link>
         .
       </p>

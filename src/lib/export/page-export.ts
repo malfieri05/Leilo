@@ -138,7 +138,8 @@ async function sheetsFor(
   if (pathname === "/lead-gen") return leadsSheets(input);
   if (pathname === "/promo-calendar") return promoSheets(input);
   if (pathname === "/finance") return financeSheets(input);
-  if (pathname === "/map") return mapSheets(input);
+  if (pathname === "/retailer-map") return retailerMapSheets();
+  if (pathname === "/dsd-map") return dsdMapSheets();
   if (pathname === "/customer-service") return ticketSheets(input);
   if (pathname === "/accounts/enrichment") return accountSheets(input);
   if (pathname === "/accounts") return directorySheets(input);
@@ -513,27 +514,28 @@ async function financeSheets(input: Record<string, string>) {
   };
 }
 
-async function mapSheets(input: Record<string, string>) {
-  if (input.view === "dsd") {
-    const report = await loadDsdTerritoryMap();
-    if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
-    return {
-      ok: true as const,
-      sheets: [
-        sheet(
-          "DSD territories",
-          [col("name", "Partner"), col("region", "State"), col("industryType", "Industry"), col("territory", "Territory"), col("states", "States")],
-          report.partners.map((partner) => ({
-            name: partner.name,
-            region: partner.region,
-            industryType: partner.industryType,
-            territory: partner.territory,
-            states: partner.states.join(", "),
-          })),
-        ),
-      ],
-    };
-  }
+async function dsdMapSheets() {
+  const report = await loadDsdTerritoryMap();
+  if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
+  return {
+    ok: true as const,
+    sheets: [
+      sheet(
+        "DSD territories",
+        [col("name", "Partner"), col("region", "State"), col("industryType", "Industry"), col("territory", "Territory"), col("states", "States")],
+        report.partners.map((partner) => ({
+          name: partner.name,
+          region: partner.region,
+          industryType: partner.industryType,
+          territory: partner.territory,
+          states: partner.states.join(", "),
+        })),
+      ),
+    ],
+  };
+}
+
+async function retailerMapSheets() {
   const report = await loadStoreLocations();
   return {
     ok: true as const,

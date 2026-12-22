@@ -31,8 +31,8 @@ describe("distributor page shaping", () => {
   });
 
   it("only sends active DSD partners to the DSD map", () => {
-    assert.equal(fullMapHref({ kind: "dsd", status: "active" }), "/map?view=dsd");
-    assert.equal(fullMapHref({ kind: "dsd", status: "past" }), "/map");
-    assert.equal(fullMapHref({ kind: "kehe", status: "active" }), "/map");
+    assert.equal(fullMapHref({ kind: "dsd", status: "active" }), "/dsd-map");
+    assert.equal(fullMapHref({ kind: "dsd", status: "past" }), "/retailer-map");
+    assert.equal(fullMapHref({ kind: "kehe", status: "active" }), "/retailer-map");
   });
 });

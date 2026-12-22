@@ -47,13 +47,21 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Elsewhere:** My Accounts has "New customers (30 days)" and "New to a channel (30 days)" tiles for the selected rep, linking to the page filtered to that rep. Account and location pages show "New customer" or "New to [channel]" for 90 days after the first order; a chain also shows how many of its locations are new. Ctrl+K search covers records, not pages, so nothing was added there.
 - **Known:** some Direct orders have a marketplace-style number instead of `#B-` (for example `#JLAX7P4GSG684I`). The app already counts them as Direct paid orders, so this page does too. DSD lines reported as "Assorted Flavors (not reported)" show as "Can (flavors not reported)". UNFI has no orders in the data yet; the By channel tile shows UNFI only once it has a new customer.
 
+### Map split into Retailer Map and DSD Map (Dec 21, 2026)
+Navigation and labels only; no data changed.
+
+- **Retailer Map** (`/retailer-map`) is the last item under Accounts. **DSD Map** (`/dsd-map`) is the last item under Distribution. Each has its own title, and a link to the other map replaces the old retail/DSD switch.
+- **Old links:** `/map` redirects (`src/app/(dashboard)/map/route.ts`, rule in `oldMapHref`, `src/lib/nav.ts`). `view=retail` goes to the Retailer Map; `view=dsd` or no view goes to the DSD Map. Other parameters come along. A bare `/map` used to open the retail view, so an old bookmark of it now opens the DSD Map.
+- **In-app links** go straight to the right page: "View on full map" on a distributor (DSD Map for active DSD partners, Retailer Map for the rest), "Full map" on Sales → DSD (DSD Map; it used to open the retail view), and the Store List link (Retailer Map).
+- The maps themselves kept everything they had. One older bug is fixed in both (`store-map.tsx`, `dsd-territory-map.tsx`): coming back to a map with Back or a link drew it without pins or shading, on satellite even with Map selected. The DSD map data is still loaded ahead of time with the DSD sales page (`src/lib/sales-warm.ts`); the store list behind the Retailer Map is not in the shared cache, as before.
+
 ### Sidebar reorganized (Dec 21, 2026)
 Navigation and labels only; no data or numbers changed. The sidebar is defined in one place, `sidebarNav` in `src/lib/nav.ts`, in this order:
 
 1. My Accounts
 2. Sales Overview ▾ (All Channels, Direct, DSD, KEHE, UNFI)
-3. Accounts ▾ (All Accounts, Chain Accounts, Reorder Radar, New Customers)
-4. Distribution ▾ (Distributors, Stock Status / Fill Rates, Map)
+3. Accounts ▾ (All Accounts, Chain Accounts, Reorder Radar, New Customers, Retailer Map)
+4. Distribution ▾ (Distributors, Stock Status / Fill Rates, DSD Map)
 5. Lead Gen
 6. Resources ▾ (ARK Brain, SKU Info, SPINS, Promo Calendar, Sales Assets, Order Tracking, Customer Service)
 7. Finance

@@ -33,7 +33,8 @@ export async function syncSourceAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/accounts/enrichment");
   revalidatePath("/promo-calendar");
   revalidatePath("/locator");
-  revalidatePath("/map");
+  revalidatePath("/retailer-map");
+  revalidatePath("/dsd-map");
   // Also after a failure, which can have saved some rows.
   updateTag(SALES_REPORTS_TAG);
   return result;
@@ -71,7 +72,8 @@ export async function importFileAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/skus");
   revalidatePath("/promo-calendar");
   revalidatePath("/locator");
-  revalidatePath("/map");
+  revalidatePath("/retailer-map");
+  revalidatePath("/dsd-map");
   revalidatePath("/order-tracking");
   // Also after a failure, which can have saved some rows.
   updateTag(SALES_REPORTS_TAG);

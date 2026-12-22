@@ -160,6 +160,8 @@ export function DsdTerritoryMap({
     })();
     return () => {
       cancelled = true;
+      // Next keeps this page's state when you leave it, so the map made on return must redraw its pins and base style.
+      setMapReady(false);
       stateLayerRef.current?.remove();
       countyLayerRef.current?.remove();
       markerLayerRef.current?.remove();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { allNavItems, renamedRoutes, sidebarNav } from "./nav";
+import { accountsNavGroup, allNavItems, distributionNavGroup, oldMapHref, renamedRoutes, sidebarNav } from "./nav";
 import { pageMetaFor } from "./page-meta";
 
 const pagesDir = join(process.cwd(), "src", "app", "(dashboard)");
@@ -28,6 +28,25 @@ describe("sidebar", () => {
     ]);
   });
 
+  it("puts Retailer Map last under Accounts and DSD Map last under Distribution", () => {
+    assert.deepEqual(accountsNavGroup.items.map((item) => item.label), [
+      "All Accounts",
+      "Chain Accounts",
+      "Reorder Radar",
+      "New Customers",
+      "Retailer Map",
+    ]);
+    assert.deepEqual(distributionNavGroup.items.map((item) => item.label), [
+      "Distributors",
+      "Stock Status / Fill Rates",
+      "DSD Map",
+    ]);
+    assert.equal(accountsNavGroup.items.at(-1)?.href, "/retailer-map");
+    assert.equal(distributionNavGroup.items.at(-1)?.href, "/dsd-map");
+    assert.equal(pageMetaFor("/retailer-map").title, "Retailer Map");
+    assert.equal(pageMetaFor("/dsd-map").title, "DSD Map");
+  });
+
   it("links only to pages that exist, each with its own title", () => {
     for (const item of allNavItems()) {
       assert.ok(hasPage(item.href), `${item.href} has no page`);
@@ -37,7 +56,27 @@ describe("sidebar", () => {
 
   it("never links to an old URL", () => {
     const old = new Set(renamedRoutes.map((route) => route.from));
+    old.add("/map");
     for (const item of allNavItems()) assert.ok(!old.has(item.href), item.href);
+  });
+});
+
+describe("the old Map page", () => {
+  it("sends the retailer view to the Retailer Map and everything else to the DSD Map", () => {
+    assert.equal(oldMapHref("?view=retail"), "/retailer-map");
+    assert.equal(oldMapHref("?view=retailer"), "/retailer-map");
+    assert.equal(oldMapHref("?view=dsd"), "/dsd-map");
+    assert.equal(oldMapHref(""), "/dsd-map");
+  });
+
+  it("keeps the other parameters", () => {
+    assert.equal(oldMapHref("?view=retail&q=san+diego&region=CA"), "/retailer-map?q=san+diego&region=CA");
+    assert.equal(oldMapHref("?view=dsd&q=Alabev"), "/dsd-map?q=Alabev");
+  });
+
+  it("has no page of its own, only the redirect", () => {
+    assert.ok(!hasPage("/map"));
+    assert.ok(existsSync(join(pagesDir, "map", "route.ts")));
   });
 });
 
