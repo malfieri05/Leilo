@@ -83,7 +83,18 @@ async function applySchema() {
   }
 }
 
+/** The id never changes, so each server reads it once instead of once per request. A failed read is tried again. */
+let organizationIdOnce: Promise<string> | null = null;
+
 export const leiloOrganizationId = cache(async function leiloOrganizationId(sql: Sql) {
+  organizationIdOnce ??= readOrganizationId(sql).catch((error: unknown) => {
+    organizationIdOnce = null;
+    throw error;
+  });
+  return organizationIdOnce;
+});
+
+async function readOrganizationId(sql: Sql) {
   await ensureSchema();
   const rows = await sql`SELECT id FROM organizations WHERE name = 'Leilo' LIMIT 1`;
   const id = rows[0]?.id;
@@ -91,4 +102,4 @@ export const leiloOrganizationId = cache(async function leiloOrganizationId(sql:
     throw new Error("The Leilo organization row is missing.");
   }
   return id;
-});
+}
