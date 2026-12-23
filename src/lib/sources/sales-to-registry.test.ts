@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { distributorAccountNameRegex, excludeDistributorAccountSql, matchSalesToShipTo, normalizeAccountName } from "@/lib/sources/sales-to-registry";
+import { distributorAccountNameNeedles, distributorAccountNameRegex, excludeDistributorAccountSql, matchSalesToShipTo, normalizeAccountName } from "@/lib/sources/sales-to-registry";
 
 describe("matchSalesToShipTo", () => {
   it("normalizes punctuation", () => {
@@ -40,5 +40,14 @@ describe("distributor account filter", () => {
     assert.match(sql, /a\.source = 'hubspot'/);
     assert.equal(hidden("KeHE Distributors, LLC"), true);
     assert.equal(hidden("Gold Coast Distribution"), true);
+  });
+
+  it("checks the same names as plain text pieces, which need no escaping", () => {
+    const sql = excludeDistributorAccountSql("a");
+    for (const needle of distributorAccountNameNeedles()) {
+      assert.match(needle, /^[a-z0-9]+( [a-z0-9]+)*$/, needle);
+      assert.ok(sql.includes(`'%${needle}%'`), needle);
+    }
+    assert.match(sql, /regexp_replace\(lower\(btrim\(a\.name\)\), '\\s\+', ' ', 'g'\) LIKE ANY/);
   });
 });
