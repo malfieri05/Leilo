@@ -4,53 +4,66 @@ Code at the end of the project (see the commit list in `docs/handoff.md`). Compa
 
 ## Live timings (measured after the deploy)
 
-> **Correction (Dec 23, later):** most "after" values in this table, the ones near 0.9 s, are wrong. The Chrome
-> window was behind other windows during the run, so Chrome drew new frames only about once a second and the clock
-> stopped on the next frame. Re-measured with the window in front, the same pages are ready in 0.15 to 0.55 s
-> (My Accounts 0.45 to 0.54 s, Sales overview 0.45 to 0.52 s, Direct about 0.44 s, Stock Status about 0.51 s, Store
-> list about 0.49 s). The extra data-version lookup was not the cause, so it was not changed. `scripts/perf-browser.js`
-> now throws away runs taken while the window is hidden or not in front, and also records "fully loaded". The table is
-> replaced by the re-timing after the next deploy.
+Re-timed Dec 23 after the deploy of c5ca58d, with `scripts/perf-browser.js`: live site, signed in, Chrome window in
+front, a 1440×900 frame (390×844 for phone). Each page loaded once first (not counted), then 5 runs (phone 3). A run
+was thrown away if the window was hidden or not in front, or if any frame took over 250 ms (none were). "Ready" =
+the first screen has no loading placeholder; "full" = no loading placeholder left anywhere on the page. Values are
+p50/p95 in ms. "Before" is the baseline desktop p50 (`baseline.md`). Raw numbers: `live-after-2.txt`.
 
-Same method as the baseline: live site, signed in, Chrome, a hidden 1440×900 frame (390×844 for phone), clock stops
-when the first screen has no loading placeholder. Desktop 5 runs, phone 3, after a first load. Any run during which the
-measuring tab was in the background was thrown away and repeated (Chrome slows background tabs). Raw numbers:
-`live-after-cached.txt`. Milliseconds to the first screen; "t" = hit the 30 s limit.
+An earlier run of this table (Dec 23, morning) read about 0.9 s on most pages. That was wrong: the Chrome window was
+behind other windows, so new frames came only about once a second. It is replaced here; the extra data-version lookup
+was not the cause and was not changed.
 
-| Page | desktop p50 before → after | desktop p95 before → after | phone p50 before → after | phone p95 before → after |
-|---|---|---|---|---|
-| My Accounts | 527 → 916 | 674 → 1,073 | 554 → 916 | 721 → 918 |
-| Sales overview | 623 → 884 | 937 → 922 | 716 → 876 | 1,020 → 916 |
-| Direct | 431 → 886 | 1,769 → 918 | 494 → 887 | 979 → 914 |
-| DSD | 719 → 553 | 1,013 → 871 | 360 → 610 | 1,012 → 745 |
-| KEHE | 957 → 868 | 1,000 → 914 | 959 → 872 | 985 → 913 |
-| UNFI | 980 → 914 | 1,008 → 917 | 971 → 913 | 30,034 t → 913 |
-| Accounts | 1,425 → 879 | 1,512 → 923 | 1,396 → 916 | 30,014 t → 918 |
-| Chain Accounts | 566 → 883 | 627 → 897 | 655 → 914 | 30,977 t → 917 |
-| Reorder Radar | 959 → 917 | 980 → 919 | 987 → 562 | 12,831 → 617 |
-| New Customers | 1,014 → 917 | 1,018 → 919 | 511 → 911 | 1,001 → 917 |
-| Retailer map | 913 → 851 | 1,584 → 917 | 785 → 919 | 847 → 920 |
-| Distributors | 1,485 → 875 | 31,000 t → 1,172 | 1,309 → 915 | 1,331 → 920 |
-| Stock Status | 705 → 893 | 3,307 → 904 | 543 → 888 | 1,001 → 891 |
-| DSD map | 274 → 918 | 436 → 981 | 298 → 177 | 314 → 307 |
-| Lead gen | 6,299 → 2,349 | 23,373 → 2,602 | 5,201 → 2,873 | 7,886 → 3,244 |
-| Finance | 641 → 912 | 820 → 927 | 720 → 914 | 30,262 t → 924 |
-| Users | 970 → 921 | 1,000 → 923 | 1,028 → 866 | 3,455 → 1,104 |
-| Store list (Locator) | 629 → 866 | 763 → 923 | 657 → 868 | 858 → 915 |
-| Needs attention | 1,150 → 909 | 7,412 → 911 | 624 → 926 | 7,740 → 1,860 |
-| Data issues | 7,320 → 7,595 | 30,338 t → 10,712 | 7,338 → 7,542 | 18,198 → 7,730 |
-| Account detail | 501 → 610 | 30,006 t → 917 | 509 → 862 | 550 → 919 |
-| Chain detail | 2,856 → 611 | 18,465 → 1,236 | 2,804 → 923 | 2,918 → 1,175 |
-| Location detail | 498 → 866 | 30,993 t → 921 | 275 → 871 | 932 → 921 |
-| Distributor detail | 2,492 → 872 | 29,153 t → 918 | 2,463 → 863 | 2,467 → 921 |
+| Page | before (desktop p50) | desktop ready | desktop full | phone ready | phone full |
+|---|---:|---:|---:|---:|---:|
+| My Accounts | 527 | 499/558 | 499/558 | 491/538 | 491/538 |
+| Sales overview | 623 | 469/525 | 469/525 | 469/508 | 469/508 |
+| Direct | 431 | 468/490 | 490/596 | 167/482 | 474/482 |
+| DSD | 719 | 218/538 | 514/538 | 160/186 | 476/478 |
+| KEHE | 957 | 186/473 | 477/537 | 173/188 | 475/486 |
+| UNFI | 980 | 181/453 | 181/453 | 177/240 | 177/240 |
+| Accounts | 1,425 | 487/528 | 487/528 | 439/462 | 439/462 |
+| Chain Accounts | 566 | 449/506 | 449/506 | 463/466 | 463/466 |
+| Reorder Radar | 959 | 463/479 | 463/479 | 465/480 | 465/480 |
+| New Customers | 1,014 | 465/539 | 465/539 | 449/482 | 449/482 |
+| Retailer map | 913 | 476/575 | 476/575 | 484/547 | 484/547 |
+| Distributors | 1,485 | 176/484 | 176/484 | 179/443 | 179/443 |
+| Stock Status | 705 | 474/530 | 474/530 | 472/609 | 472/609 |
+| DSD map | 274 | 157/198 | 157/198 | 153/172 | 153/172 |
+| Lead gen | 6,299 | 2,400/2,565 | 2,400/2,565 | 2,382/2,399 | 2,382/2,399 |
+| Finance | 641 | 465/485 | 465/485 | 489/527 | 489/527 |
+| Users | 970 | 152/157 | 152/157 | 156/160 | 156/160 |
+| Store list (Locator) | 629 | 479/496 | 479/496 | 527/548 | 527/548 |
+| Needs attention | 1,150 | 170/178 | 170/178 | 152/171 | 152/171 |
+| Data issues | 7,320 | 476/657 | 476/657 | 462/565 | 462/565 |
+| Account detail | 501 | 466/483 | 466/483 | 473/544 | 473/544 |
+| Chain detail | 2,856 | 466/588 | 466/588 | 485/488 | 485/488 |
+| Location detail | 498 | 446/1,044 | 446/1,064 | 320/490 | 320/490 |
+| Distributor detail | 2,492 | 445/486 | 445/486 | 479/489 | 479/489 |
 
-Other pages (Ark brain, SKUs, Spins, Promo calendar, Brand, Order tracking, Customer service, Sources) were 0.2 to
-0.9 s before and after; see the raw files.
+Lead gen is the one page still over 1 s (2.4 s): it was 6.3 s before. Other pages (Ark brain, SKUs, Spins, Promo
+calendar, Brand, Order tracking, Customer service, Sources) were 0.2 to 0.9 s before and after.
+
+First visit to a view nobody had opened (live, Dec 23 after the deploy, ms: first screen / stream finished / fully
+loaded; then a repeat visit's first screen):
+
+| View | first visit | repeat |
+|---|---|---:|
+| Sales overview, custom Sep 4 to Dec 21 | 4,974 / 10,328 / 10,339 | 495 |
+| KEHE, same range | 2,482 / 3,881 / 3,888 | 160 |
+| DSD, same range | 2,330 / 2,728 / 2,905 | 178 |
+| Direct, same range | 2,776 / 5,379 / 5,460 | 167 |
+| DSD, one partner (Alabev), same range | 1,038 / 980 / 1,038 | 511 |
+| Sales overview, All time (preloaded after each sync) | 465 / 293 / 465 | 506 |
+| KEHE, All time (preloaded) | 452 / 187 / 452 | 441 |
+
+Baseline first visits: Sales overview quarter 11.1 s, KEHE quarter 30 s (timed out), Direct quarter 5.7 s, DSD quarter
+2.6 s, one DSD partner 1.5 s, Sales overview All time 16.7 s.
 
 **What this shows**
 - The slow outliers are gone: no page hit the 30 s limit (before, 8 did on at least one run), and the p95 of
   Accounts, Distributors, Chain and Distributor detail, Needs attention and Reorder Radar (phone) is now under 1.3 s.
-- ~~Pages that were already fast got slower (about 0.9 s now).~~ Wrong: a measuring artifact, see the correction above.
+- ~~Pages that were already fast got slower (about 0.9 s now).~~ Wrong: a measuring artifact (see the top of this file).
 - Data issues stayed at about 7.5 s because its data was not cached after all: all 13 lists together (about 3 MB) were
   too large for one shared cache entry, so every visit rebuilt them (7.1 to 7.4 s, repeat visits too; the page itself
   was only 66 KB compressed). Fixed later by keeping each list as its own entry: see "Follow-up fixes" below.

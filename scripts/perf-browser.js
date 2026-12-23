@@ -4,6 +4,8 @@
  * Paste into the console of a signed-in tab on the site, keep that window in front, then:
  *   await arkPerf.run(["/sales", "/accounts"], { runs: 5 })               // desktop 1440×900
  *   await arkPerf.run(["/sales"], { runs: 3, width: 390, height: 844 })   // phone
+ * When a tool drives the tab (the window comes to the front only while a command runs), time one page per command,
+ * so no run waits in the background.
  * Each page is loaded once first (not counted), then `runs` times in a frame. Per run it records, in ms from the start:
  *   ready  first screen ready: the main area has content and no loading placeholder inside the first screen
  *   stream the server finished sending the page (every streamed section has arrived)
@@ -11,7 +13,7 @@
  *          that are still there 8 s after the last change (lists that load only when opened); those are listed in `idle`
  * A run is thrown away and repeated when the window was hidden or not in front during it: Chrome then draws new frames
  * only about once a second, so the clock measures the browser, not the site (a Dec 23 run read 0.9 s on pages that
- * take 0.5 s). `gap` is the longest pause between frames in the run, for checking. Results: p50 and p95 per page
+ * take 0.5 s). A run whose longest pause between frames (`gap`) is over 250 ms is thrown away too. Results: p50 and p95 per page
  * (with 5 runs, p95 is the slowest).
  */
 (() => {
@@ -97,7 +99,8 @@
         break;
       }
     }
-    return { ready: ready ?? 45_000, stream: stream ?? 45_000, full: full ?? 45_000, idle, slowed, gap: Math.round(gap) };
+    const longest = Math.round(gap);
+    return { ready: ready ?? 45_000, stream: stream ?? 45_000, full: full ?? 45_000, idle, slowed: slowed || longest > 250, gap: longest };
   }
 
   async function timed(url, width, height) {
