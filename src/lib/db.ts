@@ -73,6 +73,8 @@ async function applySchema() {
         const text = error instanceof Error ? error.message : "";
         const extension = statement.includes("CREATE EXTENSION");
         if (extension && /already exists|permission denied/i.test(text)) break;
+        // Another server added the same constraint between this one's DROP and ADD.
+        if (/ADD CONSTRAINT/i.test(statement) && /already exists/i.test(text)) break;
         // Two servers (or build workers) applying the same new schema at once: wait and run it again.
         if (attempt < 4 && /concurrently|deadlock detected|duplicate key value/i.test(text)) {
           await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
