@@ -1,6 +1,5 @@
 import { DashboardShell } from "@/components/dashboard-shell";
-import { isAdminEmail } from "@/lib/auth/admin";
-import { getSessionUser } from "@/lib/auth/server";
+import { getSessionViewer } from "@/lib/auth/server";
 import { loadSyncStatus } from "@/lib/sources/hubspot-last-sync";
 
 export const instant = false;
@@ -14,8 +13,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   );
 }
 
-/** Only decides whether the menu shows admin pages, so a failed check hides them instead of breaking every page. */
-async function viewer() {
-  const user = await getSessionUser();
-  return { user, admin: user ? await isAdminEmail(user.email).catch(() => false) : false };
+/** "admin" only decides whether the menu shows admin pages. The admin pages themselves check the list again. */
+function viewer() {
+  return getSessionViewer();
 }

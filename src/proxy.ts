@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isInvitedEmail } from "@/lib/auth/invited";
+import { ACCESS_PASS_COOKIE, ACCESS_PASS_TTL_MS, accessPassCookie, readAccessPass, signAccessPass } from "@/lib/auth/access-pass";
+import { accessFor, normalizedEmail } from "@/lib/auth/invited";
 import { PUBLIC_PATHS, isPublicPath } from "@/lib/auth/public-paths";
-import { auth, emailFromSessionCookie } from "@/lib/auth/server";
+import { auth, cookieSecret, emailFromSessionCookie } from "@/lib/auth/server";
 import { NEON_SESSION_COOKIES, NEON_SESSION_DATA_COOKIE } from "@/lib/auth/session-cookie";
 
 const handle = auth.middleware({ loginUrl: "/login", publicRoutes: PUBLIC_PATHS });
@@ -28,12 +29,22 @@ export async function proxy(request: NextRequest) {
   return redirect;
 }
 
-/** Null when the signed-in person is on the invite list. Otherwise the response that turns them away. */
+/**
+ * Null when the signed-in person is on the invite list. Otherwise the response that turns them away.
+ * A valid access pass skips the database; after a lookup the pass is renewed for a few minutes.
+ */
 async function refuseUninvited(request: NextRequest, response: NextResponse) {
   let invited: boolean;
   try {
     const email = await signedInEmail(request, response);
-    invited = email !== null && (await isInvitedEmail(email));
+    const now = Date.now();
+    if (email && readAccessPass(request.cookies.get(ACCESS_PASS_COOKIE)?.value, email, cookieSecret(), now)) return null;
+    const access = email ? await accessFor(email) : null;
+    invited = access?.invited === true;
+    if (email && access?.invited) {
+      const pass = { email: normalizedEmail(email), admin: access.admin, until: now + ACCESS_PASS_TTL_MS };
+      response.cookies.set(accessPassCookie(signAccessPass(pass, cookieSecret())));
+    }
   } catch (error) {
     console.error("Invite check failed:", error instanceof Error ? error.name : "unknown error");
     return new NextResponse("Access could not be checked. Try again in a minute.", { status: 503 });
@@ -43,7 +54,7 @@ async function refuseUninvited(request: NextRequest, response: NextResponse) {
   const refusal = request.nextUrl.pathname.startsWith("/api/")
     ? NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
     : NextResponse.redirect(new URL("/login?error=denied", request.url));
-  for (const name of NEON_SESSION_COOKIES) {
+  for (const name of [...NEON_SESSION_COOKIES, ACCESS_PASS_COOKIE]) {
     refusal.cookies.set({ name, value: "", path: "/", maxAge: 0, secure: true, httpOnly: true, sameSite: "lax" });
   }
   return refusal;

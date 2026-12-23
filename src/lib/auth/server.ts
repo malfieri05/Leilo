@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { createNeonAuth } from "@neon/auth/next/server";
-import { isInvitedEmail } from "@/lib/auth/invited";
+import { ACCESS_PASS_COOKIE, readAccessPass } from "@/lib/auth/access-pass";
+import { accessFor } from "@/lib/auth/invited";
 import {
   NEON_SESSION_DATA_COOKIE,
   SESSION_DATA_TTL_SECONDS,
@@ -15,7 +16,8 @@ export type { SessionUser } from "@/lib/auth/types";
 
 const PLACEHOLDER_SECRET = "local-build-placeholder-secret-32ch";
 
-function cookieSecret() {
+/** Also signs the access pass, under its own prefix. */
+export function cookieSecret() {
   const secret = process.env.NEON_AUTH_COOKIE_SECRET ?? "";
   return secret.length >= 32 ? secret : PLACEHOLDER_SECRET;
 }
@@ -34,9 +36,22 @@ export const auth = createNeonAuth({
 
 /** The signed-in person, or null when signed out or not on the invite list. */
 export async function getSessionUser(): Promise<SessionUser | null> {
-  if (!authConfigured()) return null;
+  return (await getSessionViewer()).user;
+}
+
+/**
+ * The signed-in person and whether the menu shows admin pages. The proxy's signed access pass answers both without
+ * the database; without one, the invite list is read (and kept for a few minutes). Admin pages check again live.
+ */
+export async function getSessionViewer(): Promise<{ user: SessionUser | null; admin: boolean }> {
+  if (!authConfigured()) return { user: null, admin: false };
   const user = (await cachedSessionUser()) ?? (await liveSessionUser());
-  return user && (await isInvitedEmail(user.email)) ? user : null;
+  if (!user) return { user: null, admin: false };
+  const store = await cookies();
+  const pass = readAccessPass(store.get(ACCESS_PASS_COOKIE)?.value, user.email, cookieSecret(), Date.now());
+  if (pass) return { user, admin: pass.admin };
+  const access = await accessFor(user.email);
+  return access.invited ? { user, admin: access.admin } : { user: null, admin: false };
 }
 
 async function liveSessionUser() {
