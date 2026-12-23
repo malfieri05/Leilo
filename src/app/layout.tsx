@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Montserrat } from "next/font/google";
 import { ThemeLock } from "@/components/theme-toggle";
 import { themeBootScript } from "@/lib/theme";
@@ -32,6 +34,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="h-full overflow-hidden bg-canvas font-sans">
         <ThemeLock />
         {children}
+        {/* Real-visitor page timing on Vercel. Sends nothing until it is turned on for the project. */}
+        <Suspense fallback={null}>
+          <SpeedInsights />
+        </Suspense>
       </body>
     </html>
   );
