@@ -82,7 +82,9 @@ export async function startGeneration(sql: Sql) {
   await ensureSchema();
   const rows = await sql`
     UPDATE data_generation
-    SET building = GREATEST(published, COALESCE(building, 0)) + 1, building_since = now()
+    SET building = GREATEST(published, COALESCE(building, 0)) + 1,
+        -- Kept from the first unpublished sync, so syncs in a row cannot keep postponing the MAX_BUILD_MS fallback.
+        building_since = COALESCE(building_since, now())
     WHERE id = 1
     RETURNING published, published_at, building, building_since
   `;
