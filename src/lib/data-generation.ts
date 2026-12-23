@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { ensureSchema, getSql, type Sql } from "@/lib/db";
 import type { GenerationState } from "@/lib/data-generation-model";
@@ -17,9 +18,32 @@ export { MAX_BUILD_MS, type GenerationState } from "@/lib/data-generation-model"
 
 const override = new AsyncLocalStorage<number>();
 
-/** The version shared results are read and saved under: the published one, or the one a refresh is loading. */
+/**
+ * The version shared results are read and saved under: the published one, or the one a refresh is loading.
+ *
+ * A cached function's body does not see the caller's version (Next runs it in a clean context), so one shared result
+ * that reads another must pass its own `generation` down: call the inner `xFor(generation, ...)` or wrap the work in
+ * `withGeneration(generation, ...)`. Reading the version there instead would mix versions and tie the result to the
+ * version state, so that is an error outside production and logged in production.
+ */
 export async function dataGeneration(): Promise<number> {
-  return override.getStore() ?? (await generationState()).published;
+  const chosen = override.getStore();
+  if (chosen !== undefined) return chosen;
+  if (insideSharedResult()) {
+    const message = "dataGeneration() was called inside a cached function. Pass the version down instead.";
+    if (process.env.NODE_ENV !== "production") throw new Error(message);
+    console.error(message, new Error().stack);
+  }
+  return (await generationState()).published;
+}
+
+function insideSharedResult() {
+  try {
+    const type = workUnitAsyncStorage.getStore()?.type;
+    return type === "cache" || type === "private-cache";
+  } catch {
+    return false;
+  }
 }
 
 /** Runs `load` against version `generation`, for the refresh that loads a version before it is published. */

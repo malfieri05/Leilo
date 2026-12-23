@@ -1,4 +1,4 @@
-import { dataGeneration } from "@/lib/data-generation";
+import { dataGeneration, withGeneration } from "@/lib/data-generation";
 import { loadChannelPods, podCountColumnsSql, podCountCteSql, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -434,9 +434,10 @@ async function cachedOverviewBelowFor(
   const { sql, organizationId } = await salesDb();
   const list = { from: period.from, to: period.to };
   const [retention, tierAccountRows, tierLocationRows, statusLookup, healthRows] = await Promise.all([
-    loadRetentionSections(sql, organizationId, query, list, today),
-    cachedTierRows(query.region, list, today, "account"),
-    cachedTierRows(query.region, list, today, "location"),
+    withGeneration(generation, () => loadRetentionSections(sql, organizationId, query, list, today)),
+    // Inside a cached function: pass the version down (a nested read cannot see the caller's version).
+    cachedTierRowsFor(generation, query.region, list, today, "account"),
+    cachedTierRowsFor(generation, query.region, list, today, "location"),
     query.cohort ? requireAccountStatusLookup(sql, organizationId) : Promise.resolve(null),
     query.cohort ? healthTotals(sql, organizationId, query, period, today) : Promise.resolve(null),
   ]);

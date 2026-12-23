@@ -1,4 +1,4 @@
-import { dataGeneration } from "@/lib/data-generation";
+import { dataGeneration, withGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { getSql, hasDatabase, publicError } from "@/lib/db";
@@ -56,7 +56,8 @@ async function cachedShortListsFor(generation: number, day: string): Promise<Sea
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
-  return ready(await buildShortLists(noon(day)));
+  // Reads the distributor list and velocity, which are shared results too: they must use this version.
+  return ready(await withGeneration(generation, () => buildShortLists(noon(day))));
 }
 
 /** The shared result for the data version pages read now. See data-generation.ts. */

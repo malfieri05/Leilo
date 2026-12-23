@@ -1,6 +1,6 @@
 import { dsdPartnerForCompanyId } from "@/config/dsd-partners";
 import { cacheLife, cacheTag } from "next/cache";
-import { dataGeneration } from "@/lib/data-generation";
+import { dataGeneration, withGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { todayIso } from "@/lib/sources/sales-overview-model";
@@ -380,7 +380,8 @@ async function cachedIssueReportFor(generation: number, utcDay: string, day: str
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
-  const report = await buildIssueReport(only ?? undefined);
+  // Reads the distributor list, a shared result too: it must use this version.
+  const report = await withGeneration(generation, () => buildIssueReport(only ?? undefined));
   if (!report.ok) throw new Error(report.message);
   return report;
 }
