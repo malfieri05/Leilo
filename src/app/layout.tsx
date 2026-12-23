@@ -30,6 +30,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
+        {/* Every page title uses Univers Bold, so start it with the page instead of after the stylesheet. */}
+        <link rel="preload" href="/brand/UniversBold.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
       </head>
       <body className="h-full overflow-hidden bg-canvas font-sans">
         <ThemeLock />
