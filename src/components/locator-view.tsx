@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LocatorPublishPanel } from "@/components/locator-publish-panel";
 import { Panel } from "@/components/panel";
+import { ScrollRows } from "@/components/scroll-rows";
 import type { StoreLocation } from "@/lib/store-locations";
 
 export function LocatorView({
@@ -64,19 +65,22 @@ export function LocatorView({
               </tr>
             </thead>
             <tbody>
-              {report.rows.slice(0, 500).map((row) => (
-                <tr key={String(row.id)} className="border-t border-line align-top">
-                  <td className="py-2 pr-3 font-medium text-heading">
-                    {row.name}
-                    {row.address ? <span className="mt-0.5 block text-xs font-normal text-muted">{row.address}</span> : null}
-                  </td>
-                  <td className="py-2 pr-3 text-muted">{row.city || "—"}</td>
-                  <td className="py-2 pr-3 text-muted">{row.region || "—"}</td>
-                  <td className="py-2 pr-3 text-muted">{row.channel || "—"}</td>
-                  <td className="py-2 pr-3 text-muted">{row.lastShip || "—"}</td>
-                  <td className="py-2 text-muted">{row.lastUpdated || "—"}</td>
-                </tr>
-              ))}
+              <ScrollRows
+                columns={6}
+                rows={report.rows.slice(0, 500).map((row) => (
+                  <tr key={String(row.id)} className="border-t border-line align-top">
+                    <td className="py-2 pr-3 font-medium text-heading">
+                      {row.name}
+                      {row.address ? <span className="mt-0.5 block text-xs font-normal text-muted">{row.address}</span> : null}
+                    </td>
+                    <td className="py-2 pr-3 text-muted">{row.city || "—"}</td>
+                    <td className="py-2 pr-3 text-muted">{row.region || "—"}</td>
+                    <td className="py-2 pr-3 text-muted">{row.channel || "—"}</td>
+                    <td className="py-2 pr-3 text-muted">{row.lastShip || "—"}</td>
+                    <td className="py-2 text-muted">{row.lastUpdated || "—"}</td>
+                  </tr>
+                ))}
+              />
             </tbody>
           </table>
         </div>
