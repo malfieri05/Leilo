@@ -17,7 +17,8 @@ import { forgetSyncStatus } from "@/lib/sources/hubspot-last-sync";
 import { warmSearch } from "@/lib/search/global-search-load";
 import { chartScope, loadCharts } from "@/lib/charts/load";
 import { distributorVelocityScope } from "@/lib/directory/distributors";
-import { parseDirectoryScope } from "@/lib/directory/params";
+import { parseDirectoryFilters, parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
+import { getAccounts, getDistributors, getLocations } from "@/lib/directory/shared";
 import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
@@ -70,6 +71,7 @@ function warmViews(now: Date): WarmView[] {
     { name: "search", load: async () => [await warmSearch()] },
     ...pages("mtd"),
     { name: "my accounts mtd", load: async () => [await loadRepSnapshot(parseDirectoryScope({ range: "mtd" }, now).scope)] },
+    ...directoryViews(now),
   ];
 }
 
@@ -84,6 +86,19 @@ function laterViews(now: Date): WarmView[] {
     ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),
     ...regional("california"),
     ...regional("southeast"),
+  ];
+}
+
+/** Accounts, Locations and Distributors as they first open (no saved column choices). */
+function directoryViews(now: Date): WarmView[] {
+  const { scope } = parseDirectoryScope({}, now);
+  return [
+    { name: "accounts", load: async () => [await getAccounts({ scope, filters: parseDirectoryFilters({}, "accounts") })] },
+    {
+      name: "locations",
+      load: async () => [await getLocations({ scope, filters: parseDirectoryFilters({ level: "locations" }, "locations") })],
+    },
+    { name: "distributors", load: async () => [await getDistributors({ scope, filters: parseDistributorFilters({}) })] },
   ];
 }
 
