@@ -1,8 +1,8 @@
 import { ActivityActions, RegenerateSummaryButton } from "@/components/activity/activity-actions";
 import { NotAvailable } from "@/components/directory/directory-ui";
 import { Panel } from "@/components/panel";
-import { readCallOutcomes } from "@/lib/activity/hubspot-read";
 import { loadActivityFeed, loadCompanyContacts, type ActivityItem } from "@/lib/activity/queries";
+import { storedCallOutcomes } from "@/lib/activity/reference";
 import { resolveSubject, type SubjectType } from "@/lib/activity/subject";
 import { loadSummaryState, SUMMARY_MODEL } from "@/lib/activity/summary";
 import { activityWritesEnabled } from "@/lib/activity/write";
@@ -71,14 +71,15 @@ export async function ActivityPanel({
   const subject = await resolveSubject(sql, organizationId, type, id);
   if (!subject) return null;
   const companyIds = subject.companies.map((company) => company.hubspotId);
-  const feed = await loadActivityFeed(sql, organizationId, companyIds, 60);
-  const summary = await loadSummaryState(sql, organizationId, subject, feed.items);
-
   const writesOn = activityWritesEnabled();
-  const writer = writesOn ? await currentWriter() : null;
-  const contacts = writesOn && subject.hubspotId ? await loadCompanyContacts(sql, organizationId, [subject.hubspotId]) : [];
-  const readToken = hubspotAccessToken();
-  const outcomes = writesOn && readToken ? await readCallOutcomes(readToken) : [];
+  // Independent reads, so they run together. Owners and call outcomes come from the last sync, not from HubSpot.
+  const [feed, writer, contacts, outcomes] = await Promise.all([
+    loadActivityFeed(sql, organizationId, companyIds, 60),
+    writesOn ? currentWriter() : null,
+    writesOn && subject.hubspotId ? loadCompanyContacts(sql, organizationId, [subject.hubspotId]) : [],
+    writesOn && hubspotAccessToken() ? storedCallOutcomes() : [],
+  ]);
+  const summary = await loadSummaryState(sql, organizationId, subject, feed.items);
   const showLocation = type === "account";
 
   return (

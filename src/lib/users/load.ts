@@ -1,6 +1,5 @@
-import { readOwners } from "@/lib/activity/hubspot-read";
+import { storedOwners } from "@/lib/activity/reference";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
-import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
 import { readLog, readPeople, type LogEntry, type Person, type Run } from "@/lib/users/store";
 
 export type OwnerOption = { id: string; name: string; email: string | null };
@@ -19,8 +18,7 @@ export async function loadUsers(): Promise<
   try {
     const run = await usersDb();
     if (!run) return { state: "error", message: "The database is not connected." };
-    const token = hubspotAccessToken();
-    const [people, log, owners] = await Promise.all([readPeople(run), readLog(run), token ? readOwners(token).catch(() => []) : []]);
+    const [people, log, owners] = await Promise.all([readPeople(run), readLog(run), storedOwners().catch(() => [])]);
     return {
       state: "ready",
       people,

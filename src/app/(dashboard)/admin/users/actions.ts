@@ -1,11 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { readOwners } from "@/lib/activity/hubspot-read";
+import { storedOwners } from "@/lib/activity/reference";
 import { requireAdmin } from "@/lib/auth/admin";
 import { forgetInvite } from "@/lib/auth/invited";
 import { publicError } from "@/lib/db";
-import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
 import { sendEmail } from "@/lib/users/email";
 import { usersDb } from "@/lib/users/load";
 import { inviteEmail, inviteMessage, refusal, type AccessChange } from "@/lib/users/rules";
@@ -82,11 +81,10 @@ export async function sendInviteAction(rawEmail: string) {
   });
 }
 
-/** An owner HubSpot lists, or none. Read-only. */
+/** An owner HubSpot listed at the last sync, or none. */
 async function ownerFor(rawId: string): Promise<{ ok: true; id: string | null; name: string | null } | { ok: false; message: string }> {
   const id = String(rawId).trim();
   if (!id) return { ok: true, id: null, name: null };
-  const token = hubspotAccessToken();
-  const owner = token ? (await readOwners(token)).find((entry) => entry.id === id) : undefined;
+  const owner = (await storedOwners()).find((entry) => entry.id === id);
   return owner ? { ok: true, id, name: owner.name } : { ok: false, message: "HubSpot does not list that owner right now. Try again." };
 }

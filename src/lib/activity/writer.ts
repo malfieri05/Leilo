@@ -1,6 +1,6 @@
-import { readOwners, type HubSpotOwner } from "@/lib/activity/hubspot-read";
+import type { HubSpotOwner } from "@/lib/activity/hubspot-read";
+import { storedOwners } from "@/lib/activity/reference";
 import { authConfigured, getSessionUser } from "@/lib/auth/server";
-import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
 
 export type Writer =
   | { ok: true; owner: HubSpotOwner; owners: HubSpotOwner[] }
@@ -12,8 +12,8 @@ export async function currentWriter(): Promise<Writer> {
   if (!user || !authConfigured()) {
     return { ok: false, reason: "Sign in with Google to add notes, calls and tasks." };
   }
-  const token = hubspotAccessToken();
-  const owners = token ? await readOwners(token) : [];
+  // As of the last sync, so opening a page does not call HubSpot.
+  const owners = await storedOwners();
   const owner = owners.find((entry) => entry.email === user.email.toLowerCase());
   if (!owner) {
     return {

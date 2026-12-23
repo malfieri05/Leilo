@@ -277,6 +277,11 @@ export async function readOwners(token: string): Promise<HubSpotOwner[]> {
 
 /** Call outcomes from HubSpot when it lists them, else the standard set. */
 export async function readCallOutcomes(token: string): Promise<{ id: string; label: string }[]> {
+  return (await fetchCallOutcomes(token)) ?? CALL_OUTCOMES;
+}
+
+/** Call outcomes exactly as HubSpot lists them, or null when it does not answer with any. */
+export async function fetchCallOutcomes(token: string): Promise<{ id: string; label: string }[] | null> {
   try {
     const response = await hubspotFetchWithRetry("https://api.hubapi.com/calls/v1/dispositions", {
       headers: hubspotAuthHeaders(token),
@@ -289,5 +294,5 @@ export async function readCallOutcomes(token: string): Promise<{ id: string; lab
   } catch {
     /* Fall through to the standard set. */
   }
-  return CALL_OUTCOMES;
+  return null;
 }

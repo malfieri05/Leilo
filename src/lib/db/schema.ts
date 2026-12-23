@@ -601,6 +601,17 @@ export const schemaStatements = [
     target text NOT NULL,
     detail text
   )`,
+  // HubSpot owners and call outcomes, copied by the sync crons so pages never call HubSpot while loading.
+  `CREATE TABLE IF NOT EXISTS hubspot_reference (
+    organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    kind text NOT NULL,
+    external_id text NOT NULL,
+    name text NOT NULL,
+    email text,
+    position int NOT NULL DEFAULT 0,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, kind, external_id)
+  )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

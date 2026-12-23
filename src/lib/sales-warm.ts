@@ -1,6 +1,9 @@
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { after } from "next/server";
+import { refreshHubSpotReference } from "@/lib/activity/reference";
+import { getSql, leiloOrganizationId } from "@/lib/db";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
+import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { warmSearch } from "@/lib/search/global-search-load";
 import { chartScope, loadCharts } from "@/lib/charts/load";
@@ -119,6 +122,7 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
   if (marker.at < askedAt) return null;
 
   const result: WarmResult = { ok: true, warmed: [], failed: [], left: [], ms: 0 };
+  await refreshReference(result);
   for (const view of warmViews(now)) {
     if (Date.now() - startedAt > LAST_START_MS) {
       result.left.push(view.name);
@@ -133,6 +137,22 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
   // Forget the marker so the next check finishes the rest. Views already loaded are only read then.
   if (!result.ok) revalidateTag(WARM_TAG, { expire: 0 });
   return result;
+}
+
+/**
+ * HubSpot owners and call outcomes for My Accounts, Admin > Users and the activity forms. Read with the sync token
+ * here, after every sync and deploy, so no page has to ask HubSpot. A failure keeps the copy from before.
+ */
+async function refreshReference(result: WarmResult) {
+  const sql = getSql();
+  const token = hubspotAccessToken();
+  if (!sql || !token) return;
+  try {
+    await refreshHubSpotReference(sql, await leiloOrganizationId(sql), token);
+    result.warmed.push("HubSpot owners");
+  } catch {
+    result.failed.push("HubSpot owners");
+  }
 }
 
 /** Call from a sync cron after `clearSalesReports`. Runs in the same function, after the sync has answered. */
