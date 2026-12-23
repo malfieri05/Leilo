@@ -213,31 +213,58 @@ export async function loadSalesOverview(
   }
 }
 
-/** Same unclassified and missing-industry counts the Sales Overview hero already uses. */
+/** HubSpot Active Distributor counts for the Sales Overview hero, shared and keyed by data version. */
+function cachedActiveDistributors() {
+  return dataGeneration().then((generation) => cachedActiveDistributorsFor(generation));
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the version only keys the saved result
+async function cachedActiveDistributorsFor(generation: number) {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
+  const { sql, organizationId } = await salesDb();
+  return hubspotActiveDistributorBreakdown(sql, organizationId);
+}
+
+/** Same unclassified and missing-industry counts the Sales Overview hero already uses. Shared, keyed by data version. */
 export async function loadSalesDataGaps(query: SalesQuery, period: ResolvedPeriod) {
   if (!hasDatabase() || !getSql()) return null;
   try {
-    const { sql, organizationId } = await salesDb();
-    const [methodRows, enrichment] = await Promise.all([
-      methodTotals(sql, organizationId, query, period),
-      accountEnrichmentStats(sql, organizationId),
-    ]);
-    return {
-      unclassifiedOrders: unclassifiedInPeriod(methodRows, period),
-      unclassifiedRevenue: unclassifiedRevenueInPeriod(methodRows, period),
-      needsType: enrichment.state === "ready" ? enrichment.needsType : 0,
-    };
+    return await cachedSalesDataGaps(cacheQuery(query), period);
   } catch {
     return null;
   }
 }
 
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedSalesDataGaps(query: SalesQuery, period: ResolvedPeriod) {
+  return dataGeneration().then((generation) => cachedSalesDataGapsFor(generation, query, period));
+}
+
+async function cachedSalesDataGapsFor(generation: number, query: SalesQuery, period: ResolvedPeriod) {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
+  const { sql, organizationId } = await salesDb();
+  const [methodRows, enrichment] = await Promise.all([
+    methodTotals(sql, organizationId, query, period),
+    accountEnrichmentStats(sql, organizationId),
+  ]);
+  return {
+    unclassifiedOrders: unclassifiedInPeriod(methodRows, period),
+    unclassifiedRevenue: unclassifiedRevenueInPeriod(methodRows, period),
+    needsType: enrichment.state === "ready" ? enrichment.needsType : 0,
+  };
+}
+
 export function loadSalesOverviewHero(query: SalesQuery, period: ResolvedPeriod, today: string) {
   return salesBand(async () => {
-    const hero = await cachedOverviewHero(cacheQuery(query), period, today);
-    // CRM Active Distributor counts stay outside "use cache" so HubSpot Type cards refresh with the page.
-    const { sql, organizationId } = await salesDb();
-    const activeDistributors = await hubspotActiveDistributorBreakdown(sql, organizationId);
+    // CRM Active Distributor counts do not depend on the filters, so one shared copy serves every view.
+    const [hero, activeDistributors] = await Promise.all([
+      cachedOverviewHero(cacheQuery(query), period, today),
+      cachedActiveDistributors(),
+    ]);
     const types = hero.health.types.map((row) =>
       /active\s*distributor/i.test(row.type) ? { ...row, count: activeDistributors.total } : row,
     );
