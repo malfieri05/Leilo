@@ -1,0 +1,33 @@
+# live, desktop 1440, 2026-12-23 ~17:45-17:55 UTC. first visit (cache miss unless the filter is preloaded) / repeat visit, ms to first screen ready. htmlKB = gzip HTML+RSC
+/sales?range=mtd 765/566 (MTD is preloaded) 54.5
+/sales QTD(custom Oct 1-Dec 23) 11120/493
+/sales?range=all 16695/577 108.9
+/sales?region=california 6545/548 53
+/sales?region=southeast 5861/602 54.5
+/sales/direct?range=mtd 435/270
+/sales/direct QTD 5732/267
+/sales/direct?range=all 13462/282
+/sales/direct?region=california 5175/299
+/sales/direct?region=southeast 2438/291
+/sales/dsd?range=mtd 365/332
+/sales/dsd QTD 2634/467
+/sales/dsd?range=all 5057/369
+/sales/dsd?region=california 2249/389
+/sales/dsd?region=southeast 1645/485
+/sales/kehe?range=mtd 327/273
+/sales/kehe QTD 30294(timeout)/327
+/sales/kehe?range=all 7215/330
+/sales/kehe?region=california 2442/464
+/sales/kehe?region=southeast 2299/954
+/sales/unfi?range=mtd 438/975
+/sales/unfi QTD 518/1024
+/sales/unfi?range=all 816/976
+/sales/unfi?region=california 548/1012
+/sales/unfi?region=southeast 485/984
+/sales/dsd?partner=alabev 1490/1013
+/accounts?range=mtd 1368/1362 (not cached: every visit computes)
+/accounts?region=california 910/957
+/distributors?range=mtd 3972/1297
+/distributors?region=california 1583/923
+/new-customers?days=90 529/461
+/reorder-radar?region=southeast 512/998

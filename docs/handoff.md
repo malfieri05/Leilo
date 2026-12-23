@@ -33,6 +33,29 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Speed project (Dec 23, 2026)
+Speed only: no number, label or design changed. Measurements and the budget are in `docs/perf/` (`baseline.md`,
+`after.md`, `budget.md`); the rules for new features are in `CLAUDE.md` ("Speed rules for new features").
+
+- **Data versions** (`src/lib/data-generation.ts`, table `data_generation`): every shared result is filed under a data
+  version. A sync starts a new version; the refresh (`src/lib/sales-warm.ts`) loads the most-used views for it while
+  pages keep showing the published one, then publishes it. Pages see a published version within about 30 seconds. A
+  version still loading after 20 minutes is published anyway. The Sync button and file imports publish at once.
+- **Refresh lease**: the refresh claims its deploy/day/version in `data_generation` (`warm_key`, `warm_started_at`,
+  `warm_done`); a claim not finished within 6 minutes is taken over by the next 2-minute check.
+- **Now cached**: Accounts, Locations, Distributors and their detail pages, Data issues, Needs attention gaps, Active
+  Distributor counts, the header sync times. Not cached on purpose: Users (admin, live), bookmarks and My Accounts
+  choices (private), Lead gen (live outside APIs), Locator (publishes).
+- **Sign-in check**: a signed 5-minute access pass cookie replaces the database invite check on every click
+  (`src/lib/auth/access-pass.ts`). A removed person loses access within 5 minutes. The Users page checks admin live.
+- **No HubSpot on page loads**: owners and call outcomes are copied into `hubspot_reference` by the refresh (at most
+  hourly; a partial owner list never replaces the saved one).
+- **Smaller downloads**: logos 1.1 MB to 27 KB, the heading font preloaded, the state heat map without the Leaflet
+  module, Locator rows drawn 100 at a time (`ScrollRows`). Vercel Speed Insights added (needs turning on in the Vercel
+  dashboard), Fluid compute set in `vercel.json`.
+- **Set aside**: summary tables for custom ranges and filters (Phase 4), a 15-minute incremental HubSpot sync and Neon
+  setting changes (cost decisions for Weston).
+
 ### New Customers page (Dec 21, 2026)
 `/new-customers`, under Accounts ▾ after Reorder Radar. No existing number or calculation changed.
 

@@ -44,6 +44,24 @@ Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database 
 - Industry always uses the custom `industry_type` property, never HubSpot's standard Industry.
 - Details: `docs/directory-definitions.md`, `docs/data-issues.md`.
 
+## Speed rules for new features
+Budget and measurements: `docs/perf/` (`budget.md`, `baseline.md`, `after.md`).
+- **Cache every page's data.** Put the loader in a `"use cache: remote"` function with `cacheLife("hours")` and
+  `cacheTag(SALES_REPORTS_TAG)`, whose first argument is the data version: a plain wrapper calls
+  `dataGeneration().then((generation) => xFor(generation, ...))` (see `src/lib/data-generation.ts`;
+  `sales-cache.test.ts` checks this). Never clear the cache with `expire: 0`; syncs start a new data version instead.
+  Inside a cached function, pass `generation` down: call another loader's `xFor(generation, ...)` or wrap the work in
+  `withGeneration(generation, ...)`. A cached body cannot see its caller's version (`data-generation-nesting.test.ts`).
+  Do not cache anything private to one person (bookmarks, My Accounts choices); key it by the person or leave it live.
+- **Heavy math runs once per sync.** Compute it inside a cached function and, if most people open it, add it to the
+  refresh list in `src/lib/sales-warm.ts` (core views block publishing; slow extras go in `laterViews`).
+- **Never call HubSpot while a page loads.** Read the synced tables (owners and call outcomes are in
+  `hubspot_reference`). Only the note / call / task buttons talk to HubSpot.
+- **Lazy-load maps and heavy libraries.** Import Leaflet and its CSS only from map components; load map outlines from
+  `src/lib/geo/geojson.ts`. Charts are plain SVG; keep them that way. Draw tables over 500 rows with `ScrollRows`.
+- **Run independent queries together**: `Promise.all([sql.query(a), sql.query(b)])`, never `await` inside the array.
+- **Time it before pushing**: open the page cold and cached, and after deploying run `npm run perf:live`.
+
 ## Config files to edit instead of code
 - `src/config/dsd-partners.ts`: DSD partner label / source store / company ID table.
 - `src/config/sales-follow-up.ts`: follow-up alert thresholds.
