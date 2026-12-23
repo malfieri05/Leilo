@@ -5,8 +5,8 @@ type Kind = "owner" | "call_outcome";
 type Entry = { id: string; name: string; email: string | null };
 
 /**
- * Copies HubSpot owners and call outcomes into hubspot_reference with the read-only sync token. Runs from the sync
- * crons only. A list HubSpot does not return is left as it was.
+ * Copies HubSpot owners and call outcomes into hubspot_reference with the read-only sync token. Runs from the refresh
+ * after syncs and deploys, at most once an hour. A list HubSpot does not return in full is left as it was.
  */
 export async function refreshHubSpotReference(sql: Sql, organizationId: string, token: string) {
   const [owners, outcomes] = await Promise.all([

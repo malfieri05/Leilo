@@ -205,7 +205,7 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
     result.failed.splice(failedBefore);
   }
   // HubSpot being down must not hold back new numbers, so this runs after they are published. A failure is retried.
-  if (mine) await refreshReference(result);
+  if (mine) await refreshReference(result, startedAt);
   result.ms = Date.now() - askedAt;
   result.ok = result.failed.length === 0 && result.left.length === 0;
   // Forget the marker so the next check finishes the rest. Views already loaded are only read then.
@@ -230,15 +230,34 @@ async function loadViews(views: WarmView[], startedAt: number, result: WarmResul
  * HubSpot owners and call outcomes for My Accounts, Admin > Users and the activity forms. Read with the sync token
  * here, after every sync and deploy, so no page has to ask HubSpot. A failure keeps the copy from before.
  */
-async function refreshReference(result: WarmResult) {
+async function refreshReference(result: WarmResult, startedAt: number) {
   const sql = getSql();
   const token = hubspotAccessToken();
   if (!sql || !token) return;
+  // Left for the next check when the job is near its time limit.
+  if (Date.now() - startedAt > LAST_START_MS) {
+    result.left.push("HubSpot owners");
+    return;
+  }
   try {
-    await refreshHubSpotReference(sql, await leiloOrganizationId(sql), token);
-    result.warmed.push("HubSpot owners");
-  } catch {
-    result.failed.push("HubSpot owners");
+    const organizationId = await leiloOrganizationId(sql);
+    // Owners rarely change: once an hour is enough, and a retry every 2 minutes does not ask HubSpot every time.
+    const [fresh] = await sql`
+      SELECT 1 FROM hubspot_reference
+      WHERE organization_id = ${organizationId} AND kind = 'owner' AND updated_at > now() - interval '1 hour'
+      LIMIT 1
+    `;
+    if (fresh) return;
+    const saved = await refreshHubSpotReference(sql, organizationId, token);
+    if (saved.owners > 0) {
+      result.warmed.push("HubSpot owners");
+      return;
+    }
+    throw new Error("HubSpot did not return the full owner list.");
+  } catch (error) {
+    // Not a view: the saved copy stays, and the next sync or deploy tries again. Retrying every 2 minutes would only
+    // keep asking HubSpot while it is down.
+    console.error("Could not refresh the HubSpot owner list.", error);
   }
 }
 

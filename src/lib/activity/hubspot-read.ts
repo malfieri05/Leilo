@@ -259,7 +259,8 @@ export async function readOwners(token: string): Promise<HubSpotOwner[]> {
     const url = new URL(hubspotOwnersUrl());
     if (after) url.searchParams.set("after", after);
     const response = await hubspotFetchWithRetry(url.toString(), { headers: hubspotAuthHeaders(token) });
-    if (!response.ok) break;
+    // A partial list would remove the owners it is missing from the saved copy, so a failed page fails the whole read.
+    if (!response.ok) throw new Error(`HubSpot owners page ${page + 1} answered ${response.status}.`);
     const body = (await response.json()) as {
       results?: { id: string; firstName?: string; lastName?: string; email?: string }[];
       paging?: { next?: { after?: string } };
@@ -271,6 +272,7 @@ export async function readOwners(token: string): Promise<HubSpotOwner[]> {
     after = body.paging?.next?.after;
     if (!after) break;
   }
+  if (after) throw new Error("HubSpot has more owners than this reads (10 pages).");
   if (owners.length) ownersCache = { at: Date.now(), owners };
   return owners;
 }
