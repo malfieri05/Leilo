@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
+import { cache } from "react";
 import { ensureSchema, getSql, type Sql } from "@/lib/db";
 import type { GenerationState } from "@/lib/data-generation-model";
 
@@ -34,8 +35,11 @@ export async function dataGeneration(): Promise<number> {
     if (process.env.NODE_ENV !== "production") throw new Error(message);
     console.error(message, new Error().stack);
   }
-  return (await generationState()).published;
+  return publishedForRequest();
 }
+
+/** One read of the shared version state per page request, however many sections ask. */
+const publishedForRequest = cache(async () => (await generationState()).published);
 
 function insideSharedResult() {
   try {
