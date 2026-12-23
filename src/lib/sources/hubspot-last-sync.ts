@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
+import { connection } from "next/server";
 import { generationState } from "@/lib/data-generation";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId } from "@/lib/db";
 import { failedRun, type SyncStatus } from "@/lib/sync-status";
@@ -23,6 +24,8 @@ type SyncRow = Record<string, unknown>;
  */
 export async function loadSyncStatus(): Promise<SyncStatus | null> {
   if (!hasDatabase()) return null;
+  // Read at request time, never while the page frame is pre-built: the badge must show the current sync times.
+  await connection();
   try {
     const [row, generation] = await Promise.all([savedSyncRow(), generationState().catch(() => null)]);
     if (!row) return { ...NONE, updating: generation?.building != null };
