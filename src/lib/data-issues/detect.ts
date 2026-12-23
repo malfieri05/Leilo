@@ -326,7 +326,17 @@ function buildList(config: IssueTypeConfig, rows: IssueRow[]): IssueList {
 type Shared = { followUps?: Promise<FollowUps> };
 
 async function loadRows(key: IssueTypeKey, sql: Sql, organizationId: string, today: string, shared: Shared): Promise<IssueRow[]> {
-  const followUps = () => (shared.followUps ??= loadFollowUps(sql, organizationId));
+  const followUps = () => {
+    if (!shared.followUps) {
+      const loading = loadFollowUps(sql, organizationId);
+      shared.followUps = loading;
+      // A failed read is not kept, so the next build tries again.
+      loading.catch(() => {
+        if (shared.followUps === loading) shared.followUps = undefined;
+      });
+    }
+    return shared.followUps;
+  };
   switch (key) {
     case "followup_key_no_contact":
       return (await followUps()).keyNoContact;
@@ -364,16 +374,35 @@ async function loadRows(key: IssueTypeKey, sql: Sql, organizationId: string, tod
 export async function loadIssueReport(only?: IssueTypeKey): Promise<IssueReport> {
   if (!hasDatabase() || !getSql()) return { ok: false, message: "The database is not connected." };
   const now = new Date();
+  const utcDay = now.toISOString().slice(0, 10);
+  const day = todayIso(now);
   try {
-    return await cachedIssueReport(now.toISOString().slice(0, 10), todayIso(now), only ?? null);
+    return await (only
+      ? dataGeneration().then((generation) => cachedIssueReportFor(generation, utcDay, day, only))
+      : dataGeneration().then((generation) => allIssuesFor(generation, utcDay, day)));
   } catch (error) {
     return { ok: false, message: publicError(error) };
   }
 }
 
-/** The shared result for the data version pages read now. See data-generation.ts. */
-function cachedIssueReport(utcDay: string, day: string, only: IssueTypeKey | null): Promise<IssueReport> {
-  return dataGeneration().then((generation) => cachedIssueReportFor(generation, utcDay, day, only));
+/**
+ * Every list, each read from its own shared result. All lists together are about 3 MB, too large for one shared entry,
+ * so a single whole-report entry was never kept and every visit rebuilt it (about 7 seconds). One list at a time is kept.
+ */
+async function allIssuesFor(generation: number, utcDay: string, day: string): Promise<Extract<IssueReport, { ok: true }>> {
+  const reports = await Promise.all(
+    ISSUE_TYPES.map((config) => cachedIssueReportFor(generation, utcDay, day, config.key)),
+  );
+  const lists = reports.map((report) => report.lists[0]);
+  const generatedAt = reports.map((report) => report.generatedAt).sort()[0] ?? new Date().toISOString();
+  return { ok: true, generatedAt, lists, groups: groupLists(lists) };
+}
+
+function groupLists(lists: IssueList[]): IssueGroup[] {
+  return OWNER_ORDER.map((owner) => {
+    const issues = lists.filter((list) => list.owner === owner);
+    return { owner, label: OWNERS[owner].label, note: OWNERS[owner].note, issues, total: issues.reduce((sum, list) => sum + list.count, 0) };
+  }).filter((group) => group.issues.length > 0);
 }
 
 async function cachedIssueReportFor(generation: number, utcDay: string, day: string, only: IssueTypeKey | null) {
@@ -381,12 +410,93 @@ async function cachedIssueReportFor(generation: number, utcDay: string, day: str
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
   // Reads the distributor list, a shared result too: it must use this version.
-  const report = await withGeneration(generation, () => buildIssueReport(only ?? undefined));
+  const report = await withGeneration(generation, () => buildIssueReport(only ?? undefined, sharedFor(`${generation}|${utcDay}|${day}`)));
   if (!report.ok) throw new Error(report.message);
   return report;
 }
 
-async function buildIssueReport(only?: IssueTypeKey): Promise<IssueReport> {
+/** How many rows of each list the Data issues page sends at first. "Show more" loads the rest 100 at a time. */
+export const ISSUE_PREVIEW_ROWS = 100;
+/** The page's columns and shortcuts come from the first this many rows of a list, as before rows loaded in steps. */
+const ISSUE_COLUMN_ROWS = 50;
+
+/** A list as the Data issues page first shows it: its first rows, its full count, and its table's columns. */
+export type IssuePreviewList = Omit<IssueList, "rows"> & { rows: IssueRow[]; columns: string[]; hasActions: boolean };
+export type IssuePreview =
+  | {
+      ok: true;
+      generatedAt: string;
+      lists: IssuePreviewList[];
+      groups: (Omit<IssueGroup, "issues"> & { types: IssueTypeKey[] })[];
+    }
+  | { ok: false; message: string };
+
+/**
+ * The Data issues page's first view: every count and group, and only the first ISSUE_PREVIEW_ROWS rows of each list.
+ * Cut from the same shared report as the CSV and API, so counts and rows agree; it is shared too, so a visit reads
+ * this small result instead of every row of every list.
+ */
+export async function loadIssuePreview(): Promise<IssuePreview> {
+  if (!hasDatabase() || !getSql()) return { ok: false, message: "The database is not connected." };
+  const now = new Date();
+  try {
+    const utcDay = now.toISOString().slice(0, 10);
+    const day = todayIso(now);
+    return await dataGeneration().then((generation) => cachedIssuePreviewFor(generation, utcDay, day));
+  } catch (error) {
+    return { ok: false, message: publicError(error) };
+  }
+}
+
+async function cachedIssuePreviewFor(generation: number, utcDay: string, day: string): Promise<IssuePreview> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
+  // Every list under the same version (each throws rather than returning a failed report).
+  return issuePreview(await allIssuesFor(generation, utcDay, day));
+}
+
+/** Pure, for tests: the preview of a full report. */
+export function issuePreview(report: Extract<IssueReport, { ok: true }>): Extract<IssuePreview, { ok: true }> {
+  return {
+    ok: true,
+    generatedAt: report.generatedAt,
+    lists: report.lists.map((list) => {
+      const first = list.rows.slice(0, ISSUE_COLUMN_ROWS);
+      return {
+        ...list,
+        rows: list.rows.slice(0, ISSUE_PREVIEW_ROWS),
+        columns: [...new Set(first.flatMap((row) => Object.keys(row.fields)))].slice(0, 5),
+        hasActions: first.some((row) => row.actions?.length),
+      };
+    }),
+    groups: report.groups.map(({ issues, ...group }) => ({ ...group, types: issues.map((list) => list.type) })),
+  };
+}
+
+/** Rows `offset` to `offset + limit` of one list, for "Show more". From the same shared report as the CSV. */
+export async function loadIssueRows(
+  type: IssueTypeKey,
+  offset: number,
+  limit: number,
+): Promise<{ ok: true; rows: IssueRow[]; count: number } | { ok: false; message: string }> {
+  const report = await loadIssueReport(type);
+  if (!report.ok) return report;
+  const list = report.lists[0];
+  return { ok: true, rows: list.rows.slice(offset, offset + limit), count: list.count };
+}
+
+/**
+ * The four follow-up lists come from one read. Each list is now its own shared result, so lists built on this server
+ * for the same data version and day share that read instead of making it four times.
+ */
+let sharedBuild: { key: string; shared: Shared } | null = null;
+function sharedFor(key: string): Shared {
+  if (sharedBuild?.key !== key) sharedBuild = { key, shared: {} };
+  return sharedBuild.shared;
+}
+
+async function buildIssueReport(only?: IssueTypeKey, shared: Shared = {}): Promise<IssueReport> {
   const sql = getSql();
   if (!sql) return { ok: false, message: "The database is not connected." };
   try {
@@ -394,15 +504,10 @@ async function buildIssueReport(only?: IssueTypeKey): Promise<IssueReport> {
     const organizationId = await leiloOrganizationId(sql);
     const today = new Date().toISOString().slice(0, 10);
     const configs = only ? ISSUE_TYPES.filter((issue) => issue.key === only) : ISSUE_TYPES;
-    const shared: Shared = {};
     const lists = await Promise.all(
       configs.map(async (config) => buildList(config, await loadRows(config.key, sql, organizationId, today, shared))),
     );
-    const groups = OWNER_ORDER.map((owner) => {
-      const issues = lists.filter((list) => list.owner === owner);
-      return { owner, label: OWNERS[owner].label, note: OWNERS[owner].note, issues, total: issues.reduce((sum, list) => sum + list.count, 0) };
-    }).filter((group) => group.issues.length > 0);
-    return { ok: true, generatedAt: new Date().toISOString(), lists, groups };
+    return { ok: true, generatedAt: new Date().toISOString(), lists, groups: groupLists(lists) };
   } catch (error) {
     return { ok: false, message: publicError(error) };
   }

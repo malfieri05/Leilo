@@ -19,7 +19,7 @@ import { chartScope, loadCharts } from "@/lib/charts/load";
 import { distributorVelocityScope } from "@/lib/directory/distributors";
 import { parseDirectoryFilters, parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
 import { getAccounts, getDistributors, getLocations } from "@/lib/directory/shared";
-import { loadIssueReport } from "@/lib/data-issues/detect";
+import { loadIssuePreview } from "@/lib/data-issues/detect";
 import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
@@ -91,7 +91,8 @@ function laterViews(now: Date): WarmView[] {
     {
       name: "data issues",
       load: async () => {
-        const report = await loadIssueReport();
+        // The page reads the preview, which is cut from the full report (the CSV and API read that), so both load.
+        const report = await loadIssuePreview();
         return [report.ok ? { state: "ready" } : { state: "error", message: report.message }];
       },
     },
