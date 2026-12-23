@@ -64,6 +64,13 @@ describe("shared sales cache", () => {
     assert.doesNotMatch(warm, /await generationState\(\)/);
   });
 
+  it("lets the next check take over a refresh that was cut off or failed", () => {
+    const warm = read("src/lib/sales-warm.ts");
+    assert.match(warm, /const mine = await claimWarm\(sql, key\);/);
+    assert.match(warm, /if \(mine\) await finishWarm\(sql, key, result\.ok\);/);
+    assert.match(warm, /const WARM_LEASE_MS = 6 \* 60_000;/);
+  });
+
   it("tags every shared result, so clearing reaches all of them", () => {
     const files = readdirSync(join(process.cwd(), "src"), { recursive: true, encoding: "utf8" })
       .map((file) => file.replaceAll("\\", "/"))

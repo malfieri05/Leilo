@@ -621,6 +621,10 @@ export const schemaStatements = [
     building_since timestamptz
   )`,
   `INSERT INTO data_generation (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
+  // Which refresh (deploy, day, version) has run, so a refresh cut off at the time limit is taken over by the next.
+  `ALTER TABLE data_generation ADD COLUMN IF NOT EXISTS warm_key text`,
+  `ALTER TABLE data_generation ADD COLUMN IF NOT EXISTS warm_started_at timestamptz`,
+  `ALTER TABLE data_generation ADD COLUMN IF NOT EXISTS warm_done boolean NOT NULL DEFAULT false`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

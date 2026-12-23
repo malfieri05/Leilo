@@ -1,4 +1,4 @@
-import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { refreshHubSpotReference } from "@/lib/activity/reference";
 import {
@@ -9,7 +9,7 @@ import {
   withGeneration,
 } from "@/lib/data-generation";
 import { buildOverdue, refreshTarget, shouldPublish } from "@/lib/data-generation-model";
-import { getSql, leiloOrganizationId } from "@/lib/db";
+import { getSql, leiloOrganizationId, type Sql } from "@/lib/db";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
 import { clearSalesReports, SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -40,7 +40,8 @@ const LAST_START_MS = 255_000;
 /** Lets the new data version reach the shared copy of the version state before the views load. */
 const SETTLE_MS = 2_000;
 
-const WARM_TAG = "sales-warm";
+/** A refresh that has not finished after this long was cut off (the function limit is 5 minutes), so another may start. */
+const WARM_LEASE_MS = 6 * 60_000;
 
 type Loadable = { state?: string; message?: string };
 type WarmView = { name: string; load: () => Promise<Loadable[]> };
@@ -157,19 +158,42 @@ function loadPage(channel: ChannelKey, range: WarmRange, now: Date, region: Regi
 }
 
 /**
- * Remembers that the views were loaded for a data version. It goes missing when a sync starts a new version, when a
- * new deploy starts with an empty cache, and when the day changes (Pacific for most pages, UTC for DSD and UNFI). The
- * first caller after that creates it, sees its own time come back, and does the loading; anyone else skips.
+ * What has to be loaded: the views change with the data version, the deploy (each deploy starts with an empty cache)
+ * and the day (Pacific for most pages, UTC for DSD and UNFI).
  */
-async function warmMarker(
-  day: string,
-  utcDay: string,
-  generation: number,
-): Promise<{ day: string; utcDay: string; generation: number; at: number }> {
-  "use cache: remote";
-  cacheLife("days");
-  cacheTag(SALES_REPORTS_TAG, WARM_TAG);
-  return { day, utcDay, generation, at: Date.now() };
+export function warmKey(day: string, utcDay: string, generation: number, deployment: string) {
+  return `${deployment}|${day}|${utcDay}|${generation}`;
+}
+
+/**
+ * Claims the refresh for `key` in the data_generation row. Only one job gets it. Another job may take it over when it
+ * was finished with failures (released) or its job was cut off (no finish within WARM_LEASE_MS).
+ */
+async function claimWarm(sql: Sql, key: string): Promise<boolean> {
+  const rows = await sql`
+    UPDATE data_generation
+    SET warm_key = ${key}, warm_started_at = now(), warm_done = false
+    WHERE id = 1 AND (
+      warm_key IS DISTINCT FROM ${key}
+      OR (NOT warm_done AND warm_started_at < now() - make_interval(secs => ${WARM_LEASE_MS / 1000}))
+    )
+    RETURNING 1
+  `;
+  return rows.length > 0;
+}
+
+/** Done: later checks skip. Not done: the next check (2 minutes later) finishes the rest; loaded views are only read. */
+async function finishWarm(sql: Sql, key: string, done: boolean) {
+  await sql`
+    UPDATE data_generation
+    SET warm_done = ${done}, warm_key = CASE WHEN ${done} THEN warm_key ELSE NULL END
+    WHERE id = 1 AND warm_key = ${key}
+  `;
+}
+
+/** Makes the next check load every view again, for when the shared results were marked stale without a new version. */
+async function releaseWarm(sql: Sql) {
+  await sql`UPDATE data_generation SET warm_key = NULL, warm_done = false WHERE id = 1`;
 }
 
 /**
@@ -187,15 +211,17 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
   const state = await readGenerationState();
   const generation = refreshTarget(state);
   const overdue = buildOverdue(state, askedAt);
-  const marker = await warmMarker(todayIso(now), now.toISOString().slice(0, 10), generation);
-  const mine = marker.at === askedAt;
+  const sql = getSql();
+  if (!sql) return null;
+  const deployment = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
+  const key = warmKey(todayIso(now), now.toISOString().slice(0, 10), generation, deployment);
+  const mine = await claimWarm(sql, key);
   if (!mine && !overdue) return null;
 
   const result: WarmResult = { ok: true, generation, published: false, warmed: [], failed: [], left: [], ms: 0 };
   if (mine) await withGeneration(generation, () => loadViews(warmViews(now), startedAt, result));
   const coreLoaded = mine && result.failed.length === 0 && result.left.length === 0;
-  const sql = getSql();
-  if (sql && state.building != null && shouldPublish(state, coreLoaded, Date.now())) {
+  if (state.building != null && shouldPublish(state, coreLoaded, Date.now())) {
     result.published = await publishGeneration(sql, state.building);
   }
   if (coreLoaded) {
@@ -208,8 +234,7 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
   if (mine) await refreshReference(result, startedAt);
   result.ms = Date.now() - askedAt;
   result.ok = result.failed.length === 0 && result.left.length === 0;
-  // Forget the marker so the next check finishes the rest. Views already loaded are only read then.
-  if (!result.ok) revalidateTag(WARM_TAG, { expire: 0 });
+  if (mine) await finishWarm(sql, key, result.ok);
   return result;
 }
 
@@ -276,6 +301,8 @@ export async function refreshAfterSync(startedAt: number) {
   } catch (error) {
     console.error("Could not start a new data version, so the shared results are marked stale.", error);
     clearSalesReports();
+    const sql = getSql();
+    if (sql) await releaseWarm(sql).catch(() => undefined);
   }
   after(async () => {
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
