@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -127,7 +128,12 @@ async function unfiDb() {
   return { sql, organizationId };
 }
 
-async function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiHero> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiHero> {
+  return dataGeneration().then((generation) => cachedUnfiHeroFor(generation, region, period, today));
+}
+
+async function cachedUnfiHeroFor(generation: number, region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiHero> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
@@ -160,7 +166,12 @@ async function cachedUnfiHero(region: RegionKey, period: ResolvedPeriod, today: 
   };
 }
 
-async function cachedUnfiRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiRest> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedUnfiRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiRest> {
+  return dataGeneration().then((generation) => cachedUnfiRestFor(generation, region, period, today));
+}
+
+async function cachedUnfiRestFor(generation: number, region: RegionKey, period: ResolvedPeriod, today: string): Promise<UnfiRest> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

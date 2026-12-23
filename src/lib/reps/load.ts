@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { REP_ACTIVITY_DAYS } from "@/config/sales-reps";
 import { SALES_FOLLOW_UP } from "@/config/sales-follow-up";
@@ -25,7 +26,21 @@ export async function loadRepSnapshot(scope: RepScope & { today: string }): Prom
   }
 }
 
-async function cachedSnapshot(
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedSnapshot(
+  region: RegionKey,
+  from: string | null,
+  to: string | null,
+  compareFrom: string | null,
+  compareTo: string | null,
+  asOf: string,
+  today: string,
+) {
+  return dataGeneration().then((generation) => cachedSnapshotFor(generation, region, from, to, compareFrom, compareTo, asOf, today));
+}
+
+async function cachedSnapshotFor(
+  generation: number,
   region: RegionKey,
   from: string | null,
   to: string | null,

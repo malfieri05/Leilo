@@ -11,6 +11,8 @@ export type SyncStatus = {
   hubspotError: string | null;
   activityAt: string | null;
   stockAt: string | null;
+  /** True while new numbers load after a sync. Pages show the previous numbers until they are ready. */
+  updating?: boolean;
 };
 
 export type SyncLevel = "fresh" | "late" | "stale";

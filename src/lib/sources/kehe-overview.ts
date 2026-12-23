@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { companyLocationHref, rollupHref } from "@/lib/directory/links";
 import { cacheLife, cacheTag } from "next/cache";
@@ -168,7 +169,18 @@ async function keheDb() {
   return { sql, organizationId };
 }
 
-async function cachedKeheSalesHero(
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedKeheSalesHero(
+  region: RegionKey,
+  period: ResolvedPeriod,
+  today: string,
+  storeId: string | null,
+): Promise<KeheSalesHero> {
+  return dataGeneration().then((generation) => cachedKeheSalesHeroFor(generation, region, period, today, storeId));
+}
+
+async function cachedKeheSalesHeroFor(
+  generation: number,
   region: RegionKey,
   period: ResolvedPeriod,
   today: string,
@@ -210,7 +222,12 @@ async function cachedKeheSalesHero(
   };
 }
 
-async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<KeheSalesRest> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<KeheSalesRest> {
+  return dataGeneration().then((generation) => cachedKeheSalesRestFor(generation, region, period, today));
+}
+
+async function cachedKeheSalesRestFor(generation: number, region: RegionKey, period: ResolvedPeriod, today: string): Promise<KeheSalesRest> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
@@ -246,7 +263,18 @@ async function cachedKeheSalesRest(region: RegionKey, period: ResolvedPeriod, to
   };
 }
 
-async function cachedKeheOverview(
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedKeheOverview(
+  region: RegionKey,
+  period: ResolvedPeriod,
+  today: string,
+  storeId: string | null,
+): Promise<Extract<KeheOverview, { state: "ready" }>> {
+  return dataGeneration().then((generation) => cachedKeheOverviewFor(generation, region, period, today, storeId));
+}
+
+async function cachedKeheOverviewFor(
+  generation: number,
   region: RegionKey,
   period: ResolvedPeriod,
   today: string,

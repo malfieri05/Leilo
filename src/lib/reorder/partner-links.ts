@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId } from "@/lib/db";
@@ -15,7 +16,13 @@ export async function loadPartnerHrefs(): Promise<Record<string, string>> {
   }
 }
 
-async function cachedPartnerHrefs(): Promise<Record<string, string>> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedPartnerHrefs(): Promise<Record<string, string>> {
+  return dataGeneration().then((generation) => cachedPartnerHrefsFor(generation));
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the version only keys the saved result
+async function cachedPartnerHrefsFor(generation: number): Promise<Record<string, string>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

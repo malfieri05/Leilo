@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { asRows, dateOnly, num, str } from "@/lib/directory/db-access";
@@ -60,7 +61,12 @@ export async function loadVelocity(scope: VelocityScope): Promise<VelocityResult
   }
 }
 
-async function cachedVelocity(scope: VelocityScope) {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedVelocity(scope: VelocityScope) {
+  return dataGeneration().then((generation) => cachedVelocityFor(generation, scope));
+}
+
+async function cachedVelocityFor(generation: number, scope: VelocityScope) {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

@@ -48,10 +48,19 @@ export function SyncBadge({ status }: { status: SyncStatus | null }) {
     router.refresh();
   }, [now, syncedAt, router]);
 
+  // While new numbers load after a sync, look again each minute so the page switches when they are ready.
+  const updating = status?.updating === true;
+  useEffect(() => {
+    if (!updating) return;
+    const timer = window.setTimeout(() => router.refresh(), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [updating, now, router]);
+
   if (!status) return null;
   const level = syncLevel(status, now);
   const failed = status.hubspotFailedAt != null;
-  const text = failed ? "Sync failed" : status.hubspotAt ? `Synced ${syncAge(status.hubspotAt, now)}` : "Not synced yet";
+  const synced = failed ? "Sync failed" : status.hubspotAt ? `Synced ${syncAge(status.hubspotAt, now)}` : "Not synced yet";
+  const text = updating && !failed ? `${synced}, updating…` : synced;
 
   return (
     <span className="relative inline-flex shrink-0">
@@ -74,7 +83,7 @@ export function SyncBadge({ status }: { status: SyncStatus | null }) {
           {text}
         </span>
         <span className="xl:hidden" suppressHydrationWarning>
-          {failed ? "Failed" : syncAge(status.hubspotAt, now, true)}
+          {failed ? "Failed" : updating ? "updating…" : syncAge(status.hubspotAt, now, true)}
         </span>
       </button>
       {open ? (
@@ -87,6 +96,11 @@ export function SyncBadge({ status }: { status: SyncStatus | null }) {
           {failed ? (
             <span className="mt-2 block border-t border-line pt-2 text-[color:var(--badge-bad-text)]">
               The last HubSpot sync failed {syncAge(status.hubspotFailedAt, now)}. {status.hubspotError}
+            </span>
+          ) : null}
+          {updating && !failed ? (
+            <span className="mt-2 block border-t border-line pt-2">
+              New numbers are loading. Pages show the previous numbers until they are ready.
             </span>
           ) : null}
           <span className="mt-2 block border-t border-line pt-2 text-muted">

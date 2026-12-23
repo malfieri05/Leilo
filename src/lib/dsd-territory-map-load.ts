@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { getSql, hasDatabase, publicError } from "@/lib/db";
@@ -13,7 +14,13 @@ export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {
   }
 }
 
-async function cachedDsdTerritoryMap(): Promise<Extract<DsdTerritoryMapBundle, { state: "ready" }>> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedDsdTerritoryMap(): Promise<Extract<DsdTerritoryMapBundle, { state: "ready" }>> {
+  return dataGeneration().then((generation) => cachedDsdTerritoryMapFor(generation));
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the version only keys the saved result
+async function cachedDsdTerritoryMapFor(generation: number): Promise<Extract<DsdTerritoryMapBundle, { state: "ready" }>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

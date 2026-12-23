@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { getSql, hasDatabase, publicError } from "@/lib/db";
@@ -46,14 +47,24 @@ export async function warmSearch(): Promise<{ state: "ready" } | { state: "error
   }
 }
 
-async function cachedShortLists(day: string): Promise<SearchShortLists> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedShortLists(day: string): Promise<SearchShortLists> {
+  return dataGeneration().then((generation) => cachedShortListsFor(generation, day));
+}
+
+async function cachedShortListsFor(generation: number, day: string): Promise<SearchShortLists> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
   return ready(await buildShortLists(noon(day)));
 }
 
-async function cachedCompanies(day: string, query: string): Promise<CompanyMatches> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedCompanies(day: string, query: string): Promise<CompanyMatches> {
+  return dataGeneration().then((generation) => cachedCompaniesFor(generation, day, query));
+}
+
+async function cachedCompaniesFor(generation: number, day: string, query: string): Promise<CompanyMatches> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

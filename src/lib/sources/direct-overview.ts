@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -131,7 +132,12 @@ async function directDb() {
   return { sql, organizationId };
 }
 
-async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectHero> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectHero> {
+  return dataGeneration().then((generation) => cachedDirectHeroFor(generation, region, period, today));
+}
+
+async function cachedDirectHeroFor(generation: number, region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectHero> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
@@ -161,7 +167,12 @@ async function cachedDirectHero(region: RegionKey, period: ResolvedPeriod, today
   };
 }
 
-async function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectRest> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedDirectRest(region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectRest> {
+  return dataGeneration().then((generation) => cachedDirectRestFor(generation, region, period, today));
+}
+
+async function cachedDirectRestFor(generation: number, region: RegionKey, period: ResolvedPeriod, today: string): Promise<DirectRest> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

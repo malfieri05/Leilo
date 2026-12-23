@@ -1,0 +1,105 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { cacheLife, cacheTag, revalidateTag } from "next/cache";
+import { ensureSchema, getSql, type Sql } from "@/lib/db";
+import type { GenerationState } from "@/lib/data-generation-model";
+
+/**
+ * Versions of the shared ("use cache: remote") results. Every shared result takes the version as its first argument,
+ * so results for different versions never replace each other.
+ *
+ * Pages read the published version. A sync starts a new version (`building`); the refresh after it loads the most-used
+ * views for that version while pages keep showing the published one, then publishes it. Nobody waits for a cold page
+ * after a sync, and every page switches to the new data at the same moment.
+ */
+export const DATA_GENERATION_TAG = "data-generation";
+
+export { MAX_BUILD_MS, type GenerationState } from "@/lib/data-generation-model";
+
+const override = new AsyncLocalStorage<number>();
+
+/** The version shared results are read and saved under: the published one, or the one a refresh is loading. */
+export async function dataGeneration(): Promise<number> {
+  return override.getStore() ?? (await generationState()).published;
+}
+
+/** Runs `load` against version `generation`, for the refresh that loads a version before it is published. */
+export function withGeneration<T>(generation: number, load: () => Promise<T>): Promise<T> {
+  return override.run(generation, load);
+}
+
+/** Published and building versions. Shared and kept until a sync starts or publishes a version. */
+export async function generationState(): Promise<GenerationState> {
+  "use cache: remote";
+  cacheLife("max");
+  cacheTag(DATA_GENERATION_TAG);
+  return readGenerationState();
+}
+
+/** Straight from the database, for the refresh. */
+export async function readGenerationState(): Promise<GenerationState> {
+  const sql = getSql();
+  if (!sql) return { published: 0, publishedAt: null, building: null, buildingSince: null };
+  await ensureSchema();
+  const rows = await sql`
+    SELECT published, published_at, building, building_since FROM data_generation WHERE id = 1
+  `;
+  return toState(rows[0]);
+}
+
+/**
+ * A sync saved new data: start a new version. Pages keep the published one until the refresh publishes this one.
+ * Starting again while a refresh runs is fine: the newer version replaces it, since it holds data the older one lacks.
+ */
+export async function startGeneration(sql: Sql) {
+  await ensureSchema();
+  const rows = await sql`
+    UPDATE data_generation
+    SET building = GREATEST(published, COALESCE(building, 0)) + 1, building_since = now()
+    WHERE id = 1
+    RETURNING published, published_at, building, building_since
+  `;
+  forgetGenerationState();
+  return toState(rows[0]);
+}
+
+/** Pages switch to `generation`. Does nothing when a newer sync has started a later version since. */
+export async function publishGeneration(sql: Sql, generation: number) {
+  const rows = await sql`
+    UPDATE data_generation
+    SET published = ${generation}, published_at = now(), building = NULL, building_since = NULL
+    WHERE id = 1 AND building = ${generation}
+    RETURNING published
+  `;
+  forgetGenerationState();
+  return rows.length > 0;
+}
+
+/** A new version that pages use at once, for the Sync button and file imports: the person who clicked sees new data. */
+export async function publishNewGeneration(sql: Sql) {
+  await ensureSchema();
+  await sql`
+    UPDATE data_generation
+    SET published = GREATEST(published, COALESCE(building, 0)) + 1, published_at = now(), building = NULL,
+        building_since = NULL
+    WHERE id = 1
+  `;
+  forgetGenerationState();
+}
+
+function forgetGenerationState() {
+  revalidateTag(DATA_GENERATION_TAG, { expire: 0 });
+}
+
+function toState(row: Record<string, unknown> | undefined): GenerationState {
+  return {
+    published: Number(row?.published ?? 0),
+    publishedAt: iso(row?.published_at),
+    building: row?.building == null ? null : Number(row.building),
+    buildingSince: iso(row?.building_since),
+  };
+}
+
+function iso(value: unknown) {
+  if (value instanceof Date) return value.toISOString();
+  return typeof value === "string" && value ? new Date(value).toISOString() : null;
+}

@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { connection } from "next/server";
 import { refreshSessionCache, requireSessionUser } from "@/lib/auth/server";
-import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
+import { publishAfterManualSync } from "@/lib/sales-warm";
 import { importSourceFile, runConfiguredSources, runConnector } from "@/lib/sources/run";
 import type { SyncState } from "@/lib/sources/types";
 
@@ -36,7 +36,7 @@ export async function syncSourceAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/retailer-map");
   revalidatePath("/dsd-map");
   // Also after a failure, which can have saved some rows.
-  updateTag(SALES_REPORTS_TAG);
+  await publishAfterManualSync();
   return result;
 }
 
@@ -76,6 +76,6 @@ export async function importFileAction(_prev: SyncState, formData: FormData): Pr
   revalidatePath("/dsd-map");
   revalidatePath("/order-tracking");
   // Also after a failure, which can have saved some rows.
-  updateTag(SALES_REPORTS_TAG);
+  await publishAfterManualSync();
   return result;
 }

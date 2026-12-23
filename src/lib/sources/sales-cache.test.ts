@@ -10,14 +10,12 @@ describe("shared sales cache", () => {
   const root = "src/app/api/cron";
   const syncs = readdirSync(join(process.cwd(), root)).filter((route) => route !== "warm-sales");
 
-  it("is cleared, then loaded again, by every scheduled sync, even one that fails", () => {
+  it("starts and loads a new data version after every scheduled sync, even one that fails", () => {
     assert.ok(syncs.length >= 3);
     for (const route of syncs) {
-      assert.match(
-        read(`${root}/${route}/route.ts`),
-        /finally \{[^}]*clearSalesReports\(\);\s*warmAfterSync\(startedAt\);/,
-        route,
-      );
+      const source = read(`${root}/${route}/route.ts`);
+      assert.match(source, /finally \{[^}]*await refreshAfterSync\(startedAt\);/, route);
+      assert.doesNotMatch(source, /clearSalesReports|updateTag/, route);
     }
   });
 
@@ -26,9 +24,36 @@ describe("shared sales cache", () => {
     assert.equal(crons.find((cron) => cron.path === "/api/cron/warm-sales")?.schedule, "*/2 * * * *");
   });
 
-  it("is cleared by the Sync button and file imports, whatever the result", () => {
+  it("publishes a new data version after the Sync button and file imports, whatever the result", () => {
     const source = read("src/app/(dashboard)/sources/actions.ts");
-    assert.equal(source.match(/^ {2}updateTag\(SALES_REPORTS_TAG\);/gm)?.length, 2);
+    assert.equal(source.match(/^ {2}await publishAfterManualSync\(\);/gm)?.length, 2);
+  });
+
+  it("never clears the shared results in a way that makes a visitor wait", () => {
+    assert.match(read("src/lib/sales-cache.ts"), /revalidateTag\(SALES_REPORTS_TAG, "max"\)/);
+    assert.doesNotMatch(read("src/lib/sales-cache.ts"), /expire: 0/);
+  });
+
+  it("keys every shared sales result by data version, so a sync never replaces what pages read", () => {
+    const files = readdirSync(join(process.cwd(), "src"), { recursive: true, encoding: "utf8" })
+      .map((file) => file.replaceAll("\\", "/"))
+      .filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".test.ts"));
+    const unversioned = new Set(["warmMarker", "generationState", "savedSyncRow"]);
+    let versioned = 0;
+    for (const file of files) {
+      const source = read(`src/${file}`);
+      const headers = source.split(/^\s*"use cache: remote";/m).slice(0, -1);
+      for (const before of headers) {
+        const header = [...before.matchAll(/async function (\w+)\(\s*([^)]*)/g)].at(-1);
+        assert.ok(header, file);
+        if (unversioned.has(header[1])) continue;
+        versioned += 1;
+        assert.match(header[2], /^generation: number\b/, `${file} ${header[1]}`);
+        const wrapper = header[1].replace(/For$/, "");
+        assert.match(source, new RegExp(`dataGeneration\\(\\)\\.then\\(\\(generation\\) => ${header[1]}\\(generation`), `${file} ${wrapper}`);
+      }
+    }
+    assert.ok(versioned >= 20, `found ${versioned}`);
   });
 
   it("tags every shared result, so clearing reaches all of them", () => {
@@ -39,6 +64,7 @@ describe("shared sales cache", () => {
     for (const file of files) {
       const source = read(`src/${file}`);
       for (const part of source.split(/^\s*"use cache: remote";/m).slice(1)) {
+        if (/^\s*cacheLife\("(?:max|minutes)"\);\s*cacheTag\((?:DATA_GENERATION_TAG|SYNC_STATUS_TAG)\);/.test(part)) continue;
         shared += 1;
         assert.match(part, /^\s*cacheLife\("(?:hours|days)"\);\s*cacheTag\(SALES_REPORTS_TAG(?:, WARM_TAG)?\);/, file);
       }

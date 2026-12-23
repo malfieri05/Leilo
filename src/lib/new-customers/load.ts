@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { NEW_CUSTOMER_EXCLUDED_INDUSTRIES } from "@/config/new-customers";
 import { POD_TYPES, PRODUCT_PODS } from "@/config/sku-pods";
@@ -29,7 +30,12 @@ export async function loadNewCustomerSnapshot(today: string): Promise<NcResult> 
   }
 }
 
-async function cachedSnapshot(today: string) {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedSnapshot(today: string) {
+  return dataGeneration().then((generation) => cachedSnapshotFor(generation, today));
+}
+
+async function cachedSnapshotFor(generation: number, today: string) {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { loadChannelPods, podCountColumnsSql, podCountCteSql, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -289,7 +290,17 @@ async function salesDb() {
   return { sql, organizationId };
 }
 
-async function cachedOverviewHero(
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedOverviewHero(
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<SalesOverviewHero> {
+  return dataGeneration().then((generation) => cachedOverviewHeroFor(generation, query, period, today));
+}
+
+async function cachedOverviewHeroFor(
+  generation: number,
   query: SalesQuery,
   period: ResolvedPeriod,
   today: string,
@@ -331,7 +342,17 @@ async function cachedOverviewHero(
   };
 }
 
-async function cachedOverviewTrends(
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedOverviewTrends(
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<SalesOverviewTrendsBand> {
+  return dataGeneration().then((generation) => cachedOverviewTrendsFor(generation, query, period, today));
+}
+
+async function cachedOverviewTrendsFor(
+  generation: number,
   query: SalesQuery,
   period: ResolvedPeriod,
   today: string,
@@ -365,7 +386,17 @@ async function cachedOverviewTrends(
   };
 }
 
-async function cachedOverviewBelow(
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedOverviewBelow(
+  query: SalesQuery,
+  period: ResolvedPeriod,
+  today: string,
+): Promise<SalesOverviewBelow> {
+  return dataGeneration().then((generation) => cachedOverviewBelowFor(generation, query, period, today));
+}
+
+async function cachedOverviewBelowFor(
+  generation: number,
   query: SalesQuery,
   period: ResolvedPeriod,
   today: string,
@@ -414,7 +445,12 @@ export async function loadOverviewTierRows(region: RegionKey, period: OverviewLi
   return { accounts: unpackJson(accounts), locations: unpackJson(locations) };
 }
 
-async function cachedDetailRows(region: RegionKey, period: OverviewListPeriod, grain: OverviewGrain) {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedDetailRows(region: RegionKey, period: OverviewListPeriod, grain: OverviewGrain) {
+  return dataGeneration().then((generation) => cachedDetailRowsFor(generation, region, period, grain));
+}
+
+async function cachedDetailRowsFor(generation: number, region: RegionKey, period: OverviewListPeriod, grain: OverviewGrain) {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
@@ -422,7 +458,12 @@ async function cachedDetailRows(region: RegionKey, period: OverviewListPeriod, g
   return packJson(mapAccountDetailRows(await loadAccountDetailGrain(sql, organizationId, region, period, grain)));
 }
 
-async function cachedTierRows(region: RegionKey, period: OverviewListPeriod, today: string, grain: OverviewGrain) {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedTierRows(region: RegionKey, period: OverviewListPeriod, today: string, grain: OverviewGrain) {
+  return dataGeneration().then((generation) => cachedTierRowsFor(generation, region, period, today, grain));
+}
+
+async function cachedTierRowsFor(generation: number, region: RegionKey, period: OverviewListPeriod, today: string, grain: OverviewGrain) {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

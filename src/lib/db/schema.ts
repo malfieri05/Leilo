@@ -612,6 +612,15 @@ export const schemaStatements = [
     updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (organization_id, kind, external_id)
   )`,
+  // Which version of the shared page results pages read, and the one a refresh is loading. See data-generation.ts.
+  `CREATE TABLE IF NOT EXISTS data_generation (
+    id int PRIMARY KEY CHECK (id = 1),
+    published bigint NOT NULL DEFAULT 1,
+    published_at timestamptz NOT NULL DEFAULT now(),
+    building bigint,
+    building_since timestamptz
+  )`,
+  `INSERT INTO data_generation (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

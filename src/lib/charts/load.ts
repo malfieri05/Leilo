@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { POD_ACTIVE_DAYS, POD_TYPES } from "@/config/sku-pods";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
@@ -60,7 +61,12 @@ export async function loadCharts(scope: ChartScope): Promise<ChartResult> {
   }
 }
 
-async function cachedCharts(scope: ChartScope) {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedCharts(scope: ChartScope) {
+  return dataGeneration().then((generation) => cachedChartsFor(generation, scope));
+}
+
+async function cachedChartsFor(generation: number, scope: ChartScope) {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

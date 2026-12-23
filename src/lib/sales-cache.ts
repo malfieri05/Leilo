@@ -6,7 +6,10 @@ import { revalidateTag } from "next/cache";
  */
 export const SALES_REPORTS_TAG = "sales-reports";
 
-/** Clears the shared results from a cron route. Call it even when a sync fails: a failed sync can have saved some rows. */
+/**
+ * Marks every shared result stale: each is served once more while it reloads, so no visitor waits. Only the fallback
+ * for when a sync cannot start a new data version (see data-generation.ts and refreshAfterSync).
+ */
 export function clearSalesReports() {
-  revalidateTag(SALES_REPORTS_TAG, { expire: 0 });
+  revalidateTag(SALES_REPORTS_TAG, "max");
 }

@@ -1,10 +1,19 @@
-import { cacheLife, cacheTag, revalidateTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { after } from "next/server";
 import { refreshHubSpotReference } from "@/lib/activity/reference";
+import {
+  generationState,
+  publishGeneration,
+  publishNewGeneration,
+  startGeneration,
+  withGeneration,
+} from "@/lib/data-generation";
+import { buildOverdue, refreshTarget, shouldPublish } from "@/lib/data-generation-model";
 import { getSql, leiloOrganizationId } from "@/lib/db";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
-import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
+import { clearSalesReports, SALES_REPORTS_TAG } from "@/lib/sales-cache";
+import { forgetSyncStatus } from "@/lib/sources/hubspot-last-sync";
 import { warmSearch } from "@/lib/search/global-search-load";
 import { chartScope, loadCharts } from "@/lib/charts/load";
 import { distributorVelocityScope } from "@/lib/directory/distributors";
@@ -17,16 +26,16 @@ import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
 import { loadKeheSalesHero, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
 import { loadSalesOverviewBelow, loadSalesOverviewHero, loadSalesOverviewTrends } from "@/lib/sources/sales-overview";
-import { channelKeys, parseSalesQuery, todayIso, type ChannelKey } from "@/lib/sources/sales-overview-model";
+import { channelKeys, parseSalesQuery, todayIso, type ChannelKey, type RegionKey } from "@/lib/sources/sales-overview-model";
 import { loadUnfiHero, loadUnfiRest } from "@/lib/sources/unfi-overview";
 
-/** Nationwide only: the views most people open first. Year to date is the default, so it goes first. */
-type WarmRange = "ytd" | "mtd";
+/** The views most people open first, nationwide. Year to date is the default, so it goes first. */
+type WarmRange = "ytd" | "mtd" | "all";
 
 /** No new view starts after this much of the 5-minute function limit, which leaves room for the one that is running. */
 const LAST_START_MS = 255_000;
 
-/** Lets the cleared tag reach the cache before anything new is saved, or the new copies would count as cleared too. */
+/** Lets the new data version reach the shared copy of the version state before the views load. */
 const SETTLE_MS = 2_000;
 
 const WARM_TAG = "sales-warm";
@@ -34,7 +43,16 @@ const WARM_TAG = "sales-warm";
 type Loadable = { state?: string; message?: string };
 type WarmView = { name: string; load: () => Promise<Loadable[]> };
 
-export type WarmResult = { ok: boolean; warmed: string[]; failed: string[]; left: string[]; ms: number };
+export type WarmResult = {
+  ok: boolean;
+  /** The data version the views were loaded for, and whether pages switched to it. */
+  generation?: number;
+  published?: boolean;
+  warmed: string[];
+  failed: string[];
+  left: string[];
+  ms: number;
+};
 
 /** Loads what each page loads, through the same cached functions with the same inputs. */
 function warmViews(now: Date): WarmView[] {
@@ -55,8 +73,22 @@ function warmViews(now: Date): WarmView[] {
   ];
 }
 
-function loadPage(channel: ChannelKey, range: WarmRange, now: Date): Promise<Loadable[]> {
-  const { query, period, today } = parseSalesQuery({ channel, range }, now);
+/**
+ * Loaded after the new numbers are published, so they never hold them back: All time (the slowest views to build),
+ * California and Southeast year to date.
+ */
+function laterViews(now: Date): WarmView[] {
+  const regional = (region: RegionKey) =>
+    channelKeys.map((channel) => ({ name: `${channel} ytd ${region}`, load: () => loadPage(channel, "ytd", now, region) }));
+  return [
+    ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),
+    ...regional("california"),
+    ...regional("southeast"),
+  ];
+}
+
+function loadPage(channel: ChannelKey, range: WarmRange, now: Date, region: RegionKey = "nationwide"): Promise<Loadable[]> {
+  const { query, period, today } = parseSalesQuery({ channel, range, region }, now);
   const utcDay = now.toISOString().slice(0, 10);
   const velocity = () => loadVelocity(velocityScope({ region: query.region, channel, period, today }));
   const charts = () => loadCharts(chartScope({ region: query.region, channel, period, today }));
@@ -102,28 +134,64 @@ function loadPage(channel: ChannelKey, range: WarmRange, now: Date): Promise<Loa
 }
 
 /**
- * Remembers that the views were loaded. It goes missing when a sync clears the sales results, when a new deploy starts
- * with an empty cache, and when the day changes (Pacific for most pages, UTC for DSD and UNFI). The first caller after
- * that creates it, sees its own time come back, and does the loading; anyone else skips.
+ * Remembers that the views were loaded for a data version. It goes missing when a sync starts a new version, when a
+ * new deploy starts with an empty cache, and when the day changes (Pacific for most pages, UTC for DSD and UNFI). The
+ * first caller after that creates it, sees its own time come back, and does the loading; anyone else skips.
  */
-async function warmMarker(day: string, utcDay: string): Promise<{ day: string; utcDay: string; at: number }> {
+async function warmMarker(
+  day: string,
+  utcDay: string,
+  generation: number,
+): Promise<{ day: string; utcDay: string; generation: number; at: number }> {
   "use cache: remote";
   cacheLife("days");
   cacheTag(SALES_REPORTS_TAG, WARM_TAG);
-  return { day, utcDay, at: Date.now() };
+  return { day, utcDay, generation, at: Date.now() };
 }
 
-/** Loads the main sales views and search unless that is already done. One page at a time, so visitors are not slowed. */
+/**
+ * Loads the main sales views and search unless that is already done. One page at a time, so visitors are not slowed.
+ *
+ * After a sync this loads the new data version while pages keep showing the published one, then publishes it, so every
+ * page switches to the new numbers at once and nobody waits for a cold page. A version still loading after
+ * MAX_BUILD_MS is published anyway, so a refresh that keeps failing cannot hold back new data for long.
+ */
 export async function warmSalesViews(startedAt: number): Promise<WarmResult | null> {
   const askedAt = Date.now();
   if (askedAt - startedAt > LAST_START_MS) return null;
   const now = new Date(askedAt);
-  const marker = await warmMarker(todayIso(now), now.toISOString().slice(0, 10));
-  if (marker.at < askedAt) return null;
+  const state = await generationState();
+  const generation = refreshTarget(state);
+  const overdue = buildOverdue(state, askedAt);
+  const marker = await warmMarker(todayIso(now), now.toISOString().slice(0, 10), generation);
+  const mine = marker.at === askedAt;
+  if (!mine && !overdue) return null;
 
-  const result: WarmResult = { ok: true, warmed: [], failed: [], left: [], ms: 0 };
-  await refreshReference(result);
-  for (const view of warmViews(now)) {
+  const result: WarmResult = { ok: true, generation, published: false, warmed: [], failed: [], left: [], ms: 0 };
+  if (mine) await withGeneration(generation, () => loadViews(warmViews(now), startedAt, result));
+  const coreLoaded = mine && result.failed.length === 0 && result.left.length === 0;
+  const sql = getSql();
+  if (sql && state.building != null && shouldPublish(state, coreLoaded, Date.now())) {
+    result.published = await publishGeneration(sql, state.building);
+  }
+  if (coreLoaded) {
+    const failedBefore = result.failed.length;
+    await withGeneration(generation, () => loadViews(laterViews(now), startedAt, result));
+    // A later view that fails is left for visitors to load; one that ran out of time is loaded by the next check.
+    result.failed.splice(failedBefore);
+  }
+  // HubSpot being down must not hold back new numbers, so this runs after they are published. A failure is retried.
+  if (mine) await refreshReference(result);
+  result.ms = Date.now() - askedAt;
+  result.ok = result.failed.length === 0 && result.left.length === 0;
+  // Forget the marker so the next check finishes the rest. Views already loaded are only read then.
+  if (!result.ok) revalidateTag(WARM_TAG, { expire: 0 });
+  return result;
+}
+
+/** One view at a time, so visitors are not slowed. A view not started before LAST_START_MS is left for the next check. */
+async function loadViews(views: WarmView[], startedAt: number, result: WarmResult) {
+  for (const view of views) {
     if (Date.now() - startedAt > LAST_START_MS) {
       result.left.push(view.name);
       continue;
@@ -132,11 +200,6 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
     const ok = bands.every((band) => band.state === "ready");
     (ok ? result.warmed : result.failed).push(view.name);
   }
-  result.ms = Date.now() - askedAt;
-  result.ok = result.failed.length === 0 && result.left.length === 0;
-  // Forget the marker so the next check finishes the rest. Views already loaded are only read then.
-  if (!result.ok) revalidateTag(WARM_TAG, { expire: 0 });
-  return result;
 }
 
 /**
@@ -155,8 +218,22 @@ async function refreshReference(result: WarmResult) {
   }
 }
 
-/** Call from a sync cron after `clearSalesReports`. Runs in the same function, after the sync has answered. */
-export function warmAfterSync(startedAt: number) {
+/**
+ * Call from a sync cron's `finally`, also when the sync failed: a failed sync can have saved some rows.
+ * Starts a new data version and loads it in the same function, after the sync has answered. Pages keep the previous
+ * numbers until it is loaded. If the version cannot be started, the shared results are marked stale instead: each is
+ * then served once more while it reloads.
+ */
+export async function refreshAfterSync(startedAt: number) {
+  forgetSyncStatus();
+  try {
+    const sql = getSql();
+    if (!sql) throw new Error("DATABASE_URL is not set.");
+    await startGeneration(sql);
+  } catch (error) {
+    console.error("Could not start a new data version, so the shared results are marked stale.", error);
+    clearSalesReports();
+  }
   after(async () => {
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
     logWarm("after sync", await warmSalesViews(startedAt));
@@ -166,5 +243,24 @@ export function warmAfterSync(startedAt: number) {
 export function logWarm(reason: string, result: WarmResult | null) {
   if (!result) return;
   const rest = [...result.failed.map((name) => `failed: ${name}`), ...result.left.map((name) => `left: ${name}`)];
-  console.log(`Sales views loaded ${reason}: ${result.warmed.length} in ${result.ms} ms${rest.length ? ` (${rest.join(", ")})` : ""}`);
+  const version = result.generation == null ? "" : ` for data version ${result.generation}${result.published ? " (published)" : ""}`;
+  console.log(
+    `Sales views loaded ${reason}${version}: ${result.warmed.length} in ${result.ms} ms${rest.length ? ` (${rest.join(", ")})` : ""}`,
+  );
+}
+
+/**
+ * For the Sync button and file imports: the person who clicked sees the new numbers on their next page, as before.
+ * Pages read a new data version at once; the check every 2 minutes then loads its most-used views.
+ */
+export async function publishAfterManualSync() {
+  forgetSyncStatus();
+  try {
+    const sql = getSql();
+    if (!sql) throw new Error("DATABASE_URL is not set.");
+    await publishNewGeneration(sql);
+  } catch (error) {
+    console.error("Could not publish a new data version, so the shared results are cleared.", error);
+    updateTag(SALES_REPORTS_TAG);
+  }
 }

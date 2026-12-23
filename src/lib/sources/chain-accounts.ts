@@ -1,5 +1,7 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError } from "@/lib/db";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { fillRate } from "@/lib/sources/kehe-model";
 import { keheFillOrderSql } from "@/lib/sources/kehe-fill";
@@ -46,10 +48,15 @@ export async function loadChainAccounts(today: string): Promise<ChainAccountsRep
   }
 }
 
-async function cachedChainAccounts(today: string): Promise<Extract<ChainAccountsReport, { state: "ready" }>> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("sales-reports");
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedChainAccounts(today: string): Promise<Extract<ChainAccountsReport, { state: "ready" }>> {
+  return dataGeneration().then((generation) => cachedChainAccountsFor(generation, today));
+}
+
+async function cachedChainAccountsFor(generation: number, today: string): Promise<Extract<ChainAccountsReport, { state: "ready" }>> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
 
   const sql = getSql();
   if (!sql) return { state: "ready", chains: [], today, ytdFrom: `${today.slice(0, 4)}-01-01` };

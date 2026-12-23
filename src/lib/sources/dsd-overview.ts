@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { loadChannelPods, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -155,7 +156,12 @@ function knownPartnerList(seen: string[]) {
   return [...known.entries()].map(([slug, label]) => ({ slug, label }));
 }
 
-async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null, today: string): Promise<DsdHero> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner: string | null, today: string): Promise<DsdHero> {
+  return dataGeneration().then((generation) => cachedDsdHeroFor(generation, region, period, partner, today));
+}
+
+async function cachedDsdHeroFor(generation: number, region: RegionKey, period: ResolvedPeriod, partner: string | null, today: string): Promise<DsdHero> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
@@ -186,7 +192,12 @@ async function cachedDsdHero(region: RegionKey, period: ResolvedPeriod, partner:
   };
 }
 
-async function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null, today: string): Promise<DsdRest> {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedDsdRest(region: RegionKey, period: ResolvedPeriod, partner: string | null, today: string): Promise<DsdRest> {
+  return dataGeneration().then((generation) => cachedDsdRestFor(generation, region, period, partner, today));
+}
+
+async function cachedDsdRestFor(generation: number, region: RegionKey, period: ResolvedPeriod, partner: string | null, today: string): Promise<DsdRest> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

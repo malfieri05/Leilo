@@ -1,7 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
-import { clearSalesReports } from "@/lib/sales-cache";
-import { warmAfterSync } from "@/lib/sales-warm";
+import { refreshAfterSync } from "@/lib/sales-warm";
 import { cronAuthorization } from "@/lib/sources/cron-auth";
 import { syncKeheStockStatus } from "@/lib/sources/run";
 
@@ -33,7 +32,6 @@ export async function GET(request: Request) {
   } catch (error) {
     return Response.json({ ok: false, message: publicError(error) }, { status: 500 });
   } finally {
-    clearSalesReports();
-    warmAfterSync(startedAt);
+    await refreshAfterSync(startedAt);
   }
 }

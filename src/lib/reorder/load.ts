@@ -1,3 +1,4 @@
+import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { asRows, blank, dateOnly, num, str } from "@/lib/directory/db-access";
@@ -25,7 +26,12 @@ export async function loadReorderSnapshot(today: string): Promise<ReorderResult>
   }
 }
 
-async function cachedSnapshot(today: string) {
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedSnapshot(today: string) {
+  return dataGeneration().then((generation) => cachedSnapshotFor(generation, today));
+}
+
+async function cachedSnapshotFor(generation: number, today: string) {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

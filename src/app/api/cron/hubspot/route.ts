@@ -1,7 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
-import { clearSalesReports } from "@/lib/sales-cache";
-import { warmAfterSync } from "@/lib/sales-warm";
+import { refreshAfterSync } from "@/lib/sales-warm";
 import { cronAuthorization } from "@/lib/sources/cron-auth";
 import { runHubSpotConnector } from "@/lib/sources/run";
 
@@ -28,7 +27,6 @@ export async function GET(request: Request) {
     return Response.json({ ok: false, message: publicError(error) }, { status: 500 });
   } finally {
     // Covers the SKU crosswalk too, which refreshes inside this sync.
-    clearSalesReports();
-    warmAfterSync(startedAt);
+    await refreshAfterSync(startedAt);
   }
 }
