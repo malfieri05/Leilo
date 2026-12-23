@@ -19,6 +19,7 @@ import { chartScope, loadCharts } from "@/lib/charts/load";
 import { distributorVelocityScope } from "@/lib/directory/distributors";
 import { parseDirectoryFilters, parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
 import { getAccounts, getDistributors, getLocations } from "@/lib/directory/shared";
+import { loadIssueReport } from "@/lib/data-issues/detect";
 import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
@@ -77,7 +78,7 @@ function warmViews(now: Date): WarmView[] {
 
 /**
  * Loaded after the new numbers are published, so they never hold them back: All time (the slowest views to build),
- * California and Southeast year to date.
+ * California and Southeast year to date, and Data issues.
  */
 function laterViews(now: Date): WarmView[] {
   const regional = (region: RegionKey) =>
@@ -86,6 +87,13 @@ function laterViews(now: Date): WarmView[] {
     ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),
     ...regional("california"),
     ...regional("southeast"),
+    {
+      name: "data issues",
+      load: async () => {
+        const report = await loadIssueReport();
+        return [report.ok ? { state: "ready" } : { state: "error", message: report.message }];
+      },
+    },
   ];
 }
 

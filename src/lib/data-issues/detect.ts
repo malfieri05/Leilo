@@ -1,5 +1,9 @@
 import { dsdPartnerForCompanyId } from "@/config/dsd-partners";
+import { cacheLife, cacheTag } from "next/cache";
+import { dataGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
+import { todayIso } from "@/lib/sources/sales-overview-model";
 import {
   ISSUE_TYPES,
   OWNERS,
@@ -353,9 +357,35 @@ async function loadRows(key: IssueTypeKey, sql: Sql, organizationId: string, tod
   }
 }
 
-/** Every issue list, grouped by the system expected to own the field. Read-only. */
+/**
+ * Every issue list, grouped by the system expected to own the field. Read-only. Kept in the shared cache with the sales
+ * pages, keyed by data version and day (UTC and Pacific, since the checks use both), so a repeat visit reads no database.
+ */
 export async function loadIssueReport(only?: IssueTypeKey): Promise<IssueReport> {
-  if (!hasDatabase()) return { ok: false, message: "The database is not connected." };
+  if (!hasDatabase() || !getSql()) return { ok: false, message: "The database is not connected." };
+  const now = new Date();
+  try {
+    return await cachedIssueReport(now.toISOString().slice(0, 10), todayIso(now), only ?? null);
+  } catch (error) {
+    return { ok: false, message: publicError(error) };
+  }
+}
+
+/** The shared result for the data version pages read now. See data-generation.ts. */
+function cachedIssueReport(utcDay: string, day: string, only: IssueTypeKey | null): Promise<IssueReport> {
+  return dataGeneration().then((generation) => cachedIssueReportFor(generation, utcDay, day, only));
+}
+
+async function cachedIssueReportFor(generation: number, utcDay: string, day: string, only: IssueTypeKey | null) {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
+  const report = await buildIssueReport(only ?? undefined);
+  if (!report.ok) throw new Error(report.message);
+  return report;
+}
+
+async function buildIssueReport(only?: IssueTypeKey): Promise<IssueReport> {
   const sql = getSql();
   if (!sql) return { ok: false, message: "The database is not connected." };
   try {
