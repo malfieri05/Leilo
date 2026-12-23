@@ -4,6 +4,14 @@ Code at the end of the project (see the commit list in `docs/handoff.md`). Compa
 
 ## Live timings (measured after the deploy)
 
+> **Correction (Dec 23, later):** most "after" values in this table, the ones near 0.9 s, are wrong. The Chrome
+> window was behind other windows during the run, so Chrome drew new frames only about once a second and the clock
+> stopped on the next frame. Re-measured with the window in front, the same pages are ready in 0.15 to 0.55 s
+> (My Accounts 0.45 to 0.54 s, Sales overview 0.45 to 0.52 s, Direct about 0.44 s, Stock Status about 0.51 s, Store
+> list about 0.49 s). The extra data-version lookup was not the cause, so it was not changed. `scripts/perf-browser.js`
+> now throws away runs taken while the window is hidden or not in front, and also records "fully loaded". The table is
+> replaced by the re-timing after the next deploy.
+
 Same method as the baseline: live site, signed in, Chrome, a hidden 1440×900 frame (390×844 for phone), clock stops
 when the first screen has no loading placeholder. Desktop 5 runs, phone 3, after a first load. Any run during which the
 measuring tab was in the background was thrown away and repeated (Chrome slows background tabs). Raw numbers:
@@ -42,14 +50,28 @@ Other pages (Ark brain, SKUs, Spins, Promo calendar, Brand, Order tracking, Cust
 **What this shows**
 - The slow outliers are gone: no page hit the 30 s limit (before, 8 did on at least one run), and the p95 of
   Accounts, Distributors, Chain and Distributor detail, Needs attention and Reorder Radar (phone) is now under 1.3 s.
-- **Pages that were already fast got slower: about 0.3 to 0.7 s p50 before, about 0.9 s now** (My Accounts, Sales
-  overview, Direct, DSD map, Stock Status, the Store list, detail pages). Pages with no data sections (Brand, Spins)
-  did not change, so this is likely real, not the method. The probable cause: every data section now reads the shared
-  version state before its own cached result, two shared-cache round trips in a row instead of one. Not confirmed yet.
-- Data issues is unchanged at about 7.5 s: its data is now cached, but the page itself is about 970 KB of HTML and
-  takes that long to draw. Making it smaller is a follow-up.
-- First visit to a custom range nobody had opened (Dec 1–23, Nov 15–Dec 23 on each channel): 0.6 to 0.9 s to the first
-  screen. Before, first visits to new filters took 1.5 to 11 s (30 s for KEHE quarter).
+- ~~Pages that were already fast got slower (about 0.9 s now).~~ Wrong: a measuring artifact, see the correction above.
+- Data issues stayed at about 7.5 s because its data was not cached after all: all 13 lists together (about 3 MB) were
+  too large for one shared cache entry, so every visit rebuilt them (7.1 to 7.4 s, repeat visits too; the page itself
+  was only 66 KB compressed). Fixed later by keeping each list as its own entry: see "Follow-up fixes" below.
+- ~~First visit to a custom range nobody had opened: 0.6 to 0.9 s.~~ Wrong: those links had `from` and `to` but not
+  `range=custom`, so the app ignored the dates and showed the year-to-date view, which was already cached. With
+  `range=custom`, measured Dec 23 on the live site (first visit / repeat, ms, desktop):
+
+  | View (Oct 2 to Dec 22, nobody had opened it) | first screen | fully loaded | repeat first screen |
+  |---|---:|---:|---:|
+  | Sales overview | 5,749 | 10,642 | 1,019 |
+  | KEHE | 2,654 | 4,409 | 379 |
+  | DSD | 1,937 | 2,918 | 1,171 |
+  | Direct (after Sales overview had loaded shared parts) | 673 | 673 | 176 |
+  | DSD, one partner (Alabev), year to date | 1,713 | 1,713 | 948 |
+  | DSD, one partner, the same custom range | 1,141 | 1,141 | 528 |
+  | Sales overview, All time (preloaded after each sync) | 857 | 857 | 852 |
+  | KEHE, All time (preloaded) | 838 | 838 | 846 |
+
+  So first visits to new ranges are faster than the baseline (Sales overview quarter 11.1 s, KEHE quarter 30 s
+  timeout, DSD quarter 2.6 s) but not 0.6 to 0.9 s. The one-partner page finishes on the server in 0.4 to 0.5 s on a
+  repeat visit; the rest is the browser drawing the territory map.
 - Right after the deploy (empty cache) some first visits were slow while the refresh filled the cache; those runs are
   not in the table because the measuring tab was also in the background then.
 
@@ -157,3 +179,19 @@ unchanged. It does not test which data version a cached copy is filed under; `da
   Accounts 0.56 s, Distributors 0.22 s, DSD 0.16 s (local, not comparable with the live table).
 - Light and dark, desktop and 390 px phone width: checked Sales overview, Direct, Accounts, Distributors, Store list,
   Data issues. The Store list loads 100 more rows on each scroll.
+
+## Follow-up fixes (Dec 23)
+
+| Fix | Measured |
+|---|---|
+| Data issues: each list is its own shared cache entry; the page sends every count and the first 100 rows of each list, "Show 100 more" loads the rest, CSV and API unchanged | local production build, cached: page 51 to 55 ms, `/api/data-issues` counts 17 to 43 ms (live before: 7.1 to 7.4 s on every visit). First build after a sync 10.6 s, done by the refresh job. Page 942 KB raw, about 106 KB compressed |
+| Distributor-name check in retailer rollups: plain text pieces instead of one long pattern | database time for a cold Sales overview custom range: 4.96 s → about 4.05 s (7 of 32 queries use it; its account scan 195 → 87 ms) |
+
+Why first visits to a new custom range are still 2 to 6 s: the Sales overview runs 32 queries for a new range. Run
+one at a time they cost about 4 s of database time (KEHE 2.0 s, Direct 2.2 s, DSD 0.6 s), and running them together
+does not help much on a small database. Only 0.4 s of that does not depend on the dates, and removing queries that run
+twice would save about 0.5 s. A pre-computed monthly summary would not cover a range that starts or ends mid-month
+without changing how the numbers are calculated, so it was not added.
+
+Timing tool: `scripts/perf-browser.js` (paste into a signed-in tab kept in front). It records first screen ready,
+stream finished and fully loaded per run, and throws away runs taken while the window was hidden or not in front.
