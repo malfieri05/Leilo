@@ -65,13 +65,21 @@ async function applySchema() {
     }
   }
   for (const statement of schemaStatements) {
-    try {
-      await sql.query(statement);
-    } catch (error) {
-      const text = error instanceof Error ? error.message : "";
-      const extension = statement.includes("CREATE EXTENSION");
-      if (extension && /already exists|permission denied/i.test(text)) continue;
-      throw error;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await sql.query(statement);
+        break;
+      } catch (error) {
+        const text = error instanceof Error ? error.message : "";
+        const extension = statement.includes("CREATE EXTENSION");
+        if (extension && /already exists|permission denied/i.test(text)) break;
+        // Two servers (or build workers) applying the same new schema at once: wait and run it again.
+        if (attempt < 4 && /concurrently|deadlock detected|duplicate key value/i.test(text)) {
+          await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+          continue;
+        }
+        throw error;
+      }
     }
   }
   if (process.env.NODE_ENV === "production") {
