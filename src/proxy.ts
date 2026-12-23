@@ -42,7 +42,8 @@ async function refuseUninvited(request: NextRequest, response: NextResponse) {
     const access = email ? await accessFor(email) : null;
     invited = access?.invited === true;
     if (email && access?.invited) {
-      const pass = { email: normalizedEmail(email), admin: access.admin, until: now + ACCESS_PASS_TTL_MS };
+      // Ends when this server's copy of the answer does, so a removal takes effect within 5 minutes, not 5 plus 5.
+      const pass = { email: normalizedEmail(email), admin: access.admin, until: access.until ?? now + ACCESS_PASS_TTL_MS };
       response.cookies.set(accessPassCookie(signAccessPass(pass, cookieSecret())));
     }
   } catch (error) {

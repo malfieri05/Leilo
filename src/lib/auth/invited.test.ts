@@ -46,8 +46,10 @@ describe("invite list", () => {
       calls += 1;
       return { invited: true, admin: true };
     };
-    assert.deepEqual(await accessFor("boss@example.com", lookup, 0), { invited: true, admin: true });
-    assert.deepEqual(await accessFor("boss@example.com", lookup, 1000), { invited: true, admin: true });
+    const until = 5 * 60_000;
+    assert.deepEqual(await accessFor("boss@example.com", lookup, 0), { invited: true, admin: true, until });
+    // A pass made from the kept answer ends when the answer does, so removal takes effect within 5 minutes.
+    assert.deepEqual(await accessFor("boss@example.com", lookup, 1000), { invited: true, admin: true, until });
     assert.equal(calls, 1);
     let asked = 0;
     const no = async () => {

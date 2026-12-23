@@ -4,7 +4,8 @@ import { ensureSchema, getSql } from "@/lib/db";
 /** Removing someone takes effect within this time on a running server, the same as the signed access pass. */
 const INVITED_TTL_MS = ACCESS_PASS_TTL_MS;
 
-export type Access = { invited: boolean; admin: boolean };
+/** `until`: when this yes stops counting (5 minutes after the database last confirmed it). */
+export type Access = { invited: boolean; admin: boolean; until?: number };
 type Lookup = (address: string) => Promise<Access | boolean>;
 
 const accessUntil = new Map<string, { until: number; admin: boolean }>();
@@ -21,12 +22,16 @@ export async function accessFor(email: string, lookup: Lookup = lookupAccess, no
   const address = normalizedEmail(email);
   if (!address) return { invited: false, admin: false };
   const kept = accessUntil.get(address);
-  if (kept && kept.until > now) return { invited: true, admin: kept.admin };
+  if (kept && kept.until > now) return { invited: true, admin: kept.admin, until: kept.until };
   const found = await lookup(address);
   const access = typeof found === "boolean" ? { invited: found, admin: false } : found;
-  if (access.invited) accessUntil.set(address, { until: now + INVITED_TTL_MS, admin: access.admin });
-  else accessUntil.delete(address);
-  return access;
+  if (!access.invited) {
+    accessUntil.delete(address);
+    return { invited: false, admin: false };
+  }
+  const until = now + INVITED_TTL_MS;
+  accessUntil.set(address, { until, admin: access.admin });
+  return { invited: true, admin: access.admin, until };
 }
 
 /** True only for emails in access_emails. */
