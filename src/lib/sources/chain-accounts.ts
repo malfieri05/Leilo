@@ -63,8 +63,7 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
   const fillFrom = addDays(today, -30);
 
   const [revenueRows, fillRows] = await Promise.all([
-    asRows(
-      await sql.query(
+    sql.query(
         `WITH ${accountRootsCte()},
          parents AS (
            SELECT
@@ -142,10 +141,8 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
          LEFT JOIN order_stats s ON s.parent_id = p.id
          ORDER BY COALESCE(s.revenue_ytd, 0) DESC, p.name ASC`,
         [organizationId, ytdFrom, today, ytdPriorFrom, ytdPriorTo, prior90From],
-      ),
-    ),
-    asRows(
-      await sql.query(
+      ).then(asRows),
+    sql.query(
         `WITH ${accountRootsCte()}
        SELECT
            ${accountRootSql("a")}::text AS parent_id,
@@ -160,8 +157,7 @@ async function cachedChainAccounts(today: string): Promise<Extract<ChainAccounts
            AND ${accountRootSql("a")} IS DISTINCT FROM a.id
          GROUP BY ${accountRootSql("a")}`,
         [organizationId, fillFrom, today],
-      ),
-    ),
+      ).then(asRows),
   ]);
 
   const fillByParent = new Map(

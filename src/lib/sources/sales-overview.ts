@@ -557,8 +557,7 @@ async function healthTotals(sql: Sql, organizationId: string, query: SalesQuery,
 /** HubSpot Active / Past Distributor companies, deduped by name — live CRM pull, not order-scoped. */
 async function hubspotActiveDistributorBreakdown(sql: Sql, organizationId: string) {
   const [typeRows, syncRows] = await Promise.all([
-    rows(
-      await sql.query(
+    sql.query(
         `WITH ${hubspotIndustryCte()},
          companies AS (
            SELECT DISTINCT ON (lower(btrim(a.name)))
@@ -576,8 +575,7 @@ async function hubspotActiveDistributorBreakdown(sql: Sql, organizationId: strin
          GROUP BY 1, 2
          ORDER BY customer_type, count DESC, industry_type`,
         [organizationId],
-      ),
-    ),
+      ).then(rows),
     sql
       .query(
         `SELECT r.finished_at

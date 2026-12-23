@@ -21,8 +21,7 @@ export async function loadAccountCommerceMap(
   const cached = await commerceFromReadModel(sql, organizationId, from, to, periodLabel);
   if (cached) return cached;
   const [totals, skuRows] = await Promise.all([
-    asRows(
-      await sql.query(
+    sql.query(
         `SELECT o.account_id::text AS account_id, COALESCE(SUM(o.revenue), 0)::float AS revenue
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
@@ -34,10 +33,8 @@ export async function loadAccountCommerceMap(
            ${excludeDistributorAccountSql("a")}
          GROUP BY o.account_id`,
         [organizationId, from, to],
-      ),
-    ),
-    asRows(
-      await sql.query(
+      ).then(asRows),
+    sql.query(
         `WITH line_rev AS (
            SELECT
              o.account_id,
@@ -63,8 +60,7 @@ export async function loadAccountCommerceMap(
          FROM ranked
          WHERE rn <= 6`,
         [organizationId, from, to],
-      ),
-    ),
+      ).then(asRows),
   ]);
 
   const skusByAccount = new Map<string, DoorSkuRow[]>();

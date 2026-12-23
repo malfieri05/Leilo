@@ -203,8 +203,7 @@ export async function healthSnapshot(
   const storedParams = [...scope.params, asOf];
   const storedAsOfSlot = `$${storedParams.length}`;
   const [storedRows, asOfRows] = await Promise.all([
-    asRows(
-      await sql.query(
+    sql.query(
         `WITH ${hubspotIndustryCte()},
          rolled AS (
            SELECT a.id,
@@ -226,8 +225,7 @@ export async function healthSnapshot(
          GROUP BY 1
          ORDER BY count DESC, customer_type`,
         storedParams,
-      ),
-    ),
+      ).then(asRows),
     trackedTypeRows(sql, scope, asOf, priorAsOf),
   ]);
   const stored = storedRows.map((row) => ({
