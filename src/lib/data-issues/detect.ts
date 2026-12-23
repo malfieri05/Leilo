@@ -20,6 +20,7 @@ import { lineKeySql } from "@/lib/directory/sku-pods";
 import { buildCtes } from "@/lib/directory/sql";
 import { hubspotCompanyRecordUrl, hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
 import { loadMetricRecords } from "@/lib/sources/metric-records";
+import { packJson, unpackJson, type Packed } from "@/lib/packed-json";
 import type { CompanyRecord, OrderRecord } from "@/lib/metric-records-model";
 
 /** One flagged record. Every row carries a read-only HubSpot link when HubSpot has the record. */
@@ -378,7 +379,7 @@ export async function loadIssueReport(only?: IssueTypeKey): Promise<IssueReport>
   const day = todayIso(now);
   try {
     return await (only
-      ? dataGeneration().then((generation) => cachedIssueReportFor(generation, utcDay, day, only))
+      ? dataGeneration().then((generation) => cachedIssueListFor(generation, utcDay, day, only)).then(oneListReport)
       : dataGeneration().then((generation) => allIssuesFor(generation, utcDay, day)));
   } catch (error) {
     return { ok: false, message: publicError(error) };
@@ -389,13 +390,21 @@ export async function loadIssueReport(only?: IssueTypeKey): Promise<IssueReport>
  * Every list, each read from its own shared result. All lists together are about 3 MB, too large for one shared entry,
  * so a single whole-report entry was never kept and every visit rebuilt it (about 7 seconds). One list at a time is kept.
  */
-async function allIssuesFor(generation: number, utcDay: string, day: string): Promise<Extract<IssueReport, { ok: true }>> {
-  const reports = await Promise.all(
-    ISSUE_TYPES.map((config) => cachedIssueReportFor(generation, utcDay, day, config.key)),
+async function allIssuesFor(generation: number, utcDay: string, day: string): Promise<AllIssues> {
+  const saved = await Promise.all(
+    ISSUE_TYPES.map((config) => cachedIssueListFor(generation, utcDay, day, config.key)),
   );
-  const lists = reports.map((report) => report.lists[0]);
-  const generatedAt = reports.map((report) => report.generatedAt).sort()[0] ?? new Date().toISOString();
-  return { ok: true, generatedAt, lists, groups: groupLists(lists) };
+  const lists = saved.map((entry) => unpackJson(entry.list));
+  const generatedAt = saved.map((entry) => entry.generatedAt).sort()[0] ?? new Date().toISOString();
+  return { ok: true, generatedAt, lists, groups: groupLists(lists), builtAt: saved.map((entry) => entry.generatedAt) };
+}
+
+type AllIssues = Extract<IssueReport, { ok: true }> & { builtAt: string[] };
+type SavedList = { generatedAt: string; list: Packed<IssueList> };
+
+function oneListReport(entry: SavedList): IssueReport {
+  const lists = [unpackJson(entry.list)];
+  return { ok: true, generatedAt: entry.generatedAt, lists, groups: groupLists(lists) };
 }
 
 function groupLists(lists: IssueList[]): IssueGroup[] {
@@ -405,14 +414,15 @@ function groupLists(lists: IssueList[]): IssueGroup[] {
   }).filter((group) => group.issues.length > 0);
 }
 
-async function cachedIssueReportFor(generation: number, utcDay: string, day: string, only: IssueTypeKey | null) {
+/** One list, compressed: the shared cache takes at most 2 MB an entry and the longest list is about 1.5 MB as JSON. */
+async function cachedIssueListFor(generation: number, utcDay: string, day: string, type: IssueTypeKey): Promise<SavedList> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
   // Reads the distributor list, a shared result too: it must use this version.
-  const report = await withGeneration(generation, () => buildIssueReport(only ?? undefined, sharedFor(`${generation}|${utcDay}|${day}`)));
+  const report = await withGeneration(generation, () => buildIssueReport(type, sharedFor(`${generation}|${utcDay}|${day}`)));
   if (!report.ok) throw new Error(report.message);
-  return report;
+  return { generatedAt: report.generatedAt, list: packJson(report.lists[0]) };
 }
 
 /** How many rows of each list the Data issues page sends at first. "Show more" loads the rest 100 at a time. */
@@ -421,7 +431,13 @@ export const ISSUE_PREVIEW_ROWS = 100;
 const ISSUE_COLUMN_ROWS = 50;
 
 /** A list as the Data issues page first shows it: its first rows, its full count, and its table's columns. */
-export type IssuePreviewList = Omit<IssueList, "rows"> & { rows: IssueRow[]; columns: string[]; hasActions: boolean };
+export type IssuePreviewList = Omit<IssueList, "rows"> & {
+  rows: IssueRow[];
+  columns: string[];
+  hasActions: boolean;
+  /** When this list was built. "Show more" checks it, so it never mixes rows from two builds of a list. */
+  builtAt: string;
+};
 export type IssuePreview =
   | {
       ok: true;
@@ -457,17 +473,20 @@ async function cachedIssuePreviewFor(generation: number, utcDay: string, day: st
 }
 
 /** Pure, for tests: the preview of a full report. */
-export function issuePreview(report: Extract<IssueReport, { ok: true }>): Extract<IssuePreview, { ok: true }> {
+export function issuePreview(
+  report: Extract<IssueReport, { ok: true }> & { builtAt?: string[] },
+): Extract<IssuePreview, { ok: true }> {
   return {
     ok: true,
     generatedAt: report.generatedAt,
-    lists: report.lists.map((list) => {
+    lists: report.lists.map((list, index) => {
       const first = list.rows.slice(0, ISSUE_COLUMN_ROWS);
       return {
         ...list,
         rows: list.rows.slice(0, ISSUE_PREVIEW_ROWS),
         columns: [...new Set(first.flatMap((row) => Object.keys(row.fields)))].slice(0, 5),
         hasActions: first.some((row) => row.actions?.length),
+        builtAt: report.builtAt?.[index] ?? report.generatedAt,
       };
     }),
     groups: report.groups.map(({ issues, ...group }) => ({ ...group, types: issues.map((list) => list.type) })),
@@ -479,20 +498,24 @@ export async function loadIssueRows(
   type: IssueTypeKey,
   offset: number,
   limit: number,
-): Promise<{ ok: true; rows: IssueRow[]; count: number } | { ok: false; message: string }> {
+): Promise<{ ok: true; rows: IssueRow[]; count: number; builtAt: string } | { ok: false; message: string }> {
   const report = await loadIssueReport(type);
   if (!report.ok) return report;
   const list = report.lists[0];
-  return { ok: true, rows: list.rows.slice(offset, offset + limit), count: list.count };
+  return { ok: true, rows: list.rows.slice(offset, offset + limit), count: list.count, builtAt: report.generatedAt };
 }
 
 /**
- * The four follow-up lists come from one read. Each list is now its own shared result, so lists built on this server
- * for the same data version and day share that read instead of making it four times.
+ * The four follow-up lists come from one read. Each list is now its own shared result, so lists built together on this
+ * server (same data version and day, within two minutes) share that read instead of making it four times. Later builds
+ * read again: the follow-up checks depend on the time of day (overdue tasks, last contact).
  */
-let sharedBuild: { key: string; shared: Shared } | null = null;
+const SHARED_BUILD_MS = 2 * 60 * 1000;
+let sharedBuild: { key: string; at: number; shared: Shared } | null = null;
 function sharedFor(key: string): Shared {
-  if (sharedBuild?.key !== key) sharedBuild = { key, shared: {} };
+  if (sharedBuild?.key !== key || Date.now() - sharedBuild.at > SHARED_BUILD_MS) {
+    sharedBuild = { key, at: Date.now(), shared: {} };
+  }
   return sharedBuild.shared;
 }
 

@@ -94,6 +94,7 @@ function IssuePanel({ list }: { list: IssuePreviewList }) {
           count={list.count}
           columns={list.columns}
           hasActions={list.hasActions}
+          builtAt={list.builtAt}
           rows={list.rows}
         />
       )}

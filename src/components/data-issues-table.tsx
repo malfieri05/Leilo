@@ -15,16 +15,20 @@ export function DataIssuesTable({
   count,
   columns,
   hasActions,
+  builtAt,
   rows: initial,
 }: {
   type: string;
   count: number;
   columns: string[];
   hasActions: boolean;
+  /** When the page's copy of this list was built. Rows from a later build of the list are not mixed in. */
+  builtAt: string;
   rows: IssueRow[];
 }) {
   const [rows, setRows] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
   const [pending, startTransition] = useTransition();
   const more = () =>
     startTransition(async () => {
@@ -34,10 +38,12 @@ export function DataIssuesTable({
         setError(result.message);
         return;
       }
-      setRows((current) => {
-        const seen = new Set(current.map((row) => row.id));
-        return [...current, ...result.rows.filter((row) => !seen.has(row.id))];
-      });
+      if (result.builtAt !== builtAt || result.rows.length === 0) {
+        setChanged(true);
+        setError("This list has changed since the page loaded. Reload the page to see the new list.");
+        return;
+      }
+      setRows((current) => [...current, ...result.rows]);
     });
   return (
     <>
@@ -93,10 +99,10 @@ export function DataIssuesTable({
       </DataTable>
       {count > rows.length ? (
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted">
-          <span>
+          <span aria-live="polite">
             Showing {formatCount(rows.length)} of {formatCount(count)}. The CSV has all of them.
           </span>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={more} disabled={pending}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={more} disabled={pending || changed}>
             {pending ? "Loading…" : `Show ${formatCount(Math.min(100, count - rows.length))} more`}
           </button>
           {error ? (

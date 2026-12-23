@@ -47,6 +47,15 @@ describe("Data issues first view", () => {
     assert.equal(shown.hasActions, true);
   });
 
+  it("keeps each list's build time, so Show more never mixes rows from two builds", () => {
+    const a = list([row(1)]);
+    const b = { ...list([row(2)]), type: "geocode_approximate" as const };
+    const report = { ok: true as const, generatedAt: "2026-12-24T01:00:00.000Z", lists: [a, b], groups: [] };
+    const withTimes = issuePreview({ ...report, builtAt: ["2026-12-24T01:00:00.000Z", "2026-12-24T02:00:00.000Z"] });
+    assert.deepEqual(withTimes.lists.map((item) => item.builtAt), ["2026-12-24T01:00:00.000Z", "2026-12-24T02:00:00.000Z"]);
+    assert.equal(issuePreview(report).lists[1].builtAt, "2026-12-24T01:00:00.000Z");
+  });
+
   it("names each group's lists instead of repeating their rows", () => {
     const full = list([row(1)]);
     const preview = issuePreview({
