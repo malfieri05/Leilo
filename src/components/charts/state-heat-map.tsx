@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChartEmpty, ChartTooltip } from "@/components/analytics";
 import { sequence } from "@/components/charts/chart-colors";
 import { DataTable, Td } from "@/components/directory/directory-ui";
-import { COUNTY_GEOJSON_URL, GEOJSON_URL, loadGeoJson } from "@/components/dsd-territory-map";
+import { COUNTY_GEOJSON_URL, GEOJSON_URL, loadGeoJson } from "@/lib/geo/geojson";
 import { shadeBreaks, shadeOf, type StateRow } from "@/lib/charts/model";
 import { MAP_HEIGHT, MAP_WIDTH, milesToMap, outlinePath, projectUs, usPath } from "@/lib/charts/us-projection";
 import { countyMatchKey, stateFromFips, STATE_NAME_TO_CODE } from "@/lib/dsd/territory-states";
