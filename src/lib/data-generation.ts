@@ -51,10 +51,14 @@ export function withGeneration<T>(generation: number, load: () => Promise<T>): P
   return override.run(generation, load);
 }
 
-/** Published and building versions. Shared and kept until a sync starts or publishes a version. */
+/**
+ * Published and building versions, shared. Starting or publishing a version clears it, but Next applies that only when
+ * the job that did it finishes (or never, if the job is cut off), so it is also re-read in the background every
+ * 30 seconds: pages switch to a published version within about 30 seconds either way, and never wait for the read.
+ */
 export async function generationState(): Promise<GenerationState> {
   "use cache: remote";
-  cacheLife("max");
+  cacheLife({ stale: 30, revalidate: 30, expire: 60 * 60 * 24 * 30 });
   cacheTag(DATA_GENERATION_TAG);
   return readGenerationState();
 }

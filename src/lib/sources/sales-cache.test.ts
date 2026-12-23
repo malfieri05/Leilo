@@ -56,6 +56,14 @@ describe("shared sales cache", () => {
     assert.ok(versioned >= 20, `found ${versioned}`);
   });
 
+  it("lets pages see a published version within 30 seconds, and the refresh read the newest one", () => {
+    // A cleared tag only takes effect when the job that cleared it ends, so the version state also expires by time.
+    assert.match(read("src/lib/data-generation.ts"), /cacheLife\(\{ stale: 30, revalidate: 30, expire: [^}]+\}\);\s*cacheTag\(DATA_GENERATION_TAG\);/);
+    const warm = read("src/lib/sales-warm.ts");
+    assert.match(warm, /const state = await readGenerationState\(\);/);
+    assert.doesNotMatch(warm, /await generationState\(\)/);
+  });
+
   it("tags every shared result, so clearing reaches all of them", () => {
     const files = readdirSync(join(process.cwd(), "src"), { recursive: true, encoding: "utf8" })
       .map((file) => file.replaceAll("\\", "/"))
@@ -64,7 +72,7 @@ describe("shared sales cache", () => {
     for (const file of files) {
       const source = read(`src/${file}`);
       for (const part of source.split(/^\s*"use cache: remote";/m).slice(1)) {
-        if (/^\s*cacheLife\("(?:max|minutes)"\);\s*cacheTag\((?:DATA_GENERATION_TAG|SYNC_STATUS_TAG)\);/.test(part)) continue;
+        if (/^\s*cacheLife\((?:"minutes"|\{[^}]*\})\);\s*cacheTag\((?:DATA_GENERATION_TAG|SYNC_STATUS_TAG)\);/.test(part)) continue;
         shared += 1;
         assert.match(part, /^\s*cacheLife\("(?:hours|days)"\);\s*cacheTag\(SALES_REPORTS_TAG(?:, WARM_TAG)?\);/, file);
       }

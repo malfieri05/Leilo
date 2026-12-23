@@ -2,7 +2,7 @@ import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { after } from "next/server";
 import { refreshHubSpotReference } from "@/lib/activity/reference";
 import {
-  generationState,
+  readGenerationState,
   publishGeneration,
   publishNewGeneration,
   startGeneration,
@@ -183,7 +183,8 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
   const askedAt = Date.now();
   if (askedAt - startedAt > LAST_START_MS) return null;
   const now = new Date(askedAt);
-  const state = await generationState();
+  // Straight from the database: the shared copy can be up to 30 seconds old, and this job must load the newest version.
+  const state = await readGenerationState();
   const generation = refreshTarget(state);
   const overdue = buildOverdue(state, askedAt);
   const marker = await warmMarker(todayIso(now), now.toISOString().slice(0, 10), generation);
