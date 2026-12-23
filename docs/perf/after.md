@@ -2,36 +2,56 @@
 
 Code at the end of the project (see the commit list in `docs/handoff.md`). Compare with `baseline.md`.
 
-## Live timings: to be taken after the deploy
+## Live timings (measured after the deploy)
 
-The live site still runs the old code until the push, and a signed-in timing needs the real site (local servers
-cannot sign in without a password). Right after the deploy, run the same two measurements as the baseline:
+Same method as the baseline: live site, signed in, Chrome, a hidden 1440×900 frame (390×844 for phone), clock stops
+when the first screen has no loading placeholder. Desktop 5 runs, phone 3, after a first load. Any run during which the
+measuring tab was in the background was thrown away and repeated (Chrome slows background tabs). Raw numbers:
+`live-after-cached.txt`. Milliseconds to the first screen; "t" = hit the 30 s limit.
 
-1. The in-browser method from `baseline.md` (first screen ready, desktop 5 runs and phone 3 runs, every page, the same
-   filters), and
-2. `ARK_PERF_COOKIE="..." npm run perf:live`, which saves `docs/perf/live-<time>.md`.
+| Page | desktop p50 before → after | desktop p95 before → after | phone p50 before → after | phone p95 before → after |
+|---|---|---|---|---|
+| My Accounts | 527 → 916 | 674 → 1,073 | 554 → 916 | 721 → 918 |
+| Sales overview | 623 → 884 | 937 → 922 | 716 → 876 | 1,020 → 916 |
+| Direct | 431 → 886 | 1,769 → 918 | 494 → 887 | 979 → 914 |
+| DSD | 719 → 553 | 1,013 → 871 | 360 → 610 | 1,012 → 745 |
+| KEHE | 957 → 868 | 1,000 → 914 | 959 → 872 | 985 → 913 |
+| UNFI | 980 → 914 | 1,008 → 917 | 971 → 913 | 30,034 t → 913 |
+| Accounts | 1,425 → 879 | 1,512 → 923 | 1,396 → 916 | 30,014 t → 918 |
+| Chain Accounts | 566 → 883 | 627 → 897 | 655 → 914 | 30,977 t → 917 |
+| Reorder Radar | 959 → 917 | 980 → 919 | 987 → 562 | 12,831 → 617 |
+| New Customers | 1,014 → 917 | 1,018 → 919 | 511 → 911 | 1,001 → 917 |
+| Retailer map | 913 → 851 | 1,584 → 917 | 785 → 919 | 847 → 920 |
+| Distributors | 1,485 → 875 | 31,000 t → 1,172 | 1,309 → 915 | 1,331 → 920 |
+| Stock Status | 705 → 893 | 3,307 → 904 | 543 → 888 | 1,001 → 891 |
+| DSD map | 274 → 918 | 436 → 981 | 298 → 177 | 314 → 307 |
+| Lead gen | 6,299 → 2,349 | 23,373 → 2,602 | 5,201 → 2,873 | 7,886 → 3,244 |
+| Finance | 641 → 912 | 820 → 927 | 720 → 914 | 30,262 t → 924 |
+| Users | 970 → 921 | 1,000 → 923 | 1,028 → 866 | 3,455 → 1,104 |
+| Store list (Locator) | 629 → 866 | 763 → 923 | 657 → 868 | 858 → 915 |
+| Needs attention | 1,150 → 909 | 7,412 → 911 | 624 → 926 | 7,740 → 1,860 |
+| Data issues | 7,320 → 7,595 | 30,338 t → 10,712 | 7,338 → 7,542 | 18,198 → 7,730 |
+| Account detail | 501 → 610 | 30,006 t → 917 | 509 → 862 | 550 → 919 |
+| Chain detail | 2,856 → 611 | 18,465 → 1,236 | 2,804 → 923 | 2,918 → 1,175 |
+| Location detail | 498 → 866 | 30,993 t → 921 | 275 → 871 | 932 → 921 |
+| Distributor detail | 2,492 → 872 | 29,153 t → 918 | 2,463 → 863 | 2,467 → 921 |
 
-The two methods measure different things: the in-browser method stops when the first screen is ready, perf:live
-times the full streamed page from outside a browser. Compare each only with itself. perf:live has no baseline from
-before the project (it was written during it), so its first run after the deploy becomes its baseline.
+Other pages (Ark brain, SKUs, Spins, Promo calendar, Brand, Order tracking, Customer service, Sources) were 0.2 to
+0.9 s before and after; see the raw files.
 
-The table below then gets its "after" columns. Until then, the "after" figures here are what the code guarantees,
-not measurements, and are marked as such.
-
-| Page / situation | before p50 / p95 (live, measured) | after (expected from the code, to be measured) |
-|---|---|---|
-| Sales overview and channel pages, YTD/MTD, cached | 0.43 to 0.98 s / 0.94 to 1.8 s | about the same; no database query on the visit |
-| Same pages, first visit after a sync | 2 to 17 s (cache cleared by every sync) | same as cached: the previous numbers are served until the new ones are loaded |
-| All time, California, Southeast (YTD), first visit after a sync | 5.2 to 16.7 s | cached time: the refresh loads them after publishing |
-| Accounts list | 1.43 s / 1.51 s (never cached) | cached read (expect under 0.5 s) |
-| Distributors list | 1.49 s / 31 s (never cached) | cached read |
-| Chain account detail | 2.86 s / 18.5 s | cached read after the first visit per data version |
-| Distributor detail | 2.49 s / 29.2 s | cached read after the first visit per data version |
-| Data issues | 7.32 s / 30.3 s | cached read (loaded by the refresh) |
-| Needs attention | 1.15 s / 7.4 s | cached read |
-| My Accounts, detail pages, Users | included a live HubSpot call (170 to 290 ms) | no HubSpot call |
-| Every page, first visit of a browser | downloaded 1.1 MB of logos | 27 KB |
-| Custom ranges, single DSD partner, other filters, first visit | 1.5 to 11 s | **unchanged** (computed on first visit, then cached for the data version) |
+**What this shows**
+- The slow outliers are gone: no page hit the 30 s limit (before, 8 did on at least one run), and the p95 of
+  Accounts, Distributors, Chain and Distributor detail, Needs attention and Reorder Radar (phone) is now under 1.3 s.
+- **Pages that were already fast got slower: about 0.3 to 0.7 s p50 before, about 0.9 s now** (My Accounts, Sales
+  overview, Direct, DSD map, Stock Status, the Store list, detail pages). Pages with no data sections (Brand, Spins)
+  did not change, so this is likely real, not the method. The probable cause: every data section now reads the shared
+  version state before its own cached result, two shared-cache round trips in a row instead of one. Not confirmed yet.
+- Data issues is unchanged at about 7.5 s: its data is now cached, but the page itself is about 970 KB of HTML and
+  takes that long to draw. Making it smaller is a follow-up.
+- First visit to a custom range nobody had opened (Dec 1–23, Nov 15–Dec 23 on each channel): 0.6 to 0.9 s to the first
+  screen. Before, first visits to new filters took 1.5 to 11 s (30 s for KEHE quarter).
+- Right after the deploy (empty cache) some first visits were slow while the refresh filled the cache; those runs are
+  not in the table because the measuring tab was also in the background then.
 
 ## Database work per cached page visit (from the code, checked by reading each path)
 

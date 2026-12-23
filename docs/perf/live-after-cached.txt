@@ -1,0 +1,42 @@
+# live, after deploy of e22b6db, 2026-12-23 ~20:00-21:30 UTC, same in-browser method as live-base-*.txt
+# cols: page desktop-p50 desktop-p95 phone-p50 phone-p95 first-visit-desktop (ms to first screen ready)
+# desktop 5 runs, phone 3 runs; any run during which the measuring tab was hidden was discarded and repeated
+/my-accounts 916 1073 916 918 467
+/sales 884 922 876 916 894
+/sales/direct 886 918 887 914 878
+/sales/dsd 553 871 610 745 917
+/sales/kehe 868 914 872 913 921
+/sales/unfi 914 917 913 913 919
+/accounts 879 923 916 918 860
+/chain-accounts 883 897 914 917 483
+/reorder-radar 917 919 562 617 870
+/new-customers 917 919 911 917 871
+/retailer-map 851 917 919 920 917
+/distributors 875 1172 915 920 385
+/stock-status 893 904 888 891 918
+/dsd-map 918 981 177 307 859
+/lead-gen 2349 2602 2873 3244 3321
+/reference/ark-brain 862 918 879 915 979
+/skus 863 1104 858 908 304
+/spins 293 422 237 298 294
+/promo-calendar 869 917 919 919 484
+/brand 233 237 169 175 231
+/order-tracking 863 922 922 927 918
+/customer-service 867 919 921 925 663
+/finance 912 927 914 924 914
+/admin/users 921 923 866 1104 856
+/sources 862 920 862 919 904
+/locator 866 923 868 915 922
+/admin/needs-attention 909 911 926 1860 917
+/admin/data-issues 7595 10712 7542 7730 2339
+/accounts/<account> 610 917 862 919 1047
+/accounts/<chain> 611 1236 923 1175 7069
+/locations/<location> 866 921 871 921 913
+/distributors/<distributor> 872 918 863 921 722
+# first visit / repeat, desktop, custom ranges nobody had opened
+/sales Dec 1-23 925/868
+/sales/direct Nov 15-Dec 23 916/874
+/sales/dsd Nov 15-Dec 23 756/526
+/sales/kehe Nov 15-Dec 23 605/916
+/sales/dsd partner alabev MTD 1168/558
+/accounts region southeast 919/858
