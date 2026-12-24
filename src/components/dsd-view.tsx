@@ -57,6 +57,7 @@ export function DsdView({
       <DsdHeroView report={report} period={period} region={region} partner={partner} />
       <DsdTerritoryBlock territory={territory} />
       <DsdRestView report={report} period={period} partner={partner} />
+      <DsdIntakeSection />
     </div>
   );
 }
@@ -274,7 +275,14 @@ export function DsdRestView({
       </SalesSection>
 
       <ChannelCustomerTypeTrend series={report.customerTypes} periodLabel={period.label} method="DSD" />
+    </div>
+  );
+}
 
+/** How each partner file arrives. Static, from the partner table; sits at the very end of the DSD page. */
+export function DsdIntakeSection() {
+  return (
+    <div className="flex flex-col gap-10">
       <SalesSection title="Intake" symbol="intake" description="How each partner file arrives.">
         <Panel title="Partner intake" action="Data Sources" variant="refined" infoTip={DSD_INTAKE_TIP}>
           <ScrollRegion tall>

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ChartEmpty, MonthLineChart } from "@/components/analytics";
-import { CohortChart } from "@/components/charts/cohort-chart";
 import { LocationFlowChart } from "@/components/charts/location-flow-chart";
 import { STATE_METRICS, StateHeatMap, stateName, type StateMetric, type Territory } from "@/components/charts/state-heat-map";
 import { useChartDrawer } from "@/components/charts/use-chart-drawer";
@@ -27,26 +26,15 @@ const MAP_VIEWS = [
 const count = (value: number) => value.toLocaleString("en-US");
 const places = (value: number) => `${count(value)} ${value === 1 ? "location" : "locations"}`;
 
-/** New vs lost locations, POD growth, sales by state, and on channel pages the cohort chart. */
-export function ChartsSection({
-  data,
-  scope,
-  periodLabel,
-  territories,
-}: {
-  data: ChartData;
-  scope: ChartScope;
-  periodLabel: string;
-  territories: Territory[];
-}) {
+const throughText = (scope: ChartScope) => (scope.channel === "all" ? "" : ` through ${channelNames[scope.channel]}`);
+
+/** New vs lost locations and POD growth, right under the channel's tiles. */
+export function GrowthCharts({ data, scope, periodLabel }: { data: ChartData; scope: ChartScope; periodLabel: string }) {
   const [flowView, setFlowView] = useState<"chart" | "table">("chart");
-  const [mapView, setMapView] = useState<"map" | "table">("map");
-  const [metric, setMetric] = useState<StateMetric>("revenue");
   const { open, drawer } = useChartDrawer(scope, periodLabel);
-  const through = scope.channel === "all" ? "" : ` through ${channelNames[scope.channel]}`;
+  const through = throughText(scope);
   const quiet = `No paid store orders${through} in this period.`;
   const latest = data.pods.points[data.pods.points.length - 1]?.counts;
-  const sum = (key: StateMetric) => data.states.reduce((total, row) => total + row[key], 0);
 
   if (!data.flow.length) {
     return (
@@ -78,9 +66,8 @@ export function ChartsSection({
           }
         />
       </Panel>
-      <div className="grid items-start gap-4 min-[1100px]:grid-cols-2 [&>*]:min-w-0">
-        <Panel title="POD growth" variant="refined" infoTip={CHART_TIPS.pods} action="Last 12 months">
-          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 [&>*]:min-w-0">
+      <Panel title="POD growth" variant="refined" infoTip={CHART_TIPS.pods} action="Last 12 months">
+        <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 min-[1100px]:grid-cols-4 [&>*]:min-w-0">
             {POD_KINDS.map((kind) => (
               <div key={kind}>
                 <p className="mb-1 flex items-baseline justify-between gap-2 text-sm font-medium text-heading">
@@ -100,41 +87,63 @@ export function ChartsSection({
                 />
               </div>
             ))}
-          </div>
-        </Panel>
-        <Panel
-          title="Sales by state"
-          variant="refined"
-          infoTip={`${scope.channel === "all" ? CHART_TIPS.statesAll : CHART_TIPS.states}${territories.length ? ` ${CHART_TIPS.territory}` : ""}`}
-          titleAside={<span className="badge badge-neutral">{periodLabel}</span>}
-          action={<SlideToggle label="Show as" value={mapView} options={MAP_VIEWS} onChange={setMapView} size="compact" />}
-        >
-          {data.states.length ? (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <SlideToggle label="Shade by" value={metric} options={STATE_METRICS} onChange={setMetric} size="compact" />
-              <p className="text-xs text-muted">
-                {formatMoney(sum("revenue"))}, {places(sum("locations"))}, {count(sum("canPods"))} Can PODs
-              </p>
-            </div>
-          ) : null}
-          <StateHeatMap
-            rows={data.states}
-            metric={metric}
-            view={mapView}
-            territories={territories}
-            emptyMessage={quiet}
-            onPick={(row) =>
-              open({
-                pick: { chart: "state", state: row.state },
-                title: stateName(row.state),
-                summary: `${places(row.locations)}, ${formatMoney(row.revenue)}, ${count(row.canPods)} Can PODs`,
-              })
-            }
-          />
-        </Panel>
-      </div>
-      {scope.channel === "all" ? null : <CohortChart data={data.cohorts} periodLabel={periodLabel} emptyMessage={quiet} />}
+        </div>
+      </Panel>
       {drawer}
     </SalesSection>
+  );
+}
+
+/** Sales by state, with DSD partner territories on the DSD page. */
+export function StateSalesPanel({
+  data,
+  scope,
+  periodLabel,
+  territories,
+}: {
+  data: ChartData;
+  scope: ChartScope;
+  periodLabel: string;
+  territories: Territory[];
+}) {
+  const [mapView, setMapView] = useState<"map" | "table">("map");
+  const [metric, setMetric] = useState<StateMetric>("revenue");
+  const { open, drawer } = useChartDrawer(scope, periodLabel);
+  const quiet = `No paid store orders${throughText(scope)} in this period.`;
+  const sum = (key: StateMetric) => data.states.reduce((total, row) => total + row[key], 0);
+  return (
+    <>
+      <Panel
+        title="Sales by state"
+        variant="refined"
+        infoTip={`${scope.channel === "all" ? CHART_TIPS.statesAll : CHART_TIPS.states}${territories.length ? ` ${CHART_TIPS.territory}` : ""}`}
+        titleAside={<span className="badge badge-neutral">{periodLabel}</span>}
+        action={<SlideToggle label="Show as" value={mapView} options={MAP_VIEWS} onChange={setMapView} size="compact" />}
+      >
+        {data.states.length ? (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <SlideToggle label="Shade by" value={metric} options={STATE_METRICS} onChange={setMetric} size="compact" />
+            <p className="text-xs text-muted">
+              {formatMoney(sum("revenue"))}, {places(sum("locations"))}, {count(sum("canPods"))} Can PODs
+            </p>
+          </div>
+        ) : null}
+        <StateHeatMap
+          rows={data.states}
+          metric={metric}
+          view={mapView}
+          territories={territories}
+          emptyMessage={quiet}
+          onPick={(row) =>
+            open({
+              pick: { chart: "state", state: row.state },
+              title: stateName(row.state),
+              summary: `${places(row.locations)}, ${formatMoney(row.revenue)}, ${count(row.canPods)} Can PODs`,
+            })
+          }
+        />
+      </Panel>
+      {drawer}
+    </>
   );
 }
