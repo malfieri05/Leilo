@@ -368,6 +368,7 @@ function Cell({
           <span title={detail ?? undefined} className={unreported ? "text-muted" : undefined}>
             {unreported ? "Flavors not reported" : formatCount(row.skusCarried)}
           </span>
+          {detail ? <span className="sr-only">: {detail}</span> : null}
         </Td>
       );
     }
