@@ -52,7 +52,10 @@ export type KeheStockCell = {
   weeksOnPo: number;
   combinedWeeks: number;
   qtyOnSalesOrder: number;
-  reportingGap: boolean;
+  /** Units on hand with zero weeks on hand and zero weeks on PO. */
+  noMovement: boolean;
+  /** Weeks on Hand equals Quantity On Hand; KEHE's weeks are ignored. */
+  dataError: boolean;
   note: string | null;
 };
 
@@ -512,7 +515,8 @@ function decorateStock(
       weeksOnPo: input.weeksOnPo,
       combinedWeeks: classified.combinedWeeks,
       qtyOnSalesOrder: input.qtyOnSalesOrder,
-      reportingGap: classified.reportingGap,
+      noMovement: classified.noMovement,
+      dataError: classified.dataError,
       note: classified.note,
     };
     if (classified.nearMiss) nearMisses.push(cell);

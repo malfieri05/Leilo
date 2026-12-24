@@ -151,12 +151,14 @@ function SkuCell({ cell, className = "" }: { cell: KeheStockCell; className?: st
         <p>
           <span className="font-semibold opacity-80">OH</span> <span>{formatQty(cell.qtyOnHand)}</span>
           <span className="mx-1.5 opacity-40">·</span>
-          <span className="font-semibold opacity-80">Wks OH</span> <span>{formatWeeksValue(cell.weeksOnHand)}</span>
+          <span className="font-semibold opacity-80">Wks OH</span>{" "}
+          <span>{cell.dataError ? "data error" : cell.noMovement ? "no movement" : formatWeeksValue(cell.weeksOnHand)}</span>
         </p>
         <p className="mt-0.5">
           <span className="font-semibold opacity-80">PO</span> <span>{formatQty(cell.qtyOnPo)}</span>
           <span className="mx-1.5 opacity-40">·</span>
-          <span className="font-semibold opacity-80">Wks PO</span> <span>{formatWeeksValue(cell.weeksOnPo)}</span>
+          <span className="font-semibold opacity-80">Wks PO</span>{" "}
+          <span>{cell.dataError ? "ignored" : formatWeeksValue(cell.weeksOnPo)}</span>
         </p>
       </div>
     </div>

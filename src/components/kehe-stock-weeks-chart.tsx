@@ -73,8 +73,9 @@ export function KeheStockWeeksChart({
       </ul>
       <div className="flex flex-col gap-2">
         {rows.map((row) => {
-          const hand = row.cell?.weeksOnHand ?? 0;
-          const po = row.cell?.weeksOnPo ?? 0;
+          const ignored = row.cell?.dataError === true;
+          const hand = ignored ? 0 : (row.cell?.weeksOnHand ?? 0);
+          const po = ignored ? 0 : (row.cell?.weeksOnPo ?? 0);
           return (
             <div key={row.key} className="grid grid-cols-[9.5rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[11.5rem_minmax(0,1fr)]">
               <span className="truncate text-right text-xs text-muted" title={row.label}>
@@ -83,8 +84,12 @@ export function KeheStockWeeksChart({
               <div
                 className="relative h-5"
                 title={
-                  row.cell
-                    ? `${row.label}: ${formatWeeks(hand)} weeks on hand, ${formatWeeks(po)} weeks on PO`
+                  ignored
+                    ? `${row.label}: KEHE data error. Weeks on Hand equals Quantity On Hand, so KEHE's weeks are ignored.`
+                    : row.cell?.noMovement
+                      ? `${row.label}: No movement. Units on hand with 0 weeks on hand and 0 weeks on PO.`
+                      : row.cell
+                        ? `${row.label}: ${formatWeeks(hand)} weeks on hand, ${formatWeeks(po)} weeks on PO`
                     : `${row.label}: inactive`
                 }
               >
@@ -96,7 +101,11 @@ export function KeheStockWeeksChart({
                     aria-hidden
                   />
                 ))}
-                {row.cell ? (
+                {ignored || row.cell?.noMovement ? (
+                  <span className="absolute inset-y-0 left-1 flex items-center text-[11px] font-semibold text-muted">
+                    {ignored ? "KEHE data error" : "No movement"}
+                  </span>
+                ) : row.cell ? (
                   <span className="absolute inset-x-0 inset-y-1 flex overflow-hidden rounded-r-md">
                     <span style={{ width: `${(hand / axisMax) * 100}%`, background: HAND }} className="h-full" />
                     <span style={{ width: `${(po / axisMax) * 100}%`, background: PO }} className="h-full" />

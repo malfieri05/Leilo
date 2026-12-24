@@ -54,7 +54,7 @@ describe("classifyKeheStockRow", () => {
     assert.equal(painted.nearMiss, false);
   });
 
-  it("separates a true stockout from a reporting gap", () => {
+  it("separates a true stockout from No movement", () => {
     const stockout = classifyKeheStockRow({
       rowKind: "sku",
       qtyOnHand: 0,
@@ -74,8 +74,33 @@ describe("classifyKeheStockRow", () => {
       weeksOnPo: 0,
       qtyOnSalesOrder: 0,
     });
-    assert.equal(gap.reportingGap, true);
-    assert.match(gap.note ?? "", /No projected movement/);
+    assert.equal(gap.noMovement, true);
+    assert.match(gap.note ?? "", /^No movement/);
+
+    const onPoOnly = classifyKeheStockRow({
+      rowKind: "sku",
+      qtyOnHand: 0,
+      qtyOnPo: 12,
+      weeksOnHand: 0,
+      weeksOnPo: 0,
+      qtyOnSalesOrder: 0,
+    });
+    assert.equal(onPoOnly.noMovement, false);
+  });
+
+  it("ignores KEHE's weeks on a data error row", () => {
+    const copied = classifyKeheStockRow({
+      rowKind: "sku",
+      qtyOnHand: 250,
+      qtyOnPo: 0,
+      weeksOnHand: 250,
+      weeksOnPo: 0,
+      qtyOnSalesOrder: 0,
+    });
+    assert.equal(copied.dataError, true);
+    assert.equal(copied.flag, "none");
+    assert.equal(copied.combinedWeeks, 0);
+    assert.match(copied.note ?? "", /KEHE data error/);
   });
 });
 

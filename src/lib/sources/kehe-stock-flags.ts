@@ -1,3 +1,5 @@
+import { isKeheDataError, isNoMovement } from "@/lib/supply/stock-labels";
+
 export type StockFlag = "red" | "orange" | "yellow" | "green" | "none";
 
 export type StockInput = {
@@ -16,18 +18,32 @@ export type StockClassification = {
   impliedWeekly: number | null;
   salesOrderWeeks: number | null;
   note: string | null;
-  reportingGap: boolean;
-  weeksCopiedFromQty: boolean;
+  /** Units on hand with zero weeks on hand and zero weeks on PO: KEHE shows no movement. */
+  noMovement: boolean;
+  /** Weeks on Hand equals Quantity On Hand: KEHE copied the quantity, so its weeks are ignored. */
+  dataError: boolean;
 };
 
 export function classifyKeheStockRow(input: StockInput): StockClassification {
+  const dataError = isKeheDataError(input);
+  if (dataError) {
+    return {
+      flag: "none",
+      nearMiss: false,
+      combinedWeeks: 0,
+      impliedWeekly: null,
+      salesOrderWeeks: null,
+      note: "KEHE data error. Weeks on Hand equals Quantity On Hand, so KEHE's weeks are ignored.",
+      noMovement: false,
+      dataError: true,
+    };
+  }
   const combinedWeeks = input.weeksOnHand + input.weeksOnPo;
   const supply = input.qtyOnHand + input.qtyOnPo;
   const impliedWeekly = combinedWeeks > 0 ? supply / combinedWeeks : null;
   const salesOrderWeeks =
     impliedWeekly && impliedWeekly > 0 ? input.qtyOnSalesOrder / impliedWeekly : null;
-  const reportingGap = input.weeksOnHand === 0 && input.weeksOnPo === 0 && supply > 0;
-  const weeksCopiedFromQty = input.weeksOnHand > 0 && input.weeksOnHand === input.qtyOnHand;
+  const noMovement = isNoMovement(input);
   const demandTest =
     impliedWeekly !== null && impliedWeekly > 0 && input.qtyOnSalesOrder > 2 * impliedWeekly;
   const weeksGate = input.weeksOnHand > 8 || input.weeksOnPo > 8;
@@ -46,9 +62,9 @@ export function classifyKeheStockRow(input: StockInput): StockClassification {
     combinedWeeks,
     impliedWeekly,
     salesOrderWeeks,
-    note: stockNote({ ...input, flag, combinedWeeks, reportingGap, salesOrderWeeks, supply }),
-    reportingGap,
-    weeksCopiedFromQty,
+    note: stockNote({ ...input, flag, combinedWeeks, noMovement, salesOrderWeeks, supply }),
+    noMovement,
+    dataError: false,
   };
 }
 
@@ -58,7 +74,7 @@ function stockNote(input: {
   qtyOnPo: number;
   qtyOnSalesOrder: number;
   combinedWeeks: number;
-  reportingGap: boolean;
+  noMovement: boolean;
   salesOrderWeeks: number | null;
   supply: number;
 }) {
@@ -72,8 +88,8 @@ function stockNote(input: {
       ? "True stockout. Open sales order with nothing on hand and nothing on PO."
       : "True stockout. Nothing on hand and nothing on PO.";
   }
-  if (input.reportingGap) {
-    return "No projected movement. Zero weeks reported with units on hand or on PO.";
+  if (input.noMovement) {
+    return "No movement. Units on hand with zero weeks on hand and zero weeks on PO.";
   }
   if (input.combinedWeeks > 0) return "Genuine low stock. Weeks are real and thin.";
   return "Low combined weeks.";
@@ -86,20 +102,18 @@ export function stockIntegrityWarnings(input: {
   prior?: (StockInput & { dcCode: string; upc: string })[];
 }) {
   const warnings: IntegrityWarning[] = [];
-  const gap = input.rows.filter((row) => row.rowKind === "sku" && row.weeksOnHand === 0 && row.weeksOnPo === 0 && row.qtyOnHand > 0);
-  if (gap.length) {
+  const still = input.rows.filter((row) => row.rowKind === "sku" && isNoMovement(row));
+  if (still.length) {
     warnings.push({
       code: "zero-weeks",
-      message: `${gap.length} SKU rows have quantity on hand but zero weeks on hand and zero weeks on PO.`,
+      message: `${still.length} SKU rows show No movement: units on hand with zero weeks on hand and zero weeks on PO.`,
     });
   }
-  const copied = input.rows.filter(
-    (row) => row.rowKind === "sku" && row.weeksOnHand > 0 && row.weeksOnHand === row.qtyOnHand,
-  );
+  const copied = input.rows.filter((row) => row.rowKind === "sku" && isKeheDataError(row));
   if (copied.length) {
     warnings.push({
       code: "weeks-copied",
-      message: `${copied.length} SKU rows have Weeks on Hand equal to Quantity on Hand.`,
+      message: `${copied.length} SKU rows are KEHE data errors: Weeks on Hand equals Quantity on Hand, so their KEHE weeks are ignored.`,
     });
   }
 

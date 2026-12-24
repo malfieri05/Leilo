@@ -75,6 +75,18 @@ export function KeheStockGrid({ cells }: { cells: KeheStockCell[] }) {
 }
 
 function WeeksCell({ cell, upc }: { cell: KeheStockCell; upc: string }) {
+  if (cell.dataError || cell.noMovement) {
+    const text = cell.dataError ? "KEHE data error" : "No movement";
+    return (
+      <span
+        title={`${stockDcLabel(cell.dcCode, cell.dcName)} · ${cell.description ?? upc}: ${cell.note ?? text} ${formatQty(cell.qtyOnHand)} units on hand, ${formatQty(cell.qtyOnPo)} on PO.`}
+        className="inline-flex min-h-12 min-w-[6.5rem] flex-col items-center justify-center rounded border border-dashed border-heading/50 px-1.5 text-center text-[12px] font-semibold leading-tight text-heading"
+      >
+        {text}
+        <span className="text-[11px] font-normal tabular-nums text-muted">{formatQty(cell.qtyOnHand)} on hand</span>
+      </span>
+    );
+  }
   return (
     <span
       title={`${stockDcLabel(cell.dcCode, cell.dcName)} · ${cell.description ?? upc}: ${formatWeeks(cell.weeksOnHand)} weeks on hand, ${formatWeeks(cell.weeksOnPo)} weeks on PO, ${formatWeeks(cell.combinedWeeks)} combined. ${formatQty(cell.qtyOnHand)} units on hand, ${formatQty(cell.qtyOnPo)} on PO. ${cell.note ?? ""}`}

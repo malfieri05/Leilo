@@ -111,7 +111,11 @@ function CoverageLegend() {
       </li>
       <li className="flex items-center gap-2">
         <span className="inline-block h-3 w-3 rounded-full border border-dashed border-heading/70" />
-        No projected movement
+        No movement
+      </li>
+      <li className="flex items-center gap-2">
+        <span className="inline-block h-3 w-3 rounded-full border border-dotted border-hibiscus" />
+        KEHE data error
       </li>
     </ul>
   );
@@ -151,15 +155,25 @@ function CoverageBar({
     );
   }
 
-  const gapUnits = cell.qtyOnHand + cell.qtyOnPo;
-  if (cell.reportingGap) {
+  if (cell.noMovement) {
     return (
       <span
         className="flex min-w-0 items-center gap-2"
-        title={`${dcLabel} · ${label}: no projected movement. ${formatQty(gapUnits)} units in stock, 0 weeks reported.`}
+        title={`${dcLabel} · ${label}: No movement. ${formatQty(cell.qtyOnHand)} units on hand, 0 weeks on hand and 0 weeks on PO.`}
       >
         <span className="h-5 w-9 shrink-0 rounded-sm border border-dashed border-heading/60" aria-hidden />
-        <span className="truncate text-[11px] text-muted">no projected movement · {formatQty(gapUnits)} units</span>
+        <span className="truncate text-[11px] text-muted">No movement · {formatQty(cell.qtyOnHand)} units</span>
+      </span>
+    );
+  }
+  if (cell.dataError) {
+    return (
+      <span
+        className="flex min-w-0 items-center gap-2"
+        title={`${dcLabel} · ${label}: KEHE data error. Weeks on Hand equals Quantity On Hand (${formatQty(cell.qtyOnHand)}), so KEHE's weeks are ignored.`}
+      >
+        <span className="h-5 w-9 shrink-0 rounded-sm border border-dotted border-hibiscus" aria-hidden />
+        <span className="truncate text-[11px] text-muted">KEHE data error · {formatQty(cell.qtyOnHand)} units</span>
       </span>
     );
   }

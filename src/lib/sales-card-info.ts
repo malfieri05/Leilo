@@ -236,7 +236,7 @@ export const FILL_STORE_TIP =
   "Weekly dollars ordered, dollars shipped, and fill rate for this store in the selected period.";
 
 export const FILL_STOCK_TIP =
-  "Latest KEHE Stock Status pull. The DC Coverage Grid is the default view. Chart, table, and the DC Coverage Grid color each SKU by weeks on hand plus weeks on purchase order. View by DC and View by SKU stack those two week counts. No projected movement is product on hand with 0 weeks reported. A SKU missing at a DC shows as inactive.";
+  "Latest KEHE Stock Status pull. The DC Coverage Grid is the default view. Chart, table, and the DC Coverage Grid color each SKU by weeks on hand plus weeks on purchase order. View by DC and View by SKU stack those two week counts. No movement is units on hand with 0 weeks on hand and 0 weeks on PO: KEHE shows no sales for that SKU at that DC. KEHE data error is a row whose Weeks on Hand equals its Quantity On Hand (KEHE copied the quantity), so its weeks are ignored. A SKU missing at a DC shows as inactive.";
 
 export const LEADS_AT_RISK_TIP =
   "HubSpot companies on this channel whose company Type is At Risk Customer. Direct uses Direct orders. KEHE and DSD use sales-through orders. Ranked by period channel revenue. The table shows up to 40 rows.";
