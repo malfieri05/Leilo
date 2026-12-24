@@ -702,6 +702,30 @@ export const schemaStatements = [
     order_id uuid PRIMARY KEY,
     added_at timestamptz NOT NULL DEFAULT now()
   )`,
+  // Dated KEHE Stock Status reports, one row per report × DC × UPC (row_kind 'sku') plus each DC's subtotal row
+  // (row_kind 'subtotal', upc ''). Rows are only ever added: a report is identified by KEHE's own timestamp, so a file
+  // seen twice is saved once. See src/lib/sources/kehe/stock-history.ts.
+  `CREATE TABLE IF NOT EXISTS kehe_stock_history (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    kehe_timestamp timestamp NOT NULL,
+    report_date date NOT NULL,
+    dc_code text NOT NULL,
+    dc_name text NOT NULL,
+    row_kind text NOT NULL CHECK (row_kind IN ('sku', 'subtotal')),
+    upc text NOT NULL DEFAULT '',
+    description text,
+    vendor_case_pack numeric(14, 3),
+    qty_on_hand numeric(14, 3),
+    qty_on_po numeric(14, 3),
+    weeks_on_hand numeric(14, 3),
+    weeks_on_po numeric(14, 3),
+    qty_on_sales_order numeric(14, 3),
+    source_file_id text NOT NULL,
+    source_file_name text,
+    imported_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, kehe_timestamp, dc_code, upc)
+  )`,
+  `CREATE INDEX IF NOT EXISTS kehe_stock_history_file_idx ON kehe_stock_history (organization_id, source_file_id)`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

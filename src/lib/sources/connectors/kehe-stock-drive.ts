@@ -99,7 +99,8 @@ async function stockFolderVisible(token: string, folderId: string) {
   return response.ok;
 }
 
-async function readInventoryTab(token: string, file: DriveFile, clientEmail: string) {
+/** The raw KeHE "Inventory Stock Status" tab of one report, as cell text. */
+export async function readInventoryTab(token: string, file: DriveFile, clientEmail: string) {
   if (file.mimeType === EXCEL_MIME) {
     const buffer = await downloadDriveFile(token, file.id);
     return valuesFromXlsx(buffer, KEHE_STOCK_INVENTORY_TAB);

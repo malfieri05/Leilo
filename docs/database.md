@@ -28,7 +28,7 @@ This site runs its own syncs. Cron jobs are in `vercel.json`:
 
 - `/api/cron/hubspot`: 4 times a day
 - `/api/cron/hubspot-activity`: 4 times a day
-- `/api/cron/kehe-stock`: every other day
+- `/api/cron/kehe-stock`: daily at 17:30 UTC (11:30 AM Central in winter, 12:30 PM in summer), after the daily KEHE report lands. It replaces the current stock table with the newest report and adds every unsaved report to `kehe_stock_history`
 
 Each cron route needs `CRON_SECRET`. Turn them on or off in the Vercel project under Observability, Schedules, Cron Jobs.
 

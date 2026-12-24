@@ -29,7 +29,7 @@ Kept: the newest copy of each Shopify and HubSpot order, one SPINS row per impor
 ## Before you start
 
 1. The project owner upgrades the Neon project to the Launch plan. On Dec 20 it had used 4.50 GB of the Free plan's 5 GB monthly data transfer, and it had too little free storage for a backup branch to be safe.
-2. Pick a quiet time. HubSpot syncs start at 01:00, 11:00, 17:00 and 21:00 UTC, with a second sync at 02:30, 12:30, 18:30 and 22:30. KEHE stock runs at 12:00 UTC every other day.
+2. Pick a quiet time. HubSpot syncs start at 01:00, 11:00, 17:00 and 21:00 UTC, with a second sync at 02:30, 12:30, 18:30 and 22:30. KEHE stock runs daily at 17:30 UTC.
 
 ## Steps
 

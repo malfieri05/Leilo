@@ -20,6 +20,7 @@ import { planDsdDriveJobs, pullDsdDriveFile } from "@/lib/sources/connectors/dsd
 import { parseKeheSalesFile } from "@/lib/sources/kehe/parse-sales-through";
 import { parseKeheStockStatus } from "@/lib/sources/kehe/parse-stock-status";
 import { persistBundle } from "@/lib/sources/persist";
+import { syncKeheStockHistory } from "@/lib/sources/kehe-stock-history-sync";
 import { syncSkuCrosswalk } from "@/lib/sources/sku-crosswalk";
 import { parsePromoCalendar, promoPartnerSlug } from "@/lib/sources/promo/parse-calendar";
 import { parseSkuPricelist, skuPartnerSlug } from "@/lib/sources/sku/parse-pricelist";
@@ -109,8 +110,19 @@ async function syncGoogleSheetsBundle(method: string): Promise<SyncResult> {
   return { ok, message: parts.join(" ") };
 }
 
-/** Prefer the dated Drive folder; fall back to the single Google Sheet when Drive is empty or unset. */
+/**
+ * The daily KEHE stock job: the latest report replaces the current stock table as before, and every report not saved
+ * yet is added to the dated history (kehe_stock_history).
+ */
 export async function syncKeheStockStatus(): Promise<SyncResult | null> {
+  const latest = await syncLatestKeheStock();
+  const history = await syncKeheStockHistory();
+  if (!latest || !history) return latest ?? history;
+  return { ok: Boolean(latest.ok) && Boolean(history.ok), message: `${latest.message ?? ""} ${history.message ?? ""}`.trim() };
+}
+
+/** Prefer the dated Drive folder; fall back to the single Google Sheet when Drive is empty or unset. */
+async function syncLatestKeheStock(): Promise<SyncResult | null> {
   if (keheStockDriveConfigured()) {
     const drive = await execute("kehe", "stock-status", "Drive Stock Status", pullKeheStockFromDrive);
     if (drive.ok || !keheStockSheetConfigured()) return drive;

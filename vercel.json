@@ -12,7 +12,7 @@
     },
     {
       "path": "/api/cron/kehe-stock",
-      "schedule": "0 12 */2 * *"
+      "schedule": "30 17 * * *"
     },
     {
       "path": "/api/cron/warm-sales",
