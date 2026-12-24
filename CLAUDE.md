@@ -97,3 +97,25 @@ Budget and measurements: `docs/perf/` (`budget.md`, `baseline.md`, `after.md`).
 ## Verifying changes
 - After UI changes, open the page in the browser and check it. After data changes, compare numbers before and after and report them.
 - Do not call something done if you did not check it.
+- Review every finished feature with the `senior-reviewer` agent (`.claude/agents/senior-reviewer.md`): give it the commit
+  range. It reports findings by severity and does not edit code. Fix each real issue as its own commit.
+
+### Number snapshot
+Proves a change moved no number it should not. It runs the page loaders directly (Next's cache stubbed out, so every
+calculation runs fresh) against the database in `.env.local`, read only, and saves every result as JSON in
+`tmp-snapshots/<name>/` (not committed).
+
+- `npm run snapshot:save -- <name>` saves the current code's numbers. `--ref <commit>` runs that commit's code instead
+  (copied to a temp folder). `--groups a,b` runs some groups only. "Today" is pinned to 2026-12-21 (`--today` to change).
+- `npm run snapshot:compare -- <before> <after>` compares value by value and exits 1 on any difference. `--allow <regex>`
+  marks paths whose change is expected (counted apart); fields only in `<after>` are listed as new.
+- Groups (`scripts/snapshot/groups.cjs`): `ov` Sales overview, every region × period; `q` QTD and Q1 to Q4 (this year,
+  last year) on the overview, channel pages, Accounts and KEHE fill rate; `ch` Direct, DSD, KEHE and UNFI pages, DSD
+  partners and map; `fill` KEHE fill rate and stores, chains, channel lists, follow-ups; `dir` Accounts, Locations,
+  Distributors directories and detail pages; `rec` distributor order drawers; `rr` Reorder Radar, every rep's My Accounts
+  lists, location pages; `xt` velocity and charts per channel, New Customers; `gaps` POD Gaps per location, page counts
+  under common filters and per rep, chain roll-ups, each rep's tile; `supply` weeks of supply; `se` global search.
+- Syncs change the data every 4 hours, so compare two snapshots taken between the same two syncs. The reliable way:
+  snapshot the old commit and the new code back to back, e.g. `npm run snapshot:save -- before --ref <base>`, then
+  `npm run snapshot:save -- after`, then `npm run snapshot:compare -- before after`. A full run takes about 20 minutes.
+- When a loader's name or arguments change, update `groups.cjs` in the same commit so the snapshot still covers it.
