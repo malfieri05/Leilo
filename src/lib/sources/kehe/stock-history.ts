@@ -87,14 +87,26 @@ export function parseStockHistoryReport(values: string[][]): StockHistoryReport 
   return { keheTimestamp, reportDate: keheTimestamp.slice(0, 10), rows };
 }
 
+/** Days with no report are listed for the last 28 days only (the movement window). */
+export const MISSING_DAYS_WINDOW = 28;
+
 /**
- * Days from `dailyFrom` through `through` (both YYYY-MM-DD) with no report. Days before `dailyFrom` are not checked:
- * reports came every other day then.
+ * Days from `dailyFrom` through `through` (both YYYY-MM-DD) with no report, within the last `windowDays`. Days before
+ * `dailyFrom` are not checked: reports came every other day then.
  */
-export function missingReportDays(reportDates: string[], through: string, dailyFrom = KEHE_STOCK_DAILY_FROM): string[] {
+export function missingReportDays(
+  reportDates: string[],
+  through: string,
+  dailyFrom = KEHE_STOCK_DAILY_FROM,
+  windowDays = MISSING_DAYS_WINDOW,
+): string[] {
   const have = new Set(reportDates);
   const missing: string[] = [];
-  for (let day = dailyFrom; day <= through; day = nextDay(day)) {
+  // Only the recent days, so the list in each run message and on the page stays short.
+  const windowStart = new Date(`${through}T00:00:00Z`);
+  windowStart.setUTCDate(windowStart.getUTCDate() - (windowDays - 1));
+  const start = windowStart.toISOString().slice(0, 10);
+  for (let day = start > dailyFrom ? start : dailyFrom; day <= through; day = nextDay(day)) {
     if (!have.has(day)) missing.push(day);
   }
   return missing;

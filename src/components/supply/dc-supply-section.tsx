@@ -96,7 +96,10 @@ export function DiscontinuationRiskList({ result }: { result: DcSupplyResult }) 
 export function DcSupplySummary({ result, limit = 5 }: { result: DcSupplyResult; limit?: number }) {
   if (result.state !== "ready" || result.data.rows.length === 0) return null;
   const report = result.data;
-  const lowest = report.rows.filter((row) => typeof row.arkWeeksOnHand === "number").slice(0, limit);
+  // A DC × SKU with nothing on hand and nothing moving is not carried there in practice; it would only fill the list.
+  const lowest = report.rows
+    .filter((row) => typeof row.arkWeeksOnHand === "number" && (row.onHand > 0 || (row.weekly ?? 0) > 0))
+    .slice(0, limit);
   const still = report.rows.filter((row) => row.flags.includes("no-movement")).length;
   const atRisk = report.rows.filter((row) => row.flags.includes("discontinuation")).length;
   return (

@@ -79,6 +79,10 @@ describe("KEHE stock history reports", () => {
       "2026-12-27",
     ]);
     assert.deepEqual(missingReportDays(["2026-12-23"], "2026-12-23", "2026-12-24"), []);
+    // Only the last 28 days are listed, however long ago the daily reports started.
+    const lastMonth = missingReportDays([], "2027-03-01", "2026-12-24");
+    assert.equal(lastMonth.length, 28);
+    assert.equal(lastMonth[0], "2027-02-02");
   });
 
   it("expects today's report from 11:30 AM Central", () => {
