@@ -263,14 +263,14 @@ export function StoreMap({
     <div className="space-y-4">
       <div className="rounded-2xl border border-line bg-paper px-4 py-3 sm:px-5 sm:py-4">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <div className="flex flex-col items-start gap-2.5">
+        <div className="flex min-w-0 max-w-full flex-col items-start gap-2.5">
           <div className="flex items-center gap-2">
             <p className="text-xs uppercase tracking-[0.14em] text-muted">Order activity</p>
             <InfoTip text={orderActivityHelp} />
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-2">
             <p className="text-xs text-muted">Ordered in past:</p>
-            <div className="overflow-x-auto">
+            <div className="max-w-full overflow-x-auto">
               <SlideToggle
                 label="Ordered in past"
                 value={orderActivity}
