@@ -67,7 +67,11 @@ export type LocationGaps = {
   missing: Record<FlavorKind, string[]>;
   never: GapKind[];
   lost: LostPod[];
-  /** Bought this type with no flavor known (DSD "flavor not reported"), so missing flavors cannot be told. */
+  /**
+   * Flavors of this type cannot be told: it was bought with no flavor known (DSD "flavor not reported") and either no
+   * flavor is known at all, or a no-flavor order came in the last 90 days, which could be any flavor. Such a type
+   * lists no missing flavors and no lost flavors.
+   */
   flavorsUnknown: FlavorKind[];
   /** Carried now (bought in the last 90 days): flavors by type, and whether each product type is carried. */
   current: { flavors: Record<FlavorKind, string[]>; kinds: GapKind[] };
@@ -91,7 +95,8 @@ export function locationGaps(items: readonly GapItem[], flavors: GapSnapshot["fl
   const currentFlavors = { can: [] as string[], powder: [] as string[] };
   for (const kind of FLAVOR_KINDS) {
     const have = known(kind);
-    if (have.size) missing[kind] = activeFlavors(kind).filter((flavor) => !have.has(flavor));
+    const unreportedNow = items.some((item) => item.kind === kind && !item.item && isRecent(item));
+    if (have.size && !unreportedNow) missing[kind] = activeFlavors(kind).filter((flavor) => !have.has(flavor));
     else if (bought.has(kind)) flavorsUnknown.push(kind);
     currentFlavors[kind] = activeFlavors(kind).filter((flavor) =>
       items.some((item) => item.kind === kind && item.item === flavor && isRecent(item)),
@@ -102,7 +107,8 @@ export function locationGaps(items: readonly GapItem[], flavors: GapSnapshot["fl
     const ofKind = items.filter((item) => item.kind === kind);
     if (!ofKind.length) continue;
     const flavored = ofKind.filter((item) => item.item);
-    for (const item of flavored) if (!isRecent(item)) lost.push({ kind, flavor: item.item, last: item.last });
+    const unknown = (flavorsUnknown as GapKind[]).includes(kind);
+    if (!unknown) for (const item of flavored) if (!isRecent(item)) lost.push({ kind, flavor: item.item, last: item.last });
     // Extract and flakes are one POD each; a type with no known flavor is lost as a whole.
     if (!flavored.length && !ofKind.some(isRecent)) {
       lost.push({ kind, flavor: null, last: ofKind.reduce((max, item) => (item.last > max ? item.last : max), "") });

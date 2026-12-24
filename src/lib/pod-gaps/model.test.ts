@@ -98,6 +98,30 @@ describe("location gaps", () => {
     assert.equal(lostLabel(gaps.lost[0]), "Cans (flavor not reported)");
   });
 
+  it("does not call old flavors lost or missing while recent cans come with no flavor", () => {
+    const items: GapItem[] = [
+      { kind: "can", item: "Tangerine Mango", last: "2025-11-01" },
+      { kind: "can", item: "", last: "2026-12-10" },
+      { kind: "powder", item: "Berry", last: "2025-11-01" },
+    ];
+    const gaps = locationGaps(items, FLAVORS, AS_OF);
+    assert.deepEqual(gaps.flavorsUnknown, ["can"]);
+    assert.deepEqual(gaps.missing.can, []);
+    // Powder is unaffected: Orange is missing and Berry is lost.
+    assert.deepEqual(gaps.missing.powder, ["Orange"]);
+    assert.deepEqual(gaps.lost, [{ kind: "powder", flavor: "Berry", last: "2025-11-01" }]);
+    // An old no-flavor order next to known flavors still leaves the flavors known.
+    const old = locationGaps(
+      [
+        { kind: "can", item: "Tangerine Mango", last: "2026-12-01" },
+        { kind: "can", item: "", last: "2025-01-01" },
+      ],
+      FLAVORS,
+      AS_OF,
+    );
+    assert.deepEqual(old.missing.can, ["Moscow Mule", "Pina Colada"]);
+  });
+
   it("keeps the four product types apart", () => {
     const gaps = locationGaps(
       [
