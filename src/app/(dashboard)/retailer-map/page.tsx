@@ -7,6 +7,7 @@ import { StoreMap } from "@/components/store-map";
 import { storeLocatorActiveDays } from "@/lib/sources/locator/config";
 import { loadRetailerMap } from "@/lib/retailer-map-load";
 import { parseRetailerMapFilters } from "@/lib/retailer-map-filters";
+import { todayIso } from "@/lib/sources/sales-overview-model";
 
 export const metadata: Metadata = { title: "Retailer Map" };
 
@@ -22,8 +23,10 @@ export default function RetailerMapPage({ searchParams }: { searchParams: Search
 
 async function RetailerMapBody({ searchParams }: { searchParams: SearchParams }) {
   await connection();
+  // Customer type and the 12-month revenue use the app's day (Pacific), like the Locations list. The 90/150/180-day
+  // filter keeps its New York day, as before.
   const orderActivityAsOf = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const [map, params] = await Promise.all([loadRetailerMap(orderActivityAsOf), searchParams]);
+  const [map, params] = await Promise.all([loadRetailerMap(todayIso()), searchParams]);
   return (
     <div className="flex flex-col gap-4">
       <PageHead>

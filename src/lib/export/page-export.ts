@@ -13,7 +13,7 @@ import { loadCompetitorDoors, loadLeads } from "@/lib/sources/leads-overview";
 import { loadPromos } from "@/lib/sources/promo-overview";
 import { parsePromoQuery } from "@/lib/sources/promo-model";
 import { loadSalesOverview } from "@/lib/sources/sales-overview";
-import { parseSalesQuery, type ChannelKey } from "@/lib/sources/sales-overview-model";
+import { parseSalesQuery, todayIso, type ChannelKey } from "@/lib/sources/sales-overview-model";
 import { loadSkuCatalog } from "@/lib/sources/sku-overview";
 import { filledColumns } from "@/lib/sources/sku-table";
 import { loadSpins } from "@/lib/sources/spins-overview";
@@ -543,8 +543,7 @@ async function dsdMapSheets() {
 }
 
 async function retailerMapSheets() {
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const report = await loadRetailerMap(today);
+  const report = await loadRetailerMap(todayIso());
   if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
   return {
     ok: true as const,

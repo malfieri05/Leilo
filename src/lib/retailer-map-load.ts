@@ -9,7 +9,7 @@ export type RetailerMapBundle =
   | { state: "error"; message: string }
   | ({ state: "ready" } & RetailerMapData);
 
-/** Retailer Map doors for `today` (YYYY-MM-DD, New York), shared and keyed by data version. */
+/** Retailer Map doors for `today` (YYYY-MM-DD, the app day from todayIso), shared and keyed by data version. */
 export async function loadRetailerMap(today: string): Promise<RetailerMapBundle> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
