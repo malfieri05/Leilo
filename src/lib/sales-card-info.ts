@@ -96,9 +96,6 @@ export const KEHE_LOCATIONS_TIP =
 export const KEHE_ACCOUNTS_TIP =
   "Distinct parent companies among KEHE through retailers in this period. A store with no parent counts as one account.";
 
-export const KEHE_SKUS_TIP =
-  "Distinct SKUs shipped on KEHE #K- orders in this period.";
-
 export const KEHE_FILL_CARD_TIP =
   "Dollars shipped divided by dollars ordered on KEHE #K- orders in this period. Weeks that shipped $0 stay in the total.";
 
@@ -138,9 +135,6 @@ export const DSD_LOCATIONS_TIP =
 export const DSD_ACCOUNTS_TIP =
   "Distinct parent companies among those DSD through retailers in this period.";
 
-export const DSD_SKUS_TIP =
-  "Distinct SKUs shipped on DSD through orders in this period.";
-
 export const DSD_TERRITORY_TIP =
   "HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. A pin is the Census match for that company's HubSpot street, city, state, and postal code. A company with no match stays in the list and is not pinned. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A shared state is filled more lightly. Hover a pin or a shaded territory for industry type, sales to, sales through, locations served (all time), first order date, and SKUs. First order date is the date of the first paid order from Leilo to that distributor. SKUs are sales through when the partner has through lines, otherwise the SKUs on that distributor's orders from Leilo. This map is coverage, not period revenue.";
 
@@ -167,12 +161,6 @@ export const DSD_INDUSTRY_TIP =
 
 export const DSD_INTAKE_TIP =
   "How each DSD partner file is collected. This is a reference list, not a period revenue total.";
-
-export const DSD_WRITEBACK_TIP =
-  "This card describes a planned HubSpot write back. It does not calculate a sales number.";
-
-export const DSD_CASE_MATH_TIP =
-  "Reference unit prices and case counts used when a partner file is in units. These figures are not a period total.";
 
 export const UNFI_TOTAL_TIP =
   "HubSpot #B- invoice revenue to UNFI companies in this period and region. The chart uses those sales-to orders by ship date.";
