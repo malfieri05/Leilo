@@ -245,16 +245,15 @@ export function parseDistributorTerritory(territory: string | null | undefined):
       for (const code of codes) states.add(code);
       continue;
     }
+    // NYC boroughs map to their counties; any counties named in the same sentence are kept too.
     const boroughs = mentioned.includes("NY") ? boroughCounties(sentence) : [];
-    if (boroughs.length) {
-      for (const name of boroughs) counties.push({ state: "NY", name });
-      continue;
-    }
-    const names = countyNamesIn(sentence);
-    if (names.length) {
-      const state = mentioned[0];
-      for (const name of names) counties.push({ state, name });
-      continue;
+    const state = boroughs.length ? "NY" : mentioned[0];
+    const seen = new Set<string>();
+    for (const name of [...boroughs, ...countyNamesIn(sentence)]) {
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      counties.push({ state, name });
     }
   }
 

@@ -87,4 +87,11 @@ describe("NYC boroughs in a territory", () => {
       "NY:Queens",
     ]);
   });
+
+  it("keeps counties named in the same sentence as a borough", () => {
+    const keys = (text: string) =>
+      parseDistributorTerritory(text).counties.map((county) => `${county.state}:${county.name}`).sort();
+    assert.deepEqual(keys("Nassau and Suffolk Counties, Queens, NY"), ["NY:Nassau", "NY:Queens", "NY:Suffolk"]);
+    assert.deepEqual(keys("Westchester County and the Bronx, NY"), ["NY:Bronx", "NY:Westchester"]);
+  });
 });
