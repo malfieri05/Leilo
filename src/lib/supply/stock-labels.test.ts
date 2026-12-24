@@ -40,6 +40,9 @@ describe("No movement and KEHE data error labels", () => {
     const error = [point("2026-12-03", 288, 0, 0, 0), point("2026-12-05", 288, 0, 288, 0), point("2026-12-07", 288, 0, 0, 0)];
     assert.deepEqual(noMovementStreak(error, "2026-12-03"), { since: "2026-12-03", days: 4, atLeast: true });
     assert.equal(noMovementStreak([point("2026-12-03", 288, 0, 4, 0)], "2026-12-03"), null);
+    // A data error on the first report: the streak may be older than Dec 5, so it says "since at least".
+    const errorFirst = [point("2026-12-03", 288, 0, 288, 0), point("2026-12-05", 288, 0, 0, 0), point("2026-12-07", 288, 0, 0, 0)];
+    assert.deepEqual(noMovementStreak(errorFirst, "2026-12-03"), { since: "2026-12-05", days: 2, atLeast: true });
   });
 
   it("labels 30+ days and 90+ days (at risk of KEHE discontinuation)", () => {

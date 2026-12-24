@@ -56,14 +56,18 @@ export function noMovementStreak(series: (StockPoint | null)[], historyStart: st
   const latest = series.at(-1);
   if (!latest || !isNoMovement(latest)) return null;
   let since = latest.reportDate;
+  // "At least" when nothing before the streak ends it: the walk reaches the first report (data errors at the start of
+  // history are skipped, so the streak may be older than `since`).
+  let reachedStart = true;
   for (let index = series.length - 2; index >= 0; index -= 1) {
     const point = series[index];
-    if (!point) break;
-    if (isKeheDataError(point)) continue;
-    if (!isNoMovement(point)) break;
-    since = point.reportDate;
+    if (!point || (!isKeheDataError(point) && !isNoMovement(point))) {
+      reachedStart = false;
+      break;
+    }
+    if (!isKeheDataError(point)) since = point.reportDate;
   }
-  return { since, days: daysBetween(since, latest.reportDate), atLeast: since <= historyStart };
+  return { since, days: daysBetween(since, latest.reportDate), atLeast: reachedStart || since <= historyStart };
 }
 
 /** The label for a streak: No movement, No movement 30+ days, or At risk of KEHE discontinuation. */
