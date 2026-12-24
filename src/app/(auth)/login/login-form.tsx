@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth/client";
 import { CANCELLED, clientErrorCode, loginErrorCallback, loginErrorMessage } from "@/lib/auth/login-error";
 
@@ -9,11 +9,14 @@ const LOGIN_LOGO_SRC = "/LeiloW2.png";
 export function LoginForm({ next, initialError }: { next: string; initialError: string | null }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
+  // Set just before the browser leaves for Google, so a page restored from the back-forward cache any other way shows no message.
+  const leftForGoogle = useRef(false);
 
   useEffect(() => {
     // Back from Google's page with the Back button: the browser restores this page as it was, still "Opening Google…".
     function onPageShow(event: PageTransitionEvent) {
-      if (!event.persisted) return;
+      if (!event.persisted || !leftForGoogle.current) return;
+      leftForGoogle.current = false;
       setPending(false);
       setError(loginErrorMessage(CANCELLED));
     }
@@ -24,6 +27,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
   async function continueWithGoogle() {
     setPending(true);
     setError(null);
+    leftForGoogle.current = true;
     try {
       const result = await authClient.signIn.social({
         provider: "google",
@@ -37,6 +41,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
   }
 
   function fail(reason: unknown) {
+    leftForGoogle.current = false;
     setError(loginErrorMessage(clientErrorCode(reason)));
     setPending(false);
   }
