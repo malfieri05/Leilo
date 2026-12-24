@@ -235,7 +235,7 @@ async function cachedKeheSalesRestFor(generation: number, region: RegionKey, per
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
   const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "kehe", partner: null });
-  const totalsLoad = leaderTotals(sql, organizationId, region, period, today);
+  const totalsLoad = leaderTotals(sql, organizationId, region, period, today, "period");
   const [cuts, industry, skuNames, topRetailers, revenueTrend, accountsTrend, salesToByDc, customerTypes] = await Promise.all([
     skuCuts(sql, organizationId, "kehe", region, period),
     industryTotals(sql, organizationId, "kehe", region, period),

@@ -49,21 +49,25 @@ function windowSql(from: string | null, to: string | null, params: unknown[]) {
   return `o.ship_date >= $${params.length - 1}::date AND o.ship_date <= $${params.length}::date`;
 }
 
-/** The four channel totals and their sum, for one region and period. One query. */
+/**
+ * The four channel totals and their sum, for one region and period. One query. All four use one window, the one the
+ * page's Leaders list uses: "trend" (trendRange: the period, or the last 35 months for All time) on All Channels,
+ * Direct, DSD and UNFI; "period" (the period itself, all dates for All time) on KEHE. For a dated period the two match.
+ */
 export async function leaderTotals(
   sql: Sql,
   organizationId: string,
   region: RegionKey,
   period: ResolvedPeriod,
   today: string,
+  window: "trend" | "period" = "trend",
 ): Promise<LeaderTotals> {
   const params: unknown[] = [organizationId];
-  const trend = trendRange(period, today);
-  const trendWindow = windowSql(trend.from, trend.to, params);
-  const keheWindow = windowSql(period.from, period.to, params);
+  const range = window === "trend" ? trendRange(period, today) : period;
+  const dates = windowSql(range.from, range.to, params);
   const column = (channel: LeaderChannel) => {
     const where = leaderChannelSql(channel, region, params);
-    return `COALESCE(SUM(o.revenue) FILTER (WHERE ${where} AND ${channel === "kehe" ? keheWindow : trendWindow}), 0) AS ${channel}`;
+    return `COALESCE(SUM(o.revenue) FILTER (WHERE ${where} AND ${dates}), 0) AS ${channel}`;
   };
   const columns = (["direct", "kehe", "dsd", "unfi"] as const).map(column).join(",\n         ");
   const rows = (await sql.query(

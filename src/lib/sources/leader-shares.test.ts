@@ -103,4 +103,20 @@ describe("leader totals query", () => {
     assert.match(text, /direction = 'through'/);
     assert.equal(params[0]![0], "org");
   });
+
+  it("uses one window for all four channels: 35 months for All time by default, every date on KEHE", async () => {
+    const seen: unknown[][] = [];
+    const sql = {
+      query: async (_text: string, values: unknown[]) => {
+        seen.push(values);
+        return [{}];
+      },
+    } as unknown as Sql;
+    const allTime = { ...period, from: null, to: null };
+    await leaderTotals(sql, "org", "nationwide", allTime, "2026-11-29");
+    await leaderTotals(sql, "org", "nationwide", allTime, "2026-11-29", "period");
+    const dates = (values: unknown[]) => values.filter((value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value));
+    assert.equal(dates(seen[0]!).length, 2);
+    assert.equal(dates(seen[1]!).length, 0);
+  });
 });
