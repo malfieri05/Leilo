@@ -8,6 +8,7 @@ import { repLists, repTable, type RepAccount, type RepLocation, type RepSnapshot
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
 const CHAIN = "00000000-0000-4000-8000-0000000000cc";
+const ORG = "00000000-0000-4000-8000-0000000000ee";
 
 const location = (id: string, accountId: string): RepLocation =>
   ({ id, name: id, accountId, accountName: accountId, hasParent: id !== accountId, owner: "Ann", status: "at-risk", firstOrder: "2026-01-05", lastOrder: "2026-08-01", revenue: 10, prior: 0, state: "CA", lifetime: 10, buys: { channels: ["Direct"], dsdPartners: [] }, canPods: 0, cansUnreported: false });
@@ -154,41 +155,41 @@ describe("the hidden list store", () => {
   it("hides with a reason and restores", async () => {
     const { run } = table();
     assert.deepEqual(await hideRecord(run, ann, { kind: "location", id: A, reason: " Owner said never " }), { ok: true });
-    const [hidden] = await readHidden(run, ann, "2026-12-21");
+    const [hidden] = await readHidden(run, ann, "2026-12-21", ORG);
     assert.equal(hidden.reason, "Owner said never");
     assert.equal(hidden.hiddenOn, "2026-12-10");
     assert.deepEqual(await restoreRecord(run, ann, { kind: "location", id: A }), { ok: true });
-    assert.deepEqual(await readHidden(run, ann, "2026-12-21"), []);
+    assert.deepEqual(await readHidden(run, ann, "2026-12-21", ORG), []);
   });
 
   it("brings a record back after a new order, and hides it again when asked", async () => {
     const { run, orders, setToday } = table();
     await hideRecord(run, ann, { kind: "location", id: A, reason: "" });
-    assert.equal((await readHidden(run, ann, "2026-12-21")).length, 1);
+    assert.equal((await readHidden(run, ann, "2026-12-21", ORG)).length, 1);
     orders[A] = "2026-12-15";
-    assert.equal((await readHidden(run, ann, "2026-12-21")).length, 0);
+    assert.equal((await readHidden(run, ann, "2026-12-21", ORG)).length, 0);
     setToday("2026-12-16");
     await hideRecord(run, ann, { kind: "location", id: A, reason: "" });
-    assert.equal((await readHidden(run, ann, "2026-12-21")).length, 1);
+    assert.equal((await readHidden(run, ann, "2026-12-21", ORG)).length, 1);
   });
 
   it("brings a record back when a late report adds an order dated before the hide", async () => {
     const { run, arrive } = table();
     arrive(A, "2026-11-02"); // already in ARK before the hide
     await hideRecord(run, ann, { kind: "location", id: A, reason: "" });
-    assert.equal((await readHidden(run, ann, "2026-12-21")).length, 1, "an order already in ARK keeps it hidden");
+    assert.equal((await readHidden(run, ann, "2026-12-21", ORG)).length, 1, "an order already in ARK keeps it hidden");
     arrive(A, "2026-11-20"); // a KEHE report lands after the hide, dated three weeks before it
-    assert.deepEqual(await readHidden(run, ann, "2026-12-21"), []);
+    assert.deepEqual(await readHidden(run, ann, "2026-12-21", ORG), []);
     await hideRecord(run, ann, { kind: "location", id: A, reason: "" });
-    assert.equal((await readHidden(run, ann, "2026-12-21")).length, 1, "hiding again starts after that order");
+    assert.equal((await readHidden(run, ann, "2026-12-21", ORG)).length, 1, "hiding again starts after that order");
   });
 
   it("keeps each person's hides apart", async () => {
     const { run } = table();
     await hideRecord(run, ann, { kind: "location", id: A, reason: "" });
-    assert.deepEqual(await readHidden(run, bo, "2026-12-21"), []);
+    assert.deepEqual(await readHidden(run, bo, "2026-12-21", ORG), []);
     await restoreRecord(run, bo, { kind: "location", id: A });
-    assert.equal((await readHidden(run, ann, "2026-12-21")).length, 1);
+    assert.equal((await readHidden(run, ann, "2026-12-21", ORG)).length, 1);
   });
 
   it("refuses a bad kind or id before any query", async () => {

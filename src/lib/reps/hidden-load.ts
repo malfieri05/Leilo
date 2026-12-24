@@ -1,6 +1,6 @@
 import { normalizedEmail } from "@/lib/auth/invited";
 import { getSessionUser } from "@/lib/auth/server";
-import { ensureSchema, getSql } from "@/lib/db";
+import { ensureSchema, getSql, leiloOrganizationId } from "@/lib/db";
 import type { HiddenRecord } from "@/lib/reps/hidden";
 import { readHidden, type Run } from "@/lib/reps/hidden-store";
 
@@ -20,7 +20,9 @@ export async function hiddenDb(): Promise<{ run: Run; email: string } | null> {
 export async function loadHidden(today: string): Promise<HiddenRecord[] | null> {
   try {
     const ready = await hiddenDb();
-    return ready ? await readHidden(ready.run, ready.email, today) : [];
+    if (!ready) return [];
+    const sql = getSql();
+    return sql ? await readHidden(ready.run, ready.email, today, await leiloOrganizationId(sql)) : [];
   } catch (error) {
     console.error("My Accounts hidden list could not be read:", error instanceof Error ? error.message : error);
     return null;

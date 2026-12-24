@@ -19,7 +19,7 @@ const text = (value: unknown) => (value == null || value === "" ? null : String(
  * What this person has hidden now, newest first. Anything with a paid order dated after the hide day, or a paid order
  * added to ARK after the hide (`order_arrivals`), is back on their lists.
  */
-export async function readHidden(run: Run, email: string, today: string): Promise<HiddenRecord[]> {
+export async function readHidden(run: Run, email: string, today: string, organizationId: string): Promise<HiddenRecord[]> {
   const rows = await run(
     `WITH RECURSIVE mine AS (
        SELECT kind, company_id, reason, hidden_on, hidden_at FROM my_accounts_hidden WHERE owner_email = $1
@@ -28,18 +28,20 @@ export async function readHidden(run: Run, email: string, today: string): Promis
        SELECT kind, company_id, company_id AS id, 0 AS n FROM mine
        UNION
        SELECT m.kind, m.company_id, a.id, m.n + 1
-         FROM members m JOIN accounts a ON a.parent_account_id = m.id
+         FROM members m JOIN accounts a ON a.organization_id = $3::uuid AND a.parent_account_id = m.id
         WHERE m.kind = 'account' AND m.n < 8
      ),
      newest AS (
        SELECT m.kind, m.company_id,
-              MAX(o.ship_date) FILTER (WHERE o.ship_date <= $2::date) AS day,
+              MAX(o.ship_date) AS day,
               COALESCE(bool_or(arrived.added_at > mine.hidden_at), false) AS added_since
          FROM members m
          JOIN mine ON mine.kind = m.kind AND mine.company_id = m.company_id
-         JOIN orders o ON o.account_id = m.id
+         JOIN orders o ON o.organization_id = $3::uuid AND o.account_id = m.id
          LEFT JOIN order_arrivals arrived ON arrived.order_id = o.id
-        WHERE ${hubspotRetailerPaidSql("o")} AND COALESCE(o.revenue, 0) > 0
+        -- Only orders the lists can show: paid, dated, and not in the future. A late report dated earlier still counts
+        -- through added_since.
+        WHERE ${hubspotRetailerPaidSql("o")} AND COALESCE(o.revenue, 0) > 0 AND o.ship_date <= $2::date
         GROUP BY 1, 2
      )
      SELECT mine.kind, mine.company_id::text AS id, a.name, NULLIF(a.state_code, '') AS state,
@@ -48,10 +50,10 @@ export async function readHidden(run: Run, email: string, today: string): Promis
             ARRAY(SELECT DISTINCT m.id::text FROM members m
                    WHERE m.kind = mine.kind AND m.company_id = mine.company_id) AS members
        FROM mine
-       JOIN accounts a ON a.id = mine.company_id
+       JOIN accounts a ON a.organization_id = $3::uuid AND a.id = mine.company_id
        LEFT JOIN newest ON newest.kind = mine.kind AND newest.company_id = mine.company_id
       ORDER BY mine.hidden_at DESC, a.name`,
-    [email, today],
+    [email, today, organizationId],
   );
   return rows
     .map(
