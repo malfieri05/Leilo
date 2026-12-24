@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_PASS_COOKIE, ACCESS_PASS_TTL_MS, accessPassCookie, readAccessPass, signAccessPass } from "@/lib/auth/access-pass";
 import { accessFor, normalizedEmail } from "@/lib/auth/invited";
+import { NOT_INVITED, markFailedReturn } from "@/lib/auth/login-error";
 import { PUBLIC_PATHS, isPublicPath } from "@/lib/auth/public-paths";
 import { auth, cookieSecret, emailFromSessionCookie } from "@/lib/auth/server";
 import { NEON_SESSION_COOKIES, NEON_SESSION_DATA_COOKIE } from "@/lib/auth/session-cookie";
@@ -18,7 +19,7 @@ export async function proxy(request: NextRequest) {
   const url = new URL(location, request.url);
   if (url.pathname !== "/login" || url.searchParams.has("next")) return response;
 
-  const next = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  const next = markFailedReturn(url, new URL(request.url));
   if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/login")) return response;
 
   url.searchParams.set("next", next);
@@ -54,7 +55,7 @@ async function refuseUninvited(request: NextRequest, response: NextResponse) {
 
   const refusal = request.nextUrl.pathname.startsWith("/api/")
     ? NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
-    : NextResponse.redirect(new URL("/login?error=denied", request.url));
+    : NextResponse.redirect(new URL(`/login?error=${NOT_INVITED}`, request.url));
   for (const name of [...NEON_SESSION_COOKIES, ACCESS_PASS_COOKIE]) {
     refusal.cookies.set({ name, value: "", path: "/", maxAge: 0, secure: true, httpOnly: true, sameSite: "lax" });
   }
