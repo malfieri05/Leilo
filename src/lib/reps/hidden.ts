@@ -32,8 +32,11 @@ type Hide = Pick<HiddenRecord, "kind" | "id" | "members">;
 /** `buys` is null when the company is outside the region or period on the page. */
 export type HiddenRow = HiddenRecord & { buys: BuysThrough | null };
 
-/** A saved hide with the newest paid order day on the location, or anywhere under the account. */
-export type SavedHide = HiddenRecord & { newestOrder: string | null };
+/**
+ * A saved hide with the newest paid order day on the location, or anywhere under the account, and whether a paid order
+ * there was added to ARK after the hide.
+ */
+export type SavedHide = HiddenRecord & { newestOrder: string | null; addedSince: boolean };
 
 export const REASON_MAX = 200;
 
@@ -47,8 +50,12 @@ export function cleanReason(value: unknown): string | null {
   return text ? text.slice(0, REASON_MAX).trim() : null;
 }
 
-/** Hidden until a paid order dated after the day it was hidden. */
-export function isStillHidden(hide: Pick<SavedHide, "hiddenOn" | "newestOrder">) {
+/**
+ * Hidden until a paid order dated after the day it was hidden, or until any paid order is added to ARK after it was
+ * hidden, whatever its date. KEHE and DSD report sales weeks late, so a new order can carry a date before the hide.
+ */
+export function isStillHidden(hide: Pick<SavedHide, "hiddenOn" | "newestOrder" | "addedSince">) {
+  if (hide.addedSince) return false;
   return hide.newestOrder == null || hide.newestOrder <= hide.hiddenOn;
 }
 

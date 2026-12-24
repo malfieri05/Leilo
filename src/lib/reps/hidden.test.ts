@@ -87,10 +87,16 @@ describe("hiding on My Accounts", () => {
   });
 
   it("ends when a paid order is dated after the day it was hidden", () => {
-    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: null }), true);
-    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: "2026-08-01" }), true);
-    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: "2026-12-10" }), true);
-    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: "2026-12-11" }), false);
+    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: null, addedSince: false }), true);
+    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: "2026-08-01", addedSince: false }), true);
+    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: "2026-12-10", addedSince: false }), true);
+    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: "2026-12-11", addedSince: false }), false);
+  });
+
+  it("ends a hide when a paid order is added after it, even one dated before it", () => {
+    // A KEHE or DSD report that lands after the hide, for a sale dated weeks earlier.
+    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: "2026-11-20", addedSince: true }), false);
+    assert.equal(isStillHidden({ hiddenOn: "2026-12-10", newestOrder: null, addedSince: true }), false);
   });
 
   it("cleans the reason", () => {
@@ -103,12 +109,15 @@ describe("hiding on My Accounts", () => {
 
 /** A small stand-in for the table: it answers the three queries the store sends, using only their parameters. */
 function table(orders: Record<string, string> = {}) {
-  const rows = new Map<string, { email: string; kind: string; id: string; reason: string | null; hidden_on: string }>();
+  const rows = new Map<string, { email: string; kind: string; id: string; reason: string | null; hidden_on: string; hidden_at: number }>();
+  /** When a paid order for each company reached ARK, on the same clock as hidden_at. */
+  const arrivals: Record<string, number> = {};
   let today = "2026-12-10";
+  let clock = 0;
   const run: Run = async (sql, params = []) => {
     if (/^\s*INSERT/.test(sql)) {
       const [email, kind, id, reason] = params as [string, string, string, string | null];
-      rows.set(`${email}|${kind}|${id}`, { email, kind, id, reason, hidden_on: today });
+      rows.set(`${email}|${kind}|${id}`, { email, kind, id, reason, hidden_on: today, hidden_at: ++clock });
       return [{ company_id: id }];
     }
     if (/^\s*DELETE/.test(sql)) {
@@ -117,11 +126,25 @@ function table(orders: Record<string, string> = {}) {
       return [];
     }
     assert.match(sql, /FROM my_accounts_hidden WHERE owner_email = \$1/);
+    assert.match(sql, /LEFT JOIN order_arrivals arrived ON arrived\.order_id = o\.id/);
+    assert.match(sql, /arrived\.added_at > mine\.hidden_at/);
     return [...rows.values()]
       .filter((row) => row.email === params[0])
-      .map((row) => ({ ...row, name: "Store", state: "CA", owner: "Ann", newest_order: orders[row.id] ?? null }));
+      .map(({ hidden_at, ...row }) => ({
+        ...row,
+        name: "Store",
+        state: "CA",
+        owner: "Ann",
+        newest_order: orders[row.id] ?? null,
+        added_since: (arrivals[row.id] ?? 0) > hidden_at,
+      }));
   };
-  return { run, setToday: (day: string) => (today = day), orders };
+  /** A paid order for `id` reaches ARK now, dated `day` (only kept as the newest day when it is newer). */
+  const arrive = (id: string, day: string) => {
+    arrivals[id] = ++clock;
+    if (!orders[id] || orders[id] < day) orders[id] = day;
+  };
+  return { run, setToday: (day: string) => (today = day), orders, arrive };
 }
 
 describe("the hidden list store", () => {
@@ -147,6 +170,17 @@ describe("the hidden list store", () => {
     setToday("2026-12-16");
     await hideRecord(run, ann, { kind: "location", id: A, reason: "" });
     assert.equal((await readHidden(run, ann, "2026-12-21")).length, 1);
+  });
+
+  it("brings a record back when a late report adds an order dated before the hide", async () => {
+    const { run, arrive } = table();
+    arrive(A, "2026-11-02"); // already in ARK before the hide
+    await hideRecord(run, ann, { kind: "location", id: A, reason: "" });
+    assert.equal((await readHidden(run, ann, "2026-12-21")).length, 1, "an order already in ARK keeps it hidden");
+    arrive(A, "2026-11-20"); // a KEHE report lands after the hide, dated three weeks before it
+    assert.deepEqual(await readHidden(run, ann, "2026-12-21"), []);
+    await hideRecord(run, ann, { kind: "location", id: A, reason: "" });
+    assert.equal((await readHidden(run, ann, "2026-12-21")).length, 1, "hiding again starts after that order");
   });
 
   it("keeps each person's hides apart", async () => {

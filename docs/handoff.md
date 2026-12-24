@@ -38,7 +38,9 @@ Backlog items 19 to 29 were added in the same round.
 
 - **Hide from my lists:** "Remove from my list" on every My Accounts list except Top locations / Top accounts, with an optional reason. New table
   `my_accounts_hidden`, keyed by the signed-in email; no existing table changed. A location comes back on a paid order
-  dated after the day it was hidden (Los Angeles dates). Hiding an account hides its locations too. Hides are read live
+  dated after the day it was hidden (Los Angeles dates), or on any paid order added to ARK after the hide, even one dated
+  earlier (late KEHE / DSD reports). Arrival times are in the new table `order_arrivals`, which the sync writes only when
+  it inserts a new order; orders saved before Dec 24, 2026 have no row and count as old. Hiding an account hides its locations too. Hides are read live
   and applied after the shared numbers load (`src/lib/reps/view.ts`), so they cannot reach another person or page. Tiles
   that count listed records leave them out and say "(n hidden)"; revenue, owned counts, PODs, activity and the all-reps
   table count everything. Model and tests: `src/lib/reps/hidden.ts`.

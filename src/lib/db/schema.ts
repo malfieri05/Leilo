@@ -684,7 +684,8 @@ export const schemaStatements = [
   )`,
   `CREATE INDEX IF NOT EXISTS product_fit_log_at_idx ON product_fit_log (organization_id, at DESC)`,
   // "Remove from my list" on My Accounts: one row per person and location or account. company_id is accounts.id. A paid
-  // order dated after hidden_on ends the hide without touching the row. See src/lib/reps/hidden.ts.
+  // order dated after hidden_on, or added to ARK after hidden_at, ends the hide without touching the row. See
+  // src/lib/reps/hidden.ts.
   `CREATE TABLE IF NOT EXISTS my_accounts_hidden (
     owner_email text NOT NULL,
     kind text NOT NULL CHECK (kind IN ('location', 'account')),
@@ -693,6 +694,13 @@ export const schemaStatements = [
     hidden_on date NOT NULL,
     hidden_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (owner_email, kind, company_id)
+  )`,
+  // When each order was first saved in ARK. The sync writes a row only when it inserts a new order
+  // (src/lib/sources/persist.ts). Orders saved before this table existed have no row and count as added long ago. A hide
+  // on My Accounts ends when a paid order under it arrives after hidden_at, even one dated earlier (late KEHE / DSD reports).
+  `CREATE TABLE IF NOT EXISTS order_arrivals (
+    order_id uuid PRIMARY KEY,
+    added_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,

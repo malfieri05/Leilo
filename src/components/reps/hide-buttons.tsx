@@ -74,8 +74,8 @@ function HideDialog({ kind, id, name, onClose }: Target & { onClose: () => void 
           </h2>
           <p className="mt-1 text-sm text-ink">
             <span className="font-semibold text-heading">{name}</span>
-            {kind === "account" ? " and its locations leave" : " leaves"} your My Accounts lists only. It comes back if it
-            orders after today, or when you restore it from Hidden.
+            {kind === "account" ? " and its locations leave" : " leaves"} your My Accounts lists only. It comes back when a
+            new paid order for it reaches ARK, even a late report dated earlier, or when you restore it from Hidden.
           </p>
         </div>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-heading">

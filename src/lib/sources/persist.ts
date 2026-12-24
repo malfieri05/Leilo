@@ -317,13 +317,29 @@ async function upsertOrders(
         hubspot_object_id = COALESCE(EXCLUDED.hubspot_object_id, orders.hubspot_object_id),
         hubspot_order_name = COALESCE(EXCLUDED.hubspot_order_name, orders.hubspot_order_name),
         updated_at = now()
-      RETURNING id, external_id`,
+      RETURNING id, external_id, (xmax = 0) AS inserted`,
       params,
-    )) as { id: string; external_id: string }[];
+    )) as { id: string; external_id: string; inserted: boolean }[];
     for (const row of rows) ids.set(row.external_id, row.id);
+    await stampArrivals(
+      sql,
+      rows.filter((row) => row.inserted).map((row) => row.id),
+    );
   }
   await stampDsdPartners(sql, orders, ids);
   return ids;
+}
+
+/**
+ * Notes when an order was first saved in ARK. `xmax = 0` in RETURNING marks a row the upsert inserted rather than
+ * updated, so a re-synced order keeps its first time. My Accounts uses this to end a hide on a late-reported order.
+ */
+async function stampArrivals(sql: Sql, orderIds: string[]) {
+  if (!orderIds.length) return;
+  await sql.query(
+    `INSERT INTO order_arrivals (order_id) SELECT unnest($1::uuid[]) ON CONFLICT (order_id) DO NOTHING`,
+    [orderIds],
+  );
 }
 
 /** Store the raw DSD label and store with the partner they resolve to. Unresolved orders keep null key and id. */

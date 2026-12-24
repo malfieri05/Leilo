@@ -21,5 +21,5 @@ export const REP_TIPS = {
   overdueChannel: "The channel of its last order, with the DSD partner.",
   lifetime: "All paid orders this location has ever placed, in any period.",
   hidden:
-    "Locations and accounts you removed from your lists, for any rep or region. Only your My Accounts leaves them out. Everyone else, and every other page, still shows them. One comes back by itself when it has a paid order dated after the day you hid it.",
+    "Locations and accounts you removed from your lists, for any rep or region. Only your My Accounts leaves them out. Everyone else, and every other page, still shows them. One comes back by itself when a new paid order for it reaches ARK after you hid it, even a late KEHE or DSD report dated earlier.",
 } as const;

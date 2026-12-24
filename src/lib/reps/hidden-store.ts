@@ -15,7 +15,10 @@ const KINDS: readonly HideKind[] = ["location", "account"];
 
 const text = (value: unknown) => (value == null || value === "" ? null : String(value));
 
-/** What this person has hidden now, newest first. Anything with a newer paid order is back on their lists. */
+/**
+ * What this person has hidden now, newest first. Anything with a paid order dated after the hide day, or a paid order
+ * added to ARK after the hide (`order_arrivals`), is back on their lists.
+ */
 export async function readHidden(run: Run, email: string, today: string): Promise<HiddenRecord[]> {
   const rows = await run(
     `WITH RECURSIVE mine AS (
@@ -29,13 +32,19 @@ export async function readHidden(run: Run, email: string, today: string): Promis
         WHERE m.kind = 'account' AND m.n < 8
      ),
      newest AS (
-       SELECT m.kind, m.company_id, MAX(o.ship_date) AS day
-         FROM members m JOIN orders o ON o.account_id = m.id
-        WHERE ${hubspotRetailerPaidSql("o")} AND COALESCE(o.revenue, 0) > 0 AND o.ship_date <= $2::date
+       SELECT m.kind, m.company_id,
+              MAX(o.ship_date) FILTER (WHERE o.ship_date <= $2::date) AS day,
+              COALESCE(bool_or(arrived.added_at > mine.hidden_at), false) AS added_since
+         FROM members m
+         JOIN mine ON mine.kind = m.kind AND mine.company_id = m.company_id
+         JOIN orders o ON o.account_id = m.id
+         LEFT JOIN order_arrivals arrived ON arrived.order_id = o.id
+        WHERE ${hubspotRetailerPaidSql("o")} AND COALESCE(o.revenue, 0) > 0
         GROUP BY 1, 2
      )
      SELECT mine.kind, mine.company_id::text AS id, a.name, NULLIF(a.state_code, '') AS state,
             NULLIF(btrim(a.owner_name), '') AS owner, mine.reason, mine.hidden_on::text AS hidden_on, newest.day::text AS newest_order,
+            COALESCE(newest.added_since, false) AS added_since,
             ARRAY(SELECT DISTINCT m.id::text FROM members m
                    WHERE m.kind = mine.kind AND m.company_id = mine.company_id) AS members
        FROM mine
@@ -55,6 +64,7 @@ export async function readHidden(run: Run, email: string, today: string): Promis
         reason: text(row.reason),
         hiddenOn: String(row.hidden_on).slice(0, 10),
         newestOrder: text(row.newest_order)?.slice(0, 10) ?? null,
+        addedSince: row.added_since === true,
         members: Array.isArray(row.members) ? row.members.map(String) : [],
       }),
     )
