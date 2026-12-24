@@ -1,4 +1,5 @@
 import {
+  isQuarterKey,
   parseSalesQuery,
   type ResolvedPeriod,
   type SalesQuery,
@@ -185,7 +186,7 @@ export function parseDistributorFilters(input: SearchInput): DistributorFilters 
 
 /** Query string that reproduces a view, for links and Export "Copy link". Defaults are left out. */
 export function directoryQueryString(
-  scopeQuery: Pick<SalesQuery, "region" | "range" | "from" | "to">,
+  scopeQuery: Pick<SalesQuery, "region" | "range" | "from" | "to"> & { year?: number | null },
   level: DirectoryLevel | null,
   filters: Partial<DirectoryFilters> | null,
 ) {
@@ -196,6 +197,7 @@ export function directoryQueryString(
     params.set("from", scopeQuery.from);
     params.set("to", scopeQuery.to);
   }
+  if (isQuarterKey(scopeQuery.range) && scopeQuery.year) params.set("year", String(scopeQuery.year));
   if (level === "locations") params.set("level", "locations");
   if (filters) {
     if (filters.q) params.set("q", filters.q);

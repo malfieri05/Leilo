@@ -32,7 +32,7 @@ import { channelKeys, parseSalesQuery, todayIso, type ChannelKey, type RegionKey
 import { loadUnfiHero, loadUnfiRest } from "@/lib/sources/unfi-overview";
 
 /** The views most people open first, nationwide. Year to date is the default, so it goes first. */
-type WarmRange = "ytd" | "mtd" | "all";
+type WarmRange = "ytd" | "mtd" | "qtd" | "all";
 
 /** No new view starts after this much of the 5-minute function limit, which leaves room for the one that is running. */
 const LAST_START_MS = 255_000;
@@ -78,13 +78,14 @@ function warmViews(now: Date): WarmView[] {
 }
 
 /**
- * Loaded after the new numbers are published, so they never hold them back: All time (the slowest views to build),
- * California and Southeast year to date, and Data issues.
+ * Loaded after the new numbers are published, so they never hold them back: quarter to date, All time (the slowest
+ * views to build), California and Southeast year to date, and Data issues.
  */
 function laterViews(now: Date): WarmView[] {
   const regional = (region: RegionKey) =>
     channelKeys.map((channel) => ({ name: `${channel} ytd ${region}`, load: () => loadPage(channel, "ytd", now, region) }));
   return [
+    ...channelKeys.map((channel) => ({ name: `${channel} qtd`, load: () => loadPage(channel, "qtd", now) })),
     ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),
     ...regional("california"),
     ...regional("southeast"),

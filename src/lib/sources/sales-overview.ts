@@ -301,6 +301,7 @@ function cacheQuery(query: SalesQuery, cohort: SalesQuery["cohort"] = null): Sal
     range: query.range,
     from: query.from,
     to: query.to,
+    year: query.year,
     segment: "industry",
     segmentValue: "",
     cohort,

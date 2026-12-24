@@ -334,6 +334,7 @@ function CompetitorDoorFilter({
       <input type="hidden" name="range" value={query.range} />
       {query.from ? <input type="hidden" name="from" value={query.from} /> : null}
       {query.to ? <input type="hidden" name="to" value={query.to} /> : null}
+      {query.year ? <input type="hidden" name="year" value={query.year} /> : null}
       <p className="text-sm text-muted">
         Doors already in ARK for a competitor, excluding names that match a current account. Industry applies when the
         door row has an industry type.

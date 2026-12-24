@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InfoTip } from "@/components/info-tip";
@@ -9,9 +9,13 @@ import { SlideToggle } from "@/components/slide-toggle";
 import { fillInventoryHrefLive, salesHref, salesHrefLive } from "@/lib/sales-channel";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import {
-  rangeKeys,
+  isQuarterKey,
+  quarterKeys,
+  quarterStart,
+  quarterYears,
   regionKeys,
-  type RangeKey,
+  todayIso,
+  type QuarterKey,
   type RegionKey,
   type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
@@ -22,12 +26,23 @@ const regionLabels: Record<RegionKey, string> = {
   southeast: "Southeast",
 };
 
-const rangeLabels: Record<RangeKey, string> = {
-  mtd: "MTD",
-  ytd: "YTD",
-  custom: "Custom",
-  all: "All time",
-};
+/** The Period buttons. Quarter and Custom open a second row to pick the quarter or the dates. */
+type PeriodChoice = "mtd" | "qtd" | "ytd" | "quarter" | "all" | "custom";
+
+const periodChoices: { id: PeriodChoice; label: string }[] = [
+  { id: "mtd", label: "MTD" },
+  { id: "qtd", label: "QTD" },
+  { id: "ytd", label: "YTD" },
+  { id: "quarter", label: "Quarter" },
+  { id: "all", label: "All time" },
+  { id: "custom", label: "Custom" },
+];
+
+function openRow(query: SalesQuery): "custom" | "quarter" | null {
+  if (query.range === "custom") return "custom";
+  if (isQuarterKey(query.range)) return "quarter";
+  return null;
+}
 
 export function SalesFilters({
   query,
@@ -55,15 +70,22 @@ export function SalesFilters({
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
-  const [customOpen, setCustomOpen] = useState(query.range === "custom");
+  const [open, setOpen] = useState(openRow(query));
   const [from, setFrom] = useState(query.from ?? "");
   const [to, setTo] = useState(query.to ?? "");
+  const today = todayIso();
+  const [year, setYear] = useState(query.year ?? Number(today.slice(0, 4)));
 
-  useEffect(() => {
+  // When the period in the URL changes (a click, Back, a bookmark), the controls follow it.
+  const urlPeriod = `${query.range}|${query.from}|${query.to}|${query.year}`;
+  const [shownPeriod, setShownPeriod] = useState(urlPeriod);
+  if (shownPeriod !== urlPeriod) {
+    setShownPeriod(urlPeriod);
     setFrom(query.from ?? "");
     setTo(query.to ?? "");
-    setCustomOpen(query.range === "custom");
-  }, [query.from, query.range, query.to]);
+    setOpen(openRow(query));
+    if (query.year) setYear(query.year);
+  }
 
   function hrefFor(patch: Partial<SalesQuery>) {
     if (hrefBuilder) return hrefBuilder(patch);
@@ -82,17 +104,49 @@ export function SalesFilters({
   }
 
   const accent = channelAccent(query.channel);
-  const periodToggleValue: RangeKey = customOpen
-    ? "custom"
-    : query.range === "mtd" || query.range === "all" || query.range === "custom"
-      ? query.range
-      : "ytd";
+  const periodToggleValue: PeriodChoice =
+    open ?? (query.range === "mtd" || query.range === "qtd" || query.range === "all" ? query.range : "ytd");
+  const quarter = isQuarterKey(query.range) ? query.range : null;
+  // Only quarters that have started; a later quarter of this year has no days yet.
+  const quarterOptions = quarterKeys
+    .filter((key) => quarterStart(year, key) <= today)
+    .map((key) => ({ id: key, label: key.toUpperCase() }));
 
   return (
     <PageHead
       title={title}
       below={
-        showPeriod && customOpen ? (
+        showPeriod && open === "quarter" ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-[14px] bg-cream px-3 py-2 md:ml-auto md:w-fit">
+            <span className="shrink-0 text-xs font-medium italic text-muted">Quarter</span>
+            <select
+              aria-label="Quarter year"
+              value={year}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                setYear(next);
+                if (quarter) go({ range: quarter, year: next, from: null, to: null });
+              }}
+              className="field w-auto min-w-[6rem]"
+            >
+              {quarterYears(today).map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            <SlideToggle<QuarterKey>
+              className="shrink-0 !max-w-none"
+              label="Quarter"
+              value={quarter ?? ("" as QuarterKey)}
+              selectedTextClass={accent.toggleSelected}
+              thumbRingClass={accent.toggleThumbRing}
+              options={quarterOptions}
+              onIntent={(key) => intent({ range: key, year, from: null, to: null })}
+              onChange={(key) => go({ range: key, year, from: null, to: null })}
+            />
+          </div>
+        ) : showPeriod && open === "custom" ? (
           <form
             className="mt-2 flex flex-wrap items-center gap-2 rounded-[14px] bg-cream px-3 py-2 md:ml-auto md:w-fit"
             onSubmit={(event) => {
@@ -150,18 +204,18 @@ export function SalesFilters({
             value={periodToggleValue}
             selectedTextClass={accent.toggleSelected}
             thumbRingClass={accent.toggleThumbRing}
-            options={rangeKeys.map((range) => ({ id: range, label: rangeLabels[range] }))}
-            onIntent={(range) => {
-              if (range === "custom") return;
-              intent({ range, from: null, to: null });
+            options={periodChoices}
+            onIntent={(choice) => {
+              if (choice === "custom" || choice === "quarter") return;
+              intent({ range: choice, from: null, to: null, year: null });
             }}
-            onChange={(range) => {
-              if (range === "custom") {
-                setCustomOpen(true);
+            onChange={(choice) => {
+              if (choice === "custom" || choice === "quarter") {
+                setOpen(choice);
                 return;
               }
-              setCustomOpen(false);
-              go({ range, from: null, to: null });
+              setOpen(null);
+              go({ range: choice, from: null, to: null, year: null });
             }}
           />
           <InfoTip

@@ -1,5 +1,5 @@
 import { pageMetaFor } from "@/lib/page-meta";
-import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
+import { parseSalesQuery, periodSlug } from "@/lib/sources/sales-overview-model";
 import { localDateStamp } from "@/lib/export/format";
 import type { ExportSheet } from "@/lib/export/types";
 import { searchRecord, slugPart, viewExportParts, viewFilterSummary } from "@/lib/export/view-context";
@@ -53,7 +53,7 @@ export function csvFileName(pathname: string, search: string, table?: string, re
   if (/^\/(accounts|locations|distributors)\/[^/]+$/.test(pathname) && pathname !== "/accounts/enrichment") {
     page = record?.trim() || pageMetaFor(pathname).title;
     const { query } = parseSalesQuery({ ...input, channel: "all" });
-    scope = [query.region, query.range === "custom" && query.from && query.to ? `${query.from}-to-${query.to}` : query.range];
+    scope = [query.region, periodSlug(query)];
   } else {
     const named = ["Nationwide", "California", "Southeast", "Accounts", "Locations", "As of today", parts.periodLabel ?? ""];
     extra = viewFilterSummary(pathname, search)

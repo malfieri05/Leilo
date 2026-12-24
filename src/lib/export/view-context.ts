@@ -5,7 +5,7 @@ import { parseReorderFilters } from "@/lib/reorder/model";
 import { parseNcFilters } from "@/lib/new-customers/model";
 import { pageMetaFor } from "@/lib/page-meta";
 import { parsePromoQuery } from "@/lib/sources/promo-model";
-import { parseSalesQuery } from "@/lib/sources/sales-overview-model";
+import { parseSalesQuery, periodSlug } from "@/lib/sources/sales-overview-model";
 import { parseSpinsQuery } from "@/lib/sources/spins-model";
 
 const REGION_LABEL: Record<string, string> = {
@@ -17,6 +17,7 @@ const REGION_LABEL: Record<string, string> = {
 const RANGE_LABEL: Record<string, string> = {
   mtd: "MTD",
   ytd: "YTD",
+  qtd: "QTD",
   all: "All time",
   custom: "Custom",
 };
@@ -67,9 +68,7 @@ export function viewExportParts(pathname: string, search: string) {
   }
   if (usesSalesFilters(pathname)) {
     const { query, period } = parseSalesQuery(input);
-    const periodKey =
-      query.range === "custom" && query.from && query.to ? `${query.from}-to-${query.to}` : query.range;
-    return { page, region: query.region, period: periodKey, periodLabel: period.label, query };
+    return { page, region: query.region, period: periodSlug(query), periodLabel: period.label, query };
   }
   return { page, region: "all", period: "current" };
 }
@@ -98,8 +97,8 @@ export function viewFilterSummary(pathname: string, search: string) {
     return bits.join(" · ");
   }
   if (pathname === "/lead-gen") {
-    const { query } = parseSalesQuery(input);
-    bits.push(REGION_LABEL[query.region] ?? query.region, RANGE_LABEL[query.range] ?? query.range);
+    const { query, period } = parseSalesQuery(input);
+    bits.push(REGION_LABEL[query.region] ?? query.region, RANGE_LABEL[query.range] ?? period.label);
     if (input.competitor) bits.push(`Competitor ${input.competitor}`);
     if (input.leadState) bits.push(`State ${input.leadState}`);
     if (input.leadIndustry) bits.push(`Industry ${input.leadIndustry}`);

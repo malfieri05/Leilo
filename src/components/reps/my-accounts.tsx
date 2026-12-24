@@ -194,7 +194,7 @@ export function MyAccounts(props: Props) {
 
 /** Region and period only, for links to other pages. */
 function scopeOnly(input: SearchInput): SearchInput {
-  return Object.fromEntries(Object.entries(input).filter(([key]) => ["region", "range", "from", "to"].includes(key)));
+  return Object.fromEntries(Object.entries(input).filter(([key]) => ["region", "range", "from", "to", "year"].includes(key)));
 }
 
 function ViewerNote({ viewer }: { viewer: RepViewer }) {

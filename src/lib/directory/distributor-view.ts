@@ -1,6 +1,7 @@
 import { directoryHref } from "@/lib/directory/links";
 import { one, type SearchInput } from "@/lib/directory/params";
 import type { DirectoryLevel, DirectoryScope, DistributorMonthly, DistributorRow } from "@/lib/directory/types";
+import { isQuarterKey } from "@/lib/sources/sales-overview-model";
 
 /** Shaping for the distributor page. No database access, so it can be tested alone. */
 
@@ -20,16 +21,24 @@ export function salesMonths(monthly: DistributorMonthly, asOf: string): SalesMon
 }
 
 /** "YTD sales through", named for the period the global filter is on. */
-export function salesLabel(scope: Pick<DirectoryScope, "range">, flow: "to" | "through") {
+export function salesLabel(scope: Pick<DirectoryScope, "range"> & { periodLabel?: string }, flow: "to" | "through") {
   if (scope.range === "ytd") return `YTD sales ${flow}`;
   if (scope.range === "mtd") return `MTD sales ${flow}`;
+  if (scope.range === "qtd") return `QTD sales ${flow}`;
+  if (isQuarterKey(scope.range) && scope.periodLabel) return `${scope.periodLabel} sales ${flow}`;
   if (scope.range === "all") return `Sales ${flow} (all time)`;
   return `Sales ${flow} (period)`;
 }
 
 /** The /accounts list filtered to this distributor, for the same region and period. */
 export function servedListHref(input: SearchInput, keys: string[], level: DirectoryLevel) {
-  const scope = { region: one(input.region), range: one(input.range), from: one(input.from), to: one(input.to) };
+  const scope = {
+    region: one(input.region),
+    range: one(input.range),
+    from: one(input.from),
+    to: one(input.to),
+    year: one(input.year),
+  };
   return directoryHref("/accounts", scope, {
     through: keys.join(","),
     level: level === "locations" ? "locations" : null,

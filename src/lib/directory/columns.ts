@@ -1,20 +1,25 @@
 import { ACCOUNT_SORTS, DISTRIBUTOR_SORTS, LOCATION_SORTS, PAGE_SIZES, one, type SearchInput } from "@/lib/directory/params";
 import type { DirectoryLevel, DirectoryScope } from "@/lib/directory/types";
+import { isQuarterKey } from "@/lib/sources/sales-overview-model";
 
 export const NO_INDUSTRY = "Needs a type";
 
 /** Header for the revenue column, so it names the period the global filter is on. */
-export function revenueLabel(scope: Pick<DirectoryScope, "range">) {
+export function revenueLabel(scope: Pick<DirectoryScope, "range"> & { periodLabel?: string }) {
   if (scope.range === "ytd") return "YTD revenue";
   if (scope.range === "mtd") return "MTD revenue";
+  if (scope.range === "qtd") return "QTD revenue";
+  if (isQuarterKey(scope.range) && scope.periodLabel) return `${scope.periodLabel} revenue`;
   if (scope.range === "all") return "Revenue (all time)";
   return "Revenue (period)";
 }
 
 /** Header for an order count, named for the same period. */
-export function ordersLabel(scope: Pick<DirectoryScope, "range">) {
+export function ordersLabel(scope: Pick<DirectoryScope, "range"> & { periodLabel?: string }) {
   if (scope.range === "ytd") return "Orders YTD";
   if (scope.range === "mtd") return "Orders MTD";
+  if (scope.range === "qtd") return "Orders QTD";
+  if (isQuarterKey(scope.range) && scope.periodLabel) return `Orders ${scope.periodLabel}`;
   if (scope.range === "all") return "Orders (all time)";
   return "Orders (period)";
 }
@@ -104,7 +109,7 @@ const SORTS: Record<DirectoryTable, readonly string[]> = {
   distributors: DISTRIBUTOR_SORTS,
 };
 
-export function columnLabel(column: DirectoryColumn, scope: Pick<DirectoryScope, "range">) {
+export function columnLabel(column: DirectoryColumn, scope: Pick<DirectoryScope, "range"> & { periodLabel?: string }) {
   return column.id === "revenue" ? revenueLabel(scope) : column.label;
 }
 

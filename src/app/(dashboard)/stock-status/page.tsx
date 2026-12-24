@@ -16,6 +16,7 @@ const chromeFallbackQuery: SalesQuery = {
   range: "ytd",
   from: null,
   to: null,
+  year: null,
   segment: "industry",
   segmentValue: "",
   cohort: null,

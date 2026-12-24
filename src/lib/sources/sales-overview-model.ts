@@ -6,8 +6,12 @@ export type ChannelKey = (typeof channelKeys)[number];
 export const regionKeys = ["nationwide", "california", "southeast"] as const;
 export type RegionKey = (typeof regionKeys)[number];
 
-export const rangeKeys = ["mtd", "ytd", "all", "custom"] as const;
+export const quarterKeys = ["q1", "q2", "q3", "q4"] as const;
+export type QuarterKey = (typeof quarterKeys)[number];
+export const rangeKeys = ["mtd", "qtd", "ytd", "all", "custom", ...quarterKeys] as const;
 export type RangeKey = (typeof rangeKeys)[number];
+/** The first year with orders; the quarter year picker starts here. */
+export const FIRST_SALES_YEAR = 2022;
 /** Legacy URL value; parseSalesQuery maps it to ytd (still has YoY compare dates). */
 const LEGACY_RANGE_KEYS = ["ytd-vs"] as const;
 
@@ -43,6 +47,8 @@ export type SalesQuery = {
   range: RangeKey;
   from: string | null;
   to: string | null;
+  /** The year of a Q1 to Q4 period. Null for every other period. */
+  year: number | null;
   segment: SegmentKey;
   segmentValue: string;
   cohort: CohortId | null;
@@ -213,7 +219,13 @@ export function parseSalesQuery(
     : oneOf(rawRange, rangeKeys, "ytd");
   const from = validIso(one(input.from));
   const to = validIso(one(input.to));
-  const range: RangeKey = requested === "custom" && from && to ? "custom" : requested === "custom" ? "ytd" : requested;
+  const currentYear = Number(today.slice(0, 4));
+  const yearRaw = Number(one(input.year));
+  const quarterYear =
+    Number.isInteger(yearRaw) && yearRaw >= FIRST_SALES_YEAR && yearRaw <= currentYear ? yearRaw : currentYear;
+  let range: RangeKey = requested === "custom" && from && to ? "custom" : requested === "custom" ? "ytd" : requested;
+  // A quarter that has not started yet has no days to show, so it opens the current quarter.
+  if (isQuarterKey(range) && quarterStart(quarterYear, range) > today) range = "qtd";
   const segment = oneOf(one(input.segment), segmentKeys, "industry");
   const segmentValue = one(input.segmentValue).trim();
   const cohort = oneOfOrNull(one(input.cohort), cohortIds);
@@ -227,6 +239,7 @@ export function parseSalesQuery(
     range,
     from: range === "custom" ? from : null,
     to: range === "custom" ? to : null,
+    year: isQuarterKey(range) ? quarterYear : null,
     segment,
     segmentValue,
     cohort,
@@ -251,12 +264,27 @@ export function resolvePeriod(query: SalesQuery, today: string): ResolvedPeriod 
       compareTo: shiftYears(to, -1),
     };
   }
+  if (isQuarterKey(query.range)) {
+    const year = query.year ?? Number(today.slice(0, 4));
+    const from = quarterStart(year, query.range);
+    const end = quarterEnd(year, query.range);
+    // The quarter still running stops at today, like YTD, and compares with the same dates last year.
+    const to = end > today ? today : end;
+    return {
+      key: query.range,
+      label: quarterLabel(query.range, year),
+      from,
+      to,
+      compareFrom: shiftYears(from, -1),
+      compareTo: shiftYears(to, -1),
+    };
+  }
   const [year, month] = today.split("-");
-  const from = query.range === "mtd" ? `${year}-${month}-01` : `${year}-01-01`;
-  const key: RangeKey = query.range === "mtd" ? "mtd" : "ytd";
+  const key: RangeKey = query.range === "mtd" ? "mtd" : query.range === "qtd" ? "qtd" : "ytd";
+  const from = key === "mtd" ? `${year}-${month}-01` : key === "qtd" ? currentQuarterStart(today) : `${year}-01-01`;
   return {
     key,
-    label: key === "mtd" ? "MTD" : "YTD",
+    label: key === "mtd" ? "MTD" : key === "qtd" ? "QTD" : "YTD",
     from,
     to: today,
     compareFrom: shiftYears(from, -1),
@@ -273,6 +301,7 @@ export function salesQueryString(query: SalesQuery, patch: Partial<SalesQuery> =
     params.set("from", next.from);
     params.set("to", next.to);
   }
+  if (isQuarterKey(next.range) && next.year) params.set("year", String(next.year));
   if (next.segment !== "industry") params.set("segment", next.segment);
   if (next.segmentValue) params.set("segmentValue", next.segmentValue);
   if (next.cohort) params.set("cohort", next.cohort);
@@ -339,6 +368,49 @@ export function cohortTitle(id: CohortId) {
     case "two-year":
       return "Two-year buyers (legacy)";
   }
+}
+
+export function isQuarterKey(value: string): value is QuarterKey {
+  return (quarterKeys as readonly string[]).includes(value);
+}
+
+/** First day of a calendar quarter. */
+export function quarterStart(year: number, quarter: QuarterKey) {
+  return `${year}-${pad(quarterKeys.indexOf(quarter) * 3 + 1)}-01`;
+}
+
+/** Last day of a calendar quarter. */
+export function quarterEnd(year: number, quarter: QuarterKey) {
+  const lastMonth = quarterKeys.indexOf(quarter) * 3 + 3;
+  const lastDay = new Date(Date.UTC(year, lastMonth, 0)).getUTCDate();
+  return `${year}-${pad(lastMonth)}-${pad(lastDay)}`;
+}
+
+/** The calendar quarter a date falls in. */
+export function quarterOf(iso: string): QuarterKey {
+  return quarterKeys[Math.floor((Number(iso.slice(5, 7)) - 1) / 3)];
+}
+
+export function currentQuarterStart(today: string) {
+  return quarterStart(Number(today.slice(0, 4)), quarterOf(today));
+}
+
+export function quarterLabel(quarter: QuarterKey, year: number) {
+  return `${quarter.toUpperCase()} ${year}`;
+}
+
+/** The period as a file-name piece: "ytd", "q3-2025" or "2026-01-01-to-2026-03-31". */
+export function periodSlug(query: Pick<SalesQuery, "range" | "from" | "to" | "year">) {
+  if (query.range === "custom" && query.from && query.to) return `${query.from}-to-${query.to}`;
+  if (isQuarterKey(query.range) && query.year) return `${query.range}-${query.year}`;
+  return query.range;
+}
+
+/** Years the quarter picker offers, newest first. */
+export function quarterYears(today: string) {
+  const years: number[] = [];
+  for (let year = Number(today.slice(0, 4)); year >= FIRST_SALES_YEAR; year -= 1) years.push(year);
+  return years;
 }
 
 export function formatSpan(from: string, to: string) {

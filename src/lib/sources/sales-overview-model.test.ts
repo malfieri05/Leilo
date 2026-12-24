@@ -26,6 +26,7 @@ const baseQuery: SalesQuery = {
   range: "ytd",
   from: null,
   to: null,
+  year: null,
   segment: "industry",
   segmentValue: "",
   cohort: null,
@@ -67,7 +68,7 @@ describe("resolvePeriod", () => {
 
   it("uses the calendar month for month to date", () => {
     const period = resolvePeriod(
-      { channel: "all", region: "nationwide", range: "mtd", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
+      { channel: "all", region: "nationwide", range: "mtd", from: null, to: null, year: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
       "2026-11-21",
     );
     assert.equal(period.from, "2026-11-01");
@@ -79,7 +80,7 @@ describe("resolvePeriod", () => {
   it("clamps a leap day when shifting back a year", () => {
     assert.equal(shiftYears("2024-02-29", -1), "2023-02-28");
     const period = resolvePeriod(
-      { channel: "all", region: "nationwide", range: "ytd", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
+      { channel: "all", region: "nationwide", range: "ytd", from: null, to: null, year: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
       "2024-02-29",
     );
     assert.equal(period.compareTo, "2023-02-28");
@@ -87,7 +88,7 @@ describe("resolvePeriod", () => {
 
   it("drops the comparison for all time and swaps an inverted custom range", () => {
     const all = resolvePeriod(
-      { channel: "all", region: "nationwide", range: "all", from: null, to: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
+      { channel: "all", region: "nationwide", range: "all", from: null, to: null, year: null, segment: "industry", segmentValue: "", cohort: null, tier: null, partner: null },
       "2026-11-21",
     );
     assert.equal(all.from, null);
@@ -100,6 +101,7 @@ describe("resolvePeriod", () => {
         range: "custom",
         from: "2026-06-01",
         to: "2026-03-01",
+        year: null,
         segment: "industry",
         segmentValue: "",
         cohort: null,
@@ -117,7 +119,7 @@ describe("resolvePeriod", () => {
   it("writes header dates as month/day/year", () => {
     const { period } = parseSalesQuery({}, new Date("2026-12-09T16:00:00Z"));
     assert.equal(formatShortSpan(period.compareFrom!, period.compareTo!), "1/1/25 to 12/9/25");
-    assert.equal(headerPeriodLabel(period), "Year to date");
+    assert.equal(headerPeriodLabel(period), "YTD");
   });
 
   it("falls back to year to date when a custom range is incomplete", () => {
