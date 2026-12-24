@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth/client";
+import { CANCELLED, clientErrorCode, loginErrorCallback, loginErrorMessage } from "@/lib/auth/login-error";
 
 const LOGIN_LOGO_SRC = "/LeiloW2.png";
 
@@ -9,18 +10,35 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
 
+  useEffect(() => {
+    // Back from Google's page with the Back button: the browser restores this page as it was, still "Opening Google…".
+    function onPageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      setPending(false);
+      setError(loginErrorMessage(CANCELLED));
+    }
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
   async function continueWithGoogle() {
     setPending(true);
     setError(null);
-    const result = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: next,
-      errorCallbackURL: `/login?error=denied&next=${encodeURIComponent(next)}`,
-    });
-    if (result.error) {
-      setError(loginErrorMessage(result.error.message));
-      setPending(false);
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: next,
+        errorCallbackURL: loginErrorCallback(next),
+      });
+      if (result.error) fail(result.error);
+    } catch (thrown) {
+      fail(thrown);
     }
+  }
+
+  function fail(reason: unknown) {
+    setError(loginErrorMessage(clientErrorCode(reason)));
+    setPending(false);
   }
 
   return (
@@ -50,7 +68,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
 
         {error ? (
           <p
-            className="mt-5 rounded-xl border border-sale/35 bg-sale/10 px-3.5 py-2.5 text-left text-sm leading-snug text-on-chrome"
+            className="mt-5 rounded-xl border border-sale/35 bg-sale/10 px-3.5 py-2.5 text-left text-sm leading-snug break-words text-on-chrome"
             role="alert"
           >
             {error}
@@ -73,15 +91,6 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
       </div>
     </div>
   );
-}
-
-function loginErrorMessage(message: string | undefined) {
-  const text = (message ?? "").toLowerCase();
-  if (text.includes("sign") && text.includes("disabled")) {
-    return "This Google account is not on the invite list. Ask an admin to add your work email.";
-  }
-  if (text.includes("cancel")) return "Google sign-in was cancelled.";
-  return "Sign in did not complete. Try again.";
 }
 
 function GoogleMark() {

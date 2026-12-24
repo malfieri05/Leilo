@@ -36,15 +36,29 @@ The invite list is the `access_emails` table. Google sign-in creates a Neon Auth
 node --env-file=.env.local scripts/access.mjs add person@leilo.com
 ```
 
-They open `/login` and choose Continue with Google, using that same email. Anyone else is signed out and sent back to the login page.
+They open `/login` and choose Continue with Google, using that same email. Anyone else is signed out and sent back to the login page, which says why (see "Sign-in errors").
 
-Inviting someone also gives them a verified Neon Auth user, so Google sign-in works the first time. If you create a Neon Auth user another way (through the Neon API or Console), mark its email as verified (`"emailVerified" = true` in `neon_auth."user"`). Otherwise Neon Auth refuses to attach the person's Google login to it, and the login page sends them back with `error=account_not_linked` in the address. The 8 users created for the database move on Dec 20, 2026 were fixed this way.
+Inviting someone also gives them a verified Neon Auth user, so Google sign-in works the first time. If you create a Neon Auth user another way (through the Neon API or Console), mark its email as verified (`"emailVerified" = true` in `neon_auth."user"`). Otherwise Neon Auth refuses to attach the person's Google login to it, and the login page shows the `account_not_linked` message below. The 8 users created for the database move on Dec 20, 2026 were fixed this way.
 
 My Accounts opens the book of the HubSpot owner with the same email. When the two emails differ, pick the HubSpot owner on the Users page. An admin can open every rep's book and the Users page (`my_accounts_admin`; there is one kind of admin). Both are stored in `access_emails`, not in code, because the repositories are public.
 
 **Emailing invites:** "Send invite" emails the site link through Resend once `RESEND_API_KEY` and `EMAIL_FROM` are set in Vercel. Until then the button says "Copy invite" and copies the message. The Monday digest will use the same service (`src/lib/users/email.ts`).
 
 Removing someone takes effect within a minute. Their Neon Auth user stays, but the app turns them away.
+
+## Sign-in errors
+
+The login page reads `?error=` and shows plain words. The codes and messages are in `src/lib/auth/login-error.ts`.
+
+| Code | Meaning | Fix |
+| --- | --- | --- |
+| `not_invited` | Google worked, but the email is not in `access_emails` (set by `src/proxy.ts`) | Invite that exact email |
+| `account_not_linked` | A Neon Auth user has this email, but it is not verified | On the Users page, remove the person, then invite them again. Inviting someone already on the list is refused |
+| `access_denied` | The person cancelled on Google's page | Try again |
+| `session_not_created` | Google worked, but the app could not start a session (set by `src/proxy.ts`) | Try again; check that cookies are allowed and Neon Auth is up |
+| Anything else | Shown with its code | Search the code in the Better Auth docs |
+
+Do not put `error=` in the `errorCallbackURL`: Neon Auth adds the real code to that address. If the sign-in state itself is lost or expired, Neon Auth can show its own error page instead of ours.
 
 ## Rotate Google OAuth
 
