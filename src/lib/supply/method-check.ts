@@ -77,6 +77,12 @@ function latestWeek(shipped: ShippedWeek[]) {
   return shipped.reduce<string | null>((latest, row) => (!latest || row.weekEnding > latest ? row.weekEnding : latest), null);
 }
 
+/** The Saturday that ends the Sunday-to-Saturday week holding `day` (YYYY-MM-DD). */
+export function saturdayOf(day: string) {
+  const date = new Date(`${day}T00:00:00Z`);
+  return addDays(day, (6 - date.getUTCDay() + 7) % 7);
+}
+
 function addDays(day: string, days: number) {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -88,7 +94,10 @@ function addDays(day: string, days: number) {
  * (Sunday 00:00 after the first report through Saturday before the last). Only UPCs in the stock reports count on
  * either side. Nothing here feeds back into the estimate.
  */
-export function methodCheck(history: HistoryRow[], shipped: ShippedWeek[], rows: DcSkuRow[]): MethodCheck {
+export function methodCheck(history: HistoryRow[], shippedRows: ShippedWeek[], rows: DcSkuRow[]): MethodCheck {
+  // KEHE weeks end on Saturday. Every ship date so far is one, but a stray mid-week date would make two overlapping
+  // windows, so each is moved to the Saturday that ends its week.
+  const shipped = shippedRows.map((row) => ({ ...row, weekEnding: saturdayOf(row.weekEnding) }));
   const stamps = [...new Set(history.map((row) => row.keheTimestamp))].sort();
   const firstStamp = stamps[0];
   const latestStamp = stamps.at(-1);
@@ -104,6 +113,8 @@ export function methodCheck(history: HistoryRow[], shipped: ShippedWeek[], rows:
   const weekSet = new Set(weeks);
   const arkByUpcWeek = new Map<string, number>();
   for (const { upc, byDay } of daily) {
+    // Both sides cover the same UPCs: the ones in the newest report, as listed per SKU below.
+    if (!upcs.has(upc)) continue;
     for (const weekEnding of weeks) {
       let units = 0;
       for (let offset = 0; offset < 7; offset += 1) units += byDay.get(addDays(weekEnding, -offset)) ?? 0;

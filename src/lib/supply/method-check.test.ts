@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { movementIntervals, type StockPoint } from "@/lib/supply/dc-movement";
 import { buildDcSupply } from "@/lib/supply/dc-supply";
 import { history } from "@/lib/supply/dc-supply-fixture";
-import { dailyUnitsOut, methodCheck, percentDifference } from "@/lib/supply/method-check";
+import { dailyUnitsOut, methodCheck, percentDifference, saturdayOf } from "@/lib/supply/method-check";
 
 function point(day: string, stamp: string, onHand: number): StockPoint {
   return { reportDate: day, keheTimestamp: stamp, qtyOnHand: onHand, qtyOnPo: 0, weeksOnHand: 4, weeksOnPo: 0 };
@@ -49,5 +49,29 @@ describe("network method check", () => {
   it("shows no week when the stock history does not cover a whole sales week", () => {
     const short = rows.filter((row) => row.reportDate <= "2026-12-09");
     assert.deepEqual(methodCheck(short, [{ upc: "850031385009", weekEnding: "2026-12-12", units: 120 }], report.rows).weeks, []);
+  });
+
+  it("moves a mid-week ship date to its Saturday, so no day is counted twice", () => {
+    assert.equal(saturdayOf("2026-12-09"), "2026-12-12");
+    assert.equal(saturdayOf("2026-12-12"), "2026-12-12");
+    assert.equal(saturdayOf("2026-12-13"), "2026-12-19");
+    const midWeek = methodCheck(
+      rows,
+      [
+        { upc: "850031385009", weekEnding: "2026-12-12", units: 100 },
+        { upc: "850031385009", weekEnding: "2026-12-09", units: 20 },
+      ],
+      report.rows,
+    );
+    assert.deepEqual(midWeek.weeks.map((week) => week.weekEnding), ["2026-12-12"]);
+    assert.equal(midWeek.actual, 120);
+    assert.ok(Math.abs(midWeek.ark - 98) < 1e-6);
+  });
+
+  it("adds ARK units only for UPCs it also counts shipments for", () => {
+    const berryOnly = report.rows.filter((row) => row.upc !== "850031385009");
+    const narrowed = methodCheck(rows, [{ upc: "850031385009", weekEnding: "2026-12-12", units: 120 }], berryOnly);
+    assert.equal(narrowed.ark, 0);
+    assert.equal(narrowed.actual, 0);
   });
 });
