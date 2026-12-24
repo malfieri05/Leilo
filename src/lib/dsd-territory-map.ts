@@ -5,6 +5,7 @@ import { geocodeHubSpotPin, hubspotPinQuery } from "@/lib/dsd/hubspot-pin";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import { loadDsdPartnerStats, partnerCommerce, type PartnerCommerce } from "@/lib/sources/dsd-partner-stats";
 import { stableId } from "@/lib/sources/fields";
+import { assignPartnerColors, PARTNER_COLORS } from "@/lib/dsd/partner-colors";
 
 export type DsdTerritoryCounty = { state: string; name: string };
 
@@ -58,19 +59,6 @@ export function isDsdMapIndustry(value: string | null | undefined) {
   return DSD_MAP_INDUSTRY_TYPES.some((item) => item.toLowerCase() === key);
 }
 
-const PARTNER_COLORS = [
-  "#57c3ee",
-  "#e89b5e",
-  "#9cc57a",
-  "#b9a7d6",
-  "#f3b5b0",
-  "#f2d98a",
-  "#2fa9e6",
-  "#94a3b8",
-  "#d9b84a",
-  "#c98a6b",
-];
-
 export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {
   if (!hasDatabase()) return { state: "no-database" };
   const sql = getSql();
@@ -89,6 +77,9 @@ export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {
     );
     await fillAddressPins(sql, partners);
     await fillMetroCenters(partners);
+    // After the pins and metro centers are known, so nearby partners get different colors.
+    const colors = assignPartnerColors(partners);
+    for (const partner of partners) partner.color = colors.get(partner.id) ?? partner.color;
     const stateCoverage: Record<string, string[]> = {};
     for (const partner of partners) {
       for (const code of partner.states) {

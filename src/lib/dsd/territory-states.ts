@@ -162,6 +162,19 @@ function splitCountyList(body: string) {
   return names;
 }
 
+/** New York City boroughs are counties under other names (Manhattan is New York County, Brooklyn is Kings County). */
+const NYC_BOROUGH_COUNTIES: [RegExp, string][] = [
+  [/\bmanhattan\b/i, "New York"],
+  [/\bbrooklyn\b/i, "Kings"],
+  [/\bqueens\b/i, "Queens"],
+  [/\b(?:the\s+)?bronx\b/i, "Bronx"],
+  [/\bstaten\s+island\b/i, "Richmond"],
+];
+
+function boroughCounties(sentence: string) {
+  return NYC_BOROUGH_COUNTIES.filter(([pattern]) => pattern.test(sentence)).map(([, county]) => county);
+}
+
 function countyNamesIn(sentence: string) {
   const labeled = sentence.match(/\bcounties\s*:\s*(.+)$/i);
   if (labeled) return splitCountyList(labeled[1]);
@@ -230,6 +243,11 @@ export function parseDistributorTerritory(territory: string | null | undefined):
     if (statewide || bareStateSentence(sentence)) {
       const codes = mentioned.length ? mentioned : /\ball\s+hawaiian\b/i.test(sentence) ? ["HI"] : [];
       for (const code of codes) states.add(code);
+      continue;
+    }
+    const boroughs = mentioned.includes("NY") ? boroughCounties(sentence) : [];
+    if (boroughs.length) {
+      for (const name of boroughs) counties.push({ state: "NY", name });
       continue;
     }
     const names = countyNamesIn(sentence);
