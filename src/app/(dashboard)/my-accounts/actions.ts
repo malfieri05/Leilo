@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { hiddenDb } from "@/lib/reps/hidden-load";
 import { hideRecord, restoreRecord, type HideResult, type Run } from "@/lib/reps/hidden-store";
 
@@ -10,7 +10,8 @@ async function act(work: (run: Run, email: string) => Promise<HideResult>): Prom
     const ready = await hiddenDb();
     if (!ready) return { ok: false, message: "Sign in again to change your list." };
     const result = await work(ready.run, ready.email);
-    if (result.ok) revalidatePath("/my-accounts");
+    // Hides are read live, so the page only needs drawing again. revalidatePath would also drop the shared cached numbers.
+    if (result.ok) refresh();
     return result;
   } catch {
     return { ok: false, message: "Your list could not be saved. Try again." };
