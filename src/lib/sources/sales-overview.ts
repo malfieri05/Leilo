@@ -42,7 +42,8 @@ import {
   hubspotOverviewToSql,
   hubspotRetailerPaidSql,
 } from "@/lib/sources/hubspot-sales-segment";
-import { healthSnapshot, type HealthSnapshot } from "@/lib/sources/channel-trends";
+import { healthSnapshot, type HealthSnapshot, type TopAccountRow } from "@/lib/sources/channel-trends";
+import { allChannelLeaders } from "@/lib/sources/leader-shares";
 import { loadOverviewChannelSparkline, loadSalesTrends } from "@/lib/sources/sales-overview-trends";
 import type { SalesTrends, TrendPoint } from "@/lib/sources/trend-buckets";
 import {
@@ -182,6 +183,8 @@ export type SalesOverviewBelow = {
   retention: RetentionSections;
   cohort: { total: number; names: AccountName[] } | null;
   tiers: TierSummary;
+  /** Top accounts across every channel, with % of total and % of the main channel's revenue. */
+  leaders?: { locations: TopAccountRow[]; accounts: TopAccountRow[] };
   /** When these numbers were computed. Lists opened on the page reload when it changes. */
   listVersion: string;
 };
@@ -283,7 +286,13 @@ export function loadSalesOverviewTrends(query: SalesQuery, period: ResolvedPerio
 }
 
 export function loadSalesOverviewBelow(query: SalesQuery, period: ResolvedPeriod, today: string) {
-  return salesBand(() => cachedOverviewBelow(cacheQuery(query, query.cohort), period, today));
+  return salesBand(async () => {
+    const [below, leaders] = await Promise.all([
+      cachedOverviewBelow(cacheQuery(query, query.cohort), period, today),
+      cachedOverviewLeaders(query.region, period, today),
+    ]);
+    return { ...below, leaders };
+  });
 }
 
 function salesBand<T>(load: () => Promise<T>): Promise<SalesOverviewBand<T>> {
@@ -458,6 +467,19 @@ async function cachedOverviewBelowFor(
     tiers: tierSummary(unpackJson(tierAccountRows), unpackJson(tierLocationRows)),
     listVersion: new Date().toISOString(),
   };
+}
+
+/** All Channels Top accounts. Its own cache entry, so a cohort pick on the page does not compute it again. */
+function cachedOverviewLeaders(region: RegionKey, period: ResolvedPeriod, today: string) {
+  return dataGeneration().then((generation) => cachedOverviewLeadersFor(generation, region, period, today));
+}
+
+async function cachedOverviewLeadersFor(generation: number, region: RegionKey, period: ResolvedPeriod, today: string) {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
+  const { sql, organizationId } = await salesDb();
+  return allChannelLeaders(sql, organizationId, region, period, today);
 }
 
 /** Account details rows for one grain. The page loads them when someone opens the list. */

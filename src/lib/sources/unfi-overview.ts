@@ -30,6 +30,7 @@ import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoic
 import { salesToDcTrends } from "@/lib/sources/sales-to-dc-trends";
 import type { ProductFamily, RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
+import { leaderTotals, withShares } from "@/lib/sources/leader-shares";
 
 export type UnfiOverview =
   | { state: "no-database" }
@@ -178,6 +179,7 @@ async function cachedUnfiRestFor(generation: number, region: RegionKey, period: 
   const { sql, organizationId } = await unfiDb();
   const trendScope = unfiScope(organizationId, region);
   const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "unfi", partner: null });
+  const totalsLoad = leaderTotals(sql, organizationId, region, period, today);
   const [cuts, industry, revenueTrend, accountsTrend, salesToByDc, topRetailers, accountLeaders, customerTypes] =
     await Promise.all([
       skuCuts(sql, organizationId, "unfi", region, period),
@@ -197,8 +199,8 @@ async function cachedUnfiRestFor(generation: number, region: RegionKey, period: 
     revenueTrend,
     accountsTrend,
     salesToByDc,
-    topRetailers,
-    accountLeaders,
+    topRetailers: withShares(topRetailers, "unfi", await totalsLoad),
+    accountLeaders: withShares(accountLeaders, "unfi", await totalsLoad),
     customerTypes,
   };
 }

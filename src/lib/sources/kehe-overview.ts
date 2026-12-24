@@ -35,6 +35,7 @@ import { driveFileUrl } from "@/lib/sources/google/drive-list";
 import { keheStockDriveFolderLink } from "@/lib/sources/kehe/stock-drive-connection";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
+import { leaderTotals, withShares } from "@/lib/sources/leader-shares";
 
 export type KeheName = { id: string; name: string };
 
@@ -234,6 +235,7 @@ async function cachedKeheSalesRestFor(generation: number, region: RegionKey, per
   const { sql, organizationId } = await keheDb();
   const trendScope = keheScope(organizationId, region);
   const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "kehe", partner: null });
+  const totalsLoad = leaderTotals(sql, organizationId, region, period, today);
   const [cuts, industry, skuNames, topRetailers, revenueTrend, accountsTrend, salesToByDc, customerTypes] = await Promise.all([
     skuCuts(sql, organizationId, "kehe", region, period),
     industryTotals(sql, organizationId, "kehe", region, period),
@@ -252,8 +254,8 @@ async function cachedKeheSalesRestFor(generation: number, region: RegionKey, per
       pods: row.pods,
     })),
     pods: await podsLoad,
-    topRetailers: topRetailers.locations,
-    accountLeaders: topRetailers.accounts,
+    topRetailers: withShares(topRetailers.locations, "kehe", await totalsLoad),
+    accountLeaders: withShares(topRetailers.accounts, "kehe", await totalsLoad),
     families: cuts.families,
     industry,
     revenueTrend,
@@ -618,6 +620,7 @@ async function keheLeaders(
     ),
   );
   return rows.map((row) => ({
+    key: grain === "location" ? text(row.id) : text(row.rollup_key),
     name: text(row.name) || "Unnamed account",
     href: grain === "location" ? companyLocationHref(text(row.id)) : rollupHref(text(row.rollup_key)),
     city: grain === "location" ? cityFromAccountAddress(text(row.address) || null) : null,

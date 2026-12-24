@@ -7,6 +7,7 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { SlideToggle } from "@/components/slide-toggle";
 import { formatMoney } from "@/lib/format/money";
 import { normalizeStateCode } from "@/lib/dsd/territory-states";
+import { formatShare } from "@/lib/format/share";
 import type { TopAccountRow } from "@/lib/sources/channel-trends";
 
 type Grain = "location" | "account";
@@ -22,6 +23,7 @@ export function AccountLocationLeaders({
   grain: lockedGrain,
   infoTip,
   className,
+  title = "Leaders",
 }: {
   locations: TopAccountRow[];
   accounts: TopAccountRow[];
@@ -35,15 +37,18 @@ export function AccountLocationLeaders({
   grain?: Grain;
   infoTip?: string;
   className?: string;
+  title?: string;
 }) {
   const [grain, setGrain] = useState<Grain>(lockedGrain ?? "location");
   const active = lockedGrain ?? grain;
   const rows = active === "location" ? locations : accounts;
   const nameHeader = active === "location" ? locationName : "Account";
+  // Without the detail columns the panel sits half width, so city and state go under the name.
+  const placeColumn = active === "location" && showDetail;
 
   return (
     <Panel
-      title="Leaders"
+      title={title}
       variant="refined"
       className={className}
       infoTip={infoTip}
@@ -69,12 +74,22 @@ export function AccountLocationLeaders({
         <p className="text-sm text-muted">{emptyMessage}</p>
       ) : (
         <ScrollRegion tall={tall}>
-          <table className={`sales-table w-full text-center text-sm ${showDetail ? "min-w-[760px]" : ""}`}>
+          <table className={`sales-table w-full text-center text-sm ${showDetail ? "min-w-[1080px]" : ""}`}>
             <thead>
               <tr>
                 <th className="pb-2">{nameHeader}</th>
-                {active === "location" ? <th className="pb-2">City, state</th> : <th className="pb-2">Locations</th>}
+                {placeColumn ? <th className="pb-2">City, state</th> : active === "account" ? <th className="pb-2">Locations</th> : null}
                 <th className="pb-2">Revenue</th>
+                <th className="pb-2">
+                  % of total
+                  <br />
+                  revenue
+                </th>
+                <th className="pb-2">
+                  % of channel
+                  <br />
+                  revenue
+                </th>
                 {active === "account" ? <th className="pb-2">Avg revenue / location</th> : null}
                 {showDetail ? (
                   <>
@@ -98,13 +113,21 @@ export function AccountLocationLeaders({
                     ) : (
                       row.name
                     )}
+                    {active === "location" && !placeColumn ? (
+                      <span className="mt-0.5 block text-xs font-normal text-muted">{place(row.city, row.state)}</span>
+                    ) : null}
                   </td>
-                  {active === "location" ? (
+                  {placeColumn ? (
                     <td className="py-3 text-muted">{place(row.city, row.state)}</td>
-                  ) : (
+                  ) : active === "account" ? (
                     <td className="py-3 tabular text-ink">{row.locationCount.toLocaleString()}</td>
-                  )}
+                  ) : null}
                   <td className="py-3 tabular text-ink">{formatMoney(row.revenue)}</td>
+                  <td className="py-3 tabular text-ink">{formatShare(row.shareOfTotal)}</td>
+                  <td className="py-3 tabular text-ink">
+                    {formatShare(row.shareOfChannel)}
+                    {row.mainChannel ? <span className="ml-1 inline-block text-xs text-muted">{row.mainChannel}</span> : null}
+                  </td>
                   {active === "account" ? (
                     <td className="py-3 tabular text-ink">{averageRevenue(row.revenue, row.locationCount)}</td>
                   ) : null}

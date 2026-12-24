@@ -68,8 +68,11 @@ export const DIRECT_REVENUE_TREND_TIP =
 export const DIRECT_RETAILERS_TIP =
   "Distinct Direct store companies or parent accounts with a Direct order in each bucket. Distributor industries and KEHE, UNFI, and DSD partner companies are excluded. The period total counts each one once for the whole period.";
 
+export const OVERVIEW_LEADERS_TIP =
+  "Store revenue across Direct, KEHE, DSD and UNFI in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of all four channels' revenue. % of channel revenue uses the row's main channel, the one where it spent the most (shown beside the number): its revenue in that channel divided by all revenue in that channel.";
+
 export const DIRECT_LEADERS_TIP =
-  "Direct revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count.";
+  "Direct revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all Direct revenue in the period and region.";
 
 export const DIRECT_SKU_TIP =
   "Direct line-item revenue by product in this period. Product names use the master SKU list when the code matches.";
@@ -109,7 +112,7 @@ export const KEHE_RETAILERS_TIP =
   "Distinct KEHE through store companies or parent accounts in each bucket. Distributor industries and partner companies are excluded. The period total counts each one once for the whole period.";
 
 export const KEHE_LEADERS_TIP =
-  "KEHE #K- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count.";
+  "KEHE #K- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all KEHE revenue in the period and region.";
 
 export const KEHE_SKU_TIP =
   "KEHE #K- line-item revenue by SKU in this period.";
@@ -145,7 +148,7 @@ export const DSD_RETAILERS_TIP =
   "Distinct DSD through store companies or parent accounts in each bucket. The period total counts each one once for the whole period.";
 
 export const DSD_LEADERS_TIP =
-  "DSD through revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count.";
+  "DSD through revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all DSD revenue in the period and region. With one partner picked, the channel is still every DSD partner.";
 
 export const DSD_SALES_TO_TREND_TIP =
   "Sales to DSD partners by ship date in this period. These are HubSpot invoices to Regional, Independent, or Smoke Shop Cash and Carry/Distributor companies. Each month stacks those partner invoices. Hover a month to see which distributors ordered and how much. A distributor filter keeps only that partner.";
@@ -175,7 +178,7 @@ export const UNFI_SALES_TO_TREND_TIP =
   "Sales to UNFI by ship date in this period. These are HubSpot #B- invoices to companies whose name contains UNFI. Each month stacks those invoices by the ship-to DC. Hover a month to see which DCs were invoiced and how much.";
 
 export const UNFI_LEADERS_TIP =
-  "UNFI #U- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count.";
+  "UNFI #U- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all UNFI revenue in the period and region.";
 
 export const UNFI_LOCATIONS_TIP =
   "Distinct retailer companies with a UNFI #U- order in this period.";

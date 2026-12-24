@@ -43,6 +43,7 @@ import {
 import { dateWindow as between } from "@/lib/sources/distributor-through-queries";
 import { storeRegionSql } from "@/lib/sources/landed-state";
 import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoice-channel";
+import { leaderTotals, withShares } from "@/lib/sources/leader-shares";
 
 export type DsdOverview =
   | { state: "no-database" }
@@ -209,6 +210,7 @@ async function cachedDsdRestFor(generation: number, region: RegionKey, period: R
     whereSql: scope(region, partner, accountsParams),
   };
   const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "dsd", partner: partner });
+  const totalsLoad = leaderTotals(sql, organizationId, region, period, today);
   const [cuts, industry, revenueTrend, accountsTrend, leaders, accountLeaders, customerTypes, salesTo] =
     await Promise.all([
     skuCuts(sql, organizationId, region, period, partner),
@@ -229,8 +231,8 @@ async function cachedDsdRestFor(generation: number, region: RegionKey, period: R
     pods: await podsLoad,
     families: cuts.families,
     industry,
-    topRetailers: leaders,
-    accountLeaders,
+    topRetailers: withShares(leaders, "dsd", await totalsLoad),
+    accountLeaders: withShares(accountLeaders, "dsd", await totalsLoad),
     customerTypes,
   };
 }

@@ -30,6 +30,7 @@ import {
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
+import { leaderTotals, withShares } from "@/lib/sources/leader-shares";
 
 export type DirectOverview =
   | { state: "no-database" }
@@ -180,6 +181,7 @@ async function cachedDirectRestFor(generation: number, region: RegionKey, period
   const trendScope = directScope(organizationId, region);
   const skuNames = loadSkuDisplayMap(sql, organizationId);
   const podsLoad = loadChannelPods(sql, organizationId, { region, from: period.from, to: period.to, channel: "direct", partner: null });
+  const totalsLoad = leaderTotals(sql, organizationId, region, period, today);
   const [cuts, industry, revenueTrend, accountsTrend, industryTrend, leaders, accountLeaders, customerTypes] =
     await Promise.all([
     skuNames.then((names) => skuCuts(sql, organizationId, region, period, names)),
@@ -199,8 +201,8 @@ async function cachedDirectRestFor(generation: number, region: RegionKey, period
     revenueTrend,
     accountsTrend,
     industryTrend,
-    topAccounts: leaders,
-    accountLeaders,
+    topAccounts: withShares(leaders, "direct", await totalsLoad),
+    accountLeaders: withShares(accountLeaders, "direct", await totalsLoad),
     customerTypes,
   };
 }
