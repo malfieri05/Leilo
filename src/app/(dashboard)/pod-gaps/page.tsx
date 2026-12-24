@@ -25,7 +25,11 @@ async function PodGapsResults({ searchParams }: { searchParams: Promise<Record<s
   const [result, partnerHrefs, admin] = await Promise.all([
     loadPodGaps(todayIso()),
     loadPartnerHrefs(),
-    requireAdmin().then((actor) => !("error" in actor)),
+    // Only shows a link; if the check itself fails, the page still loads without it.
+    requireAdmin().then(
+      (actor) => !("error" in actor),
+      () => false,
+    ),
   ]);
   const notice = stateNotice(result, "POD Gaps");
   if (notice) return notice;
