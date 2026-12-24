@@ -31,8 +31,16 @@ export type GapResult =
   | { state: "error"; message: string }
   | { state: "ready"; data: GapSnapshot };
 
-/** Distributors and sub-distributors are not retail locations: left out of POD Gaps, as on New Customers. */
+/**
+ * Distributors and sub-distributors are not retail locations: left out of POD Gaps by Industry Type, using the
+ * Industry Type list New Customers uses (New Customers also leaves out DSD partners by company ID).
+ */
 const EXCLUDED_INDUSTRIES = new Set(NEW_CUSTOMER_EXCLUDED_INDUSTRIES.map((value) => value.toLowerCase()));
+
+/** True for a distributor Industry Type, which POD Gaps leaves out. */
+export function isGapExcludedIndustry(industry: string | null | undefined) {
+  return EXCLUDED_INDUSTRIES.has((industry ?? "").trim().toLowerCase());
+}
 
 /**
  * Every location's POD gaps nationwide, as of `today` (Pacific), with the Product Fit table that decides which
@@ -146,7 +154,7 @@ export async function queryPodGaps(sql: Sql, organizationId: string, today: stri
   return {
     asOf: today,
     flavors,
-    locations: list.map(locationRow).filter((location) => !EXCLUDED_INDUSTRIES.has((location.industry ?? "").trim().toLowerCase())),
+    locations: list.map(locationRow).filter((location) => !isGapExcludedIndustry(location.industry)),
     loadedThrough: GAP_CHANNELS.flatMap((channel) => (loaded[channel] ? [{ channel, date: loaded[channel] }] : [])),
   };
 }

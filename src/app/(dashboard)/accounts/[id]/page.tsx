@@ -12,7 +12,7 @@ import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
 import { accountBadgeView } from "@/lib/new-customers/model";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { AccountGapsPanel } from "@/components/pod-gaps/gaps-panel";
-import { loadPodGaps } from "@/lib/pod-gaps/load";
+import { isGapExcludedIndustry, loadPodGaps } from "@/lib/pod-gaps/load";
 import { overdueForAccount } from "@/lib/reorder/model";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 import { getAccount } from "@/lib/directory";
@@ -63,7 +63,12 @@ async function AccountDetailResults({
       }
       gaps={
         gaps.state === "ready" ? (
-          <AccountGapsPanel snapshot={gaps.data} accountId={result.data.account.id} accountName={result.data.account.name} />
+          <AccountGapsPanel
+            snapshot={gaps.data}
+            accountId={result.data.account.id}
+            accountName={result.data.account.name}
+            distributor={isGapExcludedIndustry(result.data.account.industryType)}
+          />
         ) : null
       }
       activity={

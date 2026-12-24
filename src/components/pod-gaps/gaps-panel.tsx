@@ -31,7 +31,18 @@ function Section({ title, tip, children }: { title: string; tip?: string; childr
 }
 
 /** One location's missing flavors, product opportunities and lost PODs. */
-export function LocationGapsPanel({ snapshot, locationId }: { snapshot: GapSnapshot; locationId: string }) {
+const DISTRIBUTOR_NOTE = "Distributors and sub-distributors are not retail stores, so POD Gaps leaves them out.";
+
+export function LocationGapsPanel({
+  snapshot,
+  locationId,
+  distributor = false,
+}: {
+  snapshot: GapSnapshot;
+  locationId: string;
+  /** A distributor Industry Type: not in POD Gaps. */
+  distributor?: boolean;
+}) {
   const input = snapshot.locations.find((row) => row.id === locationId);
   const row = input ? gapRow(input, snapshot) : null;
   const notes = row ? neverOrderedNotes(row, snapshot.fit) : [];
@@ -39,7 +50,7 @@ export function LocationGapsPanel({ snapshot, locationId }: { snapshot: GapSnaps
   return (
     <Panel title="POD gaps" infoTip={GAP_TIPS.location} action={<Link href="/pod-gaps" className="text-sm text-muted underline">All POD gaps</Link>}>
       {!row ? (
-        <EmptyRows>No paid retailer orders, so there is nothing to compare.</EmptyRows>
+        <EmptyRows>{distributor ? DISTRIBUTOR_NOTE : "No paid retailer orders, so there is nothing to compare."}</EmptyRows>
       ) : (
         <div className="grid gap-5 sm:grid-cols-3">
           <Section title="Missing flavors" tip={GAP_TIPS.missing}>
@@ -63,10 +74,13 @@ export function AccountGapsPanel({
   snapshot,
   accountId,
   accountName,
+  distributor = false,
 }: {
   snapshot: GapSnapshot;
   accountId: string;
   accountName: string;
+  /** A distributor Industry Type: not in POD Gaps. */
+  distributor?: boolean;
 }) {
   const rows: GapRow[] = snapshot.locations.filter((row) => row.accountId === accountId).map((row) => gapRow(row, snapshot));
   const account = accountGaps(rows, snapshot);
@@ -85,7 +99,7 @@ export function AccountGapsPanel({
       }
     >
       {!rows.length ? (
-        <EmptyRows>No paid retailer orders, so there is nothing to compare.</EmptyRows>
+        <EmptyRows>{distributor ? DISTRIBUTOR_NOTE : "No paid retailer orders, so there is nothing to compare."}</EmptyRows>
       ) : (
         <div className="grid gap-6 min-[900px]:grid-cols-[3fr_2fr]">
           <Section title={`Ordering stores carrying each, of ${formatCount(account.orderingStores)}`} tip={GAP_TIPS.account}>

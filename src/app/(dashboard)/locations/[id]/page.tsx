@@ -12,7 +12,7 @@ import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
 import { locationBadgeView } from "@/lib/new-customers/model";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { LocationGapsPanel } from "@/components/pod-gaps/gaps-panel";
-import { loadPodGaps } from "@/lib/pod-gaps/load";
+import { isGapExcludedIndustry, loadPodGaps } from "@/lib/pod-gaps/load";
 import { isOverdue } from "@/lib/reorder/model";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 import { getLocation } from "@/lib/directory";
@@ -59,7 +59,7 @@ async function LocationDetailResults({
       canAddNote={activityWritesEnabled()}
       overdue={radar.state === "ready" ? radar.data.rows.filter((row) => row.id === result.data.location.id && isOverdue(row)) : []}
       newBadges={fresh.state === "ready" ? <NewCustomerBadges badges={locationBadgeView(fresh.data, result.data.location.id)} /> : null}
-      gaps={gaps.state === "ready" ? <LocationGapsPanel snapshot={gaps.data} locationId={result.data.location.id} /> : null}
+      gaps={gaps.state === "ready" ? <LocationGapsPanel snapshot={gaps.data} locationId={result.data.location.id} distributor={isGapExcludedIndustry(result.data.location.industryType)} /> : null}
       activity={
         <Suspense
           fallback={
