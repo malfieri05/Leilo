@@ -10,9 +10,9 @@ export const channelTitles: Record<ChannelKey, string> = {
 };
 
 export const channelDescriptions: Record<ChannelKey, string> = {
-  all: "HubSpot #B- orders, plus orders tagged RepRally or Faire. Total revenue includes unclassified orders. Direct, KEHE, DSD, and UNFI split those invoices by company. California and the Southeast use the shipping address. Sales through (#K-, #DSD-, #U-) stays on the channel tabs.",
+  all: "HubSpot #B- orders, plus orders tagged RepRally or Faire. Older direct orders from 2022 (#FL-) and 2023 (Airgoods numbers) are included. Total revenue includes unclassified orders. Direct, KEHE, DSD, and UNFI split those invoices by company. California and the Southeast use the shipping address. Sales through (#K-, #DSD-, #U-) stays on the channel tabs.",
   direct:
-    "HubSpot #B- retailer orders, plus RepRally and Faire tags. Excludes invoices to KEHE and UNFI, and companies whose industry is Regional Distributor, Independent Distributor, Smoke Shop Cash and Carry/Distributor, or Mainline Distributor. A region uses the shipping address.",
+    "HubSpot #B- retailer orders, plus RepRally and Faire tags. Older direct orders from 2022 (#FL-) and 2023 (Airgoods numbers) are included. Excludes invoices to KEHE and UNFI, and companies whose industry is Regional Distributor, Independent Distributor, Smoke Shop Cash and Carry/Distributor, or Mainline Distributor. A region uses the shipping address.",
   kehe: "Total revenue is HubSpot #B- invoices to KEHE Distributors, LLC. Sales through KEHE to retailers is #K- orders, by the retailer company state. Fill rate and DC stock status live on Stock Status / Fill Rates.",
   dsd: "Total revenue is HubSpot #B- invoices whose company industry is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor. Sales through DSD to retailers is #DSD- orders, by the retailer company state.",
   unfi: "HubSpot #U- orders. Sales through UNFI to retailers. Not Leilo's invoice to UNFI. Those #B- invoices stay on Sales Overview and are not added here.",

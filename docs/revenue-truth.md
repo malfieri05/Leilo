@@ -4,7 +4,7 @@ All B2B sales KPIs (Sales Overview, Direct, KEHE, DSD, UNFI) read HubSpot orders
 
 ## Source of truth
 
-- **Orders:** HubSpot Commerce, `source = 'hubspot'`. Prefixes `#B-`, `#K-`, `#DSD-`, `#U-`, plus tag `RepRally`.
+- **Orders:** HubSpot Commerce, `source = 'hubspot'`. Prefixes `#B-`, `#K-`, `#DSD-`, `#U-`, plus tag `RepRally`, plus the old Direct orders of 2022 and 2023 (rule in [`hubspot-overview-segmentation.md`](hubspot-overview-segmentation.md)).
 - **Direct and sales TO:** `#B-` (and Rep Rally Direct) classified by company name and `industry_type`.
 - **Sales through:** `#K-` KEHE, `#DSD-` DSD, `#U-` UNFI.
 - **Industry Type:** HubSpot company `industry_type` only.

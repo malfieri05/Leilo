@@ -14,6 +14,21 @@ Sales Overview reads HubSpot orders. The classifier is `classifyHubSpotOverviewO
 
 `#B-` plus Mainline Distributor is Unclassified. A `#B-` order with no associated company is Unclassified (`missing_company_association`) unless ingest can follow order → contact → company. Other order names are ignored unless `hs_source_store` maps them (KEHE, DSD, UNFI) or the order tag is `RepRally`. Rep Rally Shopify orders keep alphanumeric names (`#4AL6NE6FJXCQOZ`); attach the store company, never the Rep Rally platform company.
 
+### Old Direct orders without a `#B-` name
+
+Two closed sets of old Shopify orders count exactly like `#B-`. The rule is `oldDirectKind` in `src/lib/sources/hubspot-old-direct.ts`, and every part must match:
+
+| | `#FL-` orders | Airgoods orders |
+| --- | --- | --- |
+| Order name | `#FL-` and exactly 4 digits | `A` or `S` and exactly 6 digits, no `#` |
+| Source Store | `florida-leilo.myshopify.com` | `florida-leilo.myshopify.com` |
+| Created in Shopify | Apr 1 to Jul 31, 2022 | Aug 1 to Dec 31, 2023 |
+| Order tag | Any | `airgoods` |
+| Order total | Above $0 | Above $0 |
+| Orders found Dec 24, 2026 | 54 | 20 |
+
+An old order is left out when the same company already has a `#B-` order within $1 and 3 days. The sync message names any it leaves out. On Dec 24, 2026 there were none.
+
 Headline revenue, SKU mix, and channel trends sum Direct and sales TO only. Sales through is HubSpot `#K-` / `#DSD-` / `#U-` on the channel tabs and the through side of the distributor panel. Shopify, the KEHE sales sheet, and DSD Drive reports are not used for those KPIs.
 
 Order revenue is HubSpot `hs_total_price`. Ship date is `fulfilled_date`, then `hs_processed_date`, then `hs_external_created_date`. Through KEHE/DSD returns (`#DSD-R-`) store negative totals and net out of through revenue. Line items map to Master SKUs ([hubspot-line-item-sku-map.md](hubspot-line-item-sku-map.md)); an order with no lines still stores one line for the order total.

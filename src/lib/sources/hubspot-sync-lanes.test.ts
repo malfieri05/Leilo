@@ -46,7 +46,7 @@ describe("HubSpot sync lanes", () => {
     assert.equal(log.filter((entry) => entry.startsWith("contacts")).length, 20);
     assert.equal(result.continue, false);
     assert.match(result.message, /^HubSpot incremental OK/);
-    assert.equal(saved.contacts?.watermark, saved.contacts && new Date(T0 + 9_000 - 600_000).toISOString());
+    assert.equal(saved.contacts?.watermark, saved.contacts && new Date(T0 + 11_000 - 600_000).toISOString());
   });
 
   it("reads orders first and rebuilds the tables before contacts", async () => {

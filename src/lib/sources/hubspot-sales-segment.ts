@@ -145,15 +145,20 @@ export function isHubSpotMainlineIndustry(industry: string | null | undefined) {
   return (industry ?? "").trim().toLowerCase() === HUBSPOT_MAINLINE_INDUSTRY.toLowerCase();
 }
 
-/** HubSpot Sales Overview orders. Other prefixes are ignored unless Source Store, RepRally, or Faire maps the channel. */
+/**
+ * HubSpot Sales Overview orders. Other prefixes are ignored unless Source Store, RepRally, or Faire maps the channel.
+ * `oldDirect` marks an order found by hubspot-old-direct.ts, which is treated as `#B-`.
+ */
 export function classifyHubSpotOverviewOrder(input: {
   orderName: string | null | undefined;
   companyName: string | null | undefined;
   companyIndustryType: string | null | undefined;
   sourceStore?: string | null | undefined;
   tags?: string | null | undefined;
+  oldDirect?: boolean;
 }): HubSpotSalesClassification {
-  const prefix = hubspotOrderPrefix(input.orderName) ?? hubspotSourceStoreChannel(input.sourceStore);
+  const prefix =
+    hubspotOrderPrefix(input.orderName) ?? hubspotSourceStoreChannel(input.sourceStore) ?? (input.oldDirect ? "B" : null);
   if (prefix === "K") return through("KEHE", "through-kehe");
   if (prefix === "DSD") return through("DSD", "through-dsd");
   if (prefix === "U") return through("UNFI", "through-unfi");

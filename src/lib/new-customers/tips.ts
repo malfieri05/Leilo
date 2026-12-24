@@ -1,7 +1,7 @@
 import { NEW_CUSTOMER_BADGE_DAYS, NEW_CUSTOMER_TREND_WEEKS } from "@/config/new-customers";
 
 const ORDERS =
-  "Orders are the paid retailer orders the rest of the app counts: Direct #B- by fulfilled date, KEHE #K- and DSD #DSD- by created date. Orders of $0, such as samples, never count. Everything a location orders through one channel on one day is one order. Distributors and sub-distributors are left out.";
+  "Orders are the paid retailer orders the rest of the app counts: Direct #B- (and older #FL- and Airgoods-numbered orders) by fulfilled date, KEHE #K- and DSD #DSD- by created date. Orders of $0, such as samples, never count. Everything a location orders through one channel on one day is one order. Distributors and sub-distributors are left out.";
 
 export const NC_TIPS = {
   page: `Locations whose first-ever paid order, in any channel, falls in the window, and existing customers whose first paid order in a different channel falls in it. ${ORDERS}`,

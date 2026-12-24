@@ -9,9 +9,10 @@ import {
   type HubSpotLane,
   type HubSpotSyncState,
 } from "@/lib/sources/hubspot-sync-cursor";
+import { splitOldDirectDuplicates, type SavedBOrder } from "@/lib/sources/hubspot-old-direct";
 import { runHubSpotLanes } from "@/lib/sources/hubspot-sync-lanes";
 import { emptyPull, persistBundle, refreshDerivedTables } from "@/lib/sources/persist";
-import type { SyncResult } from "@/lib/sources/types";
+import type { OrderDraft, SyncResult } from "@/lib/sources/types";
 
 const CONTACT_PAGE = 300;
 const GEOCODE_MS = 30_000;
@@ -19,20 +20,51 @@ const GEOCODE_MS = 30_000;
 export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, syncRunId: string): Promise<SyncResult> {
   const token = hubspotAccessToken();
   if (!token) return { ok: false, message: "HUBSPOT_ACCESS_TOKEN is empty." };
+  const skipped: string[] = [];
   const result = await runHubSpotLanes({
     load: (lane) => loadLane(sql, organizationId, lane),
     fetch: async (state, deadline) => {
       const companyIds = state.stream === "contacts" ? await contactCompanyPage(sql, organizationId, state) : [];
       return fetchHubSpotStreamPage(token, state, deadline, companyIds, companyIds.length < CONTACT_PAGE);
     },
-    save: async (page) => {
-      const bundle = { ...emptyPull(""), ...page, skipRaw: true, deferDerived: true };
+    save: async (page, state) => {
+      let orders = page.orders;
+      if (state.lane === "old_direct" && orders.length) {
+        const split = splitOldDirectDuplicates(orders, await savedBOrders(sql, organizationId, orders));
+        orders = split.kept;
+        skipped.push(...split.duplicates.map(({ order, match }) => `${order.hubspotOrderName} (${match.name})`));
+      }
+      const bundle = { ...emptyPull(""), ...page, orders, skipRaw: true, deferDerived: true };
       await persistBundle(sql, { organizationId, source: "hubspot", partner: "", syncRunId, bundle });
     },
     saveState: (state) => saveLane(sql, organizationId, state),
     derive: () => refreshDerivedTables(sql, organizationId, GEOCODE_MS),
   });
-  return { ok: true, message: result.message, continue: result.continue };
+  const note = skipped.length ? ` Left out ${skipped.length} old Direct orders already saved as #B-: ${skipped.join(", ")}.` : "";
+  return { ok: true, message: `${result.message}${note}`, continue: result.continue };
+}
+
+/** Paid `#B-` orders of the same companies, to catch an old order that was entered again under a `#B-` name. */
+async function savedBOrders(sql: Sql, organizationId: string, orders: readonly OrderDraft[]): Promise<SavedBOrder[]> {
+  const companyIds = [...new Set(orders.flatMap((order) => order.accountExternalId ?? []))];
+  const rows = await sql`
+    SELECT o.hubspot_order_name AS name, a.external_id AS company_id, o.revenue, o.ship_date::text AS ship_date
+    FROM orders o
+    JOIN accounts a ON a.id = o.account_id
+    WHERE o.organization_id = ${organizationId}
+      AND o.source = 'hubspot'
+      AND o.hubspot_order_name ~* '^#?B-'
+      AND o.revenue > 0
+      AND o.ship_date IS NOT NULL
+      AND a.external_id = ANY(${companyIds})
+    ORDER BY o.ship_date, o.id
+  `;
+  return rows.map((row) => ({
+    name: String(row.name),
+    companyId: String(row.company_id),
+    revenue: Number(row.revenue),
+    shipDate: String(row.ship_date),
+  }));
 }
 
 async function loadLane(sql: Sql, organizationId: string, lane: HubSpotLane): Promise<HubSpotSyncState> {
