@@ -365,8 +365,9 @@ function Cell({
       const unreported = row.skusCarried === 0 && row.cansUnreported;
       return (
         <Td right>
-          {unreported ? <span className="text-muted">Flavors not reported</span> : formatCount(row.skusCarried)}
-          {detail ? <span className="block text-xs font-normal text-muted">{detail}</span> : null}
+          <span title={detail ?? undefined} className={unreported ? "text-muted" : undefined}>
+            {unreported ? "Flavors not reported" : formatCount(row.skusCarried)}
+          </span>
         </Td>
       );
     }
