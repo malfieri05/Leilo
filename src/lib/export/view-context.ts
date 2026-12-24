@@ -2,6 +2,7 @@ import { statusWords } from "@/lib/directory/distributor-list";
 import { parseDistributorFilters } from "@/lib/directory/params";
 import { DISTRIBUTOR_KIND_LABELS } from "@/lib/directory/types";
 import { parseReorderFilters } from "@/lib/reorder/model";
+import { GAP_TYPE_LABELS, parseGapFilters } from "@/lib/pod-gaps/model";
 import { parseNcFilters } from "@/lib/new-customers/model";
 import { pageMetaFor } from "@/lib/page-meta";
 import { parsePromoQuery } from "@/lib/sources/promo-model";
@@ -62,6 +63,7 @@ export function viewExportParts(pathname: string, search: string) {
     return { page, region: input.filter || input.view || "all", period: "current" };
   }
   if (pathname === "/reorder-radar") return { page, region: parseReorderFilters(input).region, period: "today" };
+  if (pathname === "/pod-gaps") return { page, region: parseGapFilters(input).region, period: "today" };
   if (pathname === "/new-customers") {
     const filters = parseNcFilters(input);
     return { page, region: filters.region, period: `last-${filters.days}-days` };
@@ -109,6 +111,19 @@ export function viewFilterSummary(pathname: string, search: string) {
     const level = input.level === "locations" ? "locations" : "accounts";
     bits.push(level === "locations" ? "Locations" : "Accounts", REGION_LABEL[query.region] ?? query.region, period.label);
     for (const bit of directoryFilterBits(input, level)) bits.push(`${bit.label} ${bit.value}`);
+    return bits.join(" · ");
+  }
+  if (pathname === "/pod-gaps") {
+    const filters = parseGapFilters(input);
+    bits.push(REGION_LABEL[filters.region], "As of today");
+    if (filters.q) bits.push(`Search ${filters.q}`);
+    if (filters.channel.length) bits.push(`Channel ${filters.channel.join(", ")}`);
+    if (filters.owner) bits.push(`Owner ${filters.owner}`);
+    if (filters.state) bits.push(`State ${filters.state}`);
+    if (filters.industry.length) bits.push(`Industry type ${filters.industry.join(", ")}`);
+    if (filters.partner.length) bits.push(`DSD partner ${filters.partner.join(", ")}`);
+    if (filters.gap.length) bits.push(filters.gap.map((type) => GAP_TYPE_LABELS[type]).join(", "));
+    if (filters.show === "all") bits.push("Past customers included");
     return bits.join(" · ");
   }
   if (pathname === "/reorder-radar") {

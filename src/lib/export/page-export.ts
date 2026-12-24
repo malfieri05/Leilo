@@ -24,6 +24,7 @@ import type { ExportCell, ExportColumn, ExportPayload, ExportSheet } from "@/lib
 import { directorySheets } from "@/lib/export/directory-export";
 import { distributorSheets } from "@/lib/export/distributor-export";
 import { reorderSheets } from "@/lib/export/reorder-export";
+import { podGapSheets } from "@/lib/export/pod-gaps-export";
 import { newCustomerSheets } from "@/lib/export/new-customers-export";
 import { velocitySheets } from "@/lib/export/velocity-export";
 import { repSheets } from "@/lib/export/rep-export";
@@ -145,6 +146,7 @@ async function sheetsFor(
   if (pathname === "/accounts") return directorySheets(input);
   if (pathname === "/distributors") return distributorSheets(input);
   if (pathname === "/reorder-radar") return reorderSheets(input);
+  if (pathname === "/pod-gaps") return podGapSheets(input);
   if (pathname === "/new-customers") return newCustomerSheets(input);
   if (pathname === "/my-accounts") return repSheets(input);
   if (pathname === "/order-tracking") return trackingSheets();

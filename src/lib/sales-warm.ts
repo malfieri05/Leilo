@@ -23,6 +23,7 @@ import { loadIssuePreview } from "@/lib/data-issues/detect";
 import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
+import { loadPodGaps } from "@/lib/pod-gaps/load";
 import { loadRepSnapshot } from "@/lib/reps/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
@@ -85,6 +86,8 @@ function laterViews(now: Date): WarmView[] {
   const regional = (region: RegionKey) =>
     channelKeys.map((channel) => ({ name: `${channel} ytd ${region}`, load: () => loadPage(channel, "ytd", now, region) }));
   return [
+    // Account, location and My Accounts pages read POD gaps too, so it goes first.
+    { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now))] },
     ...channelKeys.map((channel) => ({ name: `${channel} qtd`, load: () => loadPage(channel, "qtd", now) })),
     ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),
     ...regional("california"),

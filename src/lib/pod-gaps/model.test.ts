@@ -1,0 +1,185 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  accountGaps,
+  flavorSummary,
+  gapRow,
+  gapView,
+  locationGaps,
+  lostLabel,
+  parseGapFilters,
+  type GapItem,
+  type GapLocationInput,
+  type GapSnapshot,
+} from "@/lib/pod-gaps/model";
+
+const AS_OF = "2026-12-20";
+const FLAVORS: GapSnapshot["flavors"] = [
+  { kind: "can", flavor: "Tangerine Mango" },
+  { kind: "can", flavor: "Moscow Mule" },
+  { kind: "can", flavor: "Pina Colada" },
+  { kind: "powder", flavor: "Berry" },
+  { kind: "powder", flavor: "Orange" },
+];
+
+function loc(id: string, items: GapItem[], extra: Partial<GapLocationInput> = {}): GapLocationInput {
+  return {
+    id,
+    name: `Store ${id}`,
+    accountId: "acct",
+    accountName: "Chain",
+    hasParent: true,
+    owner: "Ana",
+    industry: "Grocery",
+    state: "CA",
+    status: "mature",
+    channels: ["Direct"],
+    partners: [],
+    lastOrder: items.reduce((max, item) => (item.last > max ? item.last : max), "") || null,
+    revenue12m: 1000,
+    items,
+    ...extra,
+  };
+}
+
+describe("location gaps", () => {
+  it("lists missing flavors only inside a product type the location buys", () => {
+    const gaps = locationGaps(
+      [
+        { kind: "can", item: "Tangerine Mango", last: "2026-12-01" },
+        { kind: "can", item: "Moscow Mule", last: "2026-11-01" },
+      ],
+      FLAVORS,
+      AS_OF,
+    );
+    assert.deepEqual(gaps.missing.can, ["Pina Colada"]);
+    assert.deepEqual(gaps.missing.powder, [], "never bought powder, so no powder flavors are missing");
+    assert.deepEqual(gaps.never, ["powder", "extract", "flakes"]);
+    assert.deepEqual(gaps.lost, []);
+  });
+
+  it("finds a lost flavor 90 days after its last order, with the date", () => {
+    const gaps = locationGaps(
+      [
+        { kind: "can", item: "Tangerine Mango", last: "2026-12-01" },
+        { kind: "can", item: "Moscow Mule", last: "2026-09-21" },
+        { kind: "can", item: "Pina Colada", last: "2026-09-20" },
+      ],
+      FLAVORS,
+      AS_OF,
+    );
+    // 2026-09-21 is exactly 90 days back: the POD counts keep it (ship_date > as of - 90 days is "after").
+    assert.deepEqual(gaps.lost, [
+      { kind: "can", flavor: "Moscow Mule", last: "2026-09-21" },
+      { kind: "can", flavor: "Pina Colada", last: "2026-09-20" },
+    ]);
+  });
+
+  it("uses the same 90-day line as the POD counts", () => {
+    const edge = locationGaps([{ kind: "extract", item: "", last: "2026-09-21" }], FLAVORS, AS_OF);
+    assert.equal(edge.lost.length, 1, "as of 2026-12-20, the window starts after 2026-09-21");
+    const inside = locationGaps([{ kind: "extract", item: "", last: "2026-09-22" }], FLAVORS, AS_OF);
+    assert.equal(inside.lost.length, 0);
+  });
+
+  it("treats a powder-only buyer as missing powder flavors and never buying the other three types", () => {
+    const gaps = locationGaps([{ kind: "powder", item: "Berry", last: "2026-12-10" }], FLAVORS, AS_OF);
+    assert.deepEqual(gaps.missing.powder, ["Orange"]);
+    assert.deepEqual(gaps.missing.can, []);
+    assert.deepEqual(gaps.never, ["can", "extract", "flakes"]);
+  });
+
+  it("does not guess flavors for cans bought with the flavor not reported", () => {
+    const gaps = locationGaps([{ kind: "can", item: "", last: "2026-06-01" }], FLAVORS, AS_OF);
+    assert.deepEqual(gaps.missing.can, []);
+    assert.deepEqual(gaps.flavorsUnknown, ["can"]);
+    assert.deepEqual(gaps.never, ["powder", "extract", "flakes"]);
+    assert.deepEqual(gaps.lost, [{ kind: "can", flavor: null, last: "2026-06-01" }]);
+    assert.equal(lostLabel(gaps.lost[0]), "Cans (flavor not reported)");
+  });
+
+  it("keeps the four product types apart", () => {
+    const gaps = locationGaps(
+      [
+        { kind: "extract", item: "", last: "2026-12-01" },
+        { kind: "flakes", item: "", last: "2025-01-01" },
+      ],
+      FLAVORS,
+      AS_OF,
+    );
+    assert.deepEqual(gaps.never, ["can", "powder"]);
+    assert.deepEqual(gaps.lost, [{ kind: "flakes", flavor: null, last: "2025-01-01" }]);
+    assert.deepEqual(gaps.current.kinds, ["extract"]);
+  });
+});
+
+describe("POD gaps page", () => {
+  const snapshot: GapSnapshot = {
+    asOf: AS_OF,
+    flavors: FLAVORS,
+    loadedThrough: [],
+    locations: [
+      loc("a", [{ kind: "can", item: "Tangerine Mango", last: "2026-12-01" }], { revenue12m: 500 }),
+      loc("b", [{ kind: "can", item: "Tangerine Mango", last: "2026-12-01" }], { revenue12m: 900 }),
+      loc("c", [{ kind: "can", item: "Moscow Mule", last: "2026-08-01" }], { status: "past", revenue12m: 5000 }),
+      loc("d", [{ kind: "powder", item: "Berry", last: "2026-12-01" }], { state: "FL", channels: ["KEHE"], owner: null }),
+    ],
+  };
+
+  it("hides past customers by default and sorts active, then revenue", () => {
+    const view = gapView(snapshot, parseGapFilters({}));
+    assert.deepEqual(
+      view.rows.map((row) => row.id),
+      ["d", "b", "a"],
+    );
+    assert.equal(view.counts.past, 1);
+    const all = gapView(snapshot, parseGapFilters({ show: "all" }));
+    assert.deepEqual(
+      all.rows.map((row) => row.id),
+      ["d", "b", "a", "c"],
+    );
+  });
+
+  it("filters by region, channel, owner and gap type", () => {
+    assert.deepEqual(
+      gapView(snapshot, parseGapFilters({ region: "southeast" })).rows.map((row) => row.id),
+      ["d"],
+    );
+    assert.deepEqual(
+      gapView(snapshot, parseGapFilters({ channel: "kehe" })).rows.map((row) => row.id),
+      ["d"],
+    );
+    assert.deepEqual(
+      gapView(snapshot, parseGapFilters({ owner: "Unassigned" })).rows.map((row) => row.id),
+      ["d"],
+    );
+    assert.deepEqual(gapView(snapshot, parseGapFilters({ gap: "lost", show: "all" })).rows.map((row) => row.id), ["c"]);
+  });
+
+  it("summarizes each flavor over active locations", () => {
+    const rows = snapshot.locations.map((row) => gapRow(row, snapshot));
+    const summary = flavorSummary(rows, snapshot);
+    const mango = summary.find((row) => row.flavor === "Tangerine Mango")!;
+    assert.deepEqual({ carrying: mango.carrying, notCarrying: mango.notCarrying, lost: mango.lostRecently }, { carrying: 2, notCarrying: 0, lost: 0 });
+    const mule = summary.find((row) => row.flavor === "Moscow Mule")!;
+    assert.equal(mule.carrying, 0);
+    assert.equal(mule.notCarrying, 2, "the two active can stores carry cans but not Moscow Mule");
+    assert.equal(mule.lostRecently, 1, "store c last bought it on Aug 1, which crossed the 90-day line in the last 90 days");
+  });
+
+  it("rolls an account up to stores carrying each flavor", () => {
+    const rows = snapshot.locations.map((row) => gapRow(row, snapshot));
+    const account = accountGaps(rows, snapshot);
+    assert.equal(account.orderingStores, 3);
+    assert.equal(account.flavors.find((row) => row.flavor === "Tangerine Mango")!.stores, 2);
+    assert.equal(account.flavors.find((row) => row.flavor === "Berry")!.stores, 1);
+    assert.deepEqual(account.never, ["extract", "flakes"]);
+    assert.equal(account.lostPods, 1);
+  });
+
+  it("shows 100 rows at a time", () => {
+    assert.equal(parseGapFilters({}).limit, 100);
+    assert.equal(parseGapFilters({ limit: "200" }).limit, 200);
+    assert.equal(parseGapFilters({ limit: "7" }).limit, 100);
+  });
+});

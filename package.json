@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "perf:live": "node scripts/perf-live.mjs",
-    "test": "npx --yes tsx --test src/lib/theme.test.ts src/lib/nav.test.ts src/lib/sales-channel.test.ts src/lib/sync-status.test.ts src/lib/export/table-csv.test.ts src/lib/auth/*.test.ts src/lib/ask/*.test.ts src/lib/sources/*.test.ts src/lib/directory/*.test.ts src/lib/reorder/*.test.ts src/lib/new-customers/*.test.ts src/lib/reps/*.test.ts src/lib/users/*.test.ts src/lib/charts/*.test.ts src/lib/pods/*.test.ts src/lib/search/*.test.ts src/lib/geocode/*.test.ts src/lib/activity/*.test.ts src/lib/data-issues/*.test.ts src/config/*.test.ts src/components/analytics/*.test.ts src/components/sales-charts.test.ts"
+    "test": "npx --yes tsx --test src/lib/theme.test.ts src/lib/nav.test.ts src/lib/sales-channel.test.ts src/lib/sync-status.test.ts src/lib/export/table-csv.test.ts src/lib/auth/*.test.ts src/lib/ask/*.test.ts src/lib/sources/*.test.ts src/lib/directory/*.test.ts src/lib/reorder/*.test.ts src/lib/new-customers/*.test.ts src/lib/pod-gaps/*.test.ts src/lib/reps/*.test.ts src/lib/users/*.test.ts src/lib/charts/*.test.ts src/lib/pods/*.test.ts src/lib/search/*.test.ts src/lib/geocode/*.test.ts src/lib/activity/*.test.ts src/lib/data-issues/*.test.ts src/config/*.test.ts src/components/analytics/*.test.ts src/components/sales-charts.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",

@@ -38,6 +38,7 @@ export function AccountDetail({
   canAddNote,
   overdue,
   newBadges,
+  gaps,
   activity,
 }: {
   data: AccountDetailData;
@@ -48,6 +49,8 @@ export function AccountDetail({
   overdue: ReorderRow[];
   /** "New customer" and "New to [channel]", from the New Customers page. */
   newBadges?: React.ReactNode;
+  /** POD gaps panel, from the POD Gaps page's saved snapshot. */
+  gaps?: ReactNode;
   activity: ReactNode;
 }) {
   const { account, locations, extras, scope, channels, address } = data;
@@ -240,6 +243,7 @@ export function AccountDetail({
             </div>
           </div>
         </div>
+        {gaps}
       </div>
     </AccountRecordsProvider>
   );

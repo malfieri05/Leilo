@@ -11,6 +11,8 @@ import { NewCustomerBadges } from "@/components/new-customers/new-customer-badge
 import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
 import { locationBadgeView } from "@/lib/new-customers/model";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
+import { LocationGapsPanel } from "@/components/pod-gaps/gaps-panel";
+import { loadPodGaps } from "@/lib/pod-gaps/load";
 import { isOverdue } from "@/lib/reorder/model";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 import { getLocation } from "@/lib/directory";
@@ -38,10 +40,11 @@ async function LocationDetailResults({
   const { id } = await params;
   const input = await searchParams;
   const { scope, query } = parseDirectoryScope(input, new Date());
-  const [result, radar, fresh] = await Promise.all([
+  const [result, radar, fresh, gaps] = await Promise.all([
     getLocation(id, scope),
     loadReorderSnapshot(todayIso()),
     loadNewCustomerSnapshot(todayIso()),
+    loadPodGaps(todayIso()),
   ]);
   if (result.state === "redirect") redirect(result.to);
   const notice = stateNotice(result, "Location");
@@ -56,6 +59,7 @@ async function LocationDetailResults({
       canAddNote={activityWritesEnabled()}
       overdue={radar.state === "ready" ? radar.data.rows.filter((row) => row.id === result.data.location.id && isOverdue(row)) : []}
       newBadges={fresh.state === "ready" ? <NewCustomerBadges badges={locationBadgeView(fresh.data, result.data.location.id)} /> : null}
+      gaps={gaps.state === "ready" ? <LocationGapsPanel snapshot={gaps.data} locationId={result.data.location.id} /> : null}
       activity={
         <Suspense
           fallback={

@@ -11,6 +11,8 @@ import { NewCustomerBadges } from "@/components/new-customers/new-customer-badge
 import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
 import { accountBadgeView } from "@/lib/new-customers/model";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
+import { AccountGapsPanel } from "@/components/pod-gaps/gaps-panel";
+import { loadPodGaps } from "@/lib/pod-gaps/load";
 import { overdueForAccount } from "@/lib/reorder/model";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 import { getAccount } from "@/lib/directory";
@@ -37,10 +39,11 @@ async function AccountDetailResults({
   const { id } = await params;
   const input = await searchParams;
   const { scope } = parseDirectoryScope(input, new Date());
-  const [result, radar, fresh] = await Promise.all([
+  const [result, radar, fresh, gaps] = await Promise.all([
     getAccount(id, scope),
     loadReorderSnapshot(todayIso()),
     loadNewCustomerSnapshot(todayIso()),
+    loadPodGaps(todayIso()),
   ]);
   if (result.state === "redirect") redirect(result.to);
   const notice = stateNotice(result, "Account");
@@ -56,6 +59,11 @@ async function AccountDetailResults({
       newBadges={
         fresh.state === "ready" ? (
           <NewCustomerBadges {...accountBadgeView(fresh.data, result.data.account.id, result.data.account.isMultiLocation)} />
+        ) : null
+      }
+      gaps={
+        gaps.state === "ready" ? (
+          <AccountGapsPanel snapshot={gaps.data} accountId={result.data.account.id} accountName={result.data.account.name} />
         ) : null
       }
       activity={

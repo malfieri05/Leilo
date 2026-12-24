@@ -70,6 +70,8 @@ export type CteOptions = {
   matching?: string | null;
   /** Limit to these accounts (with all their locations) plus these locations. */
   only?: { rootIds: string[]; locationIds: string[] } | null;
+  /** Keep every date in `pod_line` for every location (POD gaps). Lists keep only the last 12 months. */
+  allPodDates?: boolean;
 };
 
 /** Search text of a company name, with the label the lists show for a blank one. */
@@ -183,7 +185,7 @@ export function buildCtes(options: CteOptions): Ctes {
       orders: "paid",
       orgSlot: "$1",
       keep: ["order_id", "loc_id", "root_id", "ship_date", "channel", "partner"],
-      where: options.rootId || options.locationId ? undefined : `p.ship_date > ${t12}::date`,
+      where: options.rootId || options.locationId || options.allPodDates ? undefined : `p.ship_date > ${t12}::date`,
     })}
   ),
   -- Can, Kava powder, Kava extract and Kava flakes PODs (counted apart) in the last 90 days, plus the formats and other product types bought then.

@@ -34,6 +34,7 @@ describe("sidebar", () => {
       "Chain Accounts",
       "Reorder Radar",
       "New Customers",
+      "POD Gaps",
       "Retailer Map",
     ]);
     assert.deepEqual(distributionNavGroup.items.map((item) => item.label), [

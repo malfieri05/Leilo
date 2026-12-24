@@ -154,6 +154,13 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Locations whose first-ever paid order, in any channel, falls in the window, and existing customers whose first paid order in a different channel falls in it. Direct orders are dated by fulfilled date, KEHE and DSD orders by created date. Orders of $0, such as samples, never count. Distributors and sub-distributors are left out. A location is on one list or the other, never both.",
   },
   {
+    href: "/pod-gaps",
+    title: "POD Gaps",
+    infoTitle: "How this is counted",
+    description:
+      "Locations with something they could carry and do not: missing flavors (Active can and Kava powder flavors never bought, inside a product type the location buys), never-ordered product types (Can, Kava powder, Kava extract, Kava flakes) and lost PODs (bought before, not in the last 90 days). Paid retailer orders and line items mapped through the SKU crosswalk, the same as POD counts. Samples and retired SKUs never count. KEHE and DSD reports arrive days later than Direct orders, so a lost POD can be a distributor order not loaded yet. Past customers are left out until you pick All.",
+  },
+  {
     href: "/my-accounts",
     title: "My Accounts",
     infoTitle: "How this is counted",

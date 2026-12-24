@@ -24,6 +24,7 @@ import {
 } from "@/lib/reps/model";
 import { REP_TIPS } from "@/lib/reps/tips";
 import { NC_TIPS } from "@/lib/new-customers/tips";
+import { GAP_TIPS } from "@/lib/pod-gaps/tips";
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
 
 const BASE = "/my-accounts";
@@ -38,6 +39,8 @@ type Props = {
   numbers: RepNumbers;
   /** From the New Customers page, for the default window; null when it could not be read. */
   newCustomers: { newCustomers: number; newChannel: number; days: number } | null;
+  /** Active locations in the book with a POD gap, or null when POD Gaps cannot be read. */
+  gapCount: number | null;
   table: { rows: RepNumbers[]; total: RepNumbers } | null;
   lists: RepLists;
   /** The one list shown in full, or null for all four in short. */
@@ -66,6 +69,7 @@ export function MyAccounts(props: Props) {
   // The Overdue tile counts past customers too, so the link shows them.
   const radarHref = query("/reorder-radar", { owner: rep, region: regionParam, age: "all" });
   const newCustomersHref = query("/new-customers", { owner: rep, region: regionParam });
+  const gapsHref = query("/pod-gaps", { owner: rep, region: regionParam });
   const listHref = (level: string | null, status: string | null = null) =>
     canLink ? directoryHref("/accounts", scopeOnly(input), { level, owner, status }) : null;
   const notPast = lists.noContact.filter((row) => row.status !== "past").length;
@@ -125,6 +129,15 @@ export function MyAccounts(props: Props) {
             value={formatCount(numbers.overdue)}
             detail="Late for their usual reorder"
           />
+          {props.gapCount != null ? (
+            <Tile
+              href={gapsHref}
+              label="Gaps in your book"
+              info={GAP_TIPS.rep}
+              value={formatCount(props.gapCount)}
+              detail="Locations with a POD gap"
+            />
+          ) : null}
           <Tile
             label="Activities logged"
             info={REP_TIPS.activities}

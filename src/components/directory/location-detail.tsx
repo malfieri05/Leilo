@@ -39,6 +39,7 @@ export function LocationDetail({
   canAddNote,
   overdue,
   newBadges,
+  gaps,
   activity,
 }: {
   data: LocationDetailData;
@@ -51,6 +52,8 @@ export function LocationDetail({
   overdue: ReorderRow[];
   /** "New customer" and "New to [channel]", from the New Customers page. */
   newBadges?: React.ReactNode;
+  /** POD gaps panel, from the POD Gaps page's saved snapshot. */
+  gaps?: ReactNode;
   activity: ReactNode;
 }) {
   const { location, account, extras, scope, channels, fill } = data;
@@ -240,6 +243,7 @@ export function LocationDetail({
             {activity}
           </div>
         </div>
+        {gaps}
       </div>
     </AccountRecordsProvider>
   );
