@@ -6,12 +6,14 @@ import { DataTable, EmptyRows, NameLink, StatusBadge, Td, Th, Tile, TileGrid } f
 import { formatChange, formatCount, formatDay, formatMoney } from "@/components/directory/format";
 import { Panel } from "@/components/panel";
 import { ListCsv } from "@/components/table-csv";
+import { HideButton, RestoreButton } from "@/components/reps/hide-buttons";
 import { RepPicker } from "@/components/reps/rep-picker";
 import { REP_ACTIVITY_DAYS, REP_NO_CONTACT_DAYS } from "@/config/sales-reps";
 import { accountHref, directoryHref, locationHref } from "@/lib/directory/links";
 import type { SearchInput } from "@/lib/directory/params";
 import { POD_KINDS, POD_KIND_LABELS } from "@/lib/pods/events";
 import { NO_OWNER, gapText, timesText, type ReorderRow } from "@/lib/reorder/model";
+import { HIDE_KIND_LABELS, type HiddenRecord, type HideKind } from "@/lib/reps/hidden";
 import type { RepViewer } from "@/lib/reps/model";
 import {
   changePct,
@@ -43,7 +45,11 @@ type Props = {
   gapCount: number | null;
   table: { rows: RepNumbers[]; total: RepNumbers } | null;
   lists: RepLists;
-  /** The one list shown in full, or null for all four in short. */
+  /** What the signed-in person hid, or null when it could not be read. */
+  hidden: HiddenRecord[] | null;
+  /** Hidden records each list and tile leaves out. */
+  left: Record<"overdue" | "risk" | "new" | "contact" | "newLocations" | "newCustomers" | "newChannel" | "gaps", number>;
+  /** The one list shown in full, or null for every list in short. */
   open: RepListKey | null;
   page: number;
   pageSize: number;
@@ -55,7 +61,7 @@ type Props = {
 };
 
 export function MyAccounts(props: Props) {
-  const { viewer, rep, numbers, table, lists, input, region, periodLabel, today, asOf } = props;
+  const { viewer, rep, numbers, table, lists, hidden, left, input, region, periodLabel, today, asOf } = props;
   const at = (patch: Record<string, string | null>) => directoryHref(BASE, input, patch);
   const regionParam = region === "nationwide" ? null : region;
   const query = (path: string, params: Record<string, string | null>) => {
@@ -81,9 +87,21 @@ export function MyAccounts(props: Props) {
       </Suspense>
 
       <ViewerNote viewer={viewer} />
+      {hidden ? null : (
+        <p className="rounded-[14px] border border-line bg-card px-4 py-3 text-sm text-ink" role="status">
+          Your hidden list could not be read just now, so hidden locations and accounts are showing. Refresh to try again.
+        </p>
+      )}
 
       <section aria-label={rep ?? "All reps"}>
-        <h2 className="mb-3 text-xl font-semibold text-heading">{rep ?? "All reps"}</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold text-heading">{rep ?? "All reps"}</h2>
+          {hidden && props.open !== "hidden" ? (
+            <Link href={at({ list: "hidden", page: null })} className="btn btn-secondary btn-sm">
+              Hidden ({formatCount(hidden.length)})
+            </Link>
+          ) : null}
+        </div>
         <TileGrid>
           <Tile
             label={`${periodLabel} revenue`}
@@ -102,7 +120,7 @@ export function MyAccounts(props: Props) {
             label="New locations"
             info={REP_TIPS.newLocations}
             value={formatCount(numbers.newLocations)}
-            detail={`First order in ${periodLabel}`}
+            detail={withHidden(`First order in ${periodLabel}`, left.newLocations)}
           />
           {props.newCustomers ? (
             <>
@@ -111,14 +129,14 @@ export function MyAccounts(props: Props) {
                 label={`New customers (${props.newCustomers.days} days)`}
                 info={NC_TIPS.myAccounts}
                 value={formatCount(props.newCustomers.newCustomers)}
-                detail="Locations, first order in any channel"
+                detail={withHidden("Locations, first order in any channel", left.newCustomers)}
               />
               <Tile
                 href={newCustomersHref}
                 label={`New to a channel (${props.newCustomers.days} days)`}
                 info={NC_TIPS.myAccounts}
                 value={formatCount(props.newCustomers.newChannel)}
-                detail="Existing locations, first order in a new channel"
+                detail={withHidden("Existing locations, first order in a new channel", left.newChannel)}
               />
             </>
           ) : null}
@@ -127,7 +145,7 @@ export function MyAccounts(props: Props) {
             label="Overdue locations"
             info={REP_TIPS.overdue}
             value={formatCount(numbers.overdue)}
-            detail="Late for their usual reorder"
+            detail={withHidden("Late for their usual reorder", left.overdue)}
           />
           {props.gapCount != null ? (
             <Tile
@@ -135,7 +153,7 @@ export function MyAccounts(props: Props) {
               label="Gaps in your book"
               info={GAP_TIPS.rep}
               value={formatCount(props.gapCount)}
-              detail="Locations with a POD gap"
+              detail={withHidden("Locations with a POD gap", left.gaps)}
             />
           ) : null}
           <Tile
@@ -148,8 +166,8 @@ export function MyAccounts(props: Props) {
             href={at({ list: "contact", page: null })}
             label={`Accounts with no contact in ${REP_NO_CONTACT_DAYS}+ days`}
             info={REP_TIPS.noContact}
-            value={formatCount(numbers.noContact)}
-            detail={`${formatCount(notPast)} are not past customers`}
+            value={formatCount(numbers.noContact - left.contact)}
+            detail={withHidden(`${formatCount(notPast)} are not past customers`, left.contact)}
           />
         </TileGrid>
         <div className="mt-3">
@@ -176,33 +194,46 @@ export function MyAccounts(props: Props) {
 
       {table ? <RepTable {...table} admin={viewer.admin} href={at} periodLabel={periodLabel} /> : null}
 
-      <ListPanel {...props} id="overdue" title="Overdue reorders" word="locations" tip={REP_TIPS.overdue} total={lists.overdue.length} href={at}
+      <ListPanel {...props} id="overdue" title="Overdue reorders" word="locations" hiddenCount={left.overdue} tip={REP_TIPS.overdue} total={lists.overdue.length} href={at}
         more={<Link href={radarHref} className="btn btn-secondary btn-sm">Open in Reorder Radar</Link>}
         empty="No locations are overdue to reorder."
         columns={["name", "account", "state", ...ownerColumn, "channel", "gap", "since", "times", "lastOrder", "average"]}
       >
         {(from, to) => <OverdueList rows={lists.overdue.slice(from, to)} showOwner={!rep} />}
       </ListPanel>
-      <ListPanel {...props} id="risk" title="At-risk locations" word="locations" tip={REP_TIPS.atRisk} total={lists.atRisk.length} href={at}
+      <ListPanel {...props} id="risk" title="At-risk locations" word="locations" hiddenCount={left.risk} tip={REP_TIPS.atRisk} total={lists.atRisk.length} href={at}
         empty="No locations are at risk."
         columns={["name", "account", "state", ...ownerColumn, "firstOrder", "lastOrder", "days", "revenue"]}
       >
         {(from, to) => <LocationList rows={lists.atRisk.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} />}
       </ListPanel>
-      <ListPanel {...props} id="new" title="Newest locations" word="locations" tip={REP_TIPS.newest} total={lists.newest.length} href={at}
+      <ListPanel {...props} id="new" title="Newest locations" word="locations" hiddenCount={left.new} tip={REP_TIPS.newest} total={lists.newest.length} href={at}
         empty="No locations with a paid order yet."
         columns={["name", "account", "state", ...ownerColumn, "status", "firstOrder", "lastOrder", "revenue"]}
       >
         {(from, to) => <LocationList rows={lists.newest.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} newest />}
       </ListPanel>
-      <ListPanel {...props} id="contact" title="Accounts with no recent contact" word="accounts" tip={REP_TIPS.noContact} total={lists.noContact.length} href={at}
+      <ListPanel {...props} id="contact" title="Accounts with no recent contact" word="accounts" hiddenCount={left.contact} tip={REP_TIPS.noContact} total={lists.noContact.length} href={at}
         empty={`Every account has a contact logged in the last ${REP_NO_CONTACT_DAYS} days.`}
         columns={["name", ...ownerColumn, "status", "locations", "lastContact", "days", "lastOrder", "revenue"]}
       >
         {(from, to) => <ContactList rows={lists.noContact.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} today={today} />}
       </ListPanel>
+      {props.open === "hidden" ? (
+        <ListPanel {...props} id="hidden" title="Hidden from my lists" word="hidden" tip={REP_TIPS.hidden} total={hidden?.length ?? 0} href={at}
+          empty={hidden ? "You have not hidden anything. Use Remove on a row in any list." : "Your hidden list could not be read."}
+          columns={["name", "kind", "state", "owner", "reason", "hiddenOn"]}
+        >
+          {(from, to) => <HiddenList rows={(hidden ?? []).slice(from, to)} />}
+        </ListPanel>
+      ) : null}
     </div>
   );
+}
+
+/** A tile's note with how many hidden records the number leaves out. */
+function withHidden(note: string, count: number) {
+  return count ? `${note} (${formatCount(count)} hidden)` : note;
 }
 
 /** Region and period only, for links to other pages. */
@@ -265,7 +296,7 @@ function RepTable({
   return (
     <Panel
       title="All reps"
-      infoTip="One row for everyone who owns a location or account that has ordered, or logged an activity in the last 30 days. Unassigned is records with no HubSpot owner. The rows add up to the total."
+      infoTip="One row for everyone who owns a location or account that has ordered, or logged an activity in the last 30 days. Unassigned is records with no HubSpot owner. The rows add up to the total. Locations and accounts you hid still count here."
     >
       <DataTable>
         <thead>
@@ -307,6 +338,7 @@ function ListPanel({
   word,
   tip,
   total,
+  hiddenCount = 0,
   open,
   page,
   pageSize,
@@ -321,6 +353,8 @@ function ListPanel({
   word: string;
   tip: string;
   total: number;
+  /** Rows left out because the person hid them. */
+  hiddenCount?: number;
   href: (patch: Record<string, string | null>) => string;
   more?: ReactNode;
   empty: string;
@@ -336,7 +370,7 @@ function ListPanel({
       title={title}
       csv={total ? <ListCsv title={title} sheet={title} columns={columns} /> : false}
       infoTip={tip}
-      titleAside={<span className="text-sm text-muted">{formatCount(total)} {word}</span>}
+      titleAside={<span className="text-sm text-muted">{withHidden(`${formatCount(total)} ${word}`, hiddenCount)}</span>}
     >
       {total === 0 ? <EmptyRows>{empty}</EmptyRows> : children(from, open ? from + pageSize : PREVIEW_ROWS)}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -349,6 +383,55 @@ function ListPanel({
       </div>
       {open ? <DirectoryPager page={current} pageSize={pageSize} total={total} word={word} href={href} /> : null}
     </Panel>
+  );
+}
+
+function RemoveCell({ kind, row }: { kind: HideKind; row: { id: string; name: string } }) {
+  return (
+    <td className="text-right">
+      <HideButton kind={kind} id={row.id} name={row.name} />
+    </td>
+  );
+}
+
+const REMOVE_HEADER = (
+  <th scope="col">
+    <span className="sr-only">Remove from my list</span>
+  </th>
+);
+
+function HiddenList({ rows }: { rows: HiddenRecord[] }) {
+  return (
+    <DataTable>
+      <thead>
+        <tr>
+          <Th>Name</Th>
+          <Th>Hidden as</Th>
+          <Th>State</Th>
+          <Th>Owner</Th>
+          <Th>Reason</Th>
+          <Th>Hidden on</Th>
+          <th scope="col">
+            <span className="sr-only">Restore</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={`${row.kind}:${row.id}`}>
+            <Td><NameLink href={row.kind === "account" ? accountHref(row.id) : locationHref(row.id)}>{row.name}</NameLink></Td>
+            <Td>{HIDE_KIND_LABELS[row.kind]}</Td>
+            <Td muted>{row.state ?? "—"}</Td>
+            <Owner name={row.owner} />
+            <td className="[overflow-wrap:anywhere]">{row.reason ?? <span className="text-muted">None given</span>}</td>
+            <Td nowrap>{formatDay(row.hiddenOn)}</Td>
+            <td className="text-right">
+              <RestoreButton kind={row.kind} id={row.id} name={row.name} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </DataTable>
   );
 }
 
@@ -379,6 +462,7 @@ function OverdueList({ rows, showOwner }: { rows: ReorderRow[]; showOwner: boole
           <Th right>How overdue</Th>
           <Th>Last order</Th>
           <Th right>Average order</Th>
+          {REMOVE_HEADER}
         </tr>
       </thead>
       <tbody>
@@ -394,6 +478,7 @@ function OverdueList({ rows, showOwner }: { rows: ReorderRow[]; showOwner: boole
             <Td right>{timesText(row.times)}</Td>
             <Td nowrap>{formatDay(row.lastOrder)}</Td>
             <Td right>{formatMoney(row.averageOrder)}</Td>
+            <RemoveCell kind="location" row={row} />
           </tr>
         ))}
       </tbody>
@@ -427,6 +512,7 @@ function LocationList({
           <Th>Last order</Th>
           {newest ? null : <Th right>Days since last order</Th>}
           <Th right>{periodLabel} revenue</Th>
+          {REMOVE_HEADER}
         </tr>
       </thead>
       <tbody>
@@ -441,6 +527,7 @@ function LocationList({
             <Td nowrap>{formatDay(row.lastOrder)}</Td>
             {newest ? null : <Td right>{row.lastOrder ? formatCount(daysBetween(row.lastOrder, asOf)) : "—"}</Td>}
             <Td right>{formatMoney(row.revenue)}</Td>
+            <RemoveCell kind="location" row={row} />
           </tr>
         ))}
       </tbody>
@@ -471,6 +558,7 @@ function ContactList({
           <Th right>Days since contact</Th>
           <Th>Last order</Th>
           <Th right>{periodLabel} revenue</Th>
+          {REMOVE_HEADER}
         </tr>
       </thead>
       <tbody>
@@ -484,6 +572,7 @@ function ContactList({
             <Td right>{row.lastContact ? formatCount(daysBetween(row.lastContact, today)) : "—"}</Td>
             <Td nowrap>{formatDay(row.lastOrder)}</Td>
             <Td right>{formatMoney(row.revenue)}</Td>
+            <RemoveCell kind="account" row={row} />
           </tr>
         ))}
       </tbody>

@@ -204,7 +204,9 @@ export function resolveRep(access: RepAccess, asked: string, known: readonly str
 }
 
 export const REP_LISTS = ["overdue", "risk", "new", "contact"] as const;
-export type RepListKey = (typeof REP_LISTS)[number];
+/** The person's own hidden records, opened like a list. */
+export const HIDDEN_LIST = "hidden" as const;
+export type RepListKey = (typeof REP_LISTS)[number] | typeof HIDDEN_LIST;
 
 export function changePct(current: number, prior: number) {
   return prior > 0 ? ((current - prior) / prior) * 100 : null;

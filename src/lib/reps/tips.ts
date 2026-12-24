@@ -13,4 +13,6 @@ export const REP_TIPS = {
   noContact: `Accounts this rep owns with no note, call, email or meeting logged by anyone in the last ${REP_NO_CONTACT_DAYS} days, on the account or any location under it. HubSpot activity is loaded for the last 12 months.`,
   atRisk: "Locations 120 to 179 days since their last paid order, as of the end of the period.",
   newest: "Every location the rep owns, newest first order first.",
+  hidden:
+    "Locations and accounts you removed from your lists, for any rep or region. Only your My Accounts leaves them out. Everyone else, and every other page, still shows them. One comes back by itself when it has a paid order dated after the day you hid it.",
 } as const;
