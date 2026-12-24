@@ -625,6 +625,24 @@ export const schemaStatements = [
   `ALTER TABLE data_generation ADD COLUMN IF NOT EXISTS warm_key text`,
   `ALTER TABLE data_generation ADD COLUMN IF NOT EXISTS warm_started_at timestamptz`,
   `ALTER TABLE data_generation ADD COLUMN IF NOT EXISTS warm_done boolean NOT NULL DEFAULT false`,
+  // Saved views (bookmarks). Personal rows belong to one sign-in email; team rows (owner_email NULL) show for everyone
+  // and only admins change them. views: open drawer or map state saved with the link (see view-restore.ts).
+  `CREATE TABLE IF NOT EXISTS user_bookmarks (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_email text,
+    team boolean NOT NULL DEFAULT false,
+    name text NOT NULL,
+    href text NOT NULL,
+    views jsonb NOT NULL DEFAULT '{}'::jsonb,
+    position int NOT NULL DEFAULT 0,
+    created_by text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (team OR owner_email IS NOT NULL),
+    CHECK (NOT team OR owner_email IS NULL)
+  )`,
+  `CREATE INDEX IF NOT EXISTS user_bookmarks_owner_idx ON user_bookmarks (owner_email, position) WHERE NOT team`,
+  `CREATE INDEX IF NOT EXISTS user_bookmarks_team_idx ON user_bookmarks (position) WHERE team`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

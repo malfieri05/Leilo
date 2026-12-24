@@ -8,6 +8,7 @@ import { DsdLogo } from "@/components/dsd-logo";
 import { KeheLogo } from "@/components/kehe-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
 import { NavIcon } from "@/components/nav-icon";
+import { BookmarkStar } from "@/components/bookmarks/bookmark-star";
 import { navIconForPath } from "@/lib/nav";
 import { pageMetaFor, type PageMeta } from "@/lib/page-meta";
 import { salesOverviewMarkClass } from "@/lib/sales-channel-theme";
@@ -68,6 +69,7 @@ function TitleRow({
           {note}
         </InfoTip>
       ) : null}
+      <BookmarkStar title={title ?? meta.title} />
     </div>
   );
 }

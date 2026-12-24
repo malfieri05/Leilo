@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { loadMetricRecordsAction } from "@/app/(dashboard)/metric-records-action";
 import { channelChip, regionChip } from "@/components/sales-metric-scope";
+import { BookmarkStar } from "@/components/bookmarks/bookmark-star";
 import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
 import { saveCsv } from "@/components/table-csv";
 import { sheetsToCsv } from "@/lib/export/format";
@@ -120,9 +121,12 @@ export function RecordDrawer({
   region,
   periodLabel,
   channel,
+  bookmarkable = false,
   onClose,
 }: DrawerSource & {
   title: string;
+  /** Shows a star that bookmarks the page with this drawer open. Only for drawers kept with saveView. */
+  bookmarkable?: boolean;
   /** Names the period on the Revenue column. */
   revenueHeader?: string;
   /** Renames the Location column, for a list of accounts. */
@@ -268,14 +272,17 @@ export function RecordDrawer({
                 {summary ?? (tileKind === "money" ? formatMoney(tileValue ?? 0) : (tileValue ?? 0).toLocaleString())}
               </p>
             </div>
-            <button
-              type="button"
-              aria-label="Close"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-lg leading-none text-muted transition-colors hover:border-heading hover:text-heading"
-              onClick={onClose}
-            >
-              ×
-            </button>
+            <span className="flex shrink-0 items-center gap-2">
+              {bookmarkable ? <BookmarkStar title={title} inDrawer /> : null}
+              <button
+                type="button"
+                aria-label="Close"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-lg leading-none text-muted transition-colors hover:border-heading hover:text-heading"
+                onClick={onClose}
+              >
+                ×
+              </button>
+            </span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Chip>{regionChip(region)}</Chip>

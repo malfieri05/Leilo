@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
 import { AskChat } from "@/components/ask-chat";
+import { BookmarksNav } from "@/components/bookmarks/bookmarks-nav";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
 import { DsdLogo } from "@/components/dsd-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
@@ -622,6 +623,21 @@ export function DashboardShell({
           aria-label="Primary"
         >
           <div className={desktopCollapsed ? "flex flex-col items-center gap-1" : "flex flex-col gap-1"}>
+            {user ? (
+              <>
+                <BookmarksNav
+                  collapsed={desktopCollapsed}
+                  open={openGroups.bookmarks === true}
+                  onToggle={() => setGroupOpen("bookmarks", (current) => !current)}
+                  onExpand={() => {
+                    setGroupOpen("bookmarks", true);
+                    toggleCollapsed();
+                  }}
+                  onNavigate={() => setMobileOpen(false)}
+                />
+                {desktopCollapsed ? <div className="nav-rule my-1.5 w-8" role="separator" /> : null}
+              </>
+            ) : null}
             {sidebarFor(admin).map((entry, index) => {
               const rule =
                 desktopCollapsed && index > 0 ? <div className="nav-rule my-1.5 w-8" role="separator" /> : null;

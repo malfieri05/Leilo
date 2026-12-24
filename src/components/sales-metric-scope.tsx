@@ -47,6 +47,7 @@ export function SalesMetricProvider({
       {open ? (
         <RecordDrawer
           key={[open.metric, open.segment, query.region, query.channel, query.partner, period.from, period.to].join("|")}
+          bookmarkable
           request={{
             metric: open.metric,
             region: query.region,

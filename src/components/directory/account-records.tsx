@@ -80,6 +80,7 @@ export function AccountRecordsProvider({
       {open ? (
         <RecordDrawer
           key={`${open.set}|${open.title}`}
+          bookmarkable
           load={() => load(open.set)}
           title={open.title}
           summary={open.summary}

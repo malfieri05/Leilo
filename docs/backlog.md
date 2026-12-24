@@ -16,7 +16,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 10 | Monday email digest | Later (see below) |
 | 11 | CSV export on every table | Done |
 | 12 | Goals tab in the sidebar (after 2027 goals are set) | Not started |
-| 13 | Bookmarks: save a view (page, filters, period) from the header; personal and team bookmarks in the sidebar | Not started |
+| 13 | Bookmarks: save a view (page, filters, period) from the header; personal and team bookmarks in the sidebar | Done |
 | 14 | Quarterly views: QTD and Q1 to Q4 (with a year) in every Period filter | Done |
 | 15 | Users page (`/admin/users`, admins only): invite, remove, admin switch, HubSpot owner, change log. Emailing invites needs Resend (`RESEND_API_KEY`, `EMAIL_FROM`), the same service as item 10 | Done |
 | 16 | New Customers page (`/new-customers`): new customers and new-to-a-channel locations, with My Accounts tiles and account/location badges | Done |
