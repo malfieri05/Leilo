@@ -399,7 +399,7 @@ function RemoveCell({ kind, row }: { kind: HideKind; row: { id: string; name: st
 
 const REMOVE_HEADER = (
   <th scope="col">
-    <span className="sr-only">Remove from my list</span>
+    <span className="relative block"><span className="sr-only">Remove from my list</span></span>
   </th>
 );
 
@@ -416,7 +416,7 @@ function HiddenList({ rows }: { rows: HiddenRow[] }) {
           <Th>Reason</Th>
           <Th>Hidden on</Th>
           <th scope="col">
-            <span className="sr-only">Restore</span>
+            <span className="relative block"><span className="sr-only">Restore</span></span>
           </th>
         </tr>
       </thead>
