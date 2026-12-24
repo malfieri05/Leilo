@@ -6,9 +6,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { HeadSelect, PageHead } from "@/components/page-head";
 import { PageNote } from "@/components/page-note";
 import { Panel } from "@/components/panel";
+import { SlideToggle } from "@/components/slide-toggle";
 import { formatMoney } from "@/lib/format/money";
 import { customerTypeLabel } from "@/lib/sources/account-status";
-import { groupChainsByIndustry } from "@/lib/sources/chain-account-industry";
+import { chainsWithRevenue, groupChainsByIndustry } from "@/lib/sources/chain-account-industry";
 import type { ChainAccountCard } from "@/lib/sources/chain-accounts";
 
 const HUBSPOT_COMPANY = "https://app.hubspot.com/contacts/21506788/record/0-2";
@@ -18,17 +19,31 @@ export function ChainAccountsView({
   chains,
   today,
   industry,
+  showZero,
 }: {
   chains: ChainAccountCard[];
   today: string;
   industry: string;
+  /** Also list chains with no revenue this year to date. */
+  showZero: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const groups = useMemo(() => groupChainsByIndustry(chains), [chains]);
   const selected = groups.some((group) => group.industry === industry) ? industry : ALL_INDUSTRIES;
-  const visible = selected === ALL_INDUSTRIES ? groups : groups.filter((group) => group.industry === selected);
+  const inIndustry = selected === ALL_INDUSTRIES ? chains : (groups.find((group) => group.industry === selected)?.accounts ?? []);
+  const listed = chainsWithRevenue(inIndustry, showZero);
+  const visible = groupChainsByIndustry(listed);
+  const zeroCount = inIndustry.length - chainsWithRevenue(inIndustry, false).length;
+
+  function push(key: string, value: string | null) {
+    const next = new URLSearchParams(searchParams.toString());
+    if (value == null) next.delete(key);
+    else next.set(key, value);
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
 
   if (chains.length === 0) {
     return (
@@ -46,13 +61,7 @@ export function ChainAccountsView({
         <HeadSelect
           label="Industry type"
           value={selected}
-          onChange={(value) => {
-            const next = new URLSearchParams(searchParams.toString());
-            if (value === ALL_INDUSTRIES) next.delete("industry");
-            else next.set("industry", value);
-            const query = next.toString();
-            router.replace(query ? `${pathname}?${query}` : pathname);
-          }}
+          onChange={(value) => push("industry", value === ALL_INDUSTRIES ? null : value)}
         >
           <option value={ALL_INDUSTRIES}>All industries</option>
           {groups.map((group) => (
@@ -61,12 +70,28 @@ export function ChainAccountsView({
             </option>
           ))}
         </HeadSelect>
+        <SlideToggle
+          label="Accounts with no revenue this year"
+          size="compact"
+          value={showZero ? "all" : "revenue"}
+          options={[
+            { id: "revenue", label: "With YTD revenue" },
+            { id: "all", label: "Show $0 accounts" },
+          ]}
+          onChange={(id) => push("zero", id === "all" ? "1" : null)}
+        />
       </PageHead>
       <PageNote>
-        HubSpot parent companies and their child locations, grouped by industry type. Revenue is Direct plus KEHE, DSD,
+        HubSpot parent companies and their child locations, grouped by industry type. Only accounts with revenue this year to
+        date are listed until you choose Show $0 accounts. Revenue is Direct plus KEHE, DSD,
         and UNFI sales through. Fill rate uses KEHE dollars ordered vs shipped over the prior 30 days when available. As
         of {formatDay(today)}.
       </PageNote>
+      {showZero || zeroCount === 0 ? null : (
+        <p className="text-sm text-muted">
+          {listed.length.toLocaleString()} {listed.length === 1 ? "account" : "accounts"} with YTD revenue. {zeroCount.toLocaleString()} with $0 not shown.
+        </p>
+      )}
       {visible.map((group) => (
         <section key={group.industry} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

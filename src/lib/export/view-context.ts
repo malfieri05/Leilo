@@ -92,6 +92,7 @@ export function viewFilterSummary(pathname: string, search: string) {
   if (pathname === "/dsd-map") return "DSD territories";
   if (pathname === "/chain-accounts") {
     bits.push(input.industry?.trim() ? `Industry ${input.industry}` : "All industries");
+    if (input.zero === "1") bits.push("$0 accounts included");
     return bits.join(" · ");
   }
   if (pathname === "/customer-service") {

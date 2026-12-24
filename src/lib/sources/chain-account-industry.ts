@@ -26,6 +26,16 @@ export function groupChainsByIndustry<T extends { industryType: string }>(chains
     .map(([industry, accounts]) => ({ industry, accounts }));
 }
 
+/** `zero=1` in the address shows chains with no revenue this year too. */
+export function showsZeroChains(value: string | string[] | undefined | null) {
+  return (Array.isArray(value) ? value[0] : value) === "1";
+}
+
+/** Chain Accounts lists chains with revenue this year to date, the page's period, unless $0 accounts are switched on. */
+export function chainsWithRevenue<T extends { revenueYtd: number }>(chains: T[], showZero: boolean) {
+  return showZero ? chains : chains.filter((chain) => chain.revenueYtd > 0);
+}
+
 function industryRank(industry: string) {
   const key = industry.trim().toLowerCase();
   const grocery = GROCERY_ORDER.indexOf(key);

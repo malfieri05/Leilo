@@ -1,5 +1,6 @@
 import { listSources } from "@/lib/sources/status";
 import { listAccounts, listEnrichedShopifyAccounts } from "@/lib/sources/accounts";
+import { chainsWithRevenue, showsZeroChains } from "@/lib/sources/chain-account-industry";
 import { loadChainAccounts } from "@/lib/sources/chain-accounts";
 import { loadCustomerServiceBoard } from "@/lib/sources/customer-service-overview";
 import { loadDirectOverview } from "@/lib/sources/direct-overview";
@@ -317,7 +318,8 @@ async function chainSheets(input: Record<string, string>) {
   const report = await loadChainAccounts(today);
   if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
   const industry = input.industry?.trim();
-  const chains = industry && industry !== "all" ? report.chains.filter((chain) => chain.industryType === industry) : report.chains;
+  const listed = chainsWithRevenue(report.chains, showsZeroChains(input.zero));
+  const chains = industry && industry !== "all" ? listed.filter((chain) => chain.industryType === industry) : listed;
   return {
     ok: true as const,
     sheets: [

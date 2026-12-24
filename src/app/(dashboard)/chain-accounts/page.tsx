@@ -4,6 +4,7 @@ import { cacheLife } from "next/cache";
 import { ChainAccountsView } from "@/components/chain-accounts-view";
 import { Panel } from "@/components/panel";
 import { ResultsFade } from "@/components/results-fade";
+import { showsZeroChains } from "@/lib/sources/chain-account-industry";
 import { loadChainAccounts } from "@/lib/sources/chain-accounts";
 
 export const metadata: Metadata = { title: "Chain Accounts" };
@@ -48,7 +49,7 @@ async function ChainAccountsResults({
     );
   }
 
-  return <ChainAccountsView chains={report.chains} today={report.today} industry={industry} />;
+  return <ChainAccountsView chains={report.chains} today={report.today} industry={industry} showZero={showsZeroChains(params.zero)} />;
 }
 
 async function chainToday() {
