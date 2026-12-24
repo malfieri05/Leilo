@@ -38,7 +38,7 @@ async function cachedSupplyFor(generation: number, today: string) {
 const LINE_UPC_SQL = `substring(l.line_name from '\\((\\d{11,14})\\)\\s*$')`;
 
 export async function querySupply(sql: Sql, organizationId: string, today: string): Promise<SupplySnapshot> {
-  const [stockRows, fileRows, throughRows] = await Promise.all([
+  const [stockRows, fileRows, throughRows, sheetRows] = await Promise.all([
     sql.query(
       `WITH latest AS (
          SELECT sync_run_id FROM kehe_inventory_snapshots
@@ -71,6 +71,17 @@ export async function querySupply(sql: Sql, organizationId: string, today: strin
        FROM orders o
        WHERE o.organization_id = $1 AND ${channelThroughPredicate("KEHE")} AND o.ship_date <= $2::date`,
       [organizationId, today],
+    ),
+    // The crosswalk sheet's SKU for each UPC in a KEHE line name, for UPCs with no sale in the last year.
+    sql.query(
+      `SELECT substring(cl.name_key from '\\((\\d{11,14})\\)\\s*$') AS upc,
+              MIN(r.master_sku) AS master_sku, MIN(r.status) AS status, MIN(r.flavor) AS flavor,
+              MIN(r.pod_type) AS pod_type, BOOL_OR(r.format = '4-Pack') AS four_pack
+       FROM sku_crosswalk_lines cl
+       JOIN sku_crosswalk_skus r ON r.organization_id = cl.organization_id AND r.master_sku = cl.master_sku
+       WHERE cl.organization_id = $1 AND cl.name_key ~ '\\(\\d{11,14}\\)\\s*$' AND cl.line_type NOT ILIKE 'sample%'
+       GROUP BY 1`,
+      [organizationId],
     ),
   ]);
 
@@ -108,13 +119,16 @@ export async function querySupply(sql: Sql, organizationId: string, today: strin
     ),
   );
   const byUpc = new Map(shipped.map((row) => [str(row.upc), row]));
+  const sheet = new Map(asRows(sheetRows).map((row) => [str(row.upc), row]));
 
   const stock = asRows(stockRows);
   const inputs: SupplyInput[] = [];
   const skipped: SupplySnapshot["skipped"] = [];
   for (const row of stock) {
     const upc = str(row.upc);
-    const sale = byUpc.get(upc);
+    const sold = byUpc.get(upc);
+    const sale = sold ?? sheet.get(upc);
+    // A UPC the sheet does not name stays in, under KEHE's description.
     const status = sale ? str(sale.status) : ACTIVE_STATUS;
     const description = str(row.description) || upc;
     if (status !== ACTIVE_STATUS) {
@@ -132,7 +146,7 @@ export async function querySupply(sql: Sql, organizationId: string, today: strin
       warehouses: num(row.warehouses),
       warehousesWithStock: num(row.with_stock),
       onHand: num(row.on_hand),
-      unitsShipped: sale ? num(sale.units) : 0,
+      unitsShipped: sold ? num(sold.units) : 0,
     });
   }
 
