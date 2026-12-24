@@ -1,0 +1,148 @@
+import {
+  movementIntervals,
+  weeklyMovement,
+  type MovementInterval,
+} from "@/lib/supply/dc-movement";
+import type { DcSkuRow, HistoryRow } from "@/lib/supply/dc-supply";
+
+/**
+ * The network method check: ARK's estimated units out across every KEHE DC against KEHE units shipped to stores (from
+ * the KEHE sales orders ARK already has) in the same sales weeks. KEHE does not say which DC serves each store, so this
+ * checks the method at network level only, and never adjusts the estimates.
+ */
+
+/** KEHE units shipped to stores for one UPC in one sales week (KEHE weeks end on Saturday). */
+export type ShippedWeek = { upc: string; weekEnding: string; units: number };
+
+export type MethodCheckWeek = { weekEnding: string; ark: number; actual: number };
+export type MethodCheckSku = { upc: string; sku: string; ark: number; actual: number };
+
+export type MethodCheck = {
+  weeks: MethodCheckWeek[];
+  bySku: MethodCheckSku[];
+  ark: number;
+  actual: number;
+  /** The newest KEHE sales week loaded. */
+  salesThrough: string | null;
+};
+
+/** (ARK − actual) ÷ actual, or null when nothing shipped. */
+export function percentDifference(ark: number, actual: number) {
+  return actual > 0 ? (ark - actual) / actual : null;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Units out of each interval spread evenly over its time, summed per day ("YYYY-MM-DD" → units), for the method check.
+ * Skipped intervals use `weeklyFill` (the row's weekly movement) for their time instead, or add nothing when it is null.
+ */
+export function dailyUnitsOut(intervals: MovementInterval[], weeklyFill: number | null): Map<string, number> {
+  const byDay = new Map<string, number>();
+  for (const interval of intervals) {
+    const start = Date.parse(`${interval.from}Z`);
+    const end = Date.parse(`${interval.to}Z`);
+    if (!(end > start)) continue;
+    const perMs =
+      interval.status === "valid" ? (interval.unitsOut ?? 0) / (end - start) : weeklyFill != null ? weeklyFill / 7 / DAY_MS : null;
+    if (perMs == null) continue;
+    for (let dayStart = Math.floor(start / DAY_MS) * DAY_MS; dayStart < end; dayStart += DAY_MS) {
+      const overlap = Math.min(end, dayStart + DAY_MS) - Math.max(start, dayStart);
+      if (overlap <= 0) continue;
+      const day = new Date(dayStart).toISOString().slice(0, 10);
+      byDay.set(day, (byDay.get(day) ?? 0) + perMs * overlap);
+    }
+  }
+  return byDay;
+}
+
+/** Daily units out per DC × SKU row, from every pair of consecutive reports listing it. */
+function rowDailyUnits(history: HistoryRow[], latestStamp: string) {
+  const series = new Map<string, HistoryRow[]>();
+  for (const row of history) {
+    if (row.rowKind !== "sku") continue;
+    const key = `${row.dcCode}|${row.upc}`;
+    const list = series.get(key) ?? [];
+    list.push(row);
+    series.set(key, list);
+  }
+  return [...series.values()].map((points) => {
+    const sorted = [...points].sort((a, b) => a.keheTimestamp.localeCompare(b.keheTimestamp));
+    const intervals = movementIntervals(sorted);
+    return { upc: sorted[0]!.upc, byDay: dailyUnitsOut(intervals, weeklyMovement(intervals, latestStamp).weekly) };
+  });
+}
+
+function latestWeek(shipped: ShippedWeek[]) {
+  return shipped.reduce<string | null>((latest, row) => (!latest || row.weekEnding > latest ? row.weekEnding : latest), null);
+}
+
+function addDays(day: string, days: number) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * ARK's estimated units out against KEHE units shipped to stores, for each sales week the stock history fully covers
+ * (Sunday 00:00 after the first report through Saturday before the last). Only UPCs in the stock reports count on
+ * either side. Nothing here feeds back into the estimate.
+ */
+export function methodCheck(history: HistoryRow[], shipped: ShippedWeek[], rows: DcSkuRow[]): MethodCheck {
+  const stamps = [...new Set(history.map((row) => row.keheTimestamp))].sort();
+  const firstStamp = stamps[0];
+  const latestStamp = stamps.at(-1);
+  if (!firstStamp || !latestStamp) return { weeks: [], bySku: [], ark: 0, actual: 0, salesThrough: latestWeek(shipped) };
+  const daily = rowDailyUnits(history, latestStamp);
+  const upcs = new Set(rows.map((row) => row.upc));
+  const skuName = new Map(rows.map((row) => [row.upc, row.sku]));
+  const firstDay = firstStamp.slice(0, 10);
+  const lastDay = latestStamp.slice(0, 10);
+  const weeks = [...new Set(shipped.map((row) => row.weekEnding))]
+    .filter((weekEnding) => addDays(weekEnding, -6) > firstDay && weekEnding < lastDay)
+    .sort();
+  const weekSet = new Set(weeks);
+  const arkByUpcWeek = new Map<string, number>();
+  for (const { upc, byDay } of daily) {
+    for (const weekEnding of weeks) {
+      let units = 0;
+      for (let offset = 0; offset < 7; offset += 1) units += byDay.get(addDays(weekEnding, -offset)) ?? 0;
+      const key = `${upc}|${weekEnding}`;
+      arkByUpcWeek.set(key, (arkByUpcWeek.get(key) ?? 0) + units);
+    }
+  }
+  const actualByUpcWeek = new Map<string, number>();
+  for (const row of shipped) {
+    if (!weekSet.has(row.weekEnding) || !upcs.has(row.upc)) continue;
+    const key = `${row.upc}|${row.weekEnding}`;
+    actualByUpcWeek.set(key, (actualByUpcWeek.get(key) ?? 0) + row.units);
+  }
+  const sum = (map: Map<string, number>, match: (upc: string, week: string) => boolean) => {
+    let total = 0;
+    for (const [key, value] of map) {
+      const [upc, week] = key.split("|") as [string, string];
+      if (match(upc, week)) total += value;
+    }
+    return total;
+  };
+  const weekRows = weeks.map((weekEnding) => ({
+    weekEnding,
+    ark: sum(arkByUpcWeek, (_, week) => week === weekEnding),
+    actual: sum(actualByUpcWeek, (_, week) => week === weekEnding),
+  }));
+  const bySku = [...upcs]
+    .map((upc) => ({
+      upc,
+      sku: skuName.get(upc) ?? upc,
+      ark: sum(arkByUpcWeek, (value) => value === upc),
+      actual: sum(actualByUpcWeek, (value) => value === upc),
+    }))
+    .sort((a, b) => b.actual - a.actual || a.sku.localeCompare(b.sku));
+  return {
+    weeks: weekRows,
+    bySku: weeks.length ? bySku : [],
+    ark: weekRows.reduce((total, week) => total + week.ark, 0),
+    actual: weekRows.reduce((total, week) => total + week.actual, 0),
+    salesThrough: latestWeek(shipped),
+  };
+}

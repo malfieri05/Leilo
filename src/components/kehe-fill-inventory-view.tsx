@@ -1,5 +1,6 @@
-import { PageNote } from "@/components/page-note";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { PageNote } from "@/components/page-note";
 import { KeheFillSection } from "@/components/kehe-fill-section";
 import { KeheStockPanel } from "@/components/kehe-stock-panel";
 import { Panel } from "@/components/panel";
@@ -11,10 +12,13 @@ export function KeheFillInventoryView({
   report,
   period,
   query,
+  afterStock,
 }: {
   report: Extract<KeheOverview, { state: "ready" }>;
   period: ResolvedPeriod;
   query: SalesQuery;
+  /** Shown right under the KEHE DC stock status chart (weeks of supply by DC). */
+  afterStock?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-10">
@@ -34,34 +38,37 @@ export function KeheFillInventoryView({
         syncedAt={report.salesSyncedAt}
         pathMode="fill-inventory"
         afterWeeklyFill={
-          <Panel
-            variant="refined"
-            title="KEHE DC stock status"
-            infoTip={FILL_STOCK_TIP}
-            action={
-              <span className="flex flex-col items-end gap-1">
-                <span className="badge badge-neutral">
-                  {report.stockSyncedAt ? `Latest pull · ${when(report.stockSyncedAt)}` : "No pull yet"}
+          <>
+            <Panel
+              variant="refined"
+              title="KEHE DC stock status"
+              infoTip={FILL_STOCK_TIP}
+              action={
+                <span className="flex flex-col items-end gap-1">
+                  <span className="badge badge-neutral">
+                    {report.stockSyncedAt ? `Latest pull · ${when(report.stockSyncedAt)}` : "No pull yet"}
+                  </span>
+                  <a
+                    href={report.stockRawUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs font-medium text-warm underline"
+                  >
+                    link to raw data
+                  </a>
                 </span>
-                <a
-                  href={report.stockRawUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-medium text-warm underline"
-                >
-                  link to raw data
-                </a>
-              </span>
-            }
-          >
-            {report.stock.length === 0 ? (
-              <p className="text-sm text-muted">
-                No stock snapshot yet. Sync the KEHE stock Drive folder on Data Sources, or import a Stock Status CSV.
-              </p>
-            ) : (
-              <KeheStockPanel cells={report.stock} history={report.stockHistory} />
-            )}
-          </Panel>
+              }
+            >
+              {report.stock.length === 0 ? (
+                <p className="text-sm text-muted">
+                  No stock snapshot yet. Sync the KEHE stock Drive folder on Data Sources, or import a Stock Status CSV.
+                </p>
+              ) : (
+                <KeheStockPanel cells={report.stock} history={report.stockHistory} />
+              )}
+            </Panel>
+            {afterStock}
+          </>
         }
       />
     </div>

@@ -1,15 +1,21 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { dataGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
-import { asRows, str } from "@/lib/directory/db-access";
+import { asRows, num, str } from "@/lib/directory/db-access";
+import { lineKeySql } from "@/lib/directory/sku-pods";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
+import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { expectedReportThrough, missingReportDays } from "@/lib/sources/kehe/stock-history";
 import { buildDcSupply, type DcSupplyReport, type HistoryRow } from "@/lib/supply/dc-supply";
+import { methodCheck, type MethodCheck, type ShippedWeek } from "@/lib/supply/method-check";
+
+/** The DC × SKU report and the network method check. */
+export type DcSupplyData = DcSupplyReport & { methodCheck: MethodCheck };
 
 export type DcSupplyResult =
   | { state: "no-database" }
   | { state: "error"; message: string }
-  | { state: "ready"; data: DcSupplyReport };
+  | { state: "ready"; data: DcSupplyData };
 
 /**
  * KEHE weeks of supply by DC from the stock report history, built once per data version in the shared cache (the
@@ -36,7 +42,10 @@ async function cachedDcSupplyFor(generation: number) {
   return queryDcSupply(sql, await leiloOrganizationId(sql));
 }
 
-export async function queryDcSupply(sql: Sql, organizationId: string): Promise<DcSupplyReport> {
+/** The UPC at the end of a KEHE line name, such as "12 FO KAVA RTD MOSCOW MULE (860003308219)". */
+const LINE_UPC_SQL = `substring(l.line_name from '\\((\\d{11,14})\\)\\s*$')`;
+
+export async function queryDcSupply(sql: Sql, organizationId: string): Promise<DcSupplyData> {
   const [historyRows, fileRows] = await Promise.all([
     sql.query(
       `SELECT kehe_timestamp::text AS kehe_timestamp, report_date::text AS report_date, dc_code, dc_name, row_kind,
@@ -66,7 +75,43 @@ export async function queryDcSupply(sql: Sql, organizationId: string): Promise<D
     weeksOnPo: nullable(row.weeks_on_po),
     qtyOnSalesOrder: nullable(row.qty_on_sales_order),
   }));
-  return buildDcSupply(history, { sourceFile: str(asRows(fileRows)[0]?.source_file_name) || null });
+  const from = history[0]?.reportDate ?? null;
+  const shipped = from ? await shippedWeeks(sql, organizationId, from) : [];
+  const report = buildDcSupply(history, { sourceFile: str(asRows(fileRows)[0]?.source_file_name) || null });
+  return { ...report, methodCheck: methodCheck(history, shipped, report.rows) };
+}
+
+/**
+ * KEHE units shipped to stores per UPC and sales week from the week before the first stock report on: paid KEHE store
+ * lines with a UPC in the name, mapped through the crosswalk. Samples and $0 lines never count. 4-pack lines count cans;
+ * the stock report counts packs, so they are divided by 4 (as on Weeks of supply).
+ */
+async function shippedWeeks(sql: Sql, organizationId: string, from: string): Promise<ShippedWeek[]> {
+  const rows = asRows(
+    await sql.query(
+      `WITH named AS (
+         SELECT l.line_name, l.line_pipeline, o.ship_date::text AS week_ending, SUM(COALESCE(l.quantity, 0)) AS qty
+         FROM orders o
+         JOIN order_lines l ON l.order_id = o.id
+         WHERE o.organization_id = $1 AND ${channelThroughPredicate("KEHE")}
+           AND o.ship_date >= $2::date - 7
+           AND COALESCE(l.revenue, 0) > 0
+           AND l.line_name LIKE '%(%)%'
+         GROUP BY 1, 2, 3
+       )
+       SELECT ${LINE_UPC_SQL} AS upc, l.week_ending,
+              SUM(CASE WHEN r.format = '4-Pack' THEN l.qty / 4.0 ELSE l.qty END) AS units
+       FROM named l
+       JOIN sku_crosswalk_lines cl ON cl.organization_id = $1 AND cl.pipeline = l.line_pipeline
+        AND cl.name_key = ${lineKeySql("l.line_name")}
+       JOIN sku_crosswalk_skus r ON r.organization_id = $1 AND r.master_sku = cl.master_sku
+       WHERE cl.line_type NOT ILIKE 'sample%'
+         AND ${LINE_UPC_SQL} IS NOT NULL
+       GROUP BY 1, 2`,
+      [organizationId, from],
+    ),
+  );
+  return rows.map((row) => ({ upc: str(row.upc), weekEnding: str(row.week_ending), units: num(row.units) }));
 }
 
 function nullable(value: unknown) {
