@@ -36,7 +36,7 @@ export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, sync
       if (!plan) return;
       leftOut.push(...plan.leftOut);
       check.push(...plan.check);
-      await clearArrivals(sql, organizationId, plan.added);
+      await clearArrivals(sql, organizationId, plan.save);
     },
     saveState: (state) => saveLane(sql, organizationId, state),
     derive: () => refreshDerivedTables(sql, organizationId, GEOCODE_MS),
@@ -59,6 +59,7 @@ async function oldDirectPlan(sql: Sql, organizationId: string, orders: readonly 
 /**
  * Saving a new order notes when it arrived, and an arrival after a "Remove from my list" brings the location back.
  * An order from 2022 or 2023 is not news, so it counts as old, like every order saved before arrivals were kept.
+ * Runs for every old order read, so a sync cut off after the save is put right by the next one.
  */
 async function clearArrivals(sql: Sql, organizationId: string, orders: readonly OrderDraft[]) {
   if (!orders.length) return;

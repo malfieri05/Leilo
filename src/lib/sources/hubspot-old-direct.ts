@@ -66,7 +66,6 @@ export function planOldDirect(
   savedIds: ReadonlySet<string>,
 ) {
   const save: OrderDraft[] = [];
-  const added: OrderDraft[] = [];
   const leftOut: OldDirectMatch[] = [];
   const check: OldDirectMatch[] = [];
   const used = new Set<SavedBOrder>();
@@ -78,9 +77,8 @@ export function planOldDirect(
     if (match) (saved ? check : leftOut).push({ order, match });
     if (match && !saved) continue;
     save.push(order);
-    if (!saved) added.push(order);
   }
-  return { save, added, leftOut, check };
+  return { save, leftOut, check };
 }
 
 /** Added to the sync message. Empty when nothing matched. */

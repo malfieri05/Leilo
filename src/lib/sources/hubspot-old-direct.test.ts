@@ -99,7 +99,7 @@ describe("old Direct double-count guard", () => {
   it("always updates an order that is already saved, and reports a later match", () => {
     const saved = new Set(["1"]);
     const zero = planOldDirect([order({ revenue: 0 })], [b()], saved);
-    assert.deepEqual([zero.save.length, zero.added.length, zero.check.length], [1, 0, 0]);
+    assert.deepEqual([zero.save.length, zero.check.length], [1, 0]);
     const later = planOldDirect([order({ hubspotOrderName: "A631199" })], [b()], saved);
     assert.deepEqual([later.save.length, later.leftOut.length, later.check.length], [1, 0, 1]);
     assert.match(oldDirectNote(later.leftOut, later.check), /Possible double count.*A631199 \(#B-3300\)/);
