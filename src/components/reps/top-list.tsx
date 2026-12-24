@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BuysThroughText, DataTable, EmptyRows, NameLink, Td, Th } from "@/components/directory/directory-ui";
 import { formatChange, formatCount, formatDay, formatMoney, formatPct } from "@/components/directory/format";
@@ -30,6 +31,7 @@ export function TopList({
   whose: "rep's" | "all";
   periodLabel: string;
 }) {
+  const router = useRouter();
   const [list, setList] = useState(start);
   const [step, setStep] = useState(0);
   const title = TITLES[list];
@@ -40,12 +42,12 @@ export function TopList({
   function choose(next: TopListKey) {
     setList(next);
     setStep(0);
-    // Keeps the choice in the address for Copy link and bookmarks, without loading the page again.
+    // The list changes at once. The address follows, so Copy link, bookmarks and the page's own links keep the choice.
     const params = new URLSearchParams(window.location.search);
     if (next === "accounts") params.set("top", next);
     else params.delete("top");
     const query = params.toString();
-    window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+    router.replace(query ? `${window.location.pathname}?${query}` : window.location.pathname, { scroll: false });
   }
 
   return (

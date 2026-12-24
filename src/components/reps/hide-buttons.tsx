@@ -58,9 +58,13 @@ function HideDialog({ kind, id, name, onClose }: Target & { onClose: () => void 
           event.preventDefault();
           setError(null);
           start(async () => {
-            const result = await hideFromMyListAction({ kind, id, reason });
-            if (result.ok) setHidden(true);
-            else setError(result.message);
+            try {
+              const result = await hideFromMyListAction({ kind, id, reason });
+              if (result.ok) setHidden(true);
+              else setError(result.message);
+            } catch {
+              setError("Your list could not be saved. Check your connection and try again.");
+            }
           });
         }}
       >
@@ -114,8 +118,11 @@ export function RestoreButton({ kind, id, name }: Target) {
       disabled={saving}
       onClick={() =>
         start(async () => {
-          const result = await restoreToMyListAction({ kind, id });
-          setFailed(!result.ok);
+          try {
+            setFailed(!(await restoreToMyListAction({ kind, id })).ok);
+          } catch {
+            setFailed(true);
+          }
         })
       }
     >

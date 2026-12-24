@@ -36,7 +36,7 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 ### My Accounts lists, sidebar, SKU Info (Dec 24, 2026, agent 2)
 Backlog items 19 to 29 were added in the same round.
 
-- **Hide from my lists:** "Remove from my list" on every My Accounts list, with an optional reason. New table
+- **Hide from my lists:** "Remove from my list" on every My Accounts list except Top locations / Top accounts, with an optional reason. New table
   `my_accounts_hidden`, keyed by the signed-in email; no existing table changed. A location comes back on a paid order
   dated after the day it was hidden (Los Angeles dates). Hiding an account hides its locations too. Hides are read live
   and applied after the shared numbers load (`src/lib/reps/view.ts`), so they cannot reach another person or page. Tiles

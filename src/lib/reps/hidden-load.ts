@@ -21,7 +21,8 @@ export async function loadHidden(today: string): Promise<HiddenRecord[] | null> 
   try {
     const ready = await hiddenDb();
     return ready ? await readHidden(ready.run, ready.email, today) : [];
-  } catch {
+  } catch (error) {
+    console.error("My Accounts hidden list could not be read:", error instanceof Error ? error.message : error);
     return null;
   }
 }

@@ -188,10 +188,17 @@ export async function repSheets(
     topSheet("Top locations", view.top.locations, view.numbers.revenue, period),
     topSheet("Top accounts", view.top.accounts, view.numbers.revenue, period),
   ];
+  // The page shows "(n hidden)" on these two; the file says it in a note.
+  const { overdue: hiddenOverdue, newLocations: hiddenNew } = view.left;
+  const note =
+    !view.table && (hiddenOverdue || hiddenNew)
+      ? `Hidden from this list and not counted: ${hiddenOverdue} overdue, ${hiddenNew} new locations.`
+      : null;
   const scorecard: ExportSheet = {
     name: "Scorecard",
-    columns: repColumns(period),
-    rows: view.table ? [...view.table.rows, { ...view.table.total, owner: "Total" }].map(repRow) : [repRow(view.numbers)],
+    columns: note ? [...repColumns(period), { key: "note", header: "Note", kind: "text" }] : repColumns(period),
+    rows: view.table ? [...view.table.rows, { ...view.table.total, owner: "Total" }].map(repRow) : [{ ...repRow(view.numbers), note }],
   };
-  return { ok: true, sheets: [scorecard, ...top, sheets.overdue, sheets.risk, sheets.new, sheets.contact, ...(view.hidden?.length ? [sheets.hidden] : [])] };
+  // The hidden list, with its private reasons, downloads only from the Hidden view.
+  return { ok: true, sheets: [scorecard, ...top, sheets.overdue, sheets.risk, sheets.new, sheets.contact] };
 }
