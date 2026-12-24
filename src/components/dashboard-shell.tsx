@@ -223,14 +223,14 @@ function NavGlyph({
   collapsed: boolean;
 }) {
   if (markImage === "/UNFI-U.png") {
-    return <UnfiLogo className={"nav-icon"} />;
+    return <UnfiLogo className="nav-icon" />;
   }
   if (markImage === "/DSD%20logo.png") {
-    return <DsdLogo className={"h-3.5"} />;
+    return <DsdLogo className="h-3.5" />;
   }
   if (markImage) {
     return (
-      <img src={markImage} alt="" className={"nav-icon object-contain"} />
+      <img src={markImage} alt="" className="nav-icon object-contain" />
     );
   }
   if (mark) {

@@ -78,7 +78,11 @@ function BookmarksFlyoutLive({ onClose, onNavigate, trigger }: FlyoutProps) {
     };
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!panel.current?.contains(target) && !trigger.current?.contains(target)) onClose();
+      if (panel.current?.contains(target) || trigger.current?.contains(target)) return;
+      // Leaving a name box saves it, so leave it before the panel goes away.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && panel.current?.contains(active)) active.blur();
+      onClose();
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
@@ -87,6 +91,15 @@ function BookmarksFlyoutLive({ onClose, onNavigate, trigger }: FlyoutProps) {
       document.removeEventListener("pointerdown", onPointer);
     };
   }, [onClose, trigger]);
+
+  // Back, forward or a link opened from the keyboard.
+  const openedOn = useRef(pathname);
+  useEffect(() => {
+    if (pathname !== openedOn.current) onClose();
+  }, [pathname, onClose]);
+
+  // It covers the whole screen on a phone.
+  const [modal] = useState(() => window.matchMedia("(max-width: 767px)").matches);
 
   if (!state) return null;
   const { list } = state;
@@ -99,7 +112,13 @@ function BookmarksFlyoutLive({ onClose, onNavigate, trigger }: FlyoutProps) {
       id={PANEL_ID}
       role="dialog"
       aria-label="Bookmarks"
+      aria-modal={modal || undefined}
       tabIndex={-1}
+      onBlur={(event) => {
+        // Tabbing out closes it, so focus never sits behind the panel.
+        const next = event.relatedTarget;
+        if (next && !event.currentTarget.contains(next) && !trigger.current?.contains(next)) onClose();
+      }}
       className="nav-flyout fixed inset-y-0 left-0 z-[65] flex w-full flex-col outline-none md:left-[var(--sidebar-width)] md:z-[58] md:w-80"
     >
       <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
