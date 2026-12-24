@@ -1,6 +1,6 @@
 import type { BuysThrough } from "@/lib/directory/types";
 import type { ReorderRow } from "@/lib/reorder/model";
-import type { RepAccount, RepLocation, RepSnapshot } from "@/lib/reps/model";
+import { topRows, type RepAccount, type RepLocation, type RepSnapshot } from "@/lib/reps/model";
 
 /**
  * "Remove from my list" on My Accounts. A hide belongs to one signed-in person and only changes their My Accounts
@@ -23,7 +23,11 @@ export type HiddenRecord = {
   reason: string | null;
   /** The day it was hidden, in Los Angeles. */
   hiddenOn: string;
+  /** The account and every company under it now, for an account hide. Keeps it hidden if it later gets a parent. */
+  members?: string[];
 };
+
+type Hide = Pick<HiddenRecord, "kind" | "id" | "members">;
 
 /** `buys` is null when the company is outside the region or period on the page. */
 export type HiddenRow = HiddenRecord & { buys: BuysThrough | null };
@@ -48,18 +52,19 @@ export function isStillHidden(hide: Pick<SavedHide, "hiddenOn" | "newestOrder">)
   return hide.newestOrder == null || hide.newestOrder <= hide.hiddenOn;
 }
 
-export function hiddenTests(hides: readonly Pick<HiddenRecord, "kind" | "id">[]) {
+export function hiddenTests(hides: readonly Hide[]) {
   const locations = new Set(hides.filter((hide) => hide.kind === "location").map((hide) => hide.id));
+  const members = new Set(hides.flatMap((hide) => (hide.kind === "account" ? (hide.members ?? []) : [])));
   const accounts = new Set(hides.filter((hide) => hide.kind === "account").map((hide) => hide.id));
   return {
-    location: (row: Pick<RepLocation, "id" | "accountId">) => locations.has(row.id) || accounts.has(row.accountId),
+    location: (row: Pick<RepLocation, "id" | "accountId">) => locations.has(row.id) || accounts.has(row.accountId) || members.has(row.id),
     account: (row: Pick<RepAccount, "id" | "locations">) =>
       accounts.has(row.id) || (row.locations <= 1 && locations.has(row.id)),
   };
 }
 
 /** The snapshot and overdue rows split into what this person sees and what they hid. */
-export function splitHidden(snapshot: RepSnapshot, overdue: readonly ReorderRow[], hides: readonly Pick<HiddenRecord, "kind" | "id">[]) {
+export function splitHidden(snapshot: RepSnapshot, overdue: readonly ReorderRow[], hides: readonly Hide[]) {
   const test = hiddenTests(hides);
   const pick = (hidden: boolean) => ({
     snapshot: {
@@ -72,4 +77,23 @@ export function splitHidden(snapshot: RepSnapshot, overdue: readonly ReorderRow[
     overdue: overdue.filter((row) => test.location(row) === hidden),
   });
   return { shown: pick(false), hidden: pick(true) };
+}
+
+/**
+ * Top locations and Top accounts without what this person hid, and how many rows each leaves out. An account keeps its
+ * full numbers when only some of its locations are hidden, and leaves only when the account itself is hidden.
+ */
+export function splitTop(snapshot: RepSnapshot, rep: string | null, hides: readonly Hide[]) {
+  const test = hiddenTests(hides);
+  const locations = new Set(snapshot.locations.filter(test.location).map((row) => row.id));
+  const accounts = new Set(snapshot.accounts.filter(test.account).map((row) => row.id));
+  const all = topRows(snapshot, rep);
+  const top = {
+    locations: all.locations.filter((row) => !locations.has(row.id)),
+    accounts: all.accounts.filter((row) => !accounts.has(row.id)),
+  };
+  return {
+    top,
+    left: { locations: all.locations.length - top.locations.length, accounts: all.accounts.length - top.accounts.length },
+  };
 }

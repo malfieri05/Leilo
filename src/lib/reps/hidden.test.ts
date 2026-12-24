@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ReorderRow } from "@/lib/reorder/model";
-import { REASON_MAX, cleanReason, isStillHidden, splitHidden, type HideKind } from "@/lib/reps/hidden";
+import { REASON_MAX, cleanReason, isStillHidden, splitHidden, splitTop, type HideKind } from "@/lib/reps/hidden";
 import { hideRecord, readHidden, restoreRecord, type Run } from "@/lib/reps/hidden-store";
 import { repLists, repTable, type RepAccount, type RepLocation, type RepSnapshot } from "@/lib/reps/model";
 
@@ -60,6 +60,21 @@ describe("hiding on My Accounts", () => {
     assert.deepEqual(ids.overdue, [A]);
     assert.deepEqual(ids.contact, [A]);
     assert.equal(hidden.overdue, 2);
+  });
+
+  it("keeps a chain's full numbers in Top accounts when only one of its locations is hidden", () => {
+    const { top, left } = splitTop(snapshot, "Ann", [{ kind: "location", id: B }]);
+    assert.equal(top.accounts.find((row) => row.id === CHAIN)?.revenue, 20);
+    assert.ok(!top.locations.some((row) => row.id === B));
+    assert.deepEqual(left, { locations: 1, accounts: 0 });
+    assert.deepEqual(splitTop(snapshot, "Ann", [{ kind: "account", id: CHAIN }]).left, { locations: 2, accounts: 1 });
+    assert.deepEqual(splitTop(snapshot, "Ann", [{ kind: "location", id: A }]).left, { locations: 1, accounts: 1 });
+  });
+
+  it("keeps an account hidden after it gets a parent", () => {
+    // B was hidden as an account of its own, then moved under the chain.
+    const { shown } = splitHidden(snapshot, overdue, [{ kind: "account", id: B, members: [B] }]);
+    assert.deepEqual(shown.overdue.map((row) => row.id), [A, CHAIN]);
   });
 
   it("does not change the shared snapshot or the POD and activity numbers", () => {

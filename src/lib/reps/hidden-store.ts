@@ -35,7 +35,9 @@ export async function readHidden(run: Run, email: string, today: string): Promis
         GROUP BY 1, 2
      )
      SELECT mine.kind, mine.company_id::text AS id, a.name, NULLIF(a.state_code, '') AS state,
-            NULLIF(btrim(a.owner_name), '') AS owner, mine.reason, mine.hidden_on::text AS hidden_on, newest.day::text AS newest_order
+            NULLIF(btrim(a.owner_name), '') AS owner, mine.reason, mine.hidden_on::text AS hidden_on, newest.day::text AS newest_order,
+            ARRAY(SELECT DISTINCT m.id::text FROM members m
+                   WHERE m.kind = mine.kind AND m.company_id = mine.company_id) AS members
        FROM mine
        JOIN accounts a ON a.id = mine.company_id
        LEFT JOIN newest ON newest.kind = mine.kind AND newest.company_id = mine.company_id
@@ -53,10 +55,11 @@ export async function readHidden(run: Run, email: string, today: string): Promis
         reason: text(row.reason),
         hiddenOn: String(row.hidden_on).slice(0, 10),
         newestOrder: text(row.newest_order)?.slice(0, 10) ?? null,
+        members: Array.isArray(row.members) ? row.members.map(String) : [],
       }),
     )
     .filter(isStillHidden)
-    .map(({ kind, id, name, state, owner, reason, hiddenOn }) => ({ kind, id, name, state, owner, reason, hiddenOn }));
+    .map(({ kind, id, name, state, owner, reason, hiddenOn, members }) => ({ kind, id, name, state, owner, reason, hiddenOn, members }));
 }
 
 function target(input: { kind: unknown; id: unknown }) {
