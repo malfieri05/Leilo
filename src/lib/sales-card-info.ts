@@ -1,7 +1,7 @@
 /** Short hover copy for sales cards. Display only. */
 
 export const OVERVIEW_TOTAL_TIP =
-  "HubSpot order totals for #B- orders, plus orders tagged RepRally or Faire, by ship date in this period and region. Only orders above $0 are included. Unfulfilled revenue is the part of this total with no fulfill date yet, or a fulfill date still ahead of today.";
+  "HubSpot order totals for #B- orders, plus orders tagged RepRally or Faire, by ship date in this period and region. Older direct orders from 2022 (#FL-) and 2023 (Airgoods numbers) are included. Only orders above $0 are included. Unfulfilled revenue is the part of this total with no fulfill date yet, or a fulfill date still ahead of today.";
 
 export const OVERVIEW_METHOD_TIPS: Record<"Direct" | "KEHE" | "DSD" | "UNFI", string> = {
   Direct:
@@ -52,7 +52,7 @@ export const OVERVIEW_TIERED_TIP =
   "Direct accounts and locations with period revenue above $0, excluding distributor industries. The list is ranked by period revenue, then the top 15% and top 30% are taken by count.";
 
 export const DIRECT_TOTAL_TIP =
-  "HubSpot revenue on Direct orders in this period and region: #B- and RepRally or Faire retailer orders, excluding KEHE, UNFI, and DSD distributor companies. The chart uses the same orders by ship date.";
+  "HubSpot revenue on Direct orders in this period and region: #B- and RepRally or Faire retailer orders, excluding KEHE, UNFI, and DSD distributor companies. Older direct orders from 2022 (#FL-) and 2023 (Airgoods numbers) are included. The chart uses the same orders by ship date.";
 
 export function directActivityTip(kind: "locations" | "accounts", days: number) {
   const who =

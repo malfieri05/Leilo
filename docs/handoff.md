@@ -33,6 +33,14 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Old Direct orders in the HubSpot sync (Dec 24, 2026, agent 2)
+74 paid Direct orders were in HubSpot but never synced, because they are not named `#B-`: 54 `#FL-` orders from 2022
+($26,441.12) and 20 Airgoods-numbered orders from 2023 ($7,557.60). The rule and the `#B-` double-count check are in
+`src/lib/sources/hubspot-old-direct.ts` and `docs/hubspot-overview-segmentation.md`. They have their own sync lane,
+`old_direct`, so the first sync after deploy reads them all once. No table changed. Direct goes from $297,818 to $324,260
+in 2022 and from $982,816 to $990,374 in 2023; later years do not move. The first-order date changes for 27 locations, 4 of
+which had no order in ARK before.
+
 ### My Accounts lists, sidebar, SKU Info (Dec 24, 2026, agent 2)
 Backlog items 19 to 29 were added in the same round.
 

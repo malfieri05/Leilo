@@ -40,6 +40,7 @@ import {
   type HubSpotSearchFilter,
 } from "@/lib/sources/hubspot-order-map";
 import { mapHubSpotOrderLines, stampKeheCases, type HubSpotRawLineItem } from "@/lib/sources/hubspot-line-item-map";
+import { oldDirectKind } from "@/lib/sources/hubspot-old-direct";
 import { HUBSPOT_COMPANY_HIERARCHY_PROPERTIES, hubspotCompanyHierarchy } from "@/lib/sources/hubspot-company-hierarchy";
 import { normalizeStateCode } from "@/lib/sources/landed-state";
 import { emptyPull } from "@/lib/sources/persist";
@@ -725,7 +726,9 @@ export async function fetchHubSpotStreamPage(
     };
   }
   const found = await searchUntil(token, "orders", searchFiltersForState(state), [...ORDER_READ_PROPERTIES], [...ORDER_OPTIONAL_PROPERTIES], cursorObjectId(state.lastObjectId), deadlineMs);
-  const drafts = await ordersFromRows(token, found.rows);
+  // The old Direct searches are a little wider than the rule, so only the rows the rule accepts are read further.
+  const rows = state.lane === "old_direct" ? found.rows.filter((row) => oldDirectKind(row.properties ?? {})) : found.rows;
+  const drafts = await ordersFromRows(token, rows);
   return { ...empty, ...drafts, exhausted: found.exhausted, lastObjectId: found.lastId };
 }
 
@@ -836,6 +839,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       companyIndustryType: profile?.industryType ?? null,
       sourceStore: properties.hs_source_store,
       tags: properties.hs_tags,
+      oldDirect: oldDirectKind(properties) != null,
     });
     if (classified.segment === "ignore") continue;
     const partnerName = hubspotThroughPartner(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction);

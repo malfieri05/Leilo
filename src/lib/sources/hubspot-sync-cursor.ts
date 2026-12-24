@@ -1,3 +1,4 @@
+import { AIRGOODS_CREATED } from "@/lib/sources/hubspot-old-direct";
 import type { HubSpotSearchFilter } from "@/lib/sources/hubspot-order-map";
 
 export const HUBSPOT_STREAMS = [
@@ -8,6 +9,8 @@ export const HUBSPOT_STREAMS = [
   "orders_u",
   "orders_reprally",
   "orders_faire",
+  "orders_fl",
+  "orders_airgoods",
   "tickets",
   "contacts",
 ] as const;
@@ -16,14 +19,17 @@ export type HubSpotStream = (typeof HUBSPOT_STREAMS)[number];
 export type HubSpotSyncMode = "backfill" | "incremental";
 
 /**
- * Three lanes, each with its own saved place. Every sync reads orders first, then companies and tickets, then
- * contacts, so a long contact read never holds up new orders.
+ * Four lanes, each with its own saved place. Every sync reads orders first, then companies and tickets, then the old
+ * Direct orders, then contacts, so a long contact read never holds up new orders.
+ * The old Direct orders (hubspot-old-direct.ts) have their own lane so that they are read in full once, even where the
+ * orders lane is already past its first full read.
  */
-export const HUBSPOT_LANES = ["orders", "records", "contacts"] as const;
+export const HUBSPOT_LANES = ["orders", "records", "old_direct", "contacts"] as const;
 export type HubSpotLane = (typeof HUBSPOT_LANES)[number];
 
 const LANE_STREAMS: Record<HubSpotLane, readonly HubSpotStream[]> = {
   orders: ["orders_b", "orders_k", "orders_dsd", "orders_u", "orders_reprally", "orders_faire"],
+  old_direct: ["orders_fl", "orders_airgoods"],
   records: ["companies", "tickets"],
   contacts: ["contacts"],
 };
@@ -54,6 +60,8 @@ export type LegacySyncState = { mode: string; stream: string; lastObjectId: stri
 /** First state of a lane. Carries on from the old cursor, so nothing is read from scratch again. */
 export function laneFromLegacy(lane: HubSpotLane, legacy: LegacySyncState | null): HubSpotSyncState {
   const first = initialHubSpotSyncState(lane);
+  // The old cursor never read these orders.
+  if (lane === "old_direct") return first;
   const at = legacy?.watermark ? Date.parse(legacy.watermark) : NaN;
   if (!legacy || legacy.mode !== "incremental" || !Number.isFinite(at)) return first;
   if (lane === "contacts" && legacy.stream === "contacts") {
@@ -142,6 +150,10 @@ export function hubspotStreamLabel(state: HubSpotSyncState) {
       return "RepRally";
     case "orders_faire":
       return "Faire";
+    case "orders_fl":
+      return "old #FL- orders";
+    case "orders_airgoods":
+      return "old Airgoods orders";
     case "tickets":
       return "tickets";
     case "contacts":
@@ -177,6 +189,14 @@ function streamFilters(state: HubSpotSyncState): HubSpotSearchFilter[] {
   }
   if (state.stream === "orders_faire") {
     return [{ propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "Faire" }];
+  }
+  if (state.stream === "orders_fl") return [nameToken("#FL-")];
+  if (state.stream === "orders_airgoods") {
+    return [
+      { propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "airgoods" },
+      { propertyName: "hs_external_created_date", operator: "GTE", value: String(Date.parse(AIRGOODS_CREATED.from)) },
+      { propertyName: "hs_external_created_date", operator: "LT", value: String(Date.parse(AIRGOODS_CREATED.before)) },
+    ];
   }
   return [];
 }

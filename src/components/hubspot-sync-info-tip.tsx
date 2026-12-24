@@ -46,7 +46,7 @@ export function HubSpotSyncInfoTip() {
         </li>
         <li>
           The first full cycle walks companies, orders (#B-, #K-, #DSD-, #U-, RepRally and Faire tags), UNFI
-          Source Store rows, tickets, and contacts.
+          Source Store rows, older direct orders (#FL- from 2022, Airgoods numbers from 2023), tickets, and contacts.
         </li>
         <li>
           Line items map to Master SKUs on each order pull. SKU mix, Faire orders, cancellations, and KEHE
