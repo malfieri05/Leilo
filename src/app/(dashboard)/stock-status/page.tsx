@@ -6,6 +6,7 @@ import { Panel } from "@/components/panel";
 import { SalesChannelFrame } from "@/components/sales-channel-frame";
 import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales-overview-chrome";
 import { MethodCheckFor } from "@/components/supply/dc-method-check";
+import { DcSupplyPanels, DiscontinuationRiskList } from "@/components/supply/dc-supply-section";
 import { WeeksOfSupplySection } from "@/components/supply/weeks-of-supply";
 import { loadKeheOverview } from "@/lib/sources/kehe-overview";
 import { parseSalesQuery, type SalesQuery } from "@/lib/sources/sales-overview-model";
@@ -71,7 +72,8 @@ async function FillInventoryResults({
 
   return (
     <SalesChannelFrame channel="kehe">
-      <div className="mb-10">
+      <div className="mb-10 flex flex-col gap-10">
+        <DiscontinuationRiskList result={dcSupply} />
         <WeeksOfSupplySection result={supply} />
       </div>
       {report.state === "no-database" ? (
@@ -89,7 +91,12 @@ async function FillInventoryResults({
           report={report}
           period={parsed.period}
           query={parsed.query}
-          afterStock={<MethodCheckFor result={dcSupply} />}
+          afterStock={
+            <>
+              <DcSupplyPanels result={dcSupply} />
+              <MethodCheckFor result={dcSupply} />
+            </>
+          }
         />
       ) : null}
     </SalesChannelFrame>

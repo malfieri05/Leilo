@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { DirectHeroView, DirectRestView } from "@/components/direct-view";
 import { DsdHeroView, DsdIntakeSection, DsdRestView, DsdTerritoryBlock } from "@/components/dsd-view";
 import { KeheHeroView, KeheRestView } from "@/components/kehe-view";
+import { DcSupplySummary } from "@/components/supply/dc-supply-section";
 import { Panel } from "@/components/panel";
 import {
   SalesOverviewBelowView,
@@ -19,6 +20,7 @@ import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
 import { loadKeheSalesHero, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
+import { loadDcSupply } from "@/lib/supply/dc-supply-load";
 import {
   loadSalesOverviewBelow,
   loadSalesOverviewHero,
@@ -51,6 +53,11 @@ export async function SalesChannelBody({
       {query.channel === "dsd" ? (
         <Suspense fallback={<BandPlaceholder rows={1} />}>
           <DsdTerritory />
+        </Suspense>
+      ) : null}
+      {query.channel === "kehe" ? (
+        <Suspense fallback={<BandPlaceholder rows={1} />}>
+          <KeheDcSupply today={today} />
         </Suspense>
       ) : null}
       <Suspense fallback={<BandPlaceholder rows={2} />}>
@@ -223,6 +230,12 @@ async function ChannelRest({
   const report = await loadUnfiRest(query.region, period);
   if (report.state !== "ready") return <DataNotice title="UNFI" report={report} />;
   return <UnfiRestView report={report} period={period} />;
+}
+
+/** KEHE's weeks of supply by DC: the lowest DC × SKU rows and the No movement count, from Stock Status. */
+async function KeheDcSupply({ today }: { today: string }) {
+  const result = await loadDcSupply(new Date(`${today}T12:00:00Z`));
+  return <DcSupplySummary result={result} />;
 }
 
 async function DsdTerritory() {

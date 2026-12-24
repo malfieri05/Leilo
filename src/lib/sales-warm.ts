@@ -26,6 +26,7 @@ import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
 import { loadPodGaps } from "@/lib/pod-gaps/load";
 import { applyFitAfterSync, readAppliedFit } from "@/lib/product-fit/load";
+import { loadDcSupply } from "@/lib/supply/dc-supply-load";
 import { loadWeeksOfSupply } from "@/lib/supply/load";
 import { loadRepSnapshot } from "@/lib/reps/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
@@ -93,6 +94,7 @@ function laterViews(now: Date): WarmView[] {
     // straight from the database: the shared copy can be 30 seconds old after a sync applied new rules.
     { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now), await readAppliedFit())] },
     { name: "weeks of supply", load: async () => [await loadWeeksOfSupply(todayIso(now))] },
+    { name: "weeks of supply by dc", load: async () => [await loadDcSupply(now)] },
     { name: "retailer map", load: async () => [await loadRetailerMap(todayIso(now))] },
     ...channelKeys.map((channel) => ({ name: `${channel} qtd`, load: () => loadPage(channel, "qtd", now) })),
     ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),

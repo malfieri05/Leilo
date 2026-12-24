@@ -27,7 +27,7 @@ export function MethodCheckPanel({ check }: { check: MethodCheck }) {
             across all KEHE DCs. KEHE sales are loaded through {formatShortDay(check.salesThrough)}.
           </p>
           <div className="overflow-x-auto">
-            <table className="data-table w-full min-w-[520px] text-left text-sm">
+            <table className="data-table w-full text-left text-sm">
               <thead>
                 <tr>
                   <th scope="col">SKU</th>
@@ -35,10 +35,12 @@ export function MethodCheckPanel({ check }: { check: MethodCheck }) {
                     ARK estimate
                   </th>
                   <th scope="col" className="text-right">
-                    Actual shipped to stores
+                    Actual
+                    <span className="hidden sm:inline"> shipped to stores</span>
                   </th>
                   <th scope="col" className="text-right">
-                    % difference
+                    <span className="sm:hidden">% diff.</span>
+                    <span className="hidden sm:inline">% difference</span>
                   </th>
                 </tr>
               </thead>

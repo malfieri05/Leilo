@@ -320,6 +320,14 @@ const GROUPS = {
   async supply() {
     const S = lib("supply/load");
     add("supply", () => S.loadWeeksOfSupply(M.todayIso()));
+    // KEHE weeks of supply by DC and the method check, from the stock report history.
+    const D = lib("supply/dc-supply-load");
+    add("supply dc", async () => {
+      const result = await D.loadDcSupply(new Date(M.todayIso() + "T18:00:00Z"));
+      if (result.state !== "ready") return result;
+      // The missing days depend on the clock, not the data; leave them out so two runs compare.
+      return { ...result, data: { ...result.data, missingDays: undefined } };
+    });
   },
   // Global search.
   async se() {
