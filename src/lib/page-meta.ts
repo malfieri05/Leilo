@@ -82,6 +82,11 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Grocery ROI parameters workbook and placeholders for DSD promotion inputs, Glimpse billbacks, and QuickBooks. Retailer grocery spend calculator is planned.",
   },
   {
+    href: "/goals",
+    title: "Goals",
+    description: "Company and team goals for 2027. Coming soon.",
+  },
+  {
     href: "/order-tracking",
     title: "Order Tracking",
     description:

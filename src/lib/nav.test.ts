@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { accountsNavGroup, allNavItems, distributionNavGroup, oldMapHref, renamedRoutes, sidebarFor, sidebarNav } from "./nav";
+import { accountsNavGroup, allNavItems, distributionNavGroup, financeNavGroup, oldMapHref, renamedRoutes, sidebarFor, sidebarNav } from "./nav";
 import { pageMetaFor } from "./page-meta";
 
 const pagesDir = join(process.cwd(), "src", "app", "(dashboard)");
@@ -26,6 +26,11 @@ describe("sidebar", () => {
       "Finance",
       "Admin",
     ]);
+  });
+
+  it("puts Finance and Goals under the Finance dropdown", () => {
+    assert.deepEqual(financeNavGroup.items.map((item) => item.href), ["/finance", "/goals"]);
+    assert.equal(pageMetaFor("/goals").title, "Goals");
   });
 
   it("puts Retailer Map last under Accounts and DSD Map last under Distribution", () => {

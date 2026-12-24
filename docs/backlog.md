@@ -15,7 +15,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 9 | Last-synced badge | Done |
 | 10 | Monday email digest | Later (see below) |
 | 11 | CSV export on every table | Done |
-| 12 | Goals tab in the sidebar (after 2027 goals are set) | Not started |
+| 12 | Goals tab in the sidebar: placeholder page done (`/goals`, under Finance ▾). Still open: Goals: add 2027 goals content | Open |
 | 13 | Bookmarks: save a view (page, filters, period) from the header; personal and team bookmarks in the sidebar | Done |
 | 14 | Quarterly views: QTD and Q1 to Q4 (with a year) in every Period filter | Done |
 | 15 | Users page (`/admin/users`, admins only): invite, remove, admin switch, HubSpot owner, change log. Emailing invites needs Resend (`RESEND_API_KEY`, `EMAIL_FROM`), the same service as item 10 | Done |

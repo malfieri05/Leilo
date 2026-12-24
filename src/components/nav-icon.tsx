@@ -17,6 +17,7 @@ export type NavIconId =
   | "brand"
   | "promos"
   | "finance"
+  | "goals"
   | "map"
   | "retailer-map"
   | "sources"
@@ -96,6 +97,13 @@ const glyph: Record<NavIconId, ReactNode> = {
       <rect {...stroke} x="4" y="3.5" width="12" height="13" rx="1.5" />
       <path {...stroke} d="M7 7h6M7 10h6M7 13h4" />
       <path {...stroke} d="M13.5 12.5v2.5" />
+    </>
+  ),
+  goals: (
+    <>
+      <circle {...stroke} cx="10" cy="10" r="6.25" />
+      <circle {...stroke} cx="10" cy="10" r="3.25" />
+      <circle {...stroke} cx="10" cy="10" r="0.75" />
     </>
   ),
   map: (

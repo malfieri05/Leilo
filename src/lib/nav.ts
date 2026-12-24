@@ -85,6 +85,13 @@ export const resourcesNavGroup: NavGroup = {
 
 export const financeNav: NavItem = { href: "/finance", label: "Finance", hint: "Grocery ROI and accounting", icon: "finance" };
 
+export const financeNavGroup: NavGroup = {
+  id: "finance",
+  label: "Finance",
+  icon: "finance",
+  items: [financeNav, { href: "/goals", label: "Goals", hint: "2027 goals", icon: "goals" }],
+};
+
 export const adminNavGroup: NavGroup = {
   id: "admin",
   label: "Admin",
@@ -106,7 +113,7 @@ export const sidebarNav: NavEntry[] = [
   { kind: "group", group: distributionNavGroup },
   { kind: "link", item: leadGenNav },
   { kind: "group", group: resourcesNavGroup },
-  { kind: "link", item: financeNav },
+  { kind: "group", group: financeNavGroup },
   { kind: "group", group: adminNavGroup },
 ];
 
