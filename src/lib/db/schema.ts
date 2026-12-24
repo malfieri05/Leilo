@@ -726,6 +726,19 @@ export const schemaStatements = [
     PRIMARY KEY (organization_id, kehe_timestamp, dc_code, upc)
   )`,
   `CREATE INDEX IF NOT EXISTS kehe_stock_history_file_idx ON kehe_stock_history (organization_id, source_file_id)`,
+  // Stock Status files the daily job read and did not save: the same KeHE pull under another name ('duplicate') or a
+  // file it could not read ('unreadable'). Keyed by the file's Drive modified time, so a file changed in Drive is read
+  // again. Rows are only ever added.
+  `CREATE TABLE IF NOT EXISTS kehe_stock_skipped_files (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    source_file_id text NOT NULL,
+    modified_time text NOT NULL,
+    file_name text,
+    reason text NOT NULL CHECK (reason IN ('duplicate', 'unreadable')),
+    detail text,
+    seen_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, source_file_id, modified_time)
+  )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

@@ -6,8 +6,15 @@ import {
   expectedReportThrough,
   missingReportDays,
   parseStockHistoryReport,
+  stockFilesToRead,
 } from "@/lib/sources/kehe/stock-history";
-import { saveStockReport, savedStockFileIds, savedStockReportDates } from "@/lib/sources/kehe/stock-history-store";
+import {
+  recordSkippedStockFile,
+  saveStockReport,
+  savedStockFileIds,
+  savedStockReportDates,
+  skippedStockFileKeys,
+} from "@/lib/sources/kehe/stock-history-store";
 import { keheStockArchiveFolderId, keheStockDriveFolderId } from "@/lib/sources/kehe/stock-drive-connection";
 import { fileSortDate } from "@/lib/sources/connectors/kehe-stock-drive";
 import type { SyncResult } from "@/lib/sources/types";
@@ -43,13 +50,16 @@ async function importReports(sql: Sql, organizationId: string, now: Date) {
   const account = readServiceAccount();
   const token = await googleAccessToken(account, [GOOGLE_SCOPE.drive, GOOGLE_SCOPE.sheets]);
   const files = await listStockReports(token);
-  const saved = await savedStockFileIds(sql, organizationId);
+  const [saved, skipped] = await Promise.all([
+    savedStockFileIds(sql, organizationId),
+    skippedStockFileKeys(sql, organizationId),
+  ]);
   const added: string[] = [];
   const duplicates: string[] = [];
   const failed: string[] = [];
   let rows = 0;
-  for (const file of files) {
-    if (saved.has(file.id)) continue;
+  // A duplicate or unreadable file is remembered, so it is reported once and not read again until it changes in Drive.
+  for (const file of stockFilesToRead(files, saved, skipped)) {
     try {
       const report = parseStockHistoryReport(await readInventoryTab(token, file, account.client_email));
       const outcome = await saveStockReport(sql, organizationId, report, file);
@@ -58,9 +68,12 @@ async function importReports(sql: Sql, organizationId: string, now: Date) {
         rows += report.rows.length;
       } else {
         duplicates.push(file.name);
+        await recordSkippedStockFile(sql, organizationId, file, "duplicate", null);
       }
     } catch (error) {
-      failed.push(`${file.name} (${publicError(error)})`);
+      const detail = publicError(error);
+      failed.push(`${file.name} (${detail})`);
+      await recordSkippedStockFile(sql, organizationId, file, "unreadable", detail).catch(() => undefined);
     }
   }
   const dates = await savedStockReportDates(sql, organizationId);
@@ -71,7 +84,7 @@ async function importReports(sql: Sql, organizationId: string, now: Date) {
   ];
   if (duplicates.length) parts.push(`Already saved under another file name: ${duplicates.join(", ")}.`);
   if (missing.length) parts.push(`No report for ${missing.join(", ")}; skipped.`);
-  if (failed.length) parts.push(`Could not read ${failed.join("; ")}.`);
+  if (failed.length) parts.push(`Could not read ${failed.join("; ")}. Skipped from now on until the file changes in Drive.`);
   return { ok: failed.length === 0, rows, message: parts.join(" ") };
 }
 

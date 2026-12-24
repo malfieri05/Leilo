@@ -10,6 +10,31 @@ export async function savedStockFileIds(sql: Sql, organizationId: string): Promi
   return new Set(rows.map((row) => row.source_file_id));
 }
 
+/** Files read before and not saved (duplicate or unreadable), as "fileId|modifiedTime". */
+export async function skippedStockFileKeys(sql: Sql, organizationId: string): Promise<Set<string>> {
+  const rows = (await sql.query(
+    `SELECT source_file_id, modified_time FROM kehe_stock_skipped_files WHERE organization_id = $1`,
+    [organizationId],
+  )) as { source_file_id: string; modified_time: string }[];
+  return new Set(rows.map((row) => `${row.source_file_id}|${row.modified_time}`));
+}
+
+/** Remembers a file that was read and not saved, so later runs skip it until it changes in Drive. Add only. */
+export async function recordSkippedStockFile(
+  sql: Sql,
+  organizationId: string,
+  file: { id: string; name: string; modifiedTime: string },
+  reason: "duplicate" | "unreadable",
+  detail: string | null,
+) {
+  await sql.query(
+    `INSERT INTO kehe_stock_skipped_files (organization_id, source_file_id, modified_time, file_name, reason, detail)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT DO NOTHING`,
+    [organizationId, file.id, file.modifiedTime, file.name, reason, detail],
+  );
+}
+
 /** Report dates saved so far, oldest first. */
 export async function savedStockReportDates(sql: Sql, organizationId: string): Promise<string[]> {
   const rows = (await sql.query(

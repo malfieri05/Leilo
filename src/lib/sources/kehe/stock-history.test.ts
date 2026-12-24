@@ -5,8 +5,9 @@ import {
   keheReportTimestamp,
   missingReportDays,
   parseStockHistoryReport,
+  stockFilesToRead,
 } from "@/lib/sources/kehe/stock-history";
-import { saveStockReport } from "@/lib/sources/kehe/stock-history-store";
+import { recordSkippedStockFile, saveStockReport } from "@/lib/sources/kehe/stock-history-store";
 import type { Sql } from "@/lib/db";
 
 const HEADER = [
@@ -116,5 +117,28 @@ describe("saving a stock report", () => {
     } as unknown as Sql;
     assert.equal(await saveStockReport(sql, "org", parsed, { ...file, id: "file-2" }), "duplicate");
     assert.equal(queries.length, 1);
+  });
+});
+
+describe("files the daily job reads", () => {
+  const files = [
+    { id: "saved", modifiedTime: "2026-12-23T16:00:00Z" },
+    { id: "dup", modifiedTime: "2026-12-23T16:00:00Z" },
+    { id: "changed", modifiedTime: "2026-12-24T16:00:00Z" },
+    { id: "new", modifiedTime: "2026-12-24T16:00:00Z" },
+  ];
+
+  it("skips saved files and files already found duplicate or unreadable, but reads one changed in Drive", () => {
+    const skipped = new Set(["dup|2026-12-23T16:00:00Z", "changed|2026-12-23T16:00:00Z"]);
+    assert.deepEqual(stockFilesToRead(files, new Set(["saved"]), skipped).map((file) => file.id), ["changed", "new"]);
+  });
+
+  it("remembers a skipped file with an add-only insert", async () => {
+    const queries: string[] = [];
+    const sql = { query: async (text: string) => (queries.push(text), []) } as unknown as Sql;
+    await recordSkippedStockFile(sql, "org", { id: "x", name: "x.xlsx", modifiedTime: "t" }, "unreadable", "no timestamp");
+    assert.match(queries[0]!, /^INSERT INTO kehe_stock_skipped_files/);
+    assert.match(queries[0]!, /ON CONFLICT DO NOTHING/);
+    assert.doesNotMatch(queries[0]!, /UPDATE|DELETE/);
   });
 });

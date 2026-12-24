@@ -100,6 +100,18 @@ export function missingReportDays(reportDates: string[], through: string, dailyF
   return missing;
 }
 
+/**
+ * The files the daily job still has to read: not saved yet, and not already found to be a duplicate or unreadable in
+ * the same Drive version ("fileId|modifiedTime" in `skipped`).
+ */
+export function stockFilesToRead<T extends { id: string; modifiedTime: string }>(
+  files: T[],
+  saved: Set<string>,
+  skipped: Set<string>,
+): T[] {
+  return files.filter((file) => !saved.has(file.id) && !skipped.has(`${file.id}|${file.modifiedTime}`));
+}
+
 /** The newest day whose report should exist by `now`: today in Central time from 11:30 AM, else yesterday. */
 export function expectedReportThrough(now: Date) {
   const parts = Object.fromEntries(
