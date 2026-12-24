@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ChartCrosshair,
   ChartEmpty,
@@ -12,6 +12,12 @@ import {
   svgToClient,
   useChartFocus,
 } from "@/components/analytics";
+import {
+  CUSTOMER_TYPE_LEGEND_KEY,
+  readHiddenCustomerTypes,
+  toggleHidden,
+  writeHiddenCustomerTypes,
+} from "@/lib/charts/customer-type-legend";
 import type { TrendSeries } from "@/lib/sources/trend-buckets";
 
 const SERIES_COLORS: Record<string, string> = {
@@ -33,7 +39,9 @@ export function CustomerTypeTrendChart({
 }) {
   const chartId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
-  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
+  // The server renders the default (nothing stored); the browser then reads its saved choice.
+  const stored = useSyncExternalStore(subscribeLegend, readStoredLegend, () => null);
+  const hiddenIds = useMemo(() => readHiddenCustomerTypes(stored), [stored]);
   const withData = useMemo(() => series.filter((item) => item.points.some((point) => point.value > 0)), [series]);
   const visible = useMemo(() => withData.filter((item) => !hiddenIds.has(item.id)), [hiddenIds, withData]);
   const layout = useMemo(() => buildLineLayout(visible), [visible]);
@@ -66,12 +74,7 @@ export function CustomerTypeTrendChart({
         hidden: hiddenIds.has(item.id),
       }))}
       onToggle={(id) => {
-        setHiddenIds((current) => {
-          const next = new Set(current);
-          if (next.has(id)) next.delete(id);
-          else next.add(id);
-          return next;
-        });
+        saveLegend(writeHiddenCustomerTypes(toggleHidden(hiddenIds, id)));
       }}
       ariaLabel="Customer type legend"
     />
@@ -166,6 +169,37 @@ export function CustomerTypeTrendChart({
       </ChartFrame>
     </div>
   );
+}
+
+const LEGEND_EVENT = "leilo-customer-type-legend";
+/** Used when storage is blocked, so a click still works until the page reloads. */
+let memoryLegend: string | null = null;
+
+function subscribeLegend(onChange: () => void) {
+  window.addEventListener(LEGEND_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(LEGEND_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function readStoredLegend() {
+  try {
+    return window.localStorage.getItem(CUSTOMER_TYPE_LEGEND_KEY) ?? memoryLegend;
+  } catch {
+    return memoryLegend;
+  }
+}
+
+function saveLegend(value: string) {
+  memoryLegend = value;
+  try {
+    window.localStorage.setItem(CUSTOMER_TYPE_LEGEND_KEY, value);
+  } catch {
+    // Storage blocked: memoryLegend keeps the choice for this page.
+  }
+  window.dispatchEvent(new Event(LEGEND_EVENT));
 }
 
 function buildLineLayout(series: TrendSeries[]) {
