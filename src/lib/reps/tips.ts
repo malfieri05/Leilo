@@ -13,6 +13,10 @@ export const REP_TIPS = {
   noContact: `Accounts this rep owns with no note, call, email or meeting logged by anyone in the last ${REP_NO_CONTACT_DAYS} days, on the account or any location under it. HubSpot activity is loaded for the last 12 months.`,
   atRisk: "Locations 120 to 179 days since their last paid order, as of the end of the period.",
   newest: "Every location the rep owns, newest first order first.",
+  topLocations:
+    "Locations this rep owns with revenue in the period, highest first. Can PODs are the can flavors bought in the last 90 days. Locations you hid are left out, but the share is of all the rep's revenue.",
+  topAccounts:
+    "The same revenue rolled up to accounts, highest first. An account counts only the locations this rep owns. Channels and Can PODs (can flavors bought in the last 90 days) are for the whole account. Accounts you hid are left out, but the share is of all the rep's revenue.",
   channel: "Every channel it ordered through in the last 12 months, with the DSD partner. If it has not ordered in 12 months, every channel it ever used.",
   overdueChannel: "The channel of its last order, with the DSD partner.",
   lifetime: "All paid orders this location has ever placed, in any period.",

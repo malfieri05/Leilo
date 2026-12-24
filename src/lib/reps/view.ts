@@ -9,7 +9,7 @@ import { currentRep } from "@/lib/reps/access";
 import { hiddenTests, splitHidden } from "@/lib/reps/hidden";
 import { loadHidden } from "@/lib/reps/hidden-load";
 import { loadRepSnapshot } from "@/lib/reps/load";
-import { HIDDEN_LIST, REP_LISTS, overdueInRegion, parseListSort, repLists, repTable, resolveRep } from "@/lib/reps/model";
+import { HIDDEN_LIST, REP_LISTS, overdueInRegion, parseListSort, repLists, repTable, resolveRep, topRows } from "@/lib/reps/model";
 import { regionStates } from "@/lib/sources/sales-overview-model";
 
 /** Everything My Accounts shows, for the page and its export. Only admins can ask for someone else's book. */
@@ -37,6 +37,7 @@ export async function loadMyAccounts(input: SearchInput) {
   const sorts = { overdue: parseListSort(input, "overdue"), risk: parseListSort(input, "risk") };
   const { shown, hidden } = splitHidden(book.data, overdue, hides ?? []);
   const hiddenLists = repLists(hidden.snapshot, hidden.overdue, rep);
+  const hiddenTop = topRows(hidden.snapshot, rep);
   const numbersOf = (from: ReturnType<typeof repTable>) =>
     rep == null ? from.total : (from.rows.find((row) => row.owner === rep) ?? { ...repTable(EMPTY, [], null).total, owner: rep });
   const numbers = numbersOf(table);
@@ -75,6 +76,8 @@ export async function loadMyAccounts(input: SearchInput) {
     table: rep == null ? table : null,
     lists: repLists(shown.snapshot, shown.overdue, rep, sorts),
     sorts,
+    top: topRows(shown.snapshot, rep),
+    topOpen: one(input.top) === "accounts" ? ("accounts" as const) : ("locations" as const),
     /** Everything this person hid, for any rep or region. Null when it could not be read, so nothing is left out. */
     hidden:
       hides?.map((hide) => ({
@@ -91,6 +94,8 @@ export async function loadMyAccounts(input: SearchInput) {
       newCustomers: hiddenNew?.newCustomers ?? 0,
       newChannel: hiddenNew?.newChannel ?? 0,
       gaps: hiddenGaps,
+      topLocations: hiddenTop.locations.length,
+      topAccounts: hiddenTop.accounts.length,
     },
     open,
     page: page > 0 ? page : 1,

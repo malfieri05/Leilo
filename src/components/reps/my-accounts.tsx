@@ -8,6 +8,7 @@ import { Panel } from "@/components/panel";
 import { ListCsv } from "@/components/table-csv";
 import { HideButton, RestoreButton } from "@/components/reps/hide-buttons";
 import { RepPicker } from "@/components/reps/rep-picker";
+import { TopList } from "@/components/reps/top-list";
 import { REP_ACTIVITY_DAYS, REP_NO_CONTACT_DAYS } from "@/config/sales-reps";
 import { accountHref, directoryHref, locationHref } from "@/lib/directory/links";
 import type { SearchInput } from "@/lib/directory/params";
@@ -16,6 +17,7 @@ import { NO_OWNER, gapText, timesText } from "@/lib/reorder/model";
 import { HIDE_KIND_LABELS, type HiddenRow, type HideKind } from "@/lib/reps/hidden";
 import type { RepViewer } from "@/lib/reps/model";
 import {
+  TOP_ROWS_MAX,
   changePct,
   daysBetween,
   type ListSort,
@@ -26,6 +28,8 @@ import {
   type RepLocation,
   type RepNumbers,
   type SortableList,
+  type TopListKey,
+  type TopRow,
 } from "@/lib/reps/model";
 import { REP_TIPS } from "@/lib/reps/tips";
 import { NC_TIPS } from "@/lib/new-customers/tips";
@@ -52,7 +56,9 @@ type Props = {
   /** What the signed-in person hid, or null when it could not be read. */
   hidden: HiddenRow[] | null;
   /** Hidden records each list and tile leaves out. */
-  left: Record<"overdue" | "risk" | "new" | "contact" | "newLocations" | "newCustomers" | "newChannel" | "gaps", number>;
+  left: Record<"overdue" | "risk" | "new" | "contact" | "newLocations" | "newCustomers" | "newChannel" | "gaps" | "topLocations" | "topAccounts", number>;
+  top: Record<TopListKey, TopRow[]>;
+  topOpen: TopListKey;
   /** The one list shown in full, or null for every list in short. */
   open: RepListKey | null;
   page: number;
@@ -98,8 +104,8 @@ export function MyAccounts(props: Props) {
         </p>
       )}
 
-      <section aria-label={rep ?? "All reps"}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <section aria-label={rep ?? "All reps"} className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-semibold text-heading">{rep ?? "All reps"}</h2>
           {hidden && props.open !== "hidden" ? (
             <Link href={at({ list: "hidden", page: null })} className="btn btn-secondary btn-sm">
@@ -107,6 +113,18 @@ export function MyAccounts(props: Props) {
             </Link>
           ) : null}
         </div>
+        {props.open ? null : (
+          <TopList
+            key={rep ?? ""}
+            rows={{ locations: props.top.locations.slice(0, TOP_ROWS_MAX), accounts: props.top.accounts.slice(0, TOP_ROWS_MAX) }}
+            totals={{ locations: props.top.locations.length, accounts: props.top.accounts.length }}
+            hidden={{ locations: left.topLocations, accounts: left.topAccounts }}
+            start={props.topOpen}
+            revenue={numbers.revenue}
+            whose={rep ? "rep's" : "all"}
+            periodLabel={periodLabel}
+          />
+        )}
         {/* Nine tiles. Revenue takes two places at two and five columns, so every row is full. */}
         <div className="tile-grid grid grid-cols-2 gap-x-3 md:grid-cols-3 xl:grid-cols-5 [&>.tile:first-child]:col-span-2 md:[&>.tile:first-child]:col-span-1 xl:[&>.tile:first-child]:col-span-2">
           <Tile
@@ -169,8 +187,7 @@ export function MyAccounts(props: Props) {
             detail={`Last ${REP_ACTIVITY_DAYS} days`}
           />
         </div>
-        <div className="mt-3">
-          <div className="tile-grid grid grid-cols-2 gap-x-3 xl:grid-cols-4">
+        <div className="tile-grid grid grid-cols-2 gap-x-3 xl:grid-cols-4">
             {POD_KINDS.map((kind) => {
               const { gained, lost } = numbers.pods[kind];
               return (
@@ -187,7 +204,6 @@ export function MyAccounts(props: Props) {
                 />
               );
             })}
-          </div>
         </div>
       </section>
 

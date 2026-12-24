@@ -209,6 +209,60 @@ export function overdueInRegion(rows: readonly ReorderRow[], states: readonly st
   return rows.filter((row) => isOverdue(row) && (!states || (row.state != null && states.includes(row.state))));
 }
 
+/** One row of Top locations or Top accounts. */
+export type TopRow = {
+  id: string;
+  name: string;
+  buys: BuysThrough;
+  revenue: number;
+  prior: number;
+  lastOrder: string | null;
+  canPods: number;
+  cansUnreported: boolean;
+};
+export const TOP_LISTS = ["locations", "accounts"] as const;
+/** Rows shown after each "Show more", up to the last step. The CSV has every row. */
+export const TOP_STEPS = [10, 25, 50, 100] as const;
+export const TOP_ROWS_MAX = 100;
+export type TopListKey = (typeof TOP_LISTS)[number];
+
+/**
+ * A rep's locations with revenue in the period, highest first, and the same revenue rolled up to accounts. An account
+ * counts only the locations this rep owns, so both lists add up to the rep's revenue. Its channels and Can PODs are
+ * the whole account's.
+ */
+export function topRows(snapshot: RepSnapshot, rep: string | null): Record<TopListKey, TopRow[]> {
+  const mine = snapshot.locations.filter((row) => rep == null || (row.owner ?? NO_OWNER) === rep);
+  const accounts = new Map(snapshot.accounts.map((row) => [row.id, row]));
+  const rolled = new Map<string, TopRow>();
+  for (const row of mine) {
+    const account = accounts.get(row.accountId);
+    const sum = rolled.get(row.accountId) ?? {
+      id: row.accountId,
+      name: row.accountName,
+      buys: account?.buys ?? row.buys,
+      revenue: 0,
+      prior: 0,
+      lastOrder: null,
+      canPods: account?.canPods ?? row.canPods,
+      cansUnreported: account?.cansUnreported ?? row.cansUnreported,
+    };
+    sum.revenue += row.revenue;
+    sum.prior += row.prior;
+    if (row.lastOrder && (!sum.lastOrder || row.lastOrder > sum.lastOrder)) sum.lastOrder = row.lastOrder;
+    rolled.set(row.accountId, sum);
+  }
+  const top = (rows: TopRow[]) => rows.filter((row) => row.revenue > 0).sort((a, b) => b.revenue - a.revenue || byText(a, b));
+  return {
+    locations: top(
+      mine.map(({ id, name, buys, revenue, prior, lastOrder, canPods, cansUnreported }) => ({
+        id, name, buys, revenue, prior, lastOrder, canPods, cansUnreported,
+      })),
+    ),
+    accounts: top([...rolled.values()]),
+  };
+}
+
 export type RepAccess = {
   /** The signed-in person's HubSpot owner name, or null when there is none. */
   me: string | null;

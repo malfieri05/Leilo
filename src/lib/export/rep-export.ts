@@ -6,7 +6,7 @@ import type { ExportColumn, ExportSheet } from "@/lib/export/types";
 import { POD_KINDS, POD_KIND_LABELS } from "@/lib/pods/events";
 import { NO_OWNER } from "@/lib/reorder/model";
 import { HIDE_KIND_LABELS, type HiddenRow } from "@/lib/reps/hidden";
-import { changePct, daysBetween, type RepAccount, type RepListKey, type RepLocation, type RepNumbers } from "@/lib/reps/model";
+import { changePct, daysBetween, type RepAccount, type RepListKey, type RepLocation, type RepNumbers, type TopRow } from "@/lib/reps/model";
 import { loadMyAccounts } from "@/lib/reps/view";
 
 /** Percent cells hold a fraction: 0.085 is written as 8.5%. */
@@ -112,6 +112,35 @@ function contactSheet(rows: RepAccount[], period: string, today: string): Export
   };
 }
 
+function topSheet(name: string, rows: TopRow[], revenue: number, period: string): ExportSheet {
+  return {
+    name,
+    columns: [
+      { key: "rank", header: "Rank", kind: "number" },
+      { key: "name", header: name === "Top accounts" ? "Account" : "Location", kind: "text" },
+      { key: "channel", header: "Channel", kind: "text" },
+      { key: "revenue", header: `${period} revenue`, kind: "money" },
+      { key: "prior", header: "Last year revenue", kind: "money" },
+      { key: "change", header: "vs last year", kind: "percent" },
+      { key: "share", header: "Share of revenue", kind: "percent" },
+      { key: "lastOrder", header: "Last order", kind: "date" },
+      { key: "canPods", header: "Can PODs", kind: "number" },
+    ],
+    rows: rows.map((row, index) => ({
+      rank: index + 1,
+      name: row.name,
+      channel: buysThroughLabel(row.buys),
+      revenue: row.revenue,
+      prior: row.prior,
+      change: fraction(changePct(row.revenue, row.prior)),
+      share: revenue > 0 ? row.revenue / revenue : null,
+      lastOrder: row.lastOrder,
+      // Cans were bought, but the report left out the flavors: unknown, not zero.
+      canPods: row.canPods === 0 && row.cansUnreported ? null : row.canPods,
+    })),
+  };
+}
+
 function hiddenSheet(rows: readonly HiddenRow[]): ExportSheet {
   return {
     name: "Hidden from my lists",
@@ -155,10 +184,14 @@ export async function repSheets(
     hidden: hiddenSheet(view.hidden ?? []),
   };
   if (open) return { ok: true, sheets: [sheets[open]] };
+  const top = [
+    topSheet("Top locations", view.top.locations, view.numbers.revenue, period),
+    topSheet("Top accounts", view.top.accounts, view.numbers.revenue, period),
+  ];
   const scorecard: ExportSheet = {
     name: "Scorecard",
     columns: repColumns(period),
     rows: view.table ? [...view.table.rows, { ...view.table.total, owner: "Total" }].map(repRow) : [repRow(view.numbers)],
   };
-  return { ok: true, sheets: [scorecard, sheets.overdue, sheets.risk, sheets.new, sheets.contact, ...(view.hidden?.length ? [sheets.hidden] : [])] };
+  return { ok: true, sheets: [scorecard, ...top, sheets.overdue, sheets.risk, sheets.new, sheets.contact, ...(view.hidden?.length ? [sheets.hidden] : [])] };
 }
