@@ -10,6 +10,10 @@ The 2026 export has a title, an effective date, then a two-row header. Section l
 
 Each product keeps the KEHE enterprise number, unit UPC, case UPC, GTIN, pack counts, FOB, delivered, and DSD prices, MSRP, and the case logistics (weight, cube, pallet, shelf life, date coding).
 
+## The table
+
+One row per SKU, with every field above that the file fills. Columns sort, the header and SKU name stay in view, and CSV downloads the rows showing. Flavor is read from the product name. The price list has no Master SKU or active/discontinued status, so neither is shown.
+
 ## How this differs from the consumer catalog
 
 [leilo.md](leilo.md) lists the website flavor codes, such as FG-12-RH. This tab lists the distributor identifiers: UPC, GTIN, and KEHE enterprise number. They are the same drinks, named for wholesale.
@@ -18,7 +22,7 @@ HubSpot order lines use different names (and pack sizes that are not always 12).
 
 ## Supplement facts
 
-Weston still needs supplement facts panels added per SKU. The tab reserves that section. No files are stored yet.
+Weston still needs supplement facts panels added per SKU. No files are stored yet (backlog item 20).
 
 ## Standing case math
 

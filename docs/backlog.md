@@ -23,6 +23,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 17 | Split Map into Retailer Map (`/retailer-map`, under Accounts) and DSD Map (`/dsd-map`, under Distribution) | Done |
 | 18 | Product Fit: POD Gaps flags a never-ordered product type only where it fits the Industry Type; admins set the rules on `/admin/product-fit` | Done |
 | 19 | Greenspoon page (`/greenspoon`, first under Resources ▾): placeholder is up, content still to plan | Open |
+| 20 | Supplement facts for SKU Info: a panel or file per SKU | Open |
 
 ## Later
 

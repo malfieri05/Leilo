@@ -15,6 +15,7 @@ import { parsePromoQuery } from "@/lib/sources/promo-model";
 import { loadSalesOverview } from "@/lib/sources/sales-overview";
 import { parseSalesQuery, type ChannelKey } from "@/lib/sources/sales-overview-model";
 import { loadSkuCatalog } from "@/lib/sources/sku-overview";
+import { filledColumns } from "@/lib/sources/sku-table";
 import { loadSpins } from "@/lib/sources/spins-overview";
 import { parseSpinsQuery } from "@/lib/sources/spins-model";
 import { loadTrackingOverview } from "@/lib/sources/tracking-overview";
@@ -716,31 +717,14 @@ async function locatorSheets() {
 async function skuSheets() {
   const report = await loadSkuCatalog();
   if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
+  const columns = filledColumns(report.rows);
   return {
     ok: true as const,
     sheets: [
       sheet(
         "SKUs",
-        [
-          col("description", "Description"),
-          col("category", "Category"),
-          col("itemNumber", "Item"),
-          col("unitUpc", "UPC"),
-          col("fobCase", "FOB case", "money"),
-          col("deliveredCase", "Delivered case", "money"),
-          col("dsdCase", "DSD case", "money"),
-          col("msrp", "MSRP", "money"),
-        ],
-        report.rows.map((row) => ({
-          description: row.description,
-          category: row.category,
-          itemNumber: row.itemNumber,
-          unitUpc: row.unitUpc,
-          fobCase: row.fobCase,
-          deliveredCase: row.deliveredCase,
-          dsdCase: row.dsdCase,
-          msrp: row.msrp,
-        })),
+        columns.map((column) => col(column.key, column.label, column.kind)),
+        report.rows.map((row) => Object.fromEntries(columns.map((column) => [column.key, column.value(row)]))),
       ),
     ],
   };

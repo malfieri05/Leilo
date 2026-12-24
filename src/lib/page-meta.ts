@@ -67,7 +67,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/skus",
     title: "SKU Info",
     description:
-      "The B2B master price list: pack counts, UPCs, and FOB, delivered, and DSD prices. Supplement facts panels come later.",
+      "The B2B master price list: pack counts, UPCs, and FOB, delivered, and DSD prices.",
   },
   {
     href: "/promo-calendar",

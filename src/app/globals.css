@@ -1467,6 +1467,73 @@ main:has([data-own-head]) > .shell-head {
   box-shadow: 0 1px 0 var(--line);
 }
 
+/* SKU Info: spreadsheet rows. The header row and the SKU name stay in view while the table scrolls. */
+.sku-sheet {
+  max-height: calc(100dvh - 15rem);
+  min-height: 12rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.sku-sheet table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 11.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.sku-sheet th,
+.sku-sheet td {
+  padding: 4px 9px;
+  text-align: left;
+  border-right: 1px solid var(--row-divider);
+  border-bottom: 1px solid var(--row-divider);
+}
+
+.sku-sheet thead th {
+  padding-block: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sku-sheet tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.sku-sheet table thead th:first-child {
+  left: 0;
+  z-index: 2;
+}
+
+.sku-sheet .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sku-sheet tbody tr:hover > * {
+  background: var(--surface-2);
+}
+
+/* On a phone the name would cover most of the screen, so only the header stays put. */
+@media (max-width: 639px) {
+  .sku-sheet tbody th,
+  .sku-sheet table thead th:first-child {
+    left: auto;
+  }
+
+  .sku-sheet tbody th {
+    position: static;
+  }
+}
+
 .ark-scroll-panel::-webkit-scrollbar {
   width: 8px;
   height: 8px;
