@@ -68,7 +68,13 @@ export function AccountDetail({
     <AccountRecordsProvider
       target={{ level: "account", id: account.id }}
       region={scope.region}
-      query={{ region: one(input.region), range: one(input.range), from: one(input.from), to: one(input.to) }}
+      query={{
+        region: one(input.region),
+        range: one(input.range),
+        from: one(input.from),
+        to: one(input.to),
+        year: one(input.year),
+      }}
       revenueHeader={revenueHeader}
       locations={places}
       skus={skuRecords(skus)}
