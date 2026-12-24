@@ -151,7 +151,7 @@ export function ProductFitPage({
           <table className="data-table w-full min-w-[60rem] text-left text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 bg-card">Industry Type</th>
+                <th className="sticky left-0 z-10 min-w-[8.5rem] bg-[var(--surface)]">Industry Type</th>
                 {POD_KINDS.map((kind) => (
                   <th key={kind}>{POD_KIND_LABELS[kind]}</th>
                 ))}
@@ -170,7 +170,7 @@ export function ProductFitPage({
             <tbody>
               {grid.rows.map((row) => (
                 <tr key={row.industry || "(blank)"}>
-                  <td className="sticky left-0 z-10 bg-card align-top">
+                  <td className="sticky left-0 z-10 min-w-[8.5rem] bg-[var(--surface)] align-top">
                     <Link href={podGapsHref(row)} className="font-semibold text-heading hover:underline">
                       {row.label}
                     </Link>
@@ -189,7 +189,7 @@ export function ProductFitPage({
             </tbody>
             <tfoot>
               <tr className="font-semibold text-heading">
-                <td className="sticky left-0 z-10 bg-card">All Industry Types</td>
+                <td className="sticky left-0 z-10 min-w-[8.5rem] bg-[var(--surface)]">All Industry Types</td>
                 {POD_KINDS.map((kind) => {
                   const column = grid.columns[kind];
                   return (
