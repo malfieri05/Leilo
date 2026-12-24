@@ -51,7 +51,7 @@ export const accountsNavGroup: NavGroup = {
     { href: "/reorder-radar", label: "Reorder Radar", hint: "Locations late for their usual reorder", icon: "reorder" },
     { href: "/new-customers", label: "New Customers", hint: "First orders and first orders in a new channel", icon: "new-customer" },
     { href: "/pod-gaps", label: "POD Gaps", hint: "Flavors and products a location could add", icon: "pod-gaps" },
-    { href: "/retailer-map", label: "Retailer Map", hint: "Retail doors and recent orders", icon: "retailer-map" },
+    { href: "/retailer-map", label: "Retailer Map", hint: "Ordering locations and recent orders", icon: "retailer-map" },
   ],
 };
 

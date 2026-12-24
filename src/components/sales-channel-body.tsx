@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { DirectHeroView, DirectRestView } from "@/components/direct-view";
-import { DsdHeroView, DsdRestView, DsdTerritoryBlock } from "@/components/dsd-view";
+import { DsdHeroView, DsdIntakeSection, DsdRestView, DsdTerritoryBlock } from "@/components/dsd-view";
 import { KeheHeroView, KeheRestView } from "@/components/kehe-view";
 import { Panel } from "@/components/panel";
 import {
@@ -10,7 +10,7 @@ import {
   compareLabel,
 } from "@/components/sales-overview-view";
 import { UnfiHeroView, UnfiRestView } from "@/components/unfi-view";
-import { ChartsSection } from "@/components/charts/charts-section";
+import { GrowthCharts, StateSalesPanel } from "@/components/charts/charts-section";
 import { CohortChart } from "@/components/charts/cohort-chart";
 import { VelocitySection } from "@/components/velocity/velocity-section";
 import { chartScope, loadCharts } from "@/lib/charts/load";
@@ -40,6 +40,9 @@ export async function SalesChannelBody({
   partner: string | null;
   storeId?: string | null;
 }) {
+  const band = { query, period, today, partner };
+  // Top to bottom: the channel's own tiles (and on DSD its territory map), growth, every other section, the cohort
+  // chart, velocity, and on DSD the partner intake table. The growth, state map and cohort parts share one cached load.
   return (
     <div className="flex flex-col gap-10">
       <Suspense fallback={<BandPlaceholder rows={4} />}>
@@ -50,20 +53,27 @@ export async function SalesChannelBody({
           <DsdTerritory />
         </Suspense>
       ) : null}
+      <Suspense fallback={<BandPlaceholder rows={2} />}>
+        <ChartsBand {...band} part="growth" />
+      </Suspense>
       {query.channel === "all" ? (
         <Suspense fallback={<BandPlaceholder rows={2} />}>
           <OverviewTrends query={query} period={period} today={today} />
         </Suspense>
       ) : null}
       <Suspense fallback={<BandPlaceholder rows={2} />}>
-        <VelocityBand query={query} period={period} today={today} partner={partner} />
-      </Suspense>
-      <Suspense fallback={<BandPlaceholder rows={2} />}>
-        <ChartsBand query={query} period={period} today={today} partner={partner} />
+        <ChartsBand {...band} part="states" />
       </Suspense>
       <Suspense fallback={<BandPlaceholder rows={2} />}>
         <ChannelRest query={query} period={period} today={today} partner={partner} />
       </Suspense>
+      <Suspense fallback={<BandPlaceholder rows={1} />}>
+        <ChartsBand {...band} part="cohorts" />
+      </Suspense>
+      <Suspense fallback={<BandPlaceholder rows={2} />}>
+        <VelocityBand query={query} period={period} today={today} partner={partner} />
+      </Suspense>
+      {query.channel === "dsd" ? <DsdIntakeSection /> : null}
     </div>
   );
 }
@@ -136,33 +146,46 @@ async function VelocityBand({
   return <VelocitySection data={report.data} channel={query.channel} periodLabel={period.label} />;
 }
 
+/**
+ * One part of the charts load: growth (new vs lost locations, POD growth), the state map, or the cohort chart. All three
+ * read the same cached loadCharts result. Only the growth part reports a failed load, so it shows once.
+ */
 async function ChartsBand({
   query,
   period,
   today,
   partner,
+  part,
 }: {
   query: SalesQuery;
   period: ResolvedPeriod;
   today: string;
   partner: string | null;
+  part: "growth" | "states" | "cohorts";
 }) {
   const scope = chartScope({ region: query.region, channel: query.channel, partner, period, today });
-  const [report, territory] = await Promise.all([loadCharts(scope), query.channel === "dsd" ? loadDsdTerritoryMap() : null]);
-  if (report.state !== "ready") return <DataNotice title="Growth" report={report} />;
+  const [report, territory] = await Promise.all([
+    loadCharts(scope),
+    part === "states" && query.channel === "dsd" ? loadDsdTerritoryMap() : null,
+  ]);
+  if (report.state !== "ready") return part === "growth" ? <DataNotice title="Growth" report={report} /> : null;
+  if (part === "growth") return <GrowthCharts data={report.data} scope={scope} periodLabel={period.label} />;
+  // No paid store orders up to the end of the period: the Growth band says so, and these two stay away.
+  if (!report.data.flow.length) return null;
+  if (part === "cohorts") {
+    const through = query.channel === "all" ? "" : ` through ${CHANNEL_NAMES[query.channel]}`;
+    return (
+      <CohortChart data={report.data.cohorts} periodLabel={period.label} emptyMessage={`No paid store orders${through} in this period.`} />
+    );
+  }
   const territories = (territory?.state === "ready" ? territory.partners : [])
     .filter((item) => !partner || item.slug === partner)
     .filter((item) => item.states.length || item.counties.length || item.metros.length)
     .map(({ id, name, color, states, counties, metros }) => ({ id, name, color, states, counties, metros }));
-  return <ChartsSection data={report.data} scope={scope} periodLabel={period.label} territories={territories} />;
+  return <StateSalesPanel data={report.data} scope={scope} periodLabel={period.label} territories={territories} />;
 }
 
-/** The cohort chart sits beside the retention tables on Sales overview. Same cached load as the Growth band. */
-async function OverviewCohorts({ query, period, today }: { query: SalesQuery; period: ResolvedPeriod; today: string }) {
-  const report = await loadCharts(chartScope({ region: query.region, channel: query.channel, period, today }));
-  if (report.state !== "ready") return <DataNotice title="Revenue by first-order quarter" report={report} />;
-  return <CohortChart data={report.data.cohorts} periodLabel={period.label} emptyMessage="No paid store orders in this period." />;
-}
+const CHANNEL_NAMES = { direct: "Direct", dsd: "DSD", kehe: "KEHE", unfi: "UNFI" } as const;
 
 async function ChannelRest({
   query,
@@ -179,17 +202,7 @@ async function ChannelRest({
     const report = await loadSalesOverviewBelow(query, period, today);
     if (report.state !== "ready") return <DataNotice title="Sales Overview" report={report} />;
     return (
-      <SalesOverviewBelowView
-        query={query}
-        period={period}
-        today={today}
-        below={report}
-        cohorts={
-          <Suspense fallback={<BandPlaceholder rows={1} />}>
-            <OverviewCohorts query={query} period={period} today={today} />
-          </Suspense>
-        }
-      />
+      <SalesOverviewBelowView query={query} period={period} today={today} below={report} />
     );
   }
   if (query.channel === "direct") {

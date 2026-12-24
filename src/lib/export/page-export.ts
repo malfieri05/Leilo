@@ -3,25 +3,27 @@ import { listAccounts, listEnrichedShopifyAccounts } from "@/lib/sources/account
 import { chainsWithRevenue, showsZeroChains } from "@/lib/sources/chain-account-industry";
 import { loadChainAccounts } from "@/lib/sources/chain-accounts";
 import { loadCustomerServiceBoard } from "@/lib/sources/customer-service-overview";
-import { loadDirectOverview } from "@/lib/sources/direct-overview";
-import { loadDsdOverview } from "@/lib/sources/dsd-overview";
+import { loadDirectOverview, loadDirectRest } from "@/lib/sources/direct-overview";
+import { loadDsdOverview, loadDsdRest } from "@/lib/sources/dsd-overview";
 import { normalizePartnerName } from "@/lib/sources/dsd/partners";
 import { loadGroceryFinanceContext } from "@/lib/sources/finance-grocery";
-import { loadKeheOverview } from "@/lib/sources/kehe-overview";
+import { loadKeheOverview, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
 import { stockDcLabel } from "@/lib/kehe-stock-labels";
 import { loadCompetitorDoors, loadLeads } from "@/lib/sources/leads-overview";
 import { loadPromos } from "@/lib/sources/promo-overview";
 import { parsePromoQuery } from "@/lib/sources/promo-model";
-import { loadSalesOverview } from "@/lib/sources/sales-overview";
-import { parseSalesQuery, type ChannelKey } from "@/lib/sources/sales-overview-model";
+import { loadOverviewLeaders, loadSalesOverview } from "@/lib/sources/sales-overview";
+import { parseSalesQuery, todayIso, type ChannelKey } from "@/lib/sources/sales-overview-model";
 import { loadSkuCatalog } from "@/lib/sources/sku-overview";
 import { filledColumns } from "@/lib/sources/sku-table";
 import { loadSpins } from "@/lib/sources/spins-overview";
 import { parseSpinsQuery } from "@/lib/sources/spins-model";
 import { loadTrackingOverview } from "@/lib/sources/tracking-overview";
-import { loadUnfiOverview } from "@/lib/sources/unfi-overview";
+import { loadUnfiOverview, loadUnfiRest } from "@/lib/sources/unfi-overview";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
-import { loadLocatorTable, loadStoreLocations } from "@/lib/store-locations";
+import { loadLocatorTable } from "@/lib/store-locations";
+import { loadRetailerMap } from "@/lib/retailer-map-load";
+import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
 import type { ExportCell, ExportColumn, ExportPayload, ExportSheet } from "@/lib/export/types";
 import { directorySheets } from "@/lib/export/directory-export";
 import { distributorSheets } from "@/lib/export/distributor-export";
@@ -83,7 +85,21 @@ function accountRows(rows: TopAccountRow[]) {
     flakesPods: row.flakesPods,
     industryType: row.industryType,
     locationCount: row.locationCount,
+    shareOfTotal: row.shareOfTotal ?? null,
+    shareOfChannel: row.shareOfChannel ?? null,
+    mainChannel: row.mainChannel ?? null,
   }));
+}
+
+/**
+ * The Leaders lists as the channel page shows them: locations ("Accounts", the sheet's old name) and accounts rolled
+ * up to the parent, with % of total and % of channel revenue from the page's own loader.
+ */
+function leaderSheets(locations: TopAccountRow[], rest: { state: string; accountLeaders?: TopAccountRow[] }) {
+  return [
+    sheet("Accounts", ACCOUNT_COLS, accountRows(locations)),
+    sheet("Account leaders", ACCOUNT_COLS, accountRows(rest.state === "ready" ? (rest.accountLeaders ?? []) : [])),
+  ];
 }
 
 const TREND_COLS = [col("label", "Period"), col("value", "Value", "money"), col("priorYear", "Prior year", "money")];
@@ -104,6 +120,9 @@ const ACCOUNT_COLS = [
   col("flakesPods", "Kava flakes PODs", "number"),
   col("industryType", "Industry"),
   col("locationCount", "Locations", "number"),
+  col("shareOfTotal", "% of total revenue", "percent"),
+  col("shareOfChannel", "% of channel revenue", "percent"),
+  col("mainChannel", "Main channel"),
 ];
 
 export async function loadPageExport(pathname: string, search: string): Promise<ExportPayload> {
@@ -165,7 +184,10 @@ async function salesSheets(input: Record<string, string>, channel: "all" | "dire
   const parsed = parseSalesQuery({ ...input, channel });
   const today = parsed.today;
   if (channel === "all") {
-    const report = await loadSalesOverview(parsed.query, parsed.period, today);
+    const [report, leaders] = await Promise.all([
+      loadSalesOverview(parsed.query, parsed.period, today),
+      loadOverviewLeaders(parsed.query.region, parsed.period, today),
+    ]);
     if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
     return {
       ok: true as const,
@@ -188,11 +210,16 @@ async function salesSheets(input: Record<string, string>, channel: "all" | "dire
           report.industry.map((row) => ({ type: row.type, accounts: row.accounts, revenue: row.revenue, share: row.share })),
         ),
         sheet("Channels", SERIES_COLS, seriesRows(report.trends.channels)),
+        sheet("Top locations", ACCOUNT_COLS, accountRows(leaders.locations)),
+        sheet("Top accounts", ACCOUNT_COLS, accountRows(leaders.accounts)),
       ],
     };
   }
   if (channel === "direct") {
-    const report = await loadDirectOverview(parsed.query.region, parsed.period, today);
+    const [report, rest] = await Promise.all([
+      loadDirectOverview(parsed.query.region, parsed.period, today),
+      loadDirectRest(parsed.query.region, parsed.period, today),
+    ]);
     if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
     return {
       ok: true as const,
@@ -203,7 +230,7 @@ async function salesSheets(input: Record<string, string>, channel: "all" | "dire
           [col("sku", "SKU"), col("productName", "Product"), col("revenue", "Revenue", "money"), col("pods", "PODs", "number")],
           report.skus.map((row) => ({ sku: row.sku, productName: row.productName, revenue: row.revenue, pods: row.pods })),
         ),
-        sheet("Accounts", ACCOUNT_COLS, accountRows(report.topAccounts)),
+        ...leaderSheets(rest.state === "ready" ? rest.topAccounts : report.topAccounts, rest),
         sheet(
           "Industry",
           [col("type", "Industry"), col("accounts", "Accounts", "number"), col("revenue", "Revenue", "money"), col("share", "Share", "percent")],
@@ -214,7 +241,10 @@ async function salesSheets(input: Record<string, string>, channel: "all" | "dire
   }
   if (channel === "dsd") {
     const partner = parsed.query.partner ? normalizePartnerName(parsed.query.partner) || null : null;
-    const report = await loadDsdOverview(parsed.query.region, parsed.period, partner);
+    const [report, rest] = await Promise.all([
+      loadDsdOverview(parsed.query.region, parsed.period, partner),
+      loadDsdRest(parsed.query.region, parsed.period, partner),
+    ]);
     if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
     return {
       ok: true as const,
@@ -226,12 +256,15 @@ async function salesSheets(input: Record<string, string>, channel: "all" | "dire
           [col("sku", "SKU"), col("revenue", "Revenue", "money"), col("pods", "PODs", "number")],
           report.skus.map((row) => ({ sku: row.sku, revenue: row.revenue, pods: row.pods })),
         ),
-        sheet("Accounts", ACCOUNT_COLS, accountRows(report.topRetailers)),
+        ...leaderSheets(rest.state === "ready" ? rest.topRetailers : report.topRetailers, rest),
       ],
     };
   }
   if (channel === "kehe") {
-    const report = await loadKeheOverview(parsed.query.region, parsed.period, today, storeId(input.store));
+    const [report, rest] = await Promise.all([
+      loadKeheOverview(parsed.query.region, parsed.period, today, storeId(input.store)),
+      loadKeheSalesRest(parsed.query.region, parsed.period, today),
+    ]);
     if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
     return {
       ok: true as const,
@@ -243,11 +276,14 @@ async function salesSheets(input: Record<string, string>, channel: "all" | "dire
           [col("sku", "SKU"), col("productName", "Product"), col("revenue", "Revenue", "money"), col("pods", "PODs", "number")],
           report.skus.map((row) => ({ sku: row.sku, productName: row.productName, revenue: row.revenue, pods: row.pods })),
         ),
-        sheet("Accounts", ACCOUNT_COLS, accountRows(report.topRetailers)),
+        ...leaderSheets(rest.state === "ready" ? rest.topRetailers : report.topRetailers, rest),
       ],
     };
   }
-  const report = await loadUnfiOverview(parsed.query.region, parsed.period, today);
+  const [report, rest] = await Promise.all([
+    loadUnfiOverview(parsed.query.region, parsed.period, today),
+    loadUnfiRest(parsed.query.region, parsed.period),
+  ]);
   if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
   return {
     ok: true as const,
@@ -259,7 +295,7 @@ async function salesSheets(input: Record<string, string>, channel: "all" | "dire
         [col("sku", "SKU"), col("title", "Product"), col("revenue", "Revenue", "money"), col("pods", "PODs", "number")],
         report.skus.map((row) => ({ sku: row.sku, title: row.title, revenue: row.revenue, pods: row.pods })),
       ),
-      sheet("Accounts", ACCOUNT_COLS, accountRows(report.topRetailers)),
+      ...leaderSheets(rest.state === "ready" ? rest.topRetailers : report.topRetailers, rest),
     ],
   };
 }
@@ -541,20 +577,34 @@ async function dsdMapSheets() {
 }
 
 async function retailerMapSheets() {
-  const report = await loadStoreLocations();
+  const report = await loadRetailerMap(todayIso());
+  if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
   return {
     ok: true as const,
     sheets: [
       sheet(
-        "Retail doors",
-        [col("name", "Door"), col("address", "Address"), col("city", "City"), col("region", "State"), col("channel", "Channel"), col("lastShip", "Last ship", "date")],
-        report.locations.map((row) => ({
+        "Locations",
+        [
+          col("name", "Location"),
+          col("address", "Address"),
+          col("city", "City"),
+          col("region", "State"),
+          col("customerType", "Customer type"),
+          col("industryType", "Industry type"),
+          col("lastShip", "Last order", "date"),
+          col("revenue", "Revenue, last 12 months", "money"),
+          col("pinned", "On the map"),
+        ],
+        report.doors.map((row) => ({
           name: row.name,
           address: row.address,
           city: row.city,
           region: row.region,
-          channel: row.channel ?? null,
+          customerType: row.customerType ? DIRECTORY_STATUS_LABELS[row.customerType] : null,
+          industryType: row.industryType ?? "Needs a type",
           lastShip: row.lastShip ?? null,
+          revenue: row.commerce?.revenue ?? 0,
+          pinned: Number.isFinite(row.lat) && Number.isFinite(row.lng) ? "Yes" : "No",
         })),
       ),
     ],

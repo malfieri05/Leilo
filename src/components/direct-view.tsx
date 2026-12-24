@@ -98,9 +98,6 @@ export function DirectHeroView({
               active30={report.active30}
               active60={report.active60}
               active90={report.active90}
-              account30={report.account30}
-              account60={report.account60}
-              account90={report.account90}
             />
           }
         />

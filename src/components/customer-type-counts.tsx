@@ -71,10 +71,13 @@ export function CustomerTypeSection({
   );
 }
 
-/** Full-width KPI rows so Location + Distribution snapshots share the same right edge. */
+/**
+ * Full-width KPI rows so Location + Distribution snapshots share the same right edge. Two tiles a line on phones and
+ * tablets, four from 1024px and one line from 1536px, so a label such as LOCATIONS is never cut off.
+ */
 function SnapshotRow({ children }: { children: ReactNode }) {
   return (
-    <div className="grid w-full grid-cols-2 items-stretch gap-2 sm:flex sm:[&>*]:min-w-0 sm:[&>*]:flex-1">
+    <div className="grid w-full grid-cols-2 items-stretch gap-2 lg:grid-cols-4 min-[1536px]:flex min-[1536px]:[&>*]:min-w-0 min-[1536px]:[&>*]:flex-1">
       {children}
     </div>
   );

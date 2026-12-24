@@ -455,11 +455,13 @@ function HeroRevenueCard({
                 )}
               </div>
             ) : null}
-            {metricsGrid ?? metrics.map((metric) => {
+            {metricsGrid ?? metrics.map((metric, index) => {
               const launcher =
                 throughRetailers && metric.label === throughRetailers.metricLabel ? throughRetailers : null;
               const accounts = accountList && metric.label === "Accounts" ? accountList : null;
               const skus = skuList && metric.label === "SKUs carried" ? skuList : null;
+              // Two tiles a row: an odd last tile takes the whole row so the block has no gap.
+              const spans = metrics.length % 2 === 1 && index === metrics.length - 1;
               const shared = {
                 className: "min-w-0",
                 variant: "compact" as const,
@@ -475,7 +477,7 @@ function HeroRevenueCard({
                 glyph: metric.glyph,
                 infoTip: metric.infoTip,
               };
-              return launcher ? (
+              const tile = launcher ? (
                 <ThroughRetailersKpiCard
                   key={metric.label}
                   {...shared}
@@ -521,6 +523,13 @@ function HeroRevenueCard({
                 />
               ) : (
                 <KpiCard key={metric.label} {...shared} />
+              );
+              return spans ? (
+                <div key={metric.label} className="col-span-2 min-w-0">
+                  {tile}
+                </div>
+              ) : (
+                tile
               );
             })}
           </div>

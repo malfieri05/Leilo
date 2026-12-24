@@ -4,7 +4,7 @@ import { formatFillMoney, formatFillPercent } from "@/components/kehe-fill-secti
 import { KeheTrendPanels } from "@/components/kehe-trend-panels";
 import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
-import { podMetrics } from "@/lib/pod-metrics";
+import { canAndPowderPodMetrics } from "@/lib/pod-metrics";
 import { PageNote } from "@/components/page-note";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
@@ -29,7 +29,6 @@ import {
   KEHE_SALES_TO_TREND_TIP,
   KEHE_PRODUCT_TYPE_TIP,
   KEHE_SKU_TIP,
-  KEHE_SKUS_TIP,
   KEHE_THROUGH_TIP,
   KEHE_TOTAL_TIP,
 } from "@/lib/sales-card-info";
@@ -117,18 +116,10 @@ export function KeheHeroView({
             to: period.to,
             count: report.accounts,
           }}
-          skuList={{
-            channel: "KEHE",
-            region,
-            from: period.from,
-            to: period.to,
-            count: report.skusCarried,
-          }}
           metrics={[
             { label: "Locations", value: count(report.locations), delta: period.label, tone: "flat", infoTip: KEHE_LOCATIONS_TIP },
             { label: "Accounts", value: count(report.accounts), delta: `Parent companies · ${period.label}`, tone: "flat", infoTip: KEHE_ACCOUNTS_TIP },
-            { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat", infoTip: KEHE_SKUS_TIP },
-            ...podMetrics(report.pods),
+            ...canAndPowderPodMetrics(report.pods),
             {
               label: "Fill rate",
               infoTip: KEHE_FILL_CARD_TIP,

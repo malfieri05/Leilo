@@ -702,6 +702,21 @@ textarea.rounded-\[10px\] {
   width: 536px !important;
 }
 
+/* Phones: the Retailer Map popup fits the map and stacks its two columns. */
+@media (max-width: 639px) {
+  .store-map .door-popup-wrapper--wide .leaflet-popup-content {
+    width: calc(100vw - 96px) !important;
+  }
+  .store-map .leaflet-popup-content .door-popup:not(.dsd-popup) .door-popup-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .store-map .leaflet-popup-content .door-popup:not(.dsd-popup) .door-popup-col--commerce {
+    border-left: 0;
+    padding-left: 0;
+    min-height: 0;
+  }
+}
+
 .store-map .dsd-popup-wrapper .leaflet-popup-content {
   width: 268px !important;
   margin: 10px 12px 10px;

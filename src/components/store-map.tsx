@@ -18,6 +18,13 @@ import {
 } from "@/lib/leaflet/map-base-layers";
 import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-view-reset";
 import { storeRegionsFrom, type StoreLocation } from "@/lib/store-location-types";
+import {
+  CUSTOMER_TYPE_OPTIONS,
+  filterRetailerDoors,
+  industryOptions,
+  retailerMapQuery,
+  type RetailerMapFilters,
+} from "@/lib/retailer-map-filters";
 import "leaflet/dist/leaflet.css";
 
 const LIST_LIMIT = 40;
@@ -49,19 +56,27 @@ const { center: USA_CENTER, zoom: USA_ZOOM } = MAP_USA_DEFAULT_VIEW;
 
 export function StoreMap({
   locations,
-  source = "snapshot",
+  total,
   syncedAt = null,
   orderActivityAsOf,
   locatorActiveDays,
+  initialFilters,
+  initialQuery = "",
 }: {
+  /** HubSpot locations with a paid order in any channel. */
   locations: StoreLocation[];
-  source?: "sheet" | "snapshot";
+  /** Every ordering location, with or without a map pin. */
+  total: number;
   syncedAt?: string | null;
   /** YYYY-MM-DD in America/New_York — anchor for 90 / 150 day windows. */
   orderActivityAsOf: string;
   locatorActiveDays: number;
+  initialFilters: RetailerMapFilters;
+  /** Search text from an old /map link (?q=). Not kept in the URL as you type. */
+  initialQuery?: string;
 }) {
   const storeRegions = storeRegionsFrom(locations);
+  const industries = useMemo(() => industryOptions(locations), [locations]);
   const mapElementRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const groupRef = useRef<LayerGroup | null>(null);
@@ -74,10 +89,19 @@ export function StoreMap({
 
   const [mapReady, setMapReady] = useState(false);
   const [markerVersion, setMarkerVersion] = useState(0);
-  const [query, setQuery] = useState("");
-  const [region, setRegion] = useState("all");
+  const [query, setQuery] = useState(initialQuery);
+  const [filters, setFilters] = useState<RetailerMapFilters>(initialFilters);
+  const { region, ordered: orderActivity, customerType, industry } = filters;
   const [showDoors, setShowDoors] = useState(true);
-  const [orderActivity, setOrderActivity] = useState<OrderActivityWindow>("all");
+
+  // Filters live in the URL, so a link or a reload opens the same view. Replacing history keeps Back for real moves.
+  function updateFilters(change: Partial<RetailerMapFilters>) {
+    const next = { ...filters, ...change };
+    setFilters(next);
+    window.history.replaceState(null, "", `${window.location.pathname}${retailerMapQuery(next)}`);
+  }
+  const setRegion = (value: string) => updateFilters({ region: value });
+  const setOrderActivity = (value: OrderActivityWindow) => updateFilters({ ordered: value });
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
 
   const geocoded = useMemo(
@@ -90,24 +114,14 @@ export function StoreMap({
     [geocoded, locatorActiveDays, orderActivity, orderActivityAsOf],
   );
 
-  const matchedOrderCount = useMemo(
-    () => geocoded.filter((store) => store.lastShip).length,
-    [geocoded],
-  );
-
-  const orderActivityHelp = useMemo(() => {
-    const matchLine =
-      matchedOrderCount > 0
-        ? `${matchedOrderCount.toLocaleString()} of ${geocoded.length.toLocaleString()} pins matched a synced account.`
-        : "Sync Shopify on Sources to enable activity filters.";
-    return `Matches each door to a synced account by store name or address. Last ship uses paid orders on any channel (Direct, KEHE, DSD, UNFI), same rules as Sales Overview. Public Find Us uses the last ${locatorActiveDays} days. As of ${formatAsOf(orderActivityAsOf)}. ${matchLine}`;
-  }, [geocoded.length, locatorActiveDays, matchedOrderCount, orderActivityAsOf]);
+  const orderActivityHelp = `Last order is the latest paid HubSpot order on any channel (Direct, KEHE, DSD, UNFI), same rules as the Locations list. The ${locatorActiveDays}-day window matches the public Find Us store locator. As of ${formatAsOf(orderActivityAsOf)}.`;
+  const filterHelp =
+    "Customer type follows the same rules as the Locations list: Key, Mature, New and At risk come from paid order count and recency; Past customer uses the HubSpot Type. Industry Type is the HubSpot Industry Type property.";
 
   const filtered = useMemo(() => {
     if (!showDoors) return [];
     const needle = query.trim().toLowerCase();
-    return withOrderWindow.filter((store) => {
-      if (region !== "all" && store.region !== region) return false;
+    return filterRetailerDoors(withOrderWindow, { customerType, industry, region }).filter((store) => {
       if (!needle) return true;
       return (
         store.name.toLowerCase().includes(needle) ||
@@ -116,7 +130,7 @@ export function StoreMap({
         store.region.toLowerCase().includes(needle)
       );
     });
-  }, [withOrderWindow, query, region, showDoors]);
+  }, [withOrderWindow, query, region, showDoors, customerType, industry]);
 
   const preview = filtered.slice(0, LIST_LIMIT);
   selectedIdRef.current = selectedId;
@@ -239,10 +253,8 @@ export function StoreMap({
     marker.setPopupContent(doorPopupHtml(store));
   }, [filtered, selectedId]);
 
-  const sourceLine =
-    source === "sheet"
-      ? `Leilo locations sheet${syncedAt ? ` · synced ${new Date(syncedAt).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}`
-      : "Closeby snapshot until the Leilo locations sheet is synced on Sources.";
+  const unpinned = total - geocoded.length;
+  const sourceLine = `HubSpot locations with a paid order${syncedAt ? ` · synced ${new Date(syncedAt).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}`;
 
   const fieldClass =
     "map-search w-full rounded-full border border-line bg-paper px-4 py-2 text-sm text-heading outline-none focus:border-sky";
@@ -250,14 +262,15 @@ export function StoreMap({
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-line bg-paper px-4 py-3 sm:px-5 sm:py-4">
-        <div className="flex flex-col items-start gap-2.5">
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex min-w-0 max-w-full flex-col items-start gap-2.5">
           <div className="flex items-center gap-2">
             <p className="text-xs uppercase tracking-[0.14em] text-muted">Order activity</p>
             <InfoTip text={orderActivityHelp} />
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-2">
             <p className="text-xs text-muted">Ordered in past:</p>
-            <div className="overflow-x-auto">
+            <div className="max-w-full overflow-x-auto">
               <SlideToggle
                 label="Ordered in past"
                 value={orderActivity}
@@ -272,16 +285,56 @@ export function StoreMap({
             </div>
           </div>
         </div>
+        <div className="flex flex-col items-start gap-2.5">
+          <div className="flex items-center gap-2">
+            <p className="text-xs uppercase tracking-[0.14em] text-muted">Customer and industry type</p>
+            <InfoTip text={filterHelp} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label>
+              <span className="sr-only">Customer type</span>
+              <select
+                value={customerType}
+                onChange={(event) => updateFilters({ customerType: event.target.value as RetailerMapFilters["customerType"] })}
+                className={`${fieldClass} w-auto`}
+              >
+                <option value="all">All customer types</option>
+                {CUSTOMER_TYPE_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Industry Type</span>
+              <select
+                value={industry}
+                onChange={(event) => updateFilters({ industry: event.target.value })}
+                className={`${fieldClass} w-auto`}
+              >
+                <option value="all">All Industries</option>
+                {industries.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <aside className="map-list-panel order-2 flex h-[70vh] min-h-[520px] flex-col rounded-2xl border border-line lg:order-1">
           <div className="shrink-0 space-y-3 border-b border-line px-4 py-3">
             <div>
-              <h2 className="font-display text-xl text-heading">Doors</h2>
+              <h2 className="font-display text-xl text-heading">Locations</h2>
               <p className="mt-0.5 text-xs text-muted">{sourceLine}</p>
               <p className="text-xs text-muted">
-                {filtered.length.toLocaleString()} of {geocoded.length.toLocaleString()} retail locations
+                {filtered.length.toLocaleString()} of {geocoded.length.toLocaleString()} locations on the map
+                {unpinned > 0 ? ` · ${unpinned.toLocaleString()} more have no map pin` : ""}
               </p>
             </div>
             <label className="block">
@@ -315,7 +368,7 @@ export function StoreMap({
                 onChange={(event) => setShowDoors(event.target.checked)}
                 className="accent-lagoon"
               />
-              Retail doors
+              Locations
               <span className="text-xs text-muted">{filtered.length.toLocaleString()} on map</span>
             </label>
           </div>
@@ -348,11 +401,11 @@ export function StoreMap({
         </aside>
 
         <section className="relative order-1 isolate z-0 h-[70vh] min-h-[520px] overflow-hidden rounded-2xl border border-line bg-paper lg:order-2">
-          <div ref={mapElementRef} className="store-map h-full w-full" aria-label="Map of Leilo retail doors" />
+          <div ref={mapElementRef} className="store-map h-full w-full" aria-label="Map of Leilo retail locations" />
           <MapBaseToggle value={baseMode} onChange={setBaseMode} />
           {filtered.length === 0 ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <p className="rounded-full bg-paper px-4 py-2 text-sm shadow">No doors match these filters.</p>
+              <p className="rounded-full bg-paper px-4 py-2 text-sm shadow">No locations match these filters.</p>
             </div>
           ) : null}
         </section>

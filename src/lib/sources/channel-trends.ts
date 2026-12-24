@@ -53,6 +53,13 @@ export type TopAccountRow = {
   industryType: string | null;
   locationCount: number;
   postalCode: string | null;
+  /** The company id for a location row, or the roll-up key for an account row. */
+  key?: string;
+  /** Share of all-channel Leaders revenue (fraction), and of the channel's. See src/lib/sources/leader-shares.ts. */
+  shareOfTotal?: number | null;
+  shareOfChannel?: number | null;
+  /** All Channels only: the channel with the most revenue, which "% of channel revenue" uses. */
+  mainChannel?: string | null;
 };
 
 export type ActiveDistributorIndustry = {
@@ -506,6 +513,7 @@ export async function topAccounts(
     ),
   );
   return rows.map((row) => ({
+    key: text(row.id),
     name: text(row.name) || "Unnamed account",
     href: companyLocationHref(text(row.id)),
     city: cityFromAccountAddress(text(row.address) || null),
@@ -564,6 +572,7 @@ export async function topAccountLeaders(
     ),
   );
   return rows.map((row) => ({
+    key: text(row.rollup_key),
     name: text(row.name) || "Unnamed account",
     href: rollupHref(text(row.rollup_key)),
     city: null,

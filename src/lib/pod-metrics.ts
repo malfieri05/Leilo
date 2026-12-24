@@ -22,6 +22,11 @@ export const EXTRACT_PODS_TIP =
 export const FLAKES_PODS_TIP =
   "Kava flakes PODs count the LOCATIONS that bought any Kava Flakes product (crosswalk Product Type) on a paid line item in the selected period: one per location. Samples and non-product lines count for nothing. Never added to the other PODs.";
 
+/** Can and Kava powder PODs only: the DSD and KEHE tiles leave out extract and flakes. */
+export function canAndPowderPodMetrics(pods: ChannelPods): PodMetric[] {
+  return podMetrics(pods).filter((metric) => metric.pods.metric === "can-pods" || metric.pods.metric === "mix-pods");
+}
+
 /** Can, Kava powder, Kava extract and Kava flakes PODs, in that order, each opening its list by location. */
 export function podMetrics(pods: ChannelPods): PodMetric[] {
   const fmt = (value: number) => value.toLocaleString("en-US");

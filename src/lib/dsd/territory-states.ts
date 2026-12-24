@@ -162,6 +162,19 @@ function splitCountyList(body: string) {
   return names;
 }
 
+/** New York City boroughs are counties under other names (Manhattan is New York County, Brooklyn is Kings County). */
+const NYC_BOROUGH_COUNTIES: [RegExp, string][] = [
+  [/\bmanhattan\b/i, "New York"],
+  [/\bbrooklyn\b/i, "Kings"],
+  [/\bqueens\b/i, "Queens"],
+  [/\b(?:the\s+)?bronx\b/i, "Bronx"],
+  [/\bstaten\s+island\b/i, "Richmond"],
+];
+
+function boroughCounties(sentence: string) {
+  return NYC_BOROUGH_COUNTIES.filter(([pattern]) => pattern.test(sentence)).map(([, county]) => county);
+}
+
 function countyNamesIn(sentence: string) {
   const labeled = sentence.match(/\bcounties\s*:\s*(.+)$/i);
   if (labeled) return splitCountyList(labeled[1]);
@@ -232,11 +245,15 @@ export function parseDistributorTerritory(territory: string | null | undefined):
       for (const code of codes) states.add(code);
       continue;
     }
-    const names = countyNamesIn(sentence);
-    if (names.length) {
-      const state = mentioned[0];
-      for (const name of names) counties.push({ state, name });
-      continue;
+    // NYC boroughs map to their counties; any counties named in the same sentence are kept too.
+    const boroughs = mentioned.includes("NY") ? boroughCounties(sentence) : [];
+    const state = boroughs.length ? "NY" : mentioned[0];
+    const seen = new Set<string>();
+    for (const name of [...boroughs, ...countyNamesIn(sentence)]) {
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      counties.push({ state, name });
     }
   }
 

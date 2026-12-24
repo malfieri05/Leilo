@@ -12,10 +12,14 @@ export type StoreLocation = {
   phone?: string | null;
   hours?: string | null;
   lastUpdated?: string | null;
-  /** Latest paid Shopify order ship date when the door matches a synced account name or address. */
+  /** Latest paid order ship date (any channel). */
   lastShip?: string | null;
   accountId?: string | null;
   commerce?: import("@/lib/door-commerce").DoorCommerceSnapshot | null;
+  /** Retailer Map (HubSpot locations): the location page, customer type and industry type. */
+  href?: string | null;
+  customerType?: import("@/lib/directory/types").DirectoryStatus | null;
+  industryType?: string | null;
 };
 
 export type StoreLocationBundle = {

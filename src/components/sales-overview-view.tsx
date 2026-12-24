@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { PodSnapshot } from "@/components/pod-snapshot";
 import { formatMoney as money } from "@/lib/format/money";
@@ -19,6 +18,7 @@ import { TieredDirectPanel } from "@/components/sales-tier-bands";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { SalesOverviewTrends } from "@/components/sales-overview-trends";
 import { CustomerTypeTrendChart } from "@/components/customer-type-trend-chart";
+import { AccountLocationLeaders } from "@/components/account-location-leaders";
 import type {
   AccountName,
   IndustryRow,
@@ -37,6 +37,7 @@ import {
 import { healthMetricInfo } from "@/lib/sources/account-status";
 import {
   OVERVIEW_COHORT_TIP,
+  OVERVIEW_LEADERS_TIP,
   OVERVIEW_CUSTOMER_TYPE_TREND_TIP,
   OVERVIEW_INDUSTRY_TIP,
   OVERVIEW_METHOD_TIPS,
@@ -213,18 +214,32 @@ export function SalesOverviewBelowView({
   period,
   today,
   below,
-  cohorts,
 }: {
   query: SalesQuery;
   period: ResolvedPeriod;
   today: string;
   below: SalesOverviewBelow;
-  /** Cohort chart, shown with the retention tables. */
-  cohorts?: ReactNode;
 }) {
   const contentChrome = channelAccent("all").contentChrome;
   return (
     <div className="flex flex-col gap-10">
+      {below.leaders ? (
+        <SalesSection
+          title="Top accounts"
+          symbol="top-accounts"
+          description="Locations are each store. Accounts roll stores up to the HubSpot parent."
+        >
+          <AccountLocationLeaders
+            locations={below.leaders.locations}
+            accounts={below.leaders.accounts}
+            periodLabel={period.label}
+            locationName="Location"
+            emptyMessage="No store orders in this period."
+            infoTip={OVERVIEW_LEADERS_TIP}
+          />
+        </SalesSection>
+      ) : null}
+
       <SalesSection id="accounts" title="Accounts" symbol="accounts">
         <RetentionWinBack
           periodRevenue={below.retention.periodRevenue}
@@ -243,8 +258,6 @@ export function SalesOverviewBelowView({
           defaultYear={below.retention.defaultYear}
           contentChrome={contentChrome}
         />
-
-        {cohorts}
 
         {query.cohort && below.cohort ? (
           <Panel

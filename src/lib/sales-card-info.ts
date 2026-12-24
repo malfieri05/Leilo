@@ -68,8 +68,11 @@ export const DIRECT_REVENUE_TREND_TIP =
 export const DIRECT_RETAILERS_TIP =
   "Distinct Direct store companies or parent accounts with a Direct order in each bucket. Distributor industries and KEHE, UNFI, and DSD partner companies are excluded. The period total counts each one once for the whole period.";
 
+export const OVERVIEW_LEADERS_TIP =
+  "Store revenue across Direct, KEHE, DSD and UNFI in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of all four channels' revenue. % of channel revenue uses the row's main channel, the one where it spent the most (shown beside the number): its revenue in that channel divided by all revenue in that channel. On All time, the list and both shares cover the last 35 months.";
+
 export const DIRECT_LEADERS_TIP =
-  "Direct revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count.";
+  "Direct revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all Direct revenue in the period and region. On All time, the list and both shares cover the last 35 months.";
 
 export const DIRECT_SKU_TIP =
   "Direct line-item revenue by product in this period. Product names use the master SKU list when the code matches.";
@@ -96,9 +99,6 @@ export const KEHE_LOCATIONS_TIP =
 export const KEHE_ACCOUNTS_TIP =
   "Distinct parent companies among KEHE through retailers in this period. A store with no parent counts as one account.";
 
-export const KEHE_SKUS_TIP =
-  "Distinct SKUs shipped on KEHE #K- orders in this period.";
-
 export const KEHE_FILL_CARD_TIP =
   "Dollars shipped divided by dollars ordered on KEHE #K- orders in this period. Weeks that shipped $0 stay in the total.";
 
@@ -112,7 +112,7 @@ export const KEHE_RETAILERS_TIP =
   "Distinct KEHE through store companies or parent accounts in each bucket. Distributor industries and partner companies are excluded. The period total counts each one once for the whole period.";
 
 export const KEHE_LEADERS_TIP =
-  "KEHE #K- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count.";
+  "KEHE #K- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all KEHE revenue in the period and region. On All time, every date counts.";
 
 export const KEHE_SKU_TIP =
   "KEHE #K- line-item revenue by SKU in this period.";
@@ -138,9 +138,6 @@ export const DSD_LOCATIONS_TIP =
 export const DSD_ACCOUNTS_TIP =
   "Distinct parent companies among those DSD through retailers in this period.";
 
-export const DSD_SKUS_TIP =
-  "Distinct SKUs shipped on DSD through orders in this period.";
-
 export const DSD_TERRITORY_TIP =
   "HubSpot companies whose Industry Type is Regional Distributor, Independent Distributor, or Smoke Shop Cash and Carry/Distributor, and whose Type is Active Distributor. A pin is the Census match for that company's HubSpot street, city, state, and postal code. A company with no match stays in the list and is not pinned. Distributor Territory shades a whole state, the named counties, or a circle around a greater-city area. A shared state is filled more lightly. Hover a pin or a shaded territory for industry type, sales to, sales through, locations served (all time), first order date, and SKUs. First order date is the date of the first paid order from Leilo to that distributor. SKUs are sales through when the partner has through lines, otherwise the SKUs on that distributor's orders from Leilo. This map is coverage, not period revenue.";
 
@@ -151,7 +148,7 @@ export const DSD_RETAILERS_TIP =
   "Distinct DSD through store companies or parent accounts in each bucket. The period total counts each one once for the whole period.";
 
 export const DSD_LEADERS_TIP =
-  "DSD through revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count.";
+  "DSD through revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all DSD revenue in the period and region. With one partner picked, the channel is still every DSD partner. On All time, the list and both shares cover the last 35 months.";
 
 export const DSD_SALES_TO_TREND_TIP =
   "Sales to DSD partners by ship date in this period. These are HubSpot invoices to Regional, Independent, or Smoke Shop Cash and Carry/Distributor companies. Each month stacks those partner invoices. Hover a month to see which distributors ordered and how much. A distributor filter keeps only that partner.";
@@ -168,12 +165,6 @@ export const DSD_INDUSTRY_TIP =
 export const DSD_INTAKE_TIP =
   "How each DSD partner file is collected. This is a reference list, not a period revenue total.";
 
-export const DSD_WRITEBACK_TIP =
-  "This card describes a planned HubSpot write back. It does not calculate a sales number.";
-
-export const DSD_CASE_MATH_TIP =
-  "Reference unit prices and case counts used when a partner file is in units. These figures are not a period total.";
-
 export const UNFI_TOTAL_TIP =
   "HubSpot #B- invoice revenue to UNFI companies in this period and region. The chart uses those sales-to orders by ship date.";
 
@@ -187,7 +178,7 @@ export const UNFI_SALES_TO_TREND_TIP =
   "Sales to UNFI by ship date in this period. These are HubSpot #B- invoices to companies whose name contains UNFI. Each month stacks those invoices by the ship-to DC. Hover a month to see which DCs were invoiced and how much.";
 
 export const UNFI_LEADERS_TIP =
-  "UNFI #U- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count.";
+  "UNFI #U- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all UNFI revenue in the period and region. On All time, the list and both shares cover the last 35 months.";
 
 export const UNFI_LOCATIONS_TIP =
   "Distinct retailer companies with a UNFI #U- order in this period.";

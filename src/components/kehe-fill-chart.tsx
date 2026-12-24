@@ -10,9 +10,11 @@ import {
 } from "@/components/analytics";
 import type { FillWeekPoint } from "@/lib/sources/kehe-fill-model";
 
-const ORDERED = "#f2d98a";
-const SHIPPED = "#9cc57a";
-const LINE = "#2fa9e6";
+// Amber, violet and blue pass the dataviz palette checks (color-blind separation and 3:1 contrast) on the light
+// and dark card surfaces, so ordered, shipped and fill rate read apart in both modes.
+const ORDERED = "#d97706";
+const SHIPPED = "#7c3aed";
+const LINE = "#0284c7";
 
 export function KeheFillChart({ weeks }: { weeks: FillWeekPoint[] }) {
   if (weeks.length === 0) {
@@ -122,11 +124,11 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
               </g>
             );
           })}
-          {line ? <path d={line} fill="none" stroke={LINE} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" /> : null}
+          {line ? <path d={line} fill="none" stroke={LINE} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" /> : null}
           {weeks.map((week, index) => {
             if (week.fill == null) return null;
             const x = plot.left + slot * index + slot / 2;
-            return <circle key={`fill-${week.week}`} cx={x} cy={yFill(week.fill)} r="3.5" fill={LINE} pointerEvents="none" />;
+            return <circle key={`fill-${week.week}`} cx={x} cy={yFill(week.fill)} r="3.15" fill={LINE} pointerEvents="none" />;
           })}
           {focus.activeIndex != null && active ? (
             <ChartCrosshair
@@ -171,7 +173,7 @@ function FillChartBody({ weeks }: { weeks: FillWeekPoint[] }) {
           <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: SHIPPED }} /> $ shipped
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-1 w-4 rounded-full" style={{ background: LINE }} /> Fill rate
+          <span className="inline-block h-0.5 w-4 rounded-full" style={{ background: LINE }} /> Fill rate
         </span>
       </figcaption>
     </figure>

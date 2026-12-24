@@ -7,7 +7,7 @@ import { MultiSeriesTrendChart } from "@/components/revenue-trend-chart";
 import { ChannelCustomerTypeTrend } from "@/components/channel-customer-type-trend";
 import { CustomerTypeSection } from "@/components/customer-type-counts";
 import { SalesChannelKpiSection } from "@/components/sales-channel-kpi-section";
-import { podMetrics } from "@/lib/pod-metrics";
+import { canAndPowderPodMetrics } from "@/lib/pod-metrics";
 import { PageNote } from "@/components/page-note";
 import { mixChartSlices } from "@/components/industry-chart-slices";
 import { MixRevenuePanel } from "@/components/mix-revenue-panel";
@@ -20,7 +20,6 @@ import { SkuRevenueValue } from "@/components/sku-revenue-value";
 import { ScrollRegion } from "@/components/scroll-region";
 import {
   DSD_ACCOUNTS_TIP,
-  DSD_CASE_MATH_TIP,
   DSD_INDUSTRY_TIP,
   DSD_INTAKE_TIP,
   DSD_LEADERS_TIP,
@@ -28,10 +27,8 @@ import {
   DSD_SALES_TO_TREND_TIP,
   DSD_PRODUCT_TYPE_TIP,
   DSD_SKU_TIP,
-  DSD_SKUS_TIP,
   DSD_THROUGH_TIP,
   DSD_TOTAL_TIP,
-  DSD_WRITEBACK_TIP,
 } from "@/lib/sales-card-info";
 import { channelAccent } from "@/lib/sales-channel-theme";
 import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
@@ -57,6 +54,7 @@ export function DsdView({
       <DsdHeroView report={report} period={period} region={region} partner={partner} />
       <DsdTerritoryBlock territory={territory} />
       <DsdRestView report={report} period={period} partner={partner} />
+      <DsdIntakeSection />
     </div>
   );
 }
@@ -123,14 +121,6 @@ export function DsdHeroView({
             partner,
             count: report.accounts,
           }}
-          skuList={{
-            channel: "DSD",
-            region,
-            from: period.from,
-            to: period.to,
-            partner,
-            count: report.skusCarried,
-          }}
           metrics={[
             {
               label: "Locations",
@@ -146,8 +136,7 @@ export function DsdHeroView({
               tone: "flat",
               infoTip: DSD_ACCOUNTS_TIP,
             },
-            { label: "SKUs carried", value: count(report.skusCarried), delta: "Distinct SKUs shipped", tone: "flat", infoTip: DSD_SKUS_TIP },
-            ...podMetrics(report.pods),
+            ...canAndPowderPodMetrics(report.pods),
           ]}
         />
         <CustomerTypeSection
@@ -274,7 +263,14 @@ export function DsdRestView({
       </SalesSection>
 
       <ChannelCustomerTypeTrend series={report.customerTypes} periodLabel={period.label} method="DSD" />
+    </div>
+  );
+}
 
+/** How each partner file arrives. Static, from the partner table; sits at the very end of the DSD page. */
+export function DsdIntakeSection() {
+  return (
+    <div className="flex flex-col gap-10">
       <SalesSection title="Intake" symbol="intake" description="How each partner file arrives.">
         <Panel title="Partner intake" action="Data Sources" variant="refined" infoTip={DSD_INTAKE_TIP}>
           <ScrollRegion tall>
@@ -298,22 +294,6 @@ export function DsdRestView({
             </table>
           </ScrollRegion>
         </Panel>
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <Panel title="HubSpot write back" action="Planned" variant="refined" infoTip={DSD_WRITEBACK_TIP}>
-            <p className="text-sm leading-relaxed text-muted">
-              Uploads stay in ARK for now. A later step will push retailer name, address, industry type, and order date,
-              SKUs, and revenue into HubSpot.
-            </p>
-          </Panel>
-          <Panel title="Case math" action="Unit files" variant="refined" infoTip={DSD_CASE_MATH_TIP}>
-            <ul className="space-y-2 text-sm text-ink">
-              <li>Can · $2.99</li>
-              <li>Stick · $1.50</li>
-              <li>Single can case · 12 cans</li>
-              <li>4 pack case · 24 cans</li>
-            </ul>
-          </Panel>
-        </div>
       </SalesSection>
     </div>
   );

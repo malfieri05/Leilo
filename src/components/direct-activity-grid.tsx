@@ -32,9 +32,6 @@ export function DirectActivityGrid({
   active30,
   active60,
   active90,
-  account30,
-  account60,
-  account90,
 }: {
   region: RegionKey;
   today: string;
@@ -42,24 +39,21 @@ export function DirectActivityGrid({
   active30: number;
   active60: number;
   active90: number;
-  account30: number;
-  account60: number;
-  account90: number;
 }) {
   const [open, setOpen] = useState<Card | null>(null);
   const bar = channelAccent("direct").bar;
   const cards: Card[] = [
     { label: "Locations 30d", value: active30, delta: "As of today", kind: "locations", days: 30 },
-    { label: "Accounts 30d", value: account30, delta: "Parent company", kind: "accounts", days: 30 },
     { label: "Locations 60d", value: active60, delta: "As of today", kind: "locations", days: 60 },
-    { label: "Accounts 60d", value: account60, delta: "Parent company", kind: "accounts", days: 60 },
     { label: "Locations 90d", value: active90, delta: "As of today", kind: "locations", days: 90 },
-    { label: "Accounts 90d", value: account90, delta: "Parent company", kind: "accounts", days: 90 },
   ];
+  const podCards = podMetrics(pods);
+  // Two tiles a row: an odd last tile takes the whole row so the block has no gap.
+  const lastSpans = (podCards.length + cards.length) % 2 === 1;
 
   return (
     <>
-      {podMetrics(pods).map((metric) => (
+      {podCards.map((metric) => (
         <MetricKpiCard
           key={metric.label}
           className="min-w-0"
@@ -78,9 +72,9 @@ export function DirectActivityGrid({
           tileKind="count"
         />
       ))}
-      {cards.map((card) => {
+      {cards.map((card, index) => {
         const canOpen = card.kind != null && card.days != null && card.value > 0;
-        return (
+        const tile = (
           <KpiCard
             key={card.label}
             className="min-w-0"
@@ -96,6 +90,13 @@ export function DirectActivityGrid({
             infoTip={card.kind && card.days ? directActivityTip(card.kind, card.days) : undefined}
             onClick={canOpen ? () => setOpen(card) : undefined}
           />
+        );
+        return lastSpans && index === cards.length - 1 ? (
+          <div key={card.label} className="col-span-2 min-w-0">
+            {tile}
+          </div>
+        ) : (
+          tile
         );
       })}
       {open?.kind && open.days ? (
