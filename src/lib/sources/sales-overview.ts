@@ -289,7 +289,11 @@ export function loadSalesOverviewBelow(query: SalesQuery, period: ResolvedPeriod
   return salesBand(async () => {
     const [below, leaders] = await Promise.all([
       cachedOverviewBelow(cacheQuery(query, query.cohort), period, today),
-      cachedOverviewLeaders(query.region, period, today),
+      // Top accounts is optional: if it fails, only that section is left out, not the rest of the band.
+      cachedOverviewLeaders(query.region, period, today).catch((error: unknown) => {
+        console.error("Top accounts could not load", error);
+        return undefined;
+      }),
     ]);
     return { ...below, leaders };
   });
