@@ -13,7 +13,8 @@ export function PodSnapshot({ pods, periodLabel }: { pods: ChannelPods; periodLa
         <p className="text-xs uppercase text-muted">Points of distribution:</p>
         <p className="badge badge-neutral">{periodLabel}</p>
       </div>
-      <div className="grid w-full grid-cols-2 items-stretch gap-2 sm:flex sm:[&>*]:min-w-0 sm:[&>*]:flex-1">
+      {/* Two a line on phones and tablets, so the POD labels are not cut off. */}
+      <div className="grid w-full grid-cols-2 items-stretch gap-2 lg:flex lg:[&>*]:min-w-0 lg:[&>*]:flex-1">
         {podMetrics(pods).map((metric) => (
           <MetricKpiCard
             key={metric.label}

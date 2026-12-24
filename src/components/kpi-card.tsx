@@ -105,7 +105,9 @@ export function KpiCard({
   const pinHeroMeta = hero && useSplitMeta && Boolean(meta?.corner);
 
   const defaultLabelClass = compact
-    ? "text-[11px] uppercase tracking-[0.14em] text-muted"
+    ? // Tighter tracking than the larger labels so a long word such as LOCATIONS fits a narrow tile. The ! beats the
+      // global .uppercase letter-spacing in globals.css.
+      "text-[11px] uppercase tracking-[0.08em]! text-muted"
     : hero
       ? "text-xs uppercase tracking-[0.14em] text-muted"
       : "text-xs uppercase tracking-[0.14em] text-muted";
