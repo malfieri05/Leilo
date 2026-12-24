@@ -5,6 +5,7 @@ import { DirectoryPager, SortHeader } from "@/components/directory/directory-tab
 import { BuysThroughText, DataTable, EmptyRows, NameLink, StatusBadge, Td, Th, Tile } from "@/components/directory/directory-ui";
 import { buysThroughLabel, formatChange, formatCount, formatDay, formatMoney } from "@/components/directory/format";
 import { Panel } from "@/components/panel";
+import { PodMovesTile } from "@/components/pod-moves-tile";
 import { ListCsv } from "@/components/table-csv";
 import { HideButton, RestoreButton } from "@/components/reps/hide-buttons";
 import { RepPicker } from "@/components/reps/rep-picker";
@@ -188,22 +189,9 @@ export function MyAccounts(props: Props) {
           />
         </div>
         <div className="tile-grid grid grid-cols-2 gap-x-3 xl:grid-cols-4">
-            {POD_KINDS.map((kind) => {
-              const { gained, lost } = numbers.pods[kind];
-              return (
-                <Tile
-                  key={kind}
-                  label={`${POD_KIND_LABELS[kind]} PODs`}
-                  info={REP_TIPS.pods}
-                  value={
-                    <span className="whitespace-nowrap">
-                      +{formatCount(gained)} <span className="text-muted">/</span> −{formatCount(lost)}
-                    </span>
-                  }
-                  detail={`Gained / lost in ${periodLabel}, net ${gained - lost > 0 ? "+" : gained < lost ? "−" : ""}${formatCount(Math.abs(gained - lost))}`}
-                />
-              );
-            })}
+          {POD_KINDS.map((kind) => (
+            <PodMovesTile key={kind} label={`${POD_KIND_LABELS[kind]} PODs`} info={REP_TIPS.pods} periodLabel={periodLabel} {...numbers.pods[kind]} />
+          ))}
         </div>
       </section>
 
