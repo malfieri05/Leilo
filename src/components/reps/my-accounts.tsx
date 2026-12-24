@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { DirectoryChrome } from "@/components/directory/directory-chrome";
-import { DirectoryPager } from "@/components/directory/directory-table";
-import { DataTable, EmptyRows, NameLink, StatusBadge, Td, Th, Tile, TileGrid } from "@/components/directory/directory-ui";
-import { formatChange, formatCount, formatDay, formatMoney } from "@/components/directory/format";
+import { DirectoryPager, SortHeader } from "@/components/directory/directory-table";
+import { BuysThroughText, DataTable, EmptyRows, NameLink, StatusBadge, Td, Th, Tile } from "@/components/directory/directory-ui";
+import { buysThroughLabel, formatChange, formatCount, formatDay, formatMoney } from "@/components/directory/format";
 import { Panel } from "@/components/panel";
 import { ListCsv } from "@/components/table-csv";
 import { HideButton, RestoreButton } from "@/components/reps/hide-buttons";
@@ -12,17 +12,20 @@ import { REP_ACTIVITY_DAYS, REP_NO_CONTACT_DAYS } from "@/config/sales-reps";
 import { accountHref, directoryHref, locationHref } from "@/lib/directory/links";
 import type { SearchInput } from "@/lib/directory/params";
 import { POD_KINDS, POD_KIND_LABELS } from "@/lib/pods/events";
-import { NO_OWNER, gapText, timesText, type ReorderRow } from "@/lib/reorder/model";
-import { HIDE_KIND_LABELS, type HiddenRecord, type HideKind } from "@/lib/reps/hidden";
+import { NO_OWNER, gapText, timesText } from "@/lib/reorder/model";
+import { HIDE_KIND_LABELS, type HiddenRow, type HideKind } from "@/lib/reps/hidden";
 import type { RepViewer } from "@/lib/reps/model";
 import {
   changePct,
   daysBetween,
+  type ListSort,
+  type OverdueRow,
   type RepAccount,
   type RepListKey,
   type RepLists,
   type RepLocation,
   type RepNumbers,
+  type SortableList,
 } from "@/lib/reps/model";
 import { REP_TIPS } from "@/lib/reps/tips";
 import { NC_TIPS } from "@/lib/new-customers/tips";
@@ -45,8 +48,9 @@ type Props = {
   gapCount: number | null;
   table: { rows: RepNumbers[]; total: RepNumbers } | null;
   lists: RepLists;
+  sorts: Record<SortableList, ListSort>;
   /** What the signed-in person hid, or null when it could not be read. */
-  hidden: HiddenRecord[] | null;
+  hidden: HiddenRow[] | null;
   /** Hidden records each list and tile leaves out. */
   left: Record<"overdue" | "risk" | "new" | "contact" | "newLocations" | "newCustomers" | "newChannel" | "gaps", number>;
   /** The one list shown in full, or null for every list in short. */
@@ -61,7 +65,7 @@ type Props = {
 };
 
 export function MyAccounts(props: Props) {
-  const { viewer, rep, numbers, table, lists, hidden, left, input, region, periodLabel, today, asOf } = props;
+  const { viewer, rep, numbers, table, lists, sorts, hidden, left, input, region, periodLabel, today, asOf } = props;
   const at = (patch: Record<string, string | null>) => directoryHref(BASE, input, patch);
   const regionParam = region === "nationwide" ? null : region;
   const query = (path: string, params: Record<string, string | null>) => {
@@ -78,7 +82,8 @@ export function MyAccounts(props: Props) {
   const gapsHref = query("/pod-gaps", { owner: rep, region: regionParam });
   const listHref = (level: string | null, status: string | null = null) =>
     canLink ? directoryHref("/accounts", scopeOnly(input), { level, owner, status }) : null;
-  const notPast = lists.noContact.filter((row) => row.status !== "past").length;
+  const sortHref = (list: SortableList) => (patch: Record<string, string | null>) =>
+    at({ [`${list}Sort`]: patch.sort, [`${list}Dir`]: patch.dir });
 
   return (
     <div className="flex flex-col gap-5">
@@ -102,7 +107,8 @@ export function MyAccounts(props: Props) {
             </Link>
           ) : null}
         </div>
-        <TileGrid>
+        {/* Nine tiles. Revenue takes two places at two and five columns, so every row is full. */}
+        <div className="tile-grid grid grid-cols-2 gap-x-3 md:grid-cols-3 xl:grid-cols-5 [&>.tile:first-child]:col-span-2 md:[&>.tile:first-child]:col-span-1 xl:[&>.tile:first-child]:col-span-2">
           <Tile
             label={`${periodLabel} revenue`}
             info={REP_TIPS.revenue}
@@ -162,16 +168,9 @@ export function MyAccounts(props: Props) {
             value={formatCount(numbers.activities)}
             detail={`Last ${REP_ACTIVITY_DAYS} days`}
           />
-          <Tile
-            href={at({ list: "contact", page: null })}
-            label={`Accounts with no contact in ${REP_NO_CONTACT_DAYS}+ days`}
-            info={REP_TIPS.noContact}
-            value={formatCount(numbers.noContact - left.contact)}
-            detail={withHidden(`${formatCount(notPast)} are not past customers`, left.contact)}
-          />
-        </TileGrid>
+        </div>
         <div className="mt-3">
-          <TileGrid>
+          <div className="tile-grid grid grid-cols-2 gap-x-3 xl:grid-cols-4">
             {POD_KINDS.map((kind) => {
               const { gained, lost } = numbers.pods[kind];
               return (
@@ -188,7 +187,7 @@ export function MyAccounts(props: Props) {
                 />
               );
             })}
-          </TileGrid>
+          </div>
         </div>
       </section>
 
@@ -197,32 +196,32 @@ export function MyAccounts(props: Props) {
       <ListPanel {...props} id="overdue" title="Overdue reorders" word="locations" hiddenCount={left.overdue} tip={REP_TIPS.overdue} total={lists.overdue.length} href={at}
         more={<Link href={radarHref} className="btn btn-secondary btn-sm">Open in Reorder Radar</Link>}
         empty="No locations are overdue to reorder."
-        columns={["name", "account", "state", ...ownerColumn, "channel", "gap", "since", "times", "lastOrder", "average"]}
+        columns={["name", "account", "state", ...ownerColumn, "channel", "partner", "gap", "since", "times", "lastOrder", "average", "lifetime"]}
       >
-        {(from, to) => <OverdueList rows={lists.overdue.slice(from, to)} showOwner={!rep} />}
+        {(from, to) => <OverdueList rows={lists.overdue.slice(from, to)} showOwner={!rep} sort={sorts.overdue} href={sortHref("overdue")} />}
       </ListPanel>
       <ListPanel {...props} id="risk" title="At-risk locations" word="locations" hiddenCount={left.risk} tip={REP_TIPS.atRisk} total={lists.atRisk.length} href={at}
         empty="No locations are at risk."
-        columns={["name", "account", "state", ...ownerColumn, "firstOrder", "lastOrder", "days", "revenue"]}
+        columns={["name", "account", "state", ...ownerColumn, "channel", "firstOrder", "lastOrder", "days", "revenue", "lifetime"]}
       >
-        {(from, to) => <LocationList rows={lists.atRisk.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} />}
+        {(from, to) => <LocationList rows={lists.atRisk.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} risk={{ sort: sorts.risk, href: sortHref("risk") }} />}
       </ListPanel>
       <ListPanel {...props} id="new" title="Newest locations" word="locations" hiddenCount={left.new} tip={REP_TIPS.newest} total={lists.newest.length} href={at}
         empty="No locations with a paid order yet."
-        columns={["name", "account", "state", ...ownerColumn, "status", "firstOrder", "lastOrder", "revenue"]}
+        columns={["name", "account", "state", ...ownerColumn, "status", "channel", "firstOrder", "lastOrder", "revenue"]}
       >
-        {(from, to) => <LocationList rows={lists.newest.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} newest />}
+        {(from, to) => <LocationList rows={lists.newest.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} />}
       </ListPanel>
       <ListPanel {...props} id="contact" title="Accounts with no recent contact" word="accounts" hiddenCount={left.contact} tip={REP_TIPS.noContact} total={lists.noContact.length} href={at}
         empty={`Every account has a contact logged in the last ${REP_NO_CONTACT_DAYS} days.`}
-        columns={["name", ...ownerColumn, "status", "locations", "lastContact", "days", "lastOrder", "revenue"]}
+        columns={["name", ...ownerColumn, "status", "channel", "locations", "lastContact", "days", "lastOrder", "revenue"]}
       >
         {(from, to) => <ContactList rows={lists.noContact.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} today={today} />}
       </ListPanel>
       {props.open === "hidden" ? (
         <ListPanel {...props} id="hidden" title="Hidden from my lists" word="hidden" tip={REP_TIPS.hidden} total={hidden?.length ?? 0} href={at}
           empty={hidden ? "You have not hidden anything. Use Remove on a row in any list." : "Your hidden list could not be read."}
-          columns={["name", "kind", "state", "owner", "reason", "hiddenOn"]}
+          columns={["name", "kind", "state", "owner", "channel", "reason", "hiddenOn"]}
         >
           {(from, to) => <HiddenList rows={(hidden ?? []).slice(from, to)} />}
         </ListPanel>
@@ -400,7 +399,7 @@ const REMOVE_HEADER = (
   </th>
 );
 
-function HiddenList({ rows }: { rows: HiddenRecord[] }) {
+function HiddenList({ rows }: { rows: HiddenRow[] }) {
   return (
     <DataTable>
       <thead>
@@ -409,6 +408,7 @@ function HiddenList({ rows }: { rows: HiddenRecord[] }) {
           <Th>Hidden as</Th>
           <Th>State</Th>
           <Th>Owner</Th>
+          <Th info={REP_TIPS.channel}>Channel</Th>
           <Th>Reason</Th>
           <Th>Hidden on</Th>
           <th scope="col">
@@ -423,6 +423,7 @@ function HiddenList({ rows }: { rows: HiddenRecord[] }) {
             <Td>{HIDE_KIND_LABELS[row.kind]}</Td>
             <Td muted>{row.state ?? "—"}</Td>
             <Owner name={row.owner} />
+            <Td>{row.buys ? <BuysThroughText value={row.buys} /> : <span className="text-muted">—</span>}</Td>
             <td className="[overflow-wrap:anywhere]">{row.reason ?? <span className="text-muted">None given</span>}</td>
             <Td nowrap>{formatDay(row.hiddenOn)}</Td>
             <td className="text-right">
@@ -447,7 +448,13 @@ function AccountCell({ row }: { row: { hasParent: boolean; accountId: string; ac
   );
 }
 
-function OverdueList({ rows, showOwner }: { rows: ReorderRow[]; showOwner: boolean }) {
+type SortProps = { sort: ListSort; href: (patch: Record<string, string | null>) => string };
+
+function SortTh({ id, label, tip = null, sort, href }: SortProps & { id: string; label: string; tip?: string | null }) {
+  return <SortHeader column={{ id, label, sort: id, right: true }} label={label} tip={tip} sort={sort.sort} dir={sort.dir} href={href} />;
+}
+
+function OverdueList({ rows, showOwner, ...sort }: SortProps & { rows: OverdueRow[]; showOwner: boolean }) {
   return (
     <DataTable>
       <thead>
@@ -456,12 +463,13 @@ function OverdueList({ rows, showOwner }: { rows: ReorderRow[]; showOwner: boole
           <Th>Account</Th>
           <Th>State</Th>
           {showOwner ? <Th>Owner</Th> : null}
-          <Th>Channel</Th>
+          <Th info={REP_TIPS.overdueChannel}>Channel</Th>
           <Th right>Typical gap</Th>
           <Th right>Days since last order</Th>
-          <Th right>How overdue</Th>
+          <SortTh id="times" label="How overdue" {...sort} />
           <Th>Last order</Th>
           <Th right>Average order</Th>
+          <SortTh id="lifetime" label="Lifetime revenue" tip={REP_TIPS.lifetime} {...sort} />
           {REMOVE_HEADER}
         </tr>
       </thead>
@@ -472,12 +480,13 @@ function OverdueList({ rows, showOwner }: { rows: ReorderRow[]; showOwner: boole
             <AccountCell row={row} />
             <Td muted>{row.state ?? "—"}</Td>
             {showOwner ? <Owner name={row.owner} /> : null}
-            <Td>{row.channel}</Td>
+            <Td>{buysThroughLabel({ channels: [row.channel], dsdPartners: row.partner ? [row.partner] : [] })}</Td>
             <Td right nowrap>{gapText(row.gapDays)}</Td>
             <Td right>{formatCount(row.daysSince)}</Td>
             <Td right>{timesText(row.times)}</Td>
             <Td nowrap>{formatDay(row.lastOrder)}</Td>
             <Td right>{formatMoney(row.averageOrder)}</Td>
+            <Td right>{row.lifetime == null ? "—" : formatMoney(row.lifetime)}</Td>
             <RemoveCell kind="location" row={row} />
           </tr>
         ))}
@@ -491,13 +500,14 @@ function LocationList({
   showOwner,
   periodLabel,
   asOf,
-  newest,
+  risk,
 }: {
   rows: RepLocation[];
   showOwner: boolean;
   periodLabel: string;
   asOf: string;
-  newest?: boolean;
+  /** Sorting for the at-risk list. The newest list leaves it out and shows the status instead. */
+  risk?: SortProps;
 }) {
   return (
     <DataTable>
@@ -507,11 +517,19 @@ function LocationList({
           <Th>Account</Th>
           <Th>State</Th>
           {showOwner ? <Th>Owner</Th> : null}
-          {newest ? <Th>Status</Th> : null}
+          {risk ? null : <Th>Status</Th>}
+          <Th info={REP_TIPS.channel}>Channel</Th>
           <Th>First order</Th>
           <Th>Last order</Th>
-          {newest ? null : <Th right>Days since last order</Th>}
-          <Th right>{periodLabel} revenue</Th>
+          {risk ? (
+            <>
+              <Th right>Days since last order</Th>
+              <SortTh id="revenue" label={`${periodLabel} revenue`} {...risk} />
+              <SortTh id="lifetime" label="Lifetime revenue" tip={REP_TIPS.lifetime} {...risk} />
+            </>
+          ) : (
+            <Th right>{periodLabel} revenue</Th>
+          )}
           {REMOVE_HEADER}
         </tr>
       </thead>
@@ -522,11 +540,13 @@ function LocationList({
             <AccountCell row={row} />
             <Td muted>{row.state ?? "—"}</Td>
             {showOwner ? <Owner name={row.owner} /> : null}
-            {newest ? <Td><StatusBadge status={row.status} /></Td> : null}
+            {risk ? null : <Td><StatusBadge status={row.status} /></Td>}
+            <Td><BuysThroughText value={row.buys} /></Td>
             <Td nowrap>{formatDay(row.firstOrder)}</Td>
             <Td nowrap>{formatDay(row.lastOrder)}</Td>
-            {newest ? null : <Td right>{row.lastOrder ? formatCount(daysBetween(row.lastOrder, asOf)) : "—"}</Td>}
+            {risk ? <Td right>{row.lastOrder ? formatCount(daysBetween(row.lastOrder, asOf)) : "—"}</Td> : null}
             <Td right>{formatMoney(row.revenue)}</Td>
+            {risk ? <Td right>{formatMoney(row.lifetime)}</Td> : null}
             <RemoveCell kind="location" row={row} />
           </tr>
         ))}
@@ -553,6 +573,7 @@ function ContactList({
           <Th>Account</Th>
           {showOwner ? <Th>Owner</Th> : null}
           <Th>Status</Th>
+          <Th info={REP_TIPS.channel}>Channel</Th>
           <Th right>Locations</Th>
           <Th>Last contact</Th>
           <Th right>Days since contact</Th>
@@ -567,6 +588,7 @@ function ContactList({
             <Td><NameLink href={accountHref(row.id)}>{row.name}</NameLink></Td>
             {showOwner ? <Owner name={row.owner} /> : null}
             <Td><StatusBadge status={row.status} /></Td>
+            <Td><BuysThroughText value={row.buys} /></Td>
             <Td right>{formatCount(row.locations)}</Td>
             <Td nowrap>{row.lastContact ? formatDay(row.lastContact) : <span className="text-muted">None in 12 months</span>}</Td>
             <Td right>{row.lastContact ? formatCount(daysBetween(row.lastContact, today)) : "—"}</Td>

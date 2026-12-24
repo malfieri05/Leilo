@@ -1,3 +1,4 @@
+import type { BuysThrough } from "@/lib/directory/types";
 import type { ReorderRow } from "@/lib/reorder/model";
 import type { RepAccount, RepLocation, RepSnapshot } from "@/lib/reps/model";
 
@@ -23,6 +24,9 @@ export type HiddenRecord = {
   /** The day it was hidden, in Los Angeles. */
   hiddenOn: string;
 };
+
+/** `buys` is null when the company is outside the region or period on the page. */
+export type HiddenRow = HiddenRecord & { buys: BuysThrough | null };
 
 /** A saved hide with the newest paid order day on the location, or anywhere under the account. */
 export type SavedHide = HiddenRecord & { newestOrder: string | null };

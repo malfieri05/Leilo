@@ -4,6 +4,7 @@ import { REP_ACTIVITY_DAYS } from "@/config/sales-reps";
 import { SALES_FOLLOW_UP } from "@/config/sales-follow-up";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { asRows, blank, dateOnly, num, str } from "@/lib/directory/db-access";
+import { buysThroughFromKeys } from "@/lib/directory/rows";
 import { podLineSql } from "@/lib/directory/sku-pods";
 import { buildCtes } from "@/lib/directory/sql";
 import type { DirectoryScope, DirectoryStatus } from "@/lib/directory/types";
@@ -87,9 +88,11 @@ export async function queryReps(sql: Sql, organizationId: string, period: RepSco
        )
        SELECT
          (SELECT json_agg(json_build_array(x.id, x.name, x.state, x.account_id, x.account_name, x.has_parent_account, x.owner,
-                   x.status, x.first_order, x.last_order, x.period_revenue, x.prior_revenue)) FROM loc_rows x) AS locations,
+                   x.status, x.first_order, x.last_order, x.period_revenue, x.prior_revenue, x.keys, x.lifetime_revenue, x.skus,
+                   x.cans_unreported)) FROM loc_rows x) AS locations,
          (SELECT json_agg(json_build_array(x.id, x.name, x.owner, x.status, x.total_locations, x.last_order,
-                   (lt.last_contact AT TIME ZONE 'America/Los_Angeles')::date, x.period_revenue))
+                   (lt.last_contact AT TIME ZONE 'America/Los_Angeles')::date, x.period_revenue, x.prior_revenue, x.keys, x.skus,
+                   x.cans_unreported))
           FROM acct_rows x LEFT JOIN last_touch lt ON lt.root_id = x.id) AS accounts`,
       base.params,
     ),
@@ -133,6 +136,10 @@ export async function queryReps(sql: Sql, organizationId: string, period: RepSco
       lastOrder: dateOnly(v[9]),
       revenue: num(v[10]),
       prior: num(v[11]),
+      buys: buysThroughFromKeys(v[12]),
+      lifetime: num(v[13]),
+      canPods: num(v[14]),
+      cansUnreported: v[15] === true,
     })),
     accounts: list(book.accounts).map((v) => ({
       id: str(v[0]),
@@ -143,6 +150,10 @@ export async function queryReps(sql: Sql, organizationId: string, period: RepSco
       lastOrder: dateOnly(v[5]),
       lastContact: dateOnly(v[6]),
       revenue: num(v[7]),
+      prior: num(v[8]),
+      buys: buysThroughFromKeys(v[9]),
+      canPods: num(v[10]),
+      cansUnreported: v[11] === true,
     })),
     pods: asRows(podRows).map((row) => ({
       owner: blank(row.owner),

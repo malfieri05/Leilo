@@ -1,10 +1,11 @@
 import { REP_ACTIVITY_DAYS, REP_NO_CONTACT_DAYS } from "@/config/sales-reps";
+import { buysThroughLabel } from "@/components/directory/format";
 import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
 import { REORDER_EXPORT_COLUMNS, reorderExportRow } from "@/lib/export/reorder-export";
 import type { ExportColumn, ExportSheet } from "@/lib/export/types";
 import { POD_KINDS, POD_KIND_LABELS } from "@/lib/pods/events";
 import { NO_OWNER } from "@/lib/reorder/model";
-import { HIDE_KIND_LABELS, type HiddenRecord } from "@/lib/reps/hidden";
+import { HIDE_KIND_LABELS, type HiddenRow } from "@/lib/reps/hidden";
 import { changePct, daysBetween, type RepAccount, type RepListKey, type RepLocation, type RepNumbers } from "@/lib/reps/model";
 import { loadMyAccounts } from "@/lib/reps/view";
 
@@ -60,10 +61,12 @@ function locationSheet(name: string, rows: RepLocation[], period: string, asOf: 
       { key: "state", header: "State", kind: "text" },
       { key: "owner", header: "Owner", kind: "text" },
       { key: "status", header: "Status", kind: "text" },
+      { key: "channel", header: "Channel", kind: "text" },
       { key: "firstOrder", header: "First order", kind: "date" },
       { key: "lastOrder", header: "Last order", kind: "date" },
       { key: "days", header: "Days since last order", kind: "number" },
       { key: "revenue", header: `${period} revenue`, kind: "money" },
+      { key: "lifetime", header: "Lifetime revenue", kind: "money" },
     ],
     rows: rows.map((row) => ({
       name: row.name,
@@ -71,7 +74,9 @@ function locationSheet(name: string, rows: RepLocation[], period: string, asOf: 
       state: row.state,
       owner: row.owner ?? NO_OWNER,
       status: row.status ? DIRECTORY_STATUS_LABELS[row.status] : null,
+      channel: buysThroughLabel(row.buys),
       firstOrder: row.firstOrder,
+      lifetime: row.lifetime,
       lastOrder: row.lastOrder,
       days: row.lastOrder ? daysBetween(row.lastOrder, asOf) : null,
       revenue: row.revenue,
@@ -86,6 +91,7 @@ function contactSheet(rows: RepAccount[], period: string, today: string): Export
       { key: "name", header: "Account", kind: "text" },
       { key: "owner", header: "Owner", kind: "text" },
       { key: "status", header: "Status", kind: "text" },
+      { key: "channel", header: "Channel", kind: "text" },
       { key: "locations", header: "Locations", kind: "number" },
       { key: "lastContact", header: "Last contact", kind: "date" },
       { key: "days", header: "Days since contact", kind: "number" },
@@ -96,6 +102,7 @@ function contactSheet(rows: RepAccount[], period: string, today: string): Export
       name: row.name,
       owner: row.owner ?? NO_OWNER,
       status: row.status ? DIRECTORY_STATUS_LABELS[row.status] : null,
+      channel: buysThroughLabel(row.buys),
       locations: row.locations,
       lastContact: row.lastContact,
       days: row.lastContact ? daysBetween(row.lastContact, today) : null,
@@ -105,7 +112,7 @@ function contactSheet(rows: RepAccount[], period: string, today: string): Export
   };
 }
 
-function hiddenSheet(rows: readonly HiddenRecord[]): ExportSheet {
+function hiddenSheet(rows: readonly HiddenRow[]): ExportSheet {
   return {
     name: "Hidden from my lists",
     columns: [
@@ -113,6 +120,7 @@ function hiddenSheet(rows: readonly HiddenRecord[]): ExportSheet {
       { key: "kind", header: "Hidden as", kind: "text" },
       { key: "state", header: "State", kind: "text" },
       { key: "owner", header: "Owner", kind: "text" },
+      { key: "channel", header: "Channel", kind: "text" },
       { key: "reason", header: "Reason", kind: "text" },
       { key: "hiddenOn", header: "Hidden on", kind: "date" },
     ],
@@ -121,6 +129,7 @@ function hiddenSheet(rows: readonly HiddenRecord[]): ExportSheet {
       kind: HIDE_KIND_LABELS[row.kind],
       state: row.state,
       owner: row.owner ?? NO_OWNER,
+      channel: row.buys ? buysThroughLabel(row.buys) : null,
       reason: row.reason,
       hiddenOn: row.hiddenOn,
     })),
@@ -137,7 +146,9 @@ export async function repSheets(
   const { lists, scope, open } = view;
   const period = scope.periodLabel;
   const sheets: Record<RepListKey, ExportSheet> = {
-    overdue: { name: "Overdue reorders", columns: REORDER_EXPORT_COLUMNS, rows: lists.overdue.map(reorderExportRow) },
+    overdue: { name: "Overdue reorders", columns: [...REORDER_EXPORT_COLUMNS, { key: "lifetime", header: "Lifetime revenue", kind: "money" }],
+      rows: lists.overdue.map((row) => ({ ...reorderExportRow(row), lifetime: row.lifetime })),
+    },
     risk: locationSheet("At-risk locations", lists.atRisk, period, scope.asOf),
     new: locationSheet("Newest locations", lists.newest, period, scope.asOf),
     contact: contactSheet(lists.noContact, period, scope.today),

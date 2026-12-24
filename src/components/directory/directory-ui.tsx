@@ -3,8 +3,7 @@ import type { ReactNode } from "react";
 import { AccountStatusBadge } from "@/components/account-status-badge";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
-import { STATUS_BADGE_TYPE } from "@/components/directory/format";
-import { dsdPartnerBySlug } from "@/config/dsd-partners";
+import { STATUS_BADGE_TYPE, buysThroughLabel } from "@/components/directory/format";
 import {
   DISTRIBUTOR_STATUS_LABELS,
   type BuysThrough,
@@ -32,12 +31,7 @@ export function DistributorStatusBadge({ status }: { status: DistributorStatus }
 
 export function BuysThroughText({ value }: { value: BuysThrough }) {
   if (!value.channels.length) return <span className="text-muted">—</span>;
-  const parts = value.channels.map((channel) =>
-    channel === "DSD" && value.dsdPartners.length
-      ? `DSD (${value.dsdPartners.map((slug) => dsdPartnerBySlug(slug)?.label ?? slug).join(", ")})`
-      : channel,
-  );
-  return <span>{parts.join(", ")}</span>;
+  return <span>{buysThroughLabel(value)}</span>;
 }
 
 export function Tile({

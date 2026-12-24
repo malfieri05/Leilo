@@ -9,7 +9,7 @@ import { currentRep } from "@/lib/reps/access";
 import { hiddenTests, splitHidden } from "@/lib/reps/hidden";
 import { loadHidden } from "@/lib/reps/hidden-load";
 import { loadRepSnapshot } from "@/lib/reps/load";
-import { HIDDEN_LIST, REP_LISTS, overdueInRegion, repLists, repTable, resolveRep } from "@/lib/reps/model";
+import { HIDDEN_LIST, REP_LISTS, overdueInRegion, parseListSort, repLists, repTable, resolveRep } from "@/lib/reps/model";
 import { regionStates } from "@/lib/sources/sales-overview-model";
 
 /** Everything My Accounts shows, for the page and its export. Only admins can ask for someone else's book. */
@@ -34,6 +34,7 @@ export async function loadMyAccounts(input: SearchInput) {
   const open = ([...REP_LISTS, HIDDEN_LIST] as const).find((key) => key === one(input.list)) ?? null;
   // Hides are this person's own, so they are applied here, after the shared results. The table of every rep and the
   // revenue, owned, POD and activity numbers count everything.
+  const sorts = { overdue: parseListSort(input, "overdue"), risk: parseListSort(input, "risk") };
   const { shown, hidden } = splitHidden(book.data, overdue, hides ?? []);
   const hiddenLists = repLists(hidden.snapshot, hidden.overdue, rep);
   const numbersOf = (from: ReturnType<typeof repTable>) =>
@@ -72,9 +73,14 @@ export async function loadMyAccounts(input: SearchInput) {
       newLocations: numbers.newLocations - hiddenNumbers.newLocations,
     },
     table: rep == null ? table : null,
-    lists: repLists(shown.snapshot, shown.overdue, rep),
+    lists: repLists(shown.snapshot, shown.overdue, rep, sorts),
+    sorts,
     /** Everything this person hid, for any rep or region. Null when it could not be read, so nothing is left out. */
-    hidden: hides,
+    hidden:
+      hides?.map((hide) => ({
+        ...hide,
+        buys: (hide.kind === "account" ? book.data.accounts : book.data.locations).find((row) => row.id === hide.id)?.buys ?? null,
+      })) ?? null,
     /** How many hidden records each list and tile leaves out. */
     left: {
       overdue: hiddenLists.overdue.length,

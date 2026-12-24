@@ -10,9 +10,9 @@ const B = "00000000-0000-4000-8000-00000000000b";
 const CHAIN = "00000000-0000-4000-8000-0000000000cc";
 
 const location = (id: string, accountId: string): RepLocation =>
-  ({ id, name: id, accountId, accountName: accountId, hasParent: id !== accountId, owner: "Ann", status: "at-risk", firstOrder: "2026-01-05", lastOrder: "2026-08-01", revenue: 10, prior: 0, state: "CA" });
+  ({ id, name: id, accountId, accountName: accountId, hasParent: id !== accountId, owner: "Ann", status: "at-risk", firstOrder: "2026-01-05", lastOrder: "2026-08-01", revenue: 10, prior: 0, state: "CA", lifetime: 10, buys: { channels: ["Direct"], dsdPartners: [] }, canPods: 0, cansUnreported: false });
 const account = (id: string, locations: number): RepAccount =>
-  ({ id, name: id, owner: "Ann", status: "at-risk", locations, lastOrder: "2026-08-01", lastContact: null, revenue: 10 });
+  ({ id, name: id, owner: "Ann", status: "at-risk", locations, lastOrder: "2026-08-01", lastContact: null, revenue: 10, prior: 0, buys: { channels: ["Direct"], dsdPartners: [] }, canPods: 0, cansUnreported: false });
 const snapshot: RepSnapshot = {
   today: "2026-12-21",
   asOf: "2026-12-21",
