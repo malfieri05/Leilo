@@ -474,6 +474,11 @@ async function cachedOverviewBelowFor(
 }
 
 /** All Channels Top accounts. Its own cache entry, so a cohort pick on the page does not compute it again. */
+/** The All Channels Top accounts lists, for the page export. Empty lists when they cannot load. */
+export function loadOverviewLeaders(region: RegionKey, period: ResolvedPeriod, today: string) {
+  return cachedOverviewLeaders(region, period, today).catch(() => ({ locations: [], accounts: [] }));
+}
+
 function cachedOverviewLeaders(region: RegionKey, period: ResolvedPeriod, today: string) {
   return dataGeneration().then((generation) => cachedOverviewLeadersFor(generation, region, period, today));
 }
