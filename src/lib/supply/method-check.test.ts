@@ -10,16 +10,24 @@ function point(day: string, stamp: string, onHand: number): StockPoint {
 }
 
 describe("daily units out", () => {
-  it("spreads each valid interval evenly over its days and fills skipped time with the weekly rate", () => {
+  it("spreads measured and estimated units over their days and fills skipped time with the weekly rate", () => {
     const intervals = movementIntervals([
       point("2026-12-05", "2026-12-05T00:00:00", 140),
       point("2026-12-07", "2026-12-07T00:00:00", 0),
       point("2026-12-08", "2026-12-08T00:00:00", 50),
     ]);
+    // Dec 7 to 8 rose with no PO drop: estimated at the measured 70 a day.
     const byDay = dailyUnitsOut(intervals, 7);
     assert.equal(byDay.get("2026-12-05"), 70);
     assert.equal(byDay.get("2026-12-06"), 70);
-    assert.equal(byDay.get("2026-12-07"), 1);
+    assert.equal(byDay.get("2026-12-07"), 70);
+    // A skipped interval (no usable quantity) uses the weekly rate instead: 7 a week is 1 a day.
+    const skipped = movementIntervals([
+      point("2026-12-05", "2026-12-05T00:00:00", 140),
+      point("2026-12-07", "2026-12-07T00:00:00", 0),
+      { ...point("2026-12-08", "2026-12-08T00:00:00", 0), qtyOnHand: null },
+    ]);
+    assert.equal(dailyUnitsOut(skipped, 7).get("2026-12-07"), 1);
   });
 });
 

@@ -44,7 +44,7 @@ export function dailyUnitsOut(intervals: MovementInterval[], weeklyFill: number 
     const end = Date.parse(`${interval.to}Z`);
     if (!(end > start)) continue;
     const perMs =
-      interval.status === "valid" ? (interval.unitsOut ?? 0) / (end - start) : weeklyFill != null ? weeklyFill / 7 / DAY_MS : null;
+      interval.unitsOut != null ? interval.unitsOut / (end - start) : weeklyFill != null ? weeklyFill / 7 / DAY_MS : null;
     if (perMs == null) continue;
     for (let dayStart = Math.floor(start / DAY_MS) * DAY_MS; dayStart < end; dayStart += DAY_MS) {
       const overlap = Math.min(end, dayStart + DAY_MS) - Math.max(start, dayStart);

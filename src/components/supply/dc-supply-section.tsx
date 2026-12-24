@@ -61,8 +61,9 @@ function HistoryNote({ report }: { report: DcSupplyReport }) {
   return (
     <p className="text-sm text-muted">
       {report.reportDates.length} KEHE stock reports, {formatShortDay(report.historyStart)} to {formatShortDay(report.latestDate)}.{" "}
-      {report.intervals.valid.toLocaleString("en-US")} valid intervals between reports; {skipped.toLocaleString("en-US")} skipped (
-      {report.intervals.skippedUnexplained} where on hand rose with no PO drop, {report.intervals.skippedNegative} negative).
+      {report.intervals.valid.toLocaleString("en-US")} measured intervals between reports and{" "}
+      {report.intervals.estimated.toLocaleString("en-US")} estimated (on hand rose by more than the PO drop, so the delivery&apos;s
+      size is unknown); {skipped.toLocaleString("en-US")} skipped.
       {report.missingDays.length ? ` No report for ${report.missingDays.map(formatShortDay).join(", ")}; skipped.` : ""}
     </p>
   );

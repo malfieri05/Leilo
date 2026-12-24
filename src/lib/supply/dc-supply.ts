@@ -58,6 +58,7 @@ export type DcSkuRow = {
   difference: number | null;
   confidence: Confidence;
   validIntervals: number;
+  estimatedIntervals: number;
   skippedIntervals: number;
   streak: NoMovementStreak | null;
   /** The streak's label, or null when the row is not No movement. */
@@ -83,7 +84,7 @@ export type DcSupplyReport = {
   missingDays: string[];
   rows: DcSkuRow[];
   dcTotals: DcTotal[];
-  intervals: { valid: number; skippedNegative: number; skippedUnexplained: number };
+  intervals: { valid: number; estimated: number; skippedNegative: number; skippedUnexplained: number };
 };
 
 /** Every DC × SKU row in the newest report, with ARK's estimate and the labels. */
@@ -105,7 +106,7 @@ export function buildDcSupply(
     missingDays: options.missingDays ?? [],
     rows: [],
     dcTotals: [],
-    intervals: { valid: 0, skippedNegative: 0, skippedUnexplained: 0 },
+    intervals: { valid: 0, estimated: 0, skippedNegative: 0, skippedUnexplained: 0 },
   };
   if (!latestStamp || !historyStart) return empty;
 
@@ -119,7 +120,7 @@ export function buildDcSupply(
   }
 
   const rows: DcSkuRow[] = [];
-  const totals = { valid: 0, skippedNegative: 0, skippedUnexplained: 0 };
+  const totals = { valid: 0, estimated: 0, skippedNegative: 0, skippedUnexplained: 0 };
   for (const byStamp of series.values()) {
     const latest = byStamp.get(latestStamp);
     if (!latest) continue;
@@ -128,6 +129,7 @@ export function buildDcSupply(
     const intervals = movementIntervals(present);
     const movement = weeklyMovement(intervals, latestStamp);
     totals.valid += movement.validIntervals;
+    totals.estimated += movement.estimatedIntervals;
     totals.skippedNegative += movement.skippedNegative;
     totals.skippedUnexplained += movement.skippedUnexplained;
 
@@ -166,6 +168,7 @@ export function buildDcSupply(
       difference: typeof arkOnHand === "number" && keheWeeksOnHand != null ? arkOnHand - keheWeeksOnHand : null,
       confidence: movement.confidence,
       validIntervals: movement.validIntervals,
+      estimatedIntervals: movement.estimatedIntervals,
       skippedIntervals: movement.skippedNegative + movement.skippedUnexplained,
       streak,
       streakText: streak ? streakLabel(streak) : null,

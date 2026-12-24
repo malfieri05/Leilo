@@ -131,7 +131,10 @@ export function DcSupplyTable({ rows, historyStart }: { rows: DcSkuRow[]; histor
                 <td className="text-right tabular-nums">{row.keheWeeksOnHand == null ? "Ignored" : formatDcWeeks(row.keheWeeksOnHand)}</td>
                 <td className="text-right tabular-nums">{row.keheWeeksOnPo == null ? "Ignored" : formatDcWeeks(row.keheWeeksOnPo)}</td>
                 <td className="text-right tabular-nums">{formatDifference(row.difference)}</td>
-                <td title={`${row.validIntervals} valid intervals, ${row.skippedIntervals} skipped`}>{row.confidence}</td>
+                <td title={`${row.validIntervals} measured intervals, ${row.estimatedIntervals} estimated, ${row.skippedIntervals} skipped`}>
+                  {row.confidence}
+                  {row.estimatedIntervals ? <span className="block text-xs text-muted">{row.estimatedIntervals} estimated</span> : null}
+                </td>
                 <td>
                   <span className="flex flex-wrap gap-1">
                     {row.flags.length === 0 ? <span className="text-muted">—</span> : null}

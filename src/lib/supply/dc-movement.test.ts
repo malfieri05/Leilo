@@ -37,13 +37,13 @@ describe("receipt detection", () => {
     assert.equal(interval!.unitsOut, 76);
   });
 
-  it("skips an on-hand rise with no PO drop, since the receipt size is unknown", () => {
+  it("cannot size an on-hand rise with no PO drop on its own (it is estimated only from measured neighbours)", () => {
     const [interval] = movementIntervals([point("2026-12-03", 100, 0), point("2026-12-05", 300, 0)]);
     assert.equal(interval!.status, "unexplained");
     assert.equal(interval!.unitsOut, null);
   });
 
-  it("skips an interval that comes out negative", () => {
+  it("cannot size a rise bigger than the PO drop on its own", () => {
     const [interval] = movementIntervals([point("2026-12-03", 100, 300), point("2026-12-05", 500, 100)]);
     assert.equal(interval!.status, "negative");
     assert.equal(interval!.unitsOut, null);
@@ -56,24 +56,37 @@ describe("receipt detection", () => {
 });
 
 describe("weekly movement and confidence", () => {
-  it("divides valid units out by valid days, counting skipped intervals apart", () => {
+  it("estimates an interval whose delivery size is unknown from the nearest measured intervals", () => {
     const points = [
       point("2026-12-03", 700, 0),
       point("2026-12-05", 680, 0), // 20 out
-      point("2026-12-07", 900, 0), // rose with no PO drop: skipped
+      point("2026-12-07", 900, 0), // rose with no PO drop: estimated
       point("2026-12-09", 880, 300), // 20 out
       point("2026-12-11", 1000, 0), // received 300: 180 out
-      point("2026-12-13", 1300, 100), // rose 300 but PO dropped -100: skipped
+      point("2026-12-13", 1300, 100), // rose 300 but PO rose too: estimated
     ];
     const intervals = movementIntervals(points);
+    assert.deepEqual(intervals.map((interval) => interval.status), ["valid", "estimated", "valid", "valid", "estimated"]);
+    // Nearest measured: Dec 3-5 on the left, Dec 7-9 and Dec 9-11 on the right: 220 units over 6 days.
+    assert.ok(Math.abs(intervals[1]!.unitsOut! - (220 / 6) * 2) < 1e-9);
+    assert.ok(Math.abs(intervals[1]!.received - (220 + (220 / 6) * 2)) < 1e-9);
+    // The last one has only measured intervals on its left: Dec 9-11 and Dec 7-9, 200 units over 4 days.
+    assert.ok(Math.abs(intervals[4]!.unitsOut! - 100) < 1e-9);
     const movement = weeklyMovement(intervals, "2026-12-13T10:40:00");
     assert.equal(movement.validIntervals, 3);
-    assert.equal(movement.skippedUnexplained, 2);
+    assert.equal(movement.estimatedIntervals, 2);
+    assert.equal(movement.skippedUnexplained, 0);
     assert.equal(movement.skippedNegative, 0);
-    assert.equal(movement.unitsOut, 220);
-    assert.equal(movement.days, 6);
-    assert.ok(Math.abs(movement.weekly! - (220 / 6) * 7) < 1e-9);
+    assert.ok(Math.abs(movement.unitsOut - (220 + (220 / 6) * 2 + 100)) < 1e-9);
+    assert.equal(movement.days, 10);
+    // Estimated intervals do not raise confidence: 3 measured is Low.
     assert.equal(movement.confidence, "Low");
+  });
+
+  it("still skips an unknown delivery when the row has no measured interval to take a rate from", () => {
+    const intervals = movementIntervals([point("2026-12-03", 100, 0), point("2026-12-05", 300, 0), point("2026-12-07", 500, 0)]);
+    assert.deepEqual(intervals.map((interval) => interval.status), ["unexplained", "unexplained"]);
+    assert.equal(weeklyMovement(intervals, "2026-12-07T10:40:00").weekly, null);
   });
 
   it("uses only the last 28 days once the history is longer", () => {
