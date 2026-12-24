@@ -97,7 +97,7 @@ const GROUPS = {
     const o = lib("sources/sales-overview");
     for (const c of [...cross, { cohort: "lifetime" }]) overview(o, c);
   },
-  // Each channel page (Direct, DSD, KEHE, UNFI), every DSD partner, the DSD map.
+  // Each channel page (Direct, DSD, KEHE, UNFI), every DSD partner, the DSD map, the Retailer Map.
   async ch() {
     for (const c of cross) channels(c);
     const s = lib("sources/dsd-overview");
@@ -108,6 +108,7 @@ const GROUPS = {
         Promise.all([s.loadDsdHero("nationwide", p0.period, e.slug), s.loadDsdRest("nationwide", p0.period, e.slug)]),
       );
     add("dsd map", () => lib("dsd-territory-map-load").loadDsdTerritoryMap());
+    add("retailer map", () => lib("retailer-map-load").loadRetailerMap(process.env.SNAPSHOT_TODAY || "2026-12-21"));
   },
   // Quarters: QTD and Q1 to Q4 (this year, last year, and Q4 two years back) on the overview and channel pages.
   async q() {

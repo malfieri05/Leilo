@@ -11,6 +11,7 @@ import {
 import { buildOverdue, refreshTarget, shouldPublish } from "@/lib/data-generation-model";
 import { getSql, leiloOrganizationId, type Sql } from "@/lib/db";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
+import { loadRetailerMap } from "@/lib/retailer-map-load";
 import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
 import { clearSalesReports, SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { forgetSyncStatus } from "@/lib/sources/hubspot-last-sync";
@@ -92,6 +93,8 @@ function laterViews(now: Date): WarmView[] {
     // straight from the database: the shared copy can be 30 seconds old after a sync applied new rules.
     { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now), await readAppliedFit())] },
     { name: "weeks of supply", load: async () => [await loadWeeksOfSupply(todayIso(now))] },
+    // The Retailer Map page keys its doors by the New York date.
+    { name: "retailer map", load: async () => [await loadRetailerMap(todayIso(now, "America/New_York"))] },
     ...channelKeys.map((channel) => ({ name: `${channel} qtd`, load: () => loadPage(channel, "qtd", now) })),
     ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),
     ...regional("california"),

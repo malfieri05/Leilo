@@ -131,7 +131,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/retailer-map",
     title: "Retailer Map",
     description:
-      "Retail doors from the Leilo locations sheet. Filter pins by 90, 150, or 180-day order activity (all channels).",
+      "Every HubSpot location with a paid order in any channel, pinned at its address. Filter by order activity, customer type and industry type; the popup shows the last 12 months of paid orders.",
   },
   {
     href: "/dsd-map",

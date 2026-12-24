@@ -21,7 +21,9 @@ import { parseSpinsQuery } from "@/lib/sources/spins-model";
 import { loadTrackingOverview } from "@/lib/sources/tracking-overview";
 import { loadUnfiOverview } from "@/lib/sources/unfi-overview";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
-import { loadLocatorTable, loadStoreLocations } from "@/lib/store-locations";
+import { loadLocatorTable } from "@/lib/store-locations";
+import { loadRetailerMap } from "@/lib/retailer-map-load";
+import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
 import type { ExportCell, ExportColumn, ExportPayload, ExportSheet } from "@/lib/export/types";
 import { directorySheets } from "@/lib/export/directory-export";
 import { distributorSheets } from "@/lib/export/distributor-export";
@@ -541,20 +543,35 @@ async function dsdMapSheets() {
 }
 
 async function retailerMapSheets() {
-  const report = await loadStoreLocations();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const report = await loadRetailerMap(today);
+  if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
   return {
     ok: true as const,
     sheets: [
       sheet(
-        "Retail doors",
-        [col("name", "Door"), col("address", "Address"), col("city", "City"), col("region", "State"), col("channel", "Channel"), col("lastShip", "Last ship", "date")],
-        report.locations.map((row) => ({
+        "Locations",
+        [
+          col("name", "Location"),
+          col("address", "Address"),
+          col("city", "City"),
+          col("region", "State"),
+          col("customerType", "Customer type"),
+          col("industryType", "Industry type"),
+          col("lastShip", "Last order", "date"),
+          col("revenue", "Revenue, last 12 months", "money"),
+          col("pinned", "On the map"),
+        ],
+        report.doors.map((row) => ({
           name: row.name,
           address: row.address,
           city: row.city,
           region: row.region,
-          channel: row.channel ?? null,
+          customerType: row.customerType ? DIRECTORY_STATUS_LABELS[row.customerType] : null,
+          industryType: row.industryType ?? "Needs a type",
           lastShip: row.lastShip ?? null,
+          revenue: row.commerce?.revenue ?? 0,
+          pinned: Number.isFinite(row.lat) && Number.isFinite(row.lng) ? "Yes" : "No",
         })),
       ),
     ],

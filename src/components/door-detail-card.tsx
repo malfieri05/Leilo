@@ -1,10 +1,15 @@
-import type { StoreLocation } from "@/lib/store-locations";
+import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
+import type { StoreLocation } from "@/lib/store-location-types";
 import { todayHoursSummary } from "@/lib/sources/locator/hours";
 
 const BLUE = "#1a73e8";
 
 export function doorPopupHtml(store: StoreLocation, now = new Date()) {
-  const address = [store.address, [store.city, store.region].filter(Boolean).join(", ")].filter(Boolean).join(", ");
+  // HubSpot addresses already end with the city and state; sheet rows keep them apart.
+  const hasCity = Boolean(store.city) && store.address.toLowerCase().includes(store.city.toLowerCase());
+  const address = hasCity
+    ? store.address
+    : [store.address, [store.city, store.region].filter(Boolean).join(", ")].filter(Boolean).join(", ");
   const website = store.website?.trim() ?? "";
   const phone = store.phone?.trim() ?? "";
   const category = store.channel?.trim() ?? "";
@@ -34,6 +39,18 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
       </div>
     </details>`;
 
+  const customerType = store.customerType ? DIRECTORY_STATUS_LABELS[store.customerType] : "No customer type";
+  const industry = store.industryType?.trim() || category || "Needs a type";
+  const pageLink = store.href
+    ? line("door-line--link", boxIcon(), `<a href="${escapeAttr(store.href)}">View location</a>`)
+    : "";
+  // Website, phone and hours come only from the locations sheet; HubSpot locations leave them out.
+  const contact = [
+    website ? line("door-line--link", globeIcon(), `<a href="${escapeAttr(href(website))}" target="_blank" rel="noopener noreferrer">${escapeHtml(displayUrl(website))}</a>`) : "",
+    phone ? line("door-line--link", phoneIcon(), `<a href="tel:${escapeAttr(phone.replace(/[^\d+]/g, ""))}">${escapeHtml(phone)}</a>`) : "",
+    store.hours ? hoursBlock : "",
+  ].join("");
+
   const lastOrder = store.lastShip
     ? line("door-line", boxIcon(), `Last order ${escapeHtml(formatIso(store.lastShip))}`)
     : "";
@@ -44,10 +61,9 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
       <div class="door-popup-col door-popup-col--details">
         ${lastOrder}
         ${line("door-line", pinIcon(), escapeHtml(address || "—"))}
-        ${website ? line("door-line--link", globeIcon(), `<a href="${escapeAttr(href(website))}" target="_blank" rel="noopener noreferrer">${escapeHtml(displayUrl(website))}</a>`) : line("door-line", globeIcon(), "—")}
-        ${phone ? line("door-line--link", phoneIcon(), `<a href="tel:${escapeAttr(phone.replace(/[^\d+]/g, ""))}">${escapeHtml(phone)}</a>`) : line("door-line", phoneIcon(), "—")}
-        ${line("door-line", tagIcon(), escapeHtml(category || "—"))}
-        ${hoursBlock}
+        ${line("door-line", tagIcon(), `${escapeHtml(customerType)} · ${escapeHtml(industry)}`)}
+        ${contact}
+        ${pageLink}
       </div>
       <div class="door-popup-col door-popup-col--commerce">
         ${commerceColumn(store)}
@@ -59,7 +75,7 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
 function commerceColumn(store: StoreLocation) {
   const commerce = store.commerce;
   if (!commerce || (commerce.revenue <= 0 && commerce.skus.length === 0)) {
-    return `<p class="door-commerce-empty">No synced Shopify revenue for this door yet.</p>`;
+    return `<p class="door-commerce-empty">No paid orders in the last 12 months.</p>`;
   }
   const skuRows = commerce.skus
     .map(
@@ -69,7 +85,7 @@ function commerceColumn(store: StoreLocation) {
     .join("");
   return `<p class="door-commerce-heading">Revenue</p>
     <p class="door-commerce-total">${escapeHtml(formatMoney(commerce.revenue))}</p>
-    <p class="door-commerce-meta">${escapeHtml(commerce.periodLabel)} · Shopify</p>
+    <p class="door-commerce-meta">${escapeHtml(commerce.periodLabel)} · HubSpot orders</p>
     <p class="door-commerce-heading door-commerce-heading--skus">Top SKUs</p>
     <div class="door-sku-list">${skuRows || `<p class="door-commerce-empty">No line detail yet.</p>`}</div>`;
 }

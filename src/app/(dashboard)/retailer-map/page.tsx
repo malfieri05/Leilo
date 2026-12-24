@@ -5,22 +5,25 @@ import { connection } from "next/server";
 import { PageHead } from "@/components/page-head";
 import { StoreMap } from "@/components/store-map";
 import { storeLocatorActiveDays } from "@/lib/sources/locator/config";
-import { loadStoreLocations } from "@/lib/store-locations";
+import { loadRetailerMap } from "@/lib/retailer-map-load";
+import { parseRetailerMapFilters } from "@/lib/retailer-map-filters";
 
 export const metadata: Metadata = { title: "Retailer Map" };
 
-export default function RetailerMapPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default function RetailerMapPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense fallback={<p className="text-sm text-muted">Loading map…</p>}>
-      <RetailerMapBody />
+      <RetailerMapBody searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function RetailerMapBody() {
+async function RetailerMapBody({ searchParams }: { searchParams: SearchParams }) {
   await connection();
   const orderActivityAsOf = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const retail = await loadStoreLocations();
+  const [map, params] = await Promise.all([loadRetailerMap(orderActivityAsOf), searchParams]);
   return (
     <div className="flex flex-col gap-4">
       <PageHead>
@@ -28,13 +31,21 @@ async function RetailerMapBody() {
           Open DSD Map
         </Link>
       </PageHead>
-      <StoreMap
-        locations={retail.locations}
-        source={retail.source}
-        syncedAt={retail.syncedAt}
-        orderActivityAsOf={orderActivityAsOf}
-        locatorActiveDays={storeLocatorActiveDays()}
-      />
+      {map.state === "ready" ? (
+        <StoreMap
+          locations={map.doors}
+          total={map.total}
+          syncedAt={map.hubspotSyncedAt}
+          orderActivityAsOf={orderActivityAsOf}
+          locatorActiveDays={storeLocatorActiveDays()}
+          initialFilters={parseRetailerMapFilters(params)}
+          initialQuery={typeof params.q === "string" ? params.q : ""}
+        />
+      ) : (
+        <p className="text-sm text-muted">
+          {map.state === "error" ? `The map could not load: ${map.message}` : "The database is not connected."}
+        </p>
+      )}
     </div>
   );
 }
