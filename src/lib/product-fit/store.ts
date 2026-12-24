@@ -31,7 +31,7 @@ const iso = (value: unknown) => (value == null ? null : value instanceof Date ? 
 
 export async function readFitState(sql: Sql, organizationId: string): Promise<FitState> {
   const [rules, settings] = await Promise.all([
-    sql`SELECT industry, product_type, rule FROM product_fit_rules WHERE organization_id = ${organizationId}`,
+    sql`SELECT industry, product_type, rule FROM product_fit_rules WHERE organization_id = ${organizationId} ORDER BY industry, product_type`,
     sql`
       SELECT min_adoption, min_active, version, applied, applied_version, applied_at, applied_by
       FROM product_fit_settings WHERE organization_id = ${organizationId}

@@ -157,6 +157,19 @@ export function notShownReason(cell: FitCell, industry: string, settings: FitSet
   return `only ${formatShare(cell.adoption)} of ${peerLabel(industry)} carry it, under ${formatShare(settings.minAdoption)}`;
 }
 
+/**
+ * The same rules always in the same order (industries sorted, product types in POD order), so a config used as a
+ * cache key finds the entry whichever way it was read or built.
+ */
+export function canonicalFitConfig(config: FitConfig): FitConfig {
+  const rules: FitOverrides = {};
+  for (const industry of Object.keys(config.rules).sort()) {
+    const cells = config.rules[industry];
+    for (const kind of POD_KINDS) if (cells?.[kind]) (rules[industry] ??= {})[kind] = cells[kind];
+  }
+  return { rules, settings: { minAdoption: config.settings.minAdoption, minActive: config.settings.minActive } };
+}
+
 /** A stored config, checked: unknown rules and product types are dropped, settings kept in range. */
 export function cleanFitConfig(value: unknown): FitConfig {
   const input = (value && typeof value === "object" ? value : {}) as { rules?: unknown; settings?: unknown };

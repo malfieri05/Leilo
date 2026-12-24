@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { startingFitRule } from "@/config/product-fit";
 import {
+  canonicalFitConfig,
   cleanFitConfig,
   fitRow,
   fitTable,
@@ -137,5 +138,13 @@ describe("product fit", () => {
     });
     assert.deepEqual(clean, { rules: { "Kava Bars": { can: "never" } }, settings: STARTING_FIT_CONFIG.settings });
     assert.deepEqual(cleanFitConfig(null), STARTING_FIT_CONFIG);
+  });
+
+  it("puts the same rules in one order, so the cache finds them", () => {
+    const a = canonicalFitConfig({ rules: { "Kava Bars": { extract: "never", powder: "always" }, "C-Stores": { can: "auto" } }, settings: { minActive: 10, minAdoption: 0.15 } });
+    const b = canonicalFitConfig({ rules: { "C-Stores": { can: "auto" }, "Kava Bars": { powder: "always", extract: "never" } }, settings: { minAdoption: 0.15, minActive: 10 } });
+    assert.equal(JSON.stringify(a), JSON.stringify(b));
+    assert.deepEqual(Object.keys(a.rules), ["C-Stores", "Kava Bars"]);
+    assert.deepEqual(Object.keys(a.rules["Kava Bars"]), ["powder", "extract"]);
   });
 });

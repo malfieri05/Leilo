@@ -19,7 +19,7 @@ import {
   type GapSnapshot,
 } from "@/lib/pod-gaps/model";
 import { appliedFitState } from "@/lib/product-fit/load";
-import { fitTable, type FitConfig } from "@/lib/product-fit/model";
+import { canonicalFitConfig, fitTable, type FitConfig } from "@/lib/product-fit/model";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { addDays } from "@/lib/sources/sales-overview-model";
 
@@ -51,11 +51,13 @@ export function isGapExcludedIndustry(industry: string | null | undefined) {
 export async function loadPodGaps(today: string, applied?: FitConfig): Promise<GapResult> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    const config = applied ?? (await appliedFitState());
-    const [base, fit] = await Promise.all([
+    // The rules and the big snapshot load together; the small fit table is built from both.
+    const [base, config] = await Promise.all([
       dataGeneration().then((generation) => cachedGapsFor(generation, today)),
-      dataGeneration().then((generation) => cachedFitFor(generation, today, config)),
+      applied ?? appliedFitState(),
     ]);
+    const key = canonicalFitConfig(config);
+    const fit = await dataGeneration().then((generation) => cachedFitFor(generation, today, key));
     return { state: "ready", data: { ...unpackJson(base), fit } };
   } catch (error) {
     return { state: "error", message: publicError(error) };
