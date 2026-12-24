@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ReorderRow } from "@/lib/reorder/model";
-import { REASON_MAX, cleanReason, isStillHidden, splitHidden, splitTop, type HideKind } from "@/lib/reps/hidden";
+import { REASON_MAX, cleanReason, hiddenCountLabel, isStillHidden, splitHidden, splitTop, type HideKind } from "@/lib/reps/hidden";
 import { hideRecord, readHidden, restoreRecord, type Run } from "@/lib/reps/hidden-store";
 import { repLists, repTable, type RepAccount, type RepLocation, type RepSnapshot } from "@/lib/reps/model";
 
@@ -198,5 +198,16 @@ describe("the hidden list store", () => {
       assert.equal((await hideRecord(run, ann, { ...input, reason: "" })).ok, false);
       assert.equal((await restoreRecord(run, ann, input)).ok, false);
     }
+  });
+});
+
+describe("the hidden count", () => {
+  it("names what it counts", () => {
+    const of = (...kinds: HideKind[]) => kinds.map((kind) => ({ kind }));
+    assert.equal(hiddenCountLabel(of()), "0 locations");
+    assert.equal(hiddenCountLabel(of("location")), "1 location");
+    assert.equal(hiddenCountLabel(of("account")), "1 account");
+    assert.equal(hiddenCountLabel(of("location", "location", "account")), "2 locations, 1 account");
+    assert.equal(hiddenCountLabel(of("account", "account"), (n) => `#${n}`), "#2 accounts");
   });
 });

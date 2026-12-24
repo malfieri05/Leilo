@@ -15,7 +15,7 @@ import { accountHref, directoryHref, locationHref } from "@/lib/directory/links"
 import type { SearchInput } from "@/lib/directory/params";
 import { POD_KINDS, POD_KIND_LABELS } from "@/lib/pods/events";
 import { NO_OWNER, gapText, timesText } from "@/lib/reorder/model";
-import { HIDE_KIND_LABELS, type HiddenRow, type HideKind } from "@/lib/reps/hidden";
+import { HIDE_KIND_LABELS, hiddenCountLabel, type HiddenRow, type HideKind } from "@/lib/reps/hidden";
 import type { RepViewer } from "@/lib/reps/model";
 import {
   TOP_ROWS_MAX,
@@ -108,9 +108,9 @@ export function MyAccounts(props: Props) {
       <section aria-label={rep ?? "All reps"} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-semibold text-heading">{rep ?? "All reps"}</h2>
-          {hidden && props.open !== "hidden" ? (
+          {hidden?.length && props.open !== "hidden" ? (
             <Link href={at({ list: "hidden", page: null })} className="btn btn-secondary btn-sm">
-              Hidden ({formatCount(hidden.length)})
+              Hidden: {hiddenCountLabel(hidden, formatCount)}
             </Link>
           ) : null}
         </div>
@@ -223,7 +223,7 @@ export function MyAccounts(props: Props) {
         {(from, to) => <ContactList rows={lists.noContact.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} today={today} />}
       </ListPanel>
       {props.open === "hidden" ? (
-        <ListPanel {...props} id="hidden" title="Hidden from my lists" word="hidden" tip={REP_TIPS.hidden} total={hidden?.length ?? 0} href={at}
+        <ListPanel {...props} id="hidden" title="Hidden from my lists" word="hidden" countLabel={`${hiddenCountLabel(hidden ?? [], formatCount)} hidden`} tip={REP_TIPS.hidden} total={hidden?.length ?? 0} href={at}
           empty={hidden ? "You have not hidden anything. Use Remove on a row in any list." : "Your hidden list could not be read."}
           columns={["name", "kind", "state", "owner", "channel", "reason", "hiddenOn"]}
         >
@@ -341,6 +341,7 @@ function ListPanel({
   word,
   tip,
   total,
+  countLabel,
   hiddenCount = 0,
   open,
   page,
@@ -356,6 +357,8 @@ function ListPanel({
   word: string;
   tip: string;
   total: number;
+  /** Replaces "{total} {word}" when the rows are of more than one kind. */
+  countLabel?: string;
   /** Rows left out because the person hid them. */
   hiddenCount?: number;
   href: (patch: Record<string, string | null>) => string;
@@ -373,7 +376,7 @@ function ListPanel({
       title={title}
       csv={total ? <ListCsv title={title} sheet={title} columns={columns} /> : false}
       infoTip={tip}
-      titleAside={<span className="text-sm text-muted">{withHidden(`${formatCount(total)} ${word}`, hiddenCount)}</span>}
+      titleAside={<span className="text-sm text-muted">{withHidden(countLabel ?? `${formatCount(total)} ${word}`, hiddenCount)}</span>}
     >
       {total === 0 ? <EmptyRows>{empty}</EmptyRows> : children(from, open ? from + pageSize : PREVIEW_ROWS)}
       <div className="mt-4 flex flex-wrap items-center gap-2">

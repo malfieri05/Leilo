@@ -38,6 +38,20 @@ export type HiddenRow = HiddenRecord & { buys: BuysThrough | null };
  */
 export type SavedHide = HiddenRecord & { newestOrder: string | null; addedSince: boolean };
 
+/** "2 locations, 1 account": how many of each kind a hidden list holds, so the count names what it counts. */
+export function hiddenCountLabel(hides: readonly Pick<HiddenRecord, "kind">[], format: (value: number) => string = String) {
+  const count = (kind: HideKind) => hides.filter((hide) => hide.kind === kind).length;
+  const part = (value: number, one: string, many: string) => `${format(value)} ${value === 1 ? one : many}`;
+  const locations = count("location");
+  const accounts = count("account");
+  return [
+    locations || !accounts ? part(locations, "location", "locations") : null,
+    accounts ? part(accounts, "account", "accounts") : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 export const REASON_MAX = 200;
 
 /** Trimmed, one line, at most 200 characters. Null when there is no reason. */
