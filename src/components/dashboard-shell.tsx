@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AskChat } from "@/components/ask-chat";
-import { BookmarksNav } from "@/components/bookmarks/bookmarks-nav";
+import { BookmarksButton, BookmarksFlyout } from "@/components/bookmarks/bookmarks-nav";
 import { NavIcon, type NavIconId } from "@/components/nav-icon";
 import { DsdLogo } from "@/components/dsd-logo";
 import { UnfiLogo } from "@/components/unfi-logo";
@@ -24,8 +24,27 @@ import { firstNameFromSession } from "@/lib/auth/user-display";
 const STORAGE_KEY = "leilo-sidebar-collapsed";
 const EXPANDED_WIDTH = "16.5rem";
 const COLLAPSED_WIDTH = "4.25rem";
-const SIDEBAR_LOGO_SRC = "/LeiloW1.png";
-const SIDEBAR_WORDMARK_SRC = "/brand/logo-wordmark-cream.png";
+/** The sign-in page's lockup, with the tagline. The collapsed rail is too narrow to read it, so it shows the wordmark. */
+const LOCKUP = { src: "/LeiloW2.png", alt: "Leilo. Lay low. Let loose.", box: [25, 118, 441, 266] } as const;
+const WORDMARK = { src: "/LeiloW1.png", alt: "Leilo", box: [45, 151, 410, 198] } as const;
+
+/** The files are 500 px squares with empty space around the logo. This shows only `box` (x, y, width, height). */
+function SidebarLogo({ logo, width }: { logo: typeof LOCKUP | typeof WORDMARK; width: number }) {
+  const [x, y, w, h] = logo.box;
+  const scale = width / w;
+  return (
+    <span className="relative block shrink-0 overflow-hidden" style={{ width, height: h * scale }}>
+      <img
+        src={logo.src}
+        alt={logo.alt}
+        width={500}
+        height={500}
+        className="absolute max-w-none"
+        style={{ width: 500 * scale, height: 500 * scale, left: -x * scale, top: -y * scale }}
+      />
+    </span>
+  );
+}
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -70,7 +89,7 @@ function Chevron({ open }: { open: boolean }) {
     <svg
       viewBox="0 0 20 20"
       aria-hidden="true"
-      className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}
+      className={`nav-icon transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}
     >
       <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
@@ -122,8 +141,8 @@ function NavGroupMenu({
         aria-controls={panelId}
         onClick={onToggle}
       >
-        <span className="flex min-w-0 items-center gap-2.5">
-          <NavIcon id={group.icon} className="h-[18px] w-[18px] shrink-0" />
+        <span className="flex min-w-0 items-center gap-2">
+          <NavIcon id={group.icon} className="nav-icon" />
           <span className="min-w-0 leading-snug">{group.label}</span>
         </span>
         <Chevron open={open} />
@@ -204,14 +223,14 @@ function NavGlyph({
   collapsed: boolean;
 }) {
   if (markImage === "/UNFI-U.png") {
-    return <UnfiLogo className={collapsed ? "h-[18px] w-[18px]" : "h-4 w-4"} />;
+    return <UnfiLogo className={"nav-icon"} />;
   }
   if (markImage === "/DSD%20logo.png") {
-    return <DsdLogo className={collapsed ? "h-[18px]" : "h-4"} />;
+    return <DsdLogo className={"h-3.5"} />;
   }
   if (markImage) {
     return (
-      <img src={markImage} alt="" className={`shrink-0 object-contain ${collapsed ? "h-[18px] w-[18px]" : "h-4 w-4"}`} />
+      <img src={markImage} alt="" className={"nav-icon object-contain"} />
     );
   }
   if (mark) {
@@ -226,7 +245,7 @@ function NavGlyph({
       </span>
     );
   }
-  return <NavIcon id={icon ?? "sales"} className={collapsed ? "h-[18px] w-[18px]" : "h-4 w-4 shrink-0 opacity-90"} />;
+  return <NavIcon id={icon ?? "sales"} className={`nav-icon ${collapsed ? "" : "opacity-90"}`} />;
 }
 
 function NavLink({
@@ -418,14 +437,14 @@ function SalesNavLinks({
         aria-controls="sales-nav"
         onClick={onToggle}
       >
-        <span className="flex min-w-0 items-center gap-2.5">
-          <NavIcon id={salesNavGroup.icon} className="h-[18px] w-[18px] shrink-0" />
+        <span className="flex min-w-0 items-center gap-2">
+          <NavIcon id={salesNavGroup.icon} className="nav-icon" />
           <span className="min-w-0 leading-snug">{salesNavGroup.label}</span>
         </span>
         <svg
           viewBox="0 0 20 20"
           aria-hidden="true"
-          className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}
+          className={`nav-icon transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}
         >
           <path
             d="M5 8l5 5 5-5"
@@ -494,6 +513,9 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [ready, setReady] = useState(false);
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const bookmarksButton = useRef<HTMLButtonElement>(null);
+  const closeBookmarks = useCallback(() => setBookmarksOpen(false), []);
   const activeGroup = activeNavGroup(pathname);
   // Before the saved state loads, only the group holding this page is open.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
@@ -587,30 +609,18 @@ export function DashboardShell({
       >
         <div
           className={`shrink-0 transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
-            desktopCollapsed ? "px-2 py-4" : "px-5 pt-7 pb-8"
+            desktopCollapsed ? "px-2 py-4" : "px-4 pt-7 pb-6"
           }`}
         >
           {desktopCollapsed ? (
             <div className="flex flex-col items-center gap-2">
-              <img
-                src={SIDEBAR_LOGO_SRC}
-                alt="Leilo"
-                title="Leilo Sales HQ"
-                className="h-[2.275rem] w-auto max-w-[3.575rem] object-contain"
-                width={57}
-                height={36}
-              />
+              <SidebarLogo logo={WORDMARK} width={46} />
               <SidebarToggle collapsed={desktopCollapsed} onToggle={toggleCollapsed} className="hidden md:flex" />
             </div>
           ) : (
-            <div className="relative flex w-full items-start justify-between">
-              <img
-                src={SIDEBAR_WORDMARK_SRC}
-                alt="Leilo"
-                className="h-auto w-[108px] object-contain"
-                width={108}
-              />
-              <SidebarToggle collapsed={desktopCollapsed} onToggle={toggleCollapsed} className="hidden md:flex" />
+            <div className="relative flex w-full justify-center">
+              <SidebarLogo logo={LOCKUP} width={136} />
+              <SidebarToggle collapsed={desktopCollapsed} onToggle={toggleCollapsed} className="absolute -right-1.5 -top-3.5 !hidden md:!flex" />
             </div>
           )}
         </div>
@@ -625,15 +635,11 @@ export function DashboardShell({
           <div className={desktopCollapsed ? "flex flex-col items-center gap-1" : "flex flex-col gap-1"}>
             {user ? (
               <>
-                <BookmarksNav
+                <BookmarksButton
                   collapsed={desktopCollapsed}
-                  open={openGroups.bookmarks === true}
-                  onToggle={() => setGroupOpen("bookmarks", (current) => !current)}
-                  onExpand={() => {
-                    setGroupOpen("bookmarks", true);
-                    toggleCollapsed();
-                  }}
-                  onNavigate={() => setMobileOpen(false)}
+                  open={bookmarksOpen}
+                  onToggle={() => setBookmarksOpen((current) => !current)}
+                  buttonRef={bookmarksButton}
                 />
                 {desktopCollapsed ? <div className="nav-rule my-1.5 w-8" role="separator" /> : null}
               </>
@@ -687,6 +693,17 @@ export function DashboardShell({
           </div>
         </nav>
       </aside>
+
+      {user && bookmarksOpen ? (
+        <BookmarksFlyout
+          trigger={bookmarksButton}
+          onClose={closeBookmarks}
+          onNavigate={() => {
+            closeBookmarks();
+            setMobileOpen(false);
+          }}
+        />
+      ) : null}
 
       <div className="h-full min-h-0 overflow-y-auto overscroll-none bg-canvas transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] md:pl-[var(--sidebar-width)]">
         <header className="sticky top-0 z-50 flex h-16 items-center justify-between gap-3 border-b border-line bg-canvas px-4 md:px-14">

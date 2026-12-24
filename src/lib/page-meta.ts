@@ -111,6 +111,11 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Org, four ordering methods, and where data lives today. Source: docs/diagrams/leilo-business-structure.mmd (from ARK Brain).",
   },
   {
+    href: "/greenspoon",
+    title: "Greenspoon",
+    description: "Coming soon.",
+  },
+  {
     href: "/reference/ark-brain",
     title: "ARK Brain",
     description:

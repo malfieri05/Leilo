@@ -1049,22 +1049,28 @@ html.dark .store-map .leaflet-popup-content .dsd-popup-link {
   color: #3c4043;
 }
 
-/* Sidebar: #0F172A in both modes. Items are 12px uppercase pills; the active item is a sky pill. */
+/* Sidebar: #0F172A in both modes. Items are 9.5px uppercase pills; the active item is a sky pill. */
 .ark-chrome-nav {
   background-color: #0f172a;
   color: #cbd5e1;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 250, 247, 0.25) transparent;
+}
+
+.ark-chrome-nav nav {
+  scrollbar-width: inherit;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   line-height: 1.35;
   text-align: left;
@@ -1086,10 +1092,62 @@ html.dark .store-map .leaflet-popup-content .dsd-popup-link {
 }
 
 .nav-item-icon {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   justify-content: center;
+}
+
+.nav-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.nav-item-icon .nav-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* The rows stay easy to tap on a phone. */
+@media (max-width: 767px) {
+  .nav-item:not(.nav-item-icon) {
+    padding-block: 12px;
+  }
+}
+
+/* Bookmarks panel beside the sidebar, in the sidebar's colors. */
+.nav-item[data-open="true"] {
+  background: rgba(251, 250, 247, 0.08);
+  color: #fbfaf7;
+}
+
+.nav-flyout {
+  background-color: #16213a;
+  border-left: 1px solid rgba(251, 250, 247, 0.12);
+  color: #cbd5e1;
+  box-shadow: 18px 0 40px rgba(11, 18, 32, 0.28);
+}
+
+.nav-flyout-link {
+  display: flex;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #e2e8f0;
+}
+
+.nav-flyout-link:hover {
+  background: rgba(251, 250, 247, 0.08);
+  color: #fbfaf7;
+}
+
+.nav-flyout-link.nav-item-active {
+  background: #57c3ee;
+  color: #0f172a;
 }
 
 .nav-group-label {
@@ -1097,14 +1155,14 @@ html.dark .store-map .leaflet-popup-content .dsd-popup-link {
 }
 
 .nav-guide {
-  margin-left: 22px;
-  padding-left: 10px;
+  margin-left: 18px;
+  padding-left: 8px;
   border-left: 1px solid rgba(251, 250, 247, 0.14);
 }
 
 .nav-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   flex-shrink: 0;
   border-radius: 999px;
 }
