@@ -53,11 +53,13 @@ describe("sidebar", () => {
     assert.equal(pageMetaFor("/dsd-map").title, "DSD Map");
   });
 
-  it("shows Users to admins only, and nothing else changes", () => {
+  it("shows Users and Product Fit to admins only, and nothing else changes", () => {
     const hrefs = (admin: boolean) =>
       sidebarFor(admin).flatMap((entry) => (entry.kind === "group" ? entry.group.items.map((item) => item.href) : []));
     assert.ok(hrefs(true).includes("/admin/users"));
-    assert.deepEqual(hrefs(false), hrefs(true).filter((href) => href !== "/admin/users"));
+    assert.ok(hrefs(true).includes("/admin/product-fit"));
+    assert.deepEqual(hrefs(false), hrefs(true).filter((href) => href !== "/admin/users" && href !== "/admin/product-fit"));
+    assert.equal(pageMetaFor("/admin/product-fit").title, "Product Fit");
   });
 
   it("links only to pages that exist, each with its own title", () => {

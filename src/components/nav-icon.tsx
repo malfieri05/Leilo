@@ -30,6 +30,7 @@ export type NavIconId =
   | "reorder"
   | "new-customer"
   | "pod-gaps"
+  | "product-fit"
   | "rep"
   | "users";
 
@@ -97,6 +98,14 @@ const glyph: Record<NavIconId, ReactNode> = {
       <rect {...stroke} x="4" y="3.5" width="12" height="13" rx="1.5" />
       <path {...stroke} d="M7 7h6M7 10h6M7 13h4" />
       <path {...stroke} d="M13.5 12.5v2.5" />
+    </>
+  ),
+  "product-fit": (
+    <>
+      <rect {...stroke} x="3.5" y="3.5" width="5" height="5" rx="1" />
+      <rect {...stroke} x="11.5" y="3.5" width="5" height="5" rx="1" />
+      <rect {...stroke} x="3.5" y="11.5" width="5" height="5" rx="1" />
+      <path {...stroke} d="M11.75 14.25l1.75 1.75 3-3.5" />
     </>
   ),
   goals: (

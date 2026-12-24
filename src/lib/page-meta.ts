@@ -179,6 +179,12 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Who can sign in, who is an admin, and whose accounts open on My Accounts. Admins only. Removing someone ends their access within a minute.",
   },
   {
+    href: "/admin/product-fit",
+    title: "Product Fit",
+    description:
+      "Which product types POD Gaps flags as product opportunities for each Industry Type: Always, Never, or Auto by how many peer stores carry it. Admins only. Changes save at once and reach POD Gaps after the next sync, or right away with Recalculate now.",
+  },
+  {
     href: "/admin/needs-attention",
     title: "Needs Attention",
     description:

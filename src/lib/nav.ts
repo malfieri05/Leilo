@@ -98,6 +98,7 @@ export const adminNavGroup: NavGroup = {
   icon: "sources",
   items: [
     { href: "/admin/users", label: "Users", hint: "Admins: who can sign in", icon: "users", adminOnly: true },
+    { href: "/admin/product-fit", label: "Product Fit", hint: "Admins: which product types POD Gaps flags", icon: "product-fit", adminOnly: true },
     { href: "/sources", label: "Data Sources", hint: "Connections and syncs", icon: "sources" },
     { href: "/locator", label: "Store List", hint: "Leilo locations sheet", icon: "locator" },
     { href: "/admin/needs-attention", label: "Needs Attention", hint: "Admin: everything the app flags", icon: "sources" },
