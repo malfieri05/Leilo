@@ -33,6 +33,27 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Product Fit for POD Gaps (Dec 24, 2026)
+Backlog item 18. POD Gaps counts a never-ordered product type (Can, Kava powder, Kava extract, Kava flakes) as a
+"product opportunity" only where it fits the location's Industry Type. 767 active locations have one, against 2,537
+with any never-ordered type before (snapshot day Dec 21). "Show all never-ordered types" on POD Gaps brings back
+the old view.
+
+- **Rules:** per Industry Type × product type, Always, Never or Auto. Auto is a fit when at least 15% of the
+  Industry Type's active locations (paid order in the last 90 days) bought the type in the last 12 months, and the
+  Industry Type has at least 10 active locations; both numbers are settings. A blank Industry Type uses Auto against
+  all active locations. Starting rules: `src/config/product-fit.ts`. Math: `src/lib/product-fit/model.ts` (tests next to it).
+- **Admin > Product Fit** (`/admin/product-fit`, admins only): a dropdown per cell that saves at once, adoption and
+  flagged counts, settings, Reset to starting rules, Recalculate now, change log, CSV. New tables `product_fit_rules`,
+  `product_fit_settings`, `product_fit_log`; no existing table changed.
+- **When changes apply:** at the next sync (`applyFitAfterSync` in `sales-warm.ts`) or right away with Recalculate now.
+  Pages read the applied rules through `appliedFitState` (its own cache tag, re-read every 30 seconds). The big POD
+  Gaps query is cached per data version; only the small fit table is rebuilt when the rules change.
+- **Distributors** (the distributor Industry Types New Customers leaves out) are no longer in POD Gaps. That removed 5
+  locations; their Gaps panels say so.
+- **Numbers:** every value outside POD Gaps matches the code from before (11 groups, about 4.4 million values). Inside
+  POD Gaps, missing flavors, lost PODs and never-ordered types are unchanged for every location still listed.
+
 ### Quarters, POD Gaps, Bookmarks, weeks of supply, Goals (Dec 24, 2026)
 Backlog items 14, 3, 13, 6 and the Goals placeholder for 12 (see `docs/backlog.md`). No existing number changed:
 every value in the snapshot (8 groups, about 3.36 million values) matches the code from before, after each commit.
@@ -41,7 +62,7 @@ Timings are in `docs/perf/after.md` ("New pages").
 - **Quarterly views:** QTD and Q1 to Q4 (with a year picker) in every Period filter. `range=q3&year=2025` in the URL.
   A past quarter compares with the same quarter a year earlier; the running quarter stops at today. Channel QTD views
   are preloaded after syncs. Code: `sales-overview-model.ts` (`quarterStart`, `periodSlug`), `sales-filters.tsx`.
-- **POD Gaps** (`/pod-gaps`, under Accounts): missing flavors, never-ordered types, lost PODs (90 days) per location;
+- **POD Gaps** (`/pod-gaps`, under Accounts): missing flavors, never-ordered types (now product opportunities, see Product Fit above), lost PODs (90 days) per location;
   Gaps panels on account and location pages; "Gaps in your book" on My Accounts. Rules: `src/lib/pod-gaps/model.ts`
   (tests next to it). Retired SKUs never count, so a store that only bought retired flavors shows "never ordered" cans,
   the same as its POD count of 0. Cans with no flavor reported in the last 90 days make that type's flavors unknown.

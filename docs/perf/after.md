@@ -234,3 +234,15 @@ numbers; not comparable with the live table above.
 - Weeks of supply: one cached entry per data version; its queries take about 1 s on a warm database.
 - The account, location, distributor and My Accounts first visits include their existing loaders, which were cold
   too; the new parts read the two shared snapshots above.
+
+## Product Fit (Dec 24)
+
+Same setup as "New pages" above (local production build, signed in, Chrome, whole page response with `fetch`).
+
+| Page | First visit (ms) | Again (ms) | Page size |
+|---|---:|---:|---:|
+| POD Gaps (`/pod-gaps`), first request after starting the server | 8,747 | 155 | 606 KB |
+| POD Gaps, Show all never-ordered types | | 187 | 646 KB |
+| POD Gaps, Product type: Kava powder | | 142 | 428 KB |
+| Admin > Product Fit (`/admin/product-fit`) | 274 | 171 | 160 KB |
+| Account page with Gaps panel (Sprouts) | 4,846 | 328 | 491 KB |
