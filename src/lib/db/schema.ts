@@ -683,6 +683,17 @@ export const schemaStatements = [
     to_value text
   )`,
   `CREATE INDEX IF NOT EXISTS product_fit_log_at_idx ON product_fit_log (organization_id, at DESC)`,
+  // "Remove from my list" on My Accounts: one row per person and location or account. company_id is accounts.id. A paid
+  // order dated after hidden_on ends the hide without touching the row. See src/lib/reps/hidden.ts.
+  `CREATE TABLE IF NOT EXISTS my_accounts_hidden (
+    owner_email text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('location', 'account')),
+    company_id uuid NOT NULL,
+    reason text,
+    hidden_on date NOT NULL,
+    hidden_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (owner_email, kind, company_id)
+  )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

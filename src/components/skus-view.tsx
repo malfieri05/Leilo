@@ -1,22 +1,29 @@
 "use client";
 
-import { PageNote } from "@/components/page-note";
-import { useEffect, useMemo, useState } from "react";
-import { restoredView, saveView } from "@/lib/view-restore";
 import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { InfoTip } from "@/components/info-tip";
+import { PageNote } from "@/components/page-note";
 import { Panel } from "@/components/panel";
-import type { SkuOverview, SkuRow } from "@/lib/sources/sku-overview";
+import type { SkuOverview } from "@/lib/sources/sku-overview";
+import { FORMAT_LABELS, filledColumns, matchesSku, sortSkus, type SkuCell, type SkuColumn, type SkuSort } from "@/lib/sources/sku-table";
+import { restoredView, saveView } from "@/lib/view-restore";
 
 const formats = [
-  { id: "all", label: "All formats" },
-  { id: "single", label: "Single" },
-  { id: "four-pack", label: "4-pack" },
-  { id: "stick", label: "Sticks" },
+  { id: "all", label: "All packs" },
+  { id: "single", label: FORMAT_LABELS.single },
+  { id: "four-pack", label: FORMAT_LABELS["four-pack"] },
+  { id: "stick", label: FORMAT_LABELS.stick },
 ] as const;
 
 const SKU_VIEW = "sku-filters";
 
-type SkuFilters = { category: string; format: (typeof formats)[number]["id"]; search: string };
+type SkuFilters = { category: string; format: (typeof formats)[number]["id"]; search: string; sort?: SkuSort | null };
+
+const CASE_MATH =
+  "A 4-pack case is 24 cans and a single-can case is 12. When a sales file has no dollars, KEHE counts $2.66 a can and DSD counts $2.99 a can or $1.50 a stick. This table shows the prices on the price list.";
+
+const FIELD = "h-8 rounded-[10px] border border-line bg-paper px-2.5 text-xs";
 
 export function SkusView({
   report,
@@ -31,74 +38,65 @@ export function SkusView({
   const [category, setCategory] = useState(saved?.category ?? "all");
   const [format, setFormat] = useState<(typeof formats)[number]["id"]>(saved?.format ?? "all");
   const [search, setSearch] = useState(initialSearch || saved?.search || "");
-  useEffect(() => saveView<SkuFilters>(SKU_VIEW, { category, format, search }), [category, format, search]);
-  const categories = ["all", ...report.summary.byCategory.map((item) => item.category)];
-  const rows = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return report.rows.filter((row) => {
-      if (category !== "all" && row.category !== category) return false;
-      if (format !== "all" && row.format !== format) return false;
-      if (!query) return true;
-      return [row.description, row.unitUpc, row.caseUpc, row.gtin, row.keheEsn, row.itemNumber]
-        .join(" ")
-        .toLowerCase()
-        .includes(query);
-    });
-  }, [report.rows, category, format, search]);
+  const [sort, setSort] = useState<SkuSort | null>(saved?.sort ?? null);
+  useEffect(() => saveView<SkuFilters>(SKU_VIEW, { category, format, search, sort }), [category, format, search, sort]);
 
+  const columns = useMemo(() => filledColumns(report.rows), [report.rows]);
+  const rows = useMemo(
+    () =>
+      sortSkus(
+        report.rows.filter(
+          (row) =>
+            (category === "all" || row.category === category) && (format === "all" || row.format === format) && matchesSku(row, search),
+        ),
+        sort,
+      ),
+    [report.rows, category, format, search, sort],
+  );
+
+  const toggle = (column: SkuColumn) =>
+    setSort((current) => {
+      const first = column.kind === "text" ? "asc" : "desc";
+      if (current?.key !== column.key) return { key: column.key, dir: first };
+      return { key: column.key, dir: current.dir === "asc" ? "desc" : "asc" };
+    });
+
+  const total = report.rows.length;
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <PageNote>
         {report.effectiveDate ? `Pricelist effective ${report.effectiveDate}. ` : "No effective date on the latest file. "}
-        Upload a new CSV on{" "}
-        <Link href="/sources">
-          Sources
-        </Link>
-        .{" "}
+        Upload a new CSV on <Link href="/sources">Sources</Link>.{" "}
         {report.sheetLink ? (
-          <a href={report.sheetLink}>
-            Open the master sheet
-          </a>
+          <a href={report.sheetLink}>Open the master sheet</a>
         ) : (
           "The Google Sheet id is not set, so this tab reads the uploaded file."
         )}
       </PageNote>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="SKUs" value={String(report.summary.total)} />
-        <Stat label="Single cans" value={String(report.summary.singles)} />
-        <Stat label="4-packs" value={String(report.summary.fourPacks)} />
-        <Stat label="Sticks" value={String(report.summary.sticks)} />
-      </div>
-
-      <Panel title="Standing case math" action="Reference">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Card title="4-pack case" detail="24 cans." />
-          <Card title="Single-can case" detail="12 cans." />
-          <Card title="KEHE can" detail="$2.66 delivered unit on the single-can rows." />
-          <Card title="DSD can / stick" detail="$2.99 a can and $1.50 a stick when a sales file has no dollars. This list shows the sheet’s DSD unit." />
-        </div>
-      </Panel>
-
-      <Panel title="SKU list" action={`${rows.length} shown`}>
-        <div className="mb-4 flex flex-wrap gap-2">
-          <select
-            aria-label="Category"
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            className="rounded-[10px] border border-line bg-paper px-3 py-2 text-sm"
-          >
-            {categories.map((item) => (
-              <option key={item} value={item}>
-                {item === "all" ? "All categories" : item}
+      <Panel title="SKU list" infoTip={CASE_MATH} action={rows.length === total ? `${total} SKUs` : `${rows.length} of ${total} SKUs`}>
+        <div className="mb-3 flex flex-wrap gap-2">
+          <input
+            type="search"
+            aria-label="Search SKUs"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search name, UPC, GTIN or KEHE number"
+            className={`${FIELD} min-w-48 max-w-sm flex-1`}
+          />
+          <select aria-label="Type" value={category} onChange={(event) => setCategory(event.target.value)} className={FIELD}>
+            <option value="all">All types</option>
+            {report.summary.byCategory.map((item) => (
+              <option key={item.category} value={item.category}>
+                {item.category} ({item.count})
               </option>
             ))}
           </select>
           <select
-            aria-label="Format"
+            aria-label="Pack"
             value={format}
             onChange={(event) => setFormat(event.target.value as (typeof formats)[number]["id"])}
-            className="rounded-[10px] border border-line bg-paper px-3 py-2 text-sm"
+            className={FIELD}
           >
             {formats.map((item) => (
               <option key={item.id} value={item.id}>
@@ -106,101 +104,63 @@ export function SkusView({
               </option>
             ))}
           </select>
-          <input
-            aria-label="Search SKUs"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name, UPC, or KEHE number"
-            className="min-w-56 flex-1 rounded-[10px] border border-line bg-paper px-3 py-2 text-sm"
-          />
         </div>
         {rows.length === 0 ? (
-          <p className="text-sm text-muted">
-            {report.rows.length === 0 ? "Upload the master pricelist on Sources." : "No SKUs match those filters."}
-          </p>
+          <p className="text-sm text-muted">{total === 0 ? "Upload the master pricelist on Sources." : "No SKUs match those filters."}</p>
         ) : (
-          <div className="flex flex-col gap-3">
-            {rows.map((row) => (
-              <SkuCard key={row.catalogKey} row={row} />
-            ))}
+          <div className="ark-scroll-panel sku-sheet" tabIndex={0} role="region" aria-label="SKU list, scrolls sideways">
+            <table>
+              <thead>
+                <tr>
+                  {columns.map((column) => {
+                    const active = sort?.key === column.key;
+                    return (
+                      <th
+                        key={column.key}
+                        scope="col"
+                        className={column.kind === "text" ? "" : "num"}
+                        aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          <button type="button" className="hover:text-heading" title={`Sort by ${column.label}`} onClick={() => toggle(column)}>
+                            {column.label}
+                            {active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
+                          </button>
+                          {column.tip ? <InfoTip text={column.tip} ariaLabel={`About ${column.label}`} /> : null}
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.catalogKey}>
+                    {columns.map((column, index) =>
+                      index === 0 ? (
+                        <th key={column.key} scope="row">
+                          {column.value(row)}
+                        </th>
+                      ) : (
+                        <td key={column.key} className={column.kind === "text" ? "" : "num"}>
+                          {show(column, column.value(row))}
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </Panel>
-
-      <Panel title="Supplement facts" action="Not uploaded">
-        <p className="text-sm text-muted">Panels to be added per SKU. Weston still needs the supplement facts files attached to this list.</p>
-      </Panel>
-    </div>
+    </>
   );
 }
 
-function SkuCard({ row }: { row: SkuRow }) {
-  return (
-    <details className="rounded-[10px] border border-line px-4 py-3">
-      <summary className="cursor-pointer list-none">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="font-semibold text-heading">{row.description}</p>
-          <p className="text-sm text-muted">{row.category}</p>
-        </div>
-        <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
-          <Fact label="KEHE" value={row.keheEsn} />
-          <Fact label="Unit UPC" value={row.unitUpc} />
-          <Fact label="GTIN" value={row.gtin} />
-          <Fact label="Master pack" value={row.masterPack == null ? null : String(row.masterPack)} />
-          <Fact label="Delivered case" value={money(row.deliveredCase)} />
-          <Fact label="DSD unit" value={money(row.dsdUnit)} />
-          <Fact label="MSRP" value={money(row.msrp)} />
-          <Fact label="Size" value={row.unitSize} />
-        </dl>
-      </summary>
-      <div className="mt-3 grid gap-2 border-t border-line pt-3 text-sm sm:grid-cols-3">
-        <Fact label="FOB unit" value={money(row.fobUnit)} />
-        <Fact label="FOB case" value={money(row.fobCase)} />
-        <Fact label="Delivered unit" value={money(row.deliveredUnit)} />
-        <Fact label="Case UPC" value={row.caseUpc} />
-        <Fact label="Pallet" value={row.logistics.pallet ?? null} />
-        <Fact label="Case weight" value={row.logistics.caseWeight ?? null} />
-        <Fact label="Shelf life" value={row.logistics.shelfLife ?? null} />
-        <Fact label="Date coding" value={row.logistics.dateCoding ?? null} />
-        <Fact label="Case cube" value={row.logistics.caseCube ?? null} />
-      </div>
-    </details>
-  );
-}
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-function Fact({ label, value }: { label: string; value: string | null }) {
-  return (
-    <div>
-      <dt className="text-xs uppercase tracking-[0.14em] text-muted">{label}</dt>
-      <dd className="text-heading">{value || "—"}</dd>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <article className="rounded-[10px] border border-line bg-paper p-5">
-      <p className="text-xs uppercase tracking-[0.14em] text-muted">{label}</p>
-      <p className="mt-3 font-display text-3xl text-heading">{value}</p>
-    </article>
-  );
-}
-
-function Card({ title, detail }: { title: string; detail: string }) {
-  return (
-    <div>
-      <p className="font-semibold text-heading">{title}</p>
-      <p className="text-sm text-muted">{detail}</p>
-    </div>
-  );
-}
-
-function money(value: number | null) {
-  if (value == null) return null;
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
+function show(column: SkuColumn, value: SkuCell) {
+  if (value == null) return <span className="text-muted">—</span>;
+  return column.kind === "money" && typeof value === "number" ? dollars.format(value) : value;
 }

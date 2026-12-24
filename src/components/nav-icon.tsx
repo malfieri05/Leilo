@@ -23,6 +23,7 @@ export type NavIconId =
   | "sources"
   | "business-structure"
   | "ark-brain"
+  | "greenspoon"
   | "locator"
   | "skus"
   | "accounts"
@@ -43,6 +44,12 @@ export function NavIcon({ id, className = "h-[18px] w-[18px]" }: { id: NavIconId
 }
 
 const glyph: Record<NavIconId, ReactNode> = {
+  greenspoon: (
+    <>
+      <ellipse {...stroke} cx="10" cy="6.25" rx="2.9" ry="3.75" />
+      <path {...stroke} d="M10 10v7" />
+    </>
+  ),
   sales: (
     <>
       <path {...stroke} d="M4 16V9.5M10 16V4M16 16v-6" />

@@ -1,32 +1,13 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ArkBrainDocument, ArkBrainView } from "@/components/ark-brain-view";
-import { loadArkBrainBody, loadArkBrainMeta } from "@/lib/sources/ark-brain/overview";
+import { ArkBrainView } from "@/components/ark-brain-view";
+import { arkBrainDocumentOpenUrl } from "@/lib/sources/ark-brain/doc-config";
 
 export const metadata: Metadata = {
   title: "ARK Brain",
-  description: "Live company knowledge from Weston's Google Doc, synced into ARK.",
+  description: "What ARK Brain is, and the link to it.",
 };
 
+/** The doc's text still syncs to the database (Data Sources > ARK Brain) for Ask ARK; this page only links to the doc. */
 export default function ArkBrainReferencePage() {
-  return (
-    <>
-      <Suspense fallback={<p className="text-sm text-muted">Loading ARK Brain…</p>}>
-        <ArkBrainHeader />
-      </Suspense>
-      <Suspense fallback={<p className="mt-4 text-sm text-muted">Loading document text…</p>}>
-        <ArkBrainText />
-      </Suspense>
-    </>
-  );
-}
-
-async function ArkBrainHeader() {
-  const overview = await loadArkBrainMeta();
-  return <ArkBrainView overview={overview} />;
-}
-
-async function ArkBrainText() {
-  const body = await loadArkBrainBody();
-  return <ArkBrainDocument body={body} />;
+  return <ArkBrainView docUrl={arkBrainDocumentOpenUrl()} />;
 }

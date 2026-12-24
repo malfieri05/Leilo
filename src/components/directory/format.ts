@@ -1,4 +1,5 @@
-import type { DirectoryScope, DirectoryStatus } from "@/lib/directory/types";
+import { dsdPartnerBySlug } from "@/config/dsd-partners";
+import type { BuysThrough, DirectoryScope, DirectoryStatus } from "@/lib/directory/types";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const count = new Intl.NumberFormat("en-US");
@@ -47,6 +48,17 @@ export function formatDaysAgo(iso: string | null, asOf: string) {
   if (days == null) return null;
   if (days === 0) return "today";
   return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+/** "Direct, DSD (Alabev)", or an empty string when nothing was bought. */
+export function buysThroughLabel(value: BuysThrough) {
+  return value.channels
+    .map((channel) =>
+      channel === "DSD" && value.dsdPartners.length
+        ? `DSD (${value.dsdPartners.map((slug) => dsdPartnerBySlug(slug)?.label ?? slug).join(", ")})`
+        : channel,
+    )
+    .join(", ");
 }
 
 /** Existing HubSpot Type wording, so the shared badge colors apply. */

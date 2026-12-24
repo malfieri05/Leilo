@@ -33,6 +33,26 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### My Accounts lists, sidebar, SKU Info (Dec 24, 2026, agent 2)
+Backlog items 19 to 29 were added in the same round.
+
+- **Hide from my lists:** "Remove from my list" on every My Accounts list except Top locations / Top accounts, with an optional reason. New table
+  `my_accounts_hidden`, keyed by the signed-in email; no existing table changed. A location comes back on a paid order
+  dated after the day it was hidden (Los Angeles dates). Hiding an account hides its locations too. Hides are read live
+  and applied after the shared numbers load (`src/lib/reps/view.ts`), so they cannot reach another person or page. Tiles
+  that count listed records leave them out and say "(n hidden)"; revenue, owned counts, PODs, activity and the all-reps
+  table count everything. Model and tests: `src/lib/reps/hidden.ts`.
+- **My Accounts:** Top locations / Top accounts under the header (`topRows` in `src/lib/reps/model.ts`); channel and DSD
+  partner on every list; lifetime revenue sort on overdue and at-risk; the "no contact in 60+ days" tile is gone (its
+  list and the all-reps column stay).
+- **POD tiles:** `src/components/pod-moves-tile.tsx` colors only the net number. Only My Accounts uses it so far.
+- **Accounts table:** Can PODs shows the number, with the products on hover. **Chain Accounts:** lists accounts with
+  revenue this year; `?zero=1` adds the $0 ones.
+- **Sidebar:** centered sign-in lockup, 9.5px labels, and Bookmarks in a flyout (`bookmarks-nav.tsx`) instead of an
+  inline group. `/greenspoon` is an empty page.
+- **ARK Brain** says what the doc is and links to it. The text still syncs for Ask ARK. **SKU Info** is one table;
+  its columns are in `src/lib/sources/sku-table.ts`, shared with the export.
+
 ### Product Fit for POD Gaps (Dec 24, 2026)
 Backlog item 18. POD Gaps counts a never-ordered product type (Can, Kava powder, Kava extract, Kava flakes) as a
 "product opportunity" only where it fits the location's Industry Type. 767 active locations have one, against 2,537
@@ -137,7 +157,7 @@ Navigation and labels only; no data or numbers changed. The sidebar is defined i
 3. Accounts ▾ (All Accounts, Chain Accounts, Reorder Radar, New Customers, Retailer Map)
 4. Distribution ▾ (Distributors, Stock Status / Fill Rates, DSD Map)
 5. Lead Gen
-6. Resources ▾ (ARK Brain, SKU Info, SPINS, Promo Calendar, Sales Assets, Order Tracking, Customer Service)
+6. Resources ▾ (Greenspoon, ARK Brain, SKU Info, SPINS, Promo Calendar, Sales Assets, Order Tracking, Customer Service)
 7. Finance
 8. Admin ▾ (Users for admins only, Data Sources, Store List, Needs Attention, Data Issues)
 

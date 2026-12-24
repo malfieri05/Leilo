@@ -3,11 +3,13 @@ import { describe, it } from "node:test";
 import type { ReorderRow } from "@/lib/reorder/model";
 import {
   isNewLocation,
+  parseListSort,
   needsContact,
   repLists,
   repTable,
   matchRep,
   resolveRep,
+  topRows,
   type RepAccount,
   type RepLocation,
   type RepSnapshot,
@@ -26,6 +28,10 @@ const location = (id: string, owner: string | null, patch: Partial<RepLocation> 
   lastOrder: "2026-12-01",
   revenue: 100,
   prior: 50,
+  buys: { channels: ["Direct"], dsdPartners: [] },
+  lifetime: 500,
+  canPods: 2,
+  cansUnreported: false,
   ...patch,
 });
 const account = (id: string, owner: string | null, lastContact: string | null): RepAccount => ({
@@ -37,6 +43,10 @@ const account = (id: string, owner: string | null, lastContact: string | null): 
   lastOrder: "2026-12-01",
   lastContact,
   revenue: 100,
+  prior: 50,
+  buys: { channels: ["Direct"], dsdPartners: [] },
+  canPods: 2,
+  cansUnreported: false,
 });
 const snapshot: RepSnapshot = {
   today: "2026-12-21",
@@ -55,6 +65,63 @@ const snapshot: RepSnapshot = {
   activities: [{ owner: "Cy", count: 7 }],
 };
 const overdue = [{ id: "2", name: "Store 2", owner: "Ann", times: 2 }] as ReorderRow[];
+
+describe("sorting the lists", () => {
+  const book: RepSnapshot = {
+    ...snapshot,
+    locations: [
+      location("1", "Ann", { status: "at-risk", revenue: 5, lifetime: 900 }),
+      location("2", "Ann", { status: "at-risk", revenue: 50, lifetime: 100 }),
+      location("3", "Ann", { status: "at-risk", revenue: 20, lifetime: 400 }),
+    ],
+  };
+  const late = ["1", "2", "3", "9"].map((id, index) => ({ id, name: `Store ${id}`, owner: "Ann", times: index + 2 })) as ReorderRow[];
+  const view = (input: Record<string, string>) => {
+    const lists = repLists(book, late, "Ann", { overdue: parseListSort(input, "overdue"), risk: parseListSort(input, "risk") });
+    return { overdue: lists.overdue.map((row) => row.id).join(""), risk: lists.atRisk.map((row) => row.id).join("") };
+  };
+
+  it("starts on how overdue and period revenue, highest first", () => {
+    assert.deepEqual(view({}), { overdue: "9321", risk: "231" });
+    assert.deepEqual(view({ overdueSort: "nope", riskDir: "up" }), { overdue: "9321", risk: "231" });
+  });
+
+  it("sorts each list by lifetime revenue both ways, with unknown revenue last", () => {
+    assert.deepEqual(view({ overdueSort: "lifetime", riskSort: "lifetime" }), { overdue: "1329", risk: "132" });
+    assert.deepEqual(view({ overdueSort: "lifetime", overdueDir: "asc" }), { overdue: "2319", risk: "231" });
+  });
+});
+
+describe("top locations and accounts", () => {
+  const chain = { accountId: "c", accountName: "Chain", hasParent: true };
+  const book: RepSnapshot = {
+    ...snapshot,
+    locations: [
+      location("1", "Ann", { ...chain, revenue: 300, prior: 100, lastOrder: "2026-11-01" }),
+      location("2", "Ann", { ...chain, revenue: 200, prior: 0, lastOrder: "2026-12-05" }),
+      location("3", "Bo", { ...chain, revenue: 999 }),
+      location("4", "Ann", { revenue: 400 }),
+      location("5", "Ann", { revenue: 0 }),
+    ],
+    accounts: [{ ...account("c", "Bo", null), canPods: 6 }],
+  };
+
+  it("ranks only this rep's selling locations", () => {
+    assert.deepEqual(topRows(book, "Ann").locations.map((row) => row.id), ["4", "1", "2"]);
+  });
+
+  it("rolls up only the locations this rep owns, so both lists add up to the rep's revenue", () => {
+    const { locations, accounts } = topRows(book, "Ann");
+    assert.deepEqual(accounts.map((row) => [row.id, row.revenue, row.prior, row.lastOrder, row.canPods]), [
+      ["c", 500, 100, "2026-12-05", 6],
+      ["a4", 400, 50, "2026-12-01", 2],
+    ]);
+    const sum = (rows: { revenue: number }[]) => rows.reduce((total, row) => total + row.revenue, 0);
+    assert.equal(sum(accounts), sum(locations));
+    assert.equal(sum(accounts), repTable(book, [], null).rows.find((row) => row.owner === "Ann")?.revenue);
+    assert.equal(topRows(book, null).accounts[0].revenue, 1499);
+  });
+});
 
 describe("rep scorecard", () => {
   const { rows, total } = repTable(snapshot, overdue, "2026-01-01");

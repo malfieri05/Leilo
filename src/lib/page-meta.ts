@@ -67,7 +67,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/skus",
     title: "SKU Info",
     description:
-      "The B2B master price list: pack counts, UPCs, and FOB, delivered, and DSD prices. Supplement facts panels come later.",
+      "The B2B master price list: pack counts, UPCs, and FOB, delivered, and DSD prices.",
   },
   {
     href: "/promo-calendar",
@@ -111,10 +111,15 @@ const pages: ({ href: string } & PageMeta)[] = [
       "Org, four ordering methods, and where data lives today. Source: docs/diagrams/leilo-business-structure.mmd (from ARK Brain).",
   },
   {
+    href: "/greenspoon",
+    title: "Greenspoon",
+    description: "Coming soon.",
+  },
+  {
     href: "/reference/ark-brain",
     title: "ARK Brain",
     description:
-      "Weston's live Google Doc — definitions, distributors, HubSpot fields, and data-source rules. Sync from Sources (ARK Brain).",
+      "Leilo's central knowledge base: definitions, company info, HubSpot property definitions, rules and key links. It lives in a Google Doc.",
   },
   {
     href: "/sources",

@@ -1049,22 +1049,28 @@ html.dark .store-map .leaflet-popup-content .dsd-popup-link {
   color: #3c4043;
 }
 
-/* Sidebar: #0F172A in both modes. Items are 12px uppercase pills; the active item is a sky pill. */
+/* Sidebar: #0F172A in both modes. Items are 9.5px uppercase pills; the active item is a sky pill. */
 .ark-chrome-nav {
   background-color: #0f172a;
   color: #cbd5e1;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 250, 247, 0.25) transparent;
+}
+
+.ark-chrome-nav nav {
+  scrollbar-width: inherit;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   line-height: 1.35;
   text-align: left;
@@ -1086,10 +1092,62 @@ html.dark .store-map .leaflet-popup-content .dsd-popup-link {
 }
 
 .nav-item-icon {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   justify-content: center;
+}
+
+.nav-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.nav-item-icon .nav-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* The rows stay easy to tap on a phone. */
+@media (max-width: 767px) {
+  .nav-item:not(.nav-item-icon) {
+    padding-block: 12px;
+  }
+}
+
+/* Bookmarks panel beside the sidebar, in the sidebar's colors. */
+.nav-item[data-open="true"] {
+  background: rgba(251, 250, 247, 0.08);
+  color: #fbfaf7;
+}
+
+.nav-flyout {
+  background-color: #16213a;
+  border-left: 1px solid rgba(251, 250, 247, 0.12);
+  color: #cbd5e1;
+  box-shadow: 18px 0 40px rgba(11, 18, 32, 0.28);
+}
+
+.nav-flyout-link {
+  display: flex;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #e2e8f0;
+}
+
+.nav-flyout-link:hover {
+  background: rgba(251, 250, 247, 0.08);
+  color: #fbfaf7;
+}
+
+.nav-flyout-link.nav-item-active {
+  background: #57c3ee;
+  color: #0f172a;
 }
 
 .nav-group-label {
@@ -1097,14 +1155,14 @@ html.dark .store-map .leaflet-popup-content .dsd-popup-link {
 }
 
 .nav-guide {
-  margin-left: 22px;
-  padding-left: 10px;
+  margin-left: 18px;
+  padding-left: 8px;
   border-left: 1px solid rgba(251, 250, 247, 0.14);
 }
 
 .nav-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   flex-shrink: 0;
   border-radius: 999px;
 }
@@ -1407,6 +1465,73 @@ main:has([data-own-head]) > .shell-head {
   z-index: 1;
   background: var(--paper);
   box-shadow: 0 1px 0 var(--line);
+}
+
+/* SKU Info: spreadsheet rows. The header row and the SKU name stay in view while the table scrolls. */
+.sku-sheet {
+  max-height: calc(100dvh - 15rem);
+  min-height: 12rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.sku-sheet table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 11.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.sku-sheet th,
+.sku-sheet td {
+  padding: 4px 9px;
+  text-align: left;
+  border-right: 1px solid var(--row-divider);
+  border-bottom: 1px solid var(--row-divider);
+}
+
+.sku-sheet thead th {
+  padding-block: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sku-sheet tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.sku-sheet table thead th:first-child {
+  left: 0;
+  z-index: 2;
+}
+
+.sku-sheet .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sku-sheet tbody tr:hover > * {
+  background: var(--surface-2);
+}
+
+/* On a phone the name would cover most of the screen, so only the header stays put. */
+@media (max-width: 639px) {
+  .sku-sheet tbody th,
+  .sku-sheet table thead th:first-child {
+    left: auto;
+  }
+
+  .sku-sheet tbody th {
+    position: static;
+  }
 }
 
 .ark-scroll-panel::-webkit-scrollbar {

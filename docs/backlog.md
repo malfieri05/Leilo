@@ -22,6 +22,17 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 16 | New Customers page (`/new-customers`): new customers and new-to-a-channel locations, with My Accounts tiles and account/location badges | Done |
 | 17 | Split Map into Retailer Map (`/retailer-map`, under Accounts) and DSD Map (`/dsd-map`, under Distribution) | Done |
 | 18 | Product Fit: POD Gaps flags a never-ordered product type only where it fits the Industry Type; admins set the rules on `/admin/product-fit` | Done |
+| 19 | Greenspoon page (`/greenspoon`, first under Resources ▾): placeholder is up, content still to plan | Open |
+| 20 | Supplement facts for SKU Info: a panel or file per SKU | Open |
+| 21 | Round 2 app-wide polish: table names right-aligned with all other columns and headers centered, everywhere; explanation text on cards moved into info tips, everywhere | Open |
+| 22 | Rebuild SPINS completely | Open |
+| 23 | Reformat Promo Calendar completely | Open |
+| 24 | Rethink the formatting of Finance grocery ROI | Open |
+| 25 | Goals content (the content for item 12) | Open |
+| 26 | Per-user permissions: control what each user can see, e.g. not other reps' accounts | Open |
+| 27 | Remove data ARK no longer pulls (possibly Shopify) | Open |
+| 28 | KEHE DC stock status reporting gap | Open |
+| 29 | Clean up the velocity sections | Open |
 
 ## Later
 
