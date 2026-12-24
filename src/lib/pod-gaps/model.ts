@@ -158,7 +158,17 @@ export const GAP_FILTER_KEYS = ["q", "channel", "owner", "state", "industry", "p
 
 /** "Gaps in your book" on My Accounts: active locations of one owner (all owners for null) with any gap. */
 export function repGapCount(snapshot: GapSnapshot, owner: string | null, region: RegionKey) {
-  return gapView(snapshot, { ...parseGapFilters({}), region, owner: owner ?? "" }).counts.locations;
+  // The same count as gapView with this owner and region, but only this rep's active locations are worked out.
+  const states = regionStates(region);
+  let count = 0;
+  for (const location of snapshot.locations) {
+    if (states && (location.state == null || !states.includes(location.state))) continue;
+    if (owner && (location.owner ?? NO_OWNER) !== owner) continue;
+    if (!isActiveStatus(location.status)) continue;
+    const row = gapRow(location, snapshot);
+    if (GAP_TYPES.some((type) => hasGap(row, type))) count += 1;
+  }
+  return count;
 }
 
 export const GAP_SORTS = ["opportunity", "name", "account", "owner", "state", "missing", "never", "lost", "lastOrder", "revenue"] as const;

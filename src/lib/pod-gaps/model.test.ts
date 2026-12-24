@@ -8,6 +8,7 @@ import {
   locationGaps,
   lostLabel,
   parseGapFilters,
+  repGapCount,
   type GapItem,
   type GapLocationInput,
   type GapSnapshot,
@@ -178,6 +179,15 @@ describe("POD gaps page", () => {
       ["d"],
     );
     assert.deepEqual(gapView(snapshot, parseGapFilters({ gap: "lost", show: "all" })).rows.map((row) => row.id), ["c"]);
+  });
+
+  it("counts a rep's gaps the same as the page filtered to that rep", () => {
+    for (const owner of [null, "Unassigned", "Nobody"]) {
+      for (const region of ["nationwide", "southeast", "california"] as const) {
+        const page = gapView(snapshot, { ...parseGapFilters({}), region, owner: owner ?? "" }).counts.locations;
+        assert.equal(repGapCount(snapshot, owner, region), page, `${owner} ${region}`);
+      }
+    }
   });
 
   it("summarizes each flavor over active locations", () => {
