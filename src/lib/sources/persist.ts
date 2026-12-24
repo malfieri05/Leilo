@@ -321,10 +321,7 @@ async function upsertOrders(
       params,
     )) as { id: string; external_id: string; inserted: boolean }[];
     for (const row of rows) ids.set(row.external_id, row.id);
-    await stampArrivals(
-      sql,
-      rows.filter((row) => row.inserted).map((row) => row.id),
-    );
+    await stampArrivals(sql, rows);
   }
   await stampDsdPartners(sql, orders, ids);
   return ids;
@@ -333,13 +330,19 @@ async function upsertOrders(
 /**
  * Notes when an order was first saved in ARK. `xmax = 0` in RETURNING marks a row the upsert inserted rather than
  * updated, so a re-synced order keeps its first time. My Accounts uses this to end a hide on a late-reported order.
+ * A failure is logged and never fails the sync: the orders are already saved, and the date rule still ends hides.
  */
-async function stampArrivals(sql: Sql, orderIds: string[]) {
+export async function stampArrivals(sql: Pick<Sql, "query">, rows: readonly { id: string; inserted: boolean }[]) {
+  const orderIds = rows.filter((row) => row.inserted).map((row) => row.id);
   if (!orderIds.length) return;
-  await sql.query(
-    `INSERT INTO order_arrivals (order_id) SELECT unnest($1::uuid[]) ON CONFLICT (order_id) DO NOTHING`,
-    [orderIds],
-  );
+  try {
+    await sql.query(
+      `INSERT INTO order_arrivals (order_id) SELECT unnest($1::uuid[]) ON CONFLICT (order_id) DO NOTHING`,
+      [orderIds],
+    );
+  } catch (error) {
+    console.error("Order arrival times could not be saved:", error instanceof Error ? error.message : error);
+  }
 }
 
 /** Store the raw DSD label and store with the partner they resolve to. Unresolved orders keep null key and id. */
