@@ -49,7 +49,11 @@ server on port 3001 and its own Neon branch, `agent2-work` (in project `ark-west
   and a senior-reviewer review, then asks Weston before pushing (see Git above).
 - Only one agent changes database tables at a time.
 - The agents do not work on the same pages or shared pieces (sidebar, cache, sync jobs) at the same time.
-- When the work is merged, delete the Neon branch and the worktree.
+- Keep agent 2's worktree and Neon branch between rounds; do not delete them after a merge.
+- At the start of each new agent 2 round, reset both to the latest main: move `agent2/work` to the commit on `origin`
+  `main` (the same commit as `leilo` `Weston-Branch` after a push), and reset the Neon branch `agent2-work` from its
+  parent so it has the current production data and tables. Check first that the worktree has no uncommitted work and
+  that everything on `agent2/work` is already merged.
 
 ## Definitions (do not redefine)
 - Location = the HubSpot company an order is attached to. Account = a chain or single store rolled up. A parent that orders counts as a location.
