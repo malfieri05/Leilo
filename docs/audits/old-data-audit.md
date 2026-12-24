@@ -104,7 +104,7 @@ Agent 1 is working on the Retailer Map now, so the first two belong in that work
 
 ## Questions for you
 
-1. Is HubSpot now the full record for direct orders? Of 11,416 paid Shopify orders, 74 (about $34,000) are not in ARK's HubSpot orders, because the sync never asks HubSpot for them. Look up two of them in HubSpot to find out ([how, and the full list](#the-74-paid-shopify-orders-not-in-arks-hubspot-orders)). Keep the Shopify rows until then.
+1. **Answered: yes, HubSpot has all 74** (see the update in the [full list](#the-74-paid-shopify-orders-not-in-arks-hubspot-orders)). Is HubSpot now the full record for direct orders? Of 11,416 paid Shopify orders, 74 (about $34,000) are not in ARK's HubSpot orders, because the sync never asks HubSpot for them. Look up two of them in HubSpot to find out ([how, and the full list](#the-74-paid-shopify-orders-not-in-arks-hubspot-orders)). Keep the Shopify rows until then.
 2. Is the Google locations sheet still kept up to date, or should the Retailer Map use HubSpot locations?
 3. Will ShipStation, Symbo and HeyReach replies be connected? If not, their empty panels can go.
 
@@ -203,6 +203,8 @@ Scheduled jobs in `vercel.json`: `hubspot`, `hubspot-activity`, `kehe-stock`, an
 ## The 74 paid Shopify orders not in ARK's HubSpot orders
 
 Checked Dec 24, 2026 on the same database copy. HubSpot itself was not opened.
+
+**Update, later on Dec 24, 2026: settled.** All 74 are in HubSpot under the same Shopify IDs. The HubSpot sync now brings them in as Direct orders, once this change is deployed and the next sync runs. The rule is in [`hubspot-overview-segmentation.md`](../hubspot-overview-segmentation.md#old-direct-orders-without-a-b--name). HubSpot links a few of them to a different company than the last column below, which was a guess: for example the `rooted reef` orders belong to Vosamana Kava, and `A457449` to David's Barbershop. The rest of this section is as first written.
 
 ### What happened
 
