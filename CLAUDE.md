@@ -37,6 +37,20 @@ Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database 
 - The feature work is split into 7 phases (see `docs/handoff.md`). **All 7 are done; Weston approved Phases 3 to 7 on Dec 20, 2026.** After each phase, stop, summarize, and wait.
 - Do not change existing dashboard numbers or calculations unless asked.
 
+## Working with two agents
+The main agent works in `D:\Leilo` on `Weston-Branch`. Agent 2 works in `D:\ark-agent2` on `agent2/work`, with its dev
+server on port 3001 and its own Neon branch, `agent2-work` (in project `ark-weston-db`).
+
+- Each agent works only in its own folder and on its own branch.
+- Agent 2 never pushes to `leilo` or to `origin` `main`, and never writes to the production database. Its `.env.local`
+  points at the Neon branch; do not change it to production or copy the main folder's file over it.
+- Agent 2 commits only to its own branch, and says when the work is ready to merge.
+- The main agent merges one branch at a time. After each merge it re-runs the full number snapshot, the tests, the build
+  and a senior-reviewer review, then asks Weston before pushing (see Git above).
+- Only one agent changes database tables at a time.
+- The agents do not work on the same pages or shared pieces (sidebar, cache, sync jobs) at the same time.
+- When the work is merged, delete the Neon branch and the worktree.
+
 ## Definitions (do not redefine)
 - Location = the HubSpot company an order is attached to. Account = a chain or single store rolled up. A parent that orders counts as a location.
 - Account status = the best status among its locations. It does not use HubSpot Type.
