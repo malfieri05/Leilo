@@ -5,7 +5,7 @@ Checked Dec 24, 2026 against commit `367c5b9` and a copy of the production datab
 ## Short version
 
 1. **Shopify is the main leftover.** It was loaded once, on Dec 20, 2026, and no scheduled job refreshes it. It holds 15,621 orders and about 67 MB of the 99 MB table of original copies. The whole database is 321 MB.
-2. **11,342 of the 11,416 paid Shopify orders are also in HubSpot** under the same order number. The sales pages count HubSpot only, so they are not doubled.
+2. **11,342 of the 11,416 paid Shopify orders are also in ARK's HubSpot orders**, matched by Shopify order ID. The sales pages count HubSpot only, so they are not doubled. ARK's HubSpot sync skips the other 74 because of how they are named, so they may still be in HubSpot itself ([full list](#the-74-paid-shopify-orders-not-in-arks-hubspot-orders)).
 3. **Three live pages still show Shopify rows:** Finance (retailer picker), Lead Gen (prospect preview) and Order Tracking (samples, POS). In Finance and Lead Gen this looks like a mistake. Fix those pages before deleting any Shopify data.
 4. **Some "Shopify" labels are wrong.** The Retailer Map door card says "Last 12 months · Shopify", but the numbers are HubSpot.
 5. **Several things can go now with no effect on any page:** three tables nobody reads, 11 dead code files, four pages of made-up sample data and the old KEHE and DSD spreadsheet import code.
@@ -104,7 +104,7 @@ Agent 1 is working on the Retailer Map now, so the first two belong in that work
 
 ## Questions for you
 
-1. Is HubSpot now the full record for direct orders? Of 11,416 paid Shopify orders, 74 (about $34,000) have no HubSpot order with the same number. If you want to check those first, keep the Shopify rows until then.
+1. Is HubSpot now the full record for direct orders? Of 11,416 paid Shopify orders, 74 (about $34,000) are not in ARK's HubSpot orders, because the sync never asks HubSpot for them. Look up two of them in HubSpot to find out ([how, and the full list](#the-74-paid-shopify-orders-not-in-arks-hubspot-orders)). Keep the Shopify rows until then.
 2. Is the Google locations sheet still kept up to date, or should the Retailer Map use HubSpot locations?
 3. Will ShipStation, Symbo and HeyReach replies be connected? If not, their empty panels can go.
 
@@ -199,6 +199,134 @@ Scheduled jobs in `vercel.json`: `hubspot`, `hubspot-activity`, `kehe-stock`, an
 | `fixtures/hubspot-sku-map` | Included in the deployed site. Keep |
 | Other files in `fixtures/` | Not checked one by one. Keep |
 | `src/config/*` (partners, reps, reorder, SKU PODs, product fit, follow-up, new customers, sync schedule, users) | In use |
+
+## The 74 paid Shopify orders not in ARK's HubSpot orders
+
+Checked Dec 24, 2026 on the same database copy. HubSpot itself was not opened.
+
+### What happened
+
+**ARK's HubSpot sync skips all 74, so ARK cannot tell whether HubSpot has them.** The sync asks HubSpot only for orders named `#B-`, `#K-`, `#DSD-` or `#U-`, orders from the UNFI store, and orders tagged Faire or RepRally (`HUBSPOT_ORDER_SEARCHES` in `src/lib/sources/hubspot-order-map.ts`). These orders are named `#FL-1002` or `A930774` and have neither tag. A second rule, `classifyHubSpotOverviewOrder`, would also drop them. I ran all 74 through it and it ignored every one.
+
+| Likely reason | Orders | Total |
+| --- | --- | --- |
+| Old `#FL-` order numbers, April to July 2022 | 54 | $26,441.12 |
+| Airgoods marketplace orders with Airgoods' own numbers, August to December 2023 | 20 | $7,557.60 |
+| Faire or RepRally | 0 | $0 |
+| Consumer orders | 0 | $0 |
+| Test, or adjusted to $0 | 0 | $0 |
+| Refunded or cancelled | 0 | $0 |
+| Too recent to have synced | 0 | $0 |
+| **All** | **74** | **$33,998.72** |
+
+"Genuinely missing from HubSpot" cannot be ruled in or out for any of the 74 until someone looks in HubSpot.
+
+- **It is not still happening for Airgoods.** Every Airgoods order since Dec 18, 2023 has a `#B-` number and is in ARK's HubSpot orders.
+- **Effect on ARK's totals.** If these count as Direct sales, ARK's 2022 Direct total ($297,818) is short by $26,441, about 9%. 2023 ($982,816) is short by $7,558, under 1%. ARK's HubSpot orders start Aug 1, 2022.
+- **One was not marked paid.** `#FL-1022` ($664.80) had payment pending in Shopify. The other 73 were marked paid.
+
+### Closest HubSpot match
+
+**None of the 74 has a HubSpot order in ARK for the same customer, within $1 and within 3 days** of the order or fulfilled date. Some Airgoods orders match other stores' orders on amount and date, but $215.28 was a common order total, so those are not matches.
+
+Three have a $0 sample order for the same customer within 3 days. It is a separate shipment, not the same order: `A406912` (`#B-3720`), `A442607` (`#B-3882`) and `A273522` (`#B-3895`).
+
+The last column shows that customer's nearest paid order in ARK's HubSpot data, for reference only. Customers were matched by email, address, contact or name. "Likely" means the evidence was weaker, "same owner" means one contact runs several stores, and "other store" means HubSpot has only another location of that business.
+
+### How to settle it
+
+Search HubSpot orders for `#FL-1002` and `A930774`.
+
+- **If both are there,** HubSpot probably has the rest too. Spot-check a few more, then decide whether ARK should import them. That needs a small change to the sync's search list and naming rule, and it would raise the 2022 and 2023 totals.
+- **If they are not there,** the Shopify copy is the only record of these orders in ARK. Export this list before deleting any Shopify data.
+
+### Old `#FL-` order numbers (54 orders, $26,441.12)
+
+The Shopify store used `#FL-` numbers up to `#FL-1062` on July 27, 2022, then switched to `#B-1063` on July 30. The seven missing numbers in this range are not paid orders: five are $0 orders and two (`#FL-1008`, `#FL-1009`) are not in the Shopify data at all.
+
+| Order | Ordered | Fulfilled | Customer | Email domain | Total | Tags | Same customer's nearest paid HubSpot order |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| #FL-1002 | 2022-04-28 | 2022-05-02 | Burnies Smoke Shop | gmail.com | $569.08 | Florida, ParcelDelivery | Burnies Smoke Shop: #B-1115, 2022-08-15, $645.00 |
+| #FL-1003 | 2022-05-01 | 2022-05-02 | Muddy Root | gmail.com | $860.87 | Florida, ParcelDelivery | Civil Vapes (likely): #B-1112, 2022-08-15, $430.00 |
+| #FL-1004 | 2022-05-04 | 2022-05-06 | Muddy Root | gmail.com | $324.23 | Florida, ParcelDelivery | Civil Vapes (likely): #B-1112, 2022-08-15, $430.00 |
+| #FL-1006 | 2022-05-09 | 2022-05-10 | sodo kava llc | fasteddiesvape.com | $430.43 | Florida, ParcelDelivery | SODO Kava: #B-1105, 2022-08-15, $500.00 |
+| #FL-1007 | 2022-05-09 | 2022-05-10 | Nick Schaeperklaus | gmail.com | $219.06 | Florida, ParcelDelivery | Hwy 19 Kava House (same owner): #XVM8PH2CQX, 2022-08-19, $430.56 |
+| #FL-1010 | 2022-05-13 | 2022-05-17 | The Rabbit Hole Kava Bar | gmail.com | $212.41 | Florida, ParcelDelivery | The Rabbit Hole Kava Bar: #B-4204, 2024-01-16, $189.45 |
+| #FL-1011 | 2022-05-15 | 2022-05-17 | Moon Mountain | moonmountain.com | $214.41 | Florida, ParcelDelivery | Moon Mountain Vapor Cafe - Brandon: #B-1300, 2022-09-08, $215.00 |
+| #FL-1014 | 2022-05-19 | 2022-05-20 | Moon Mountain | moonmountain.com | $214.41 | Florida, ParcelDelivery | Moon Mountain Vapor Cafe - Brandon: #B-1300, 2022-09-08, $215.00 |
+| #FL-1015 | 2022-05-20 | 2022-05-25 | rooted reef | whiterabbitemporium.com | $181.30 | Florida, ParcelDelivery | Rooted Reef: #B-4754, 2024-03-26, $5,299.20 |
+| #FL-1016 | 2022-05-23 | 2022-05-25 | sodo kava llc | fasteddiesvape.com | $332.40 | Florida, ParcelDelivery | SODO Kava: #B-1105, 2022-08-15, $500.00 |
+| #FL-1017 | 2022-05-24 | 2022-05-25 | rooted reef | whiterabbitemporium.com | $169.44 | Florida, ParcelDelivery | Awa Na Kava: #B-1138, 2022-08-25, $499.72 |
+| #FL-1018 | 2022-05-24 | 2022-06-03 | rooted reef | whiterabbitemporium.com | $169.44 | Florida, ParcelDelivery | Vapor Toro: no paid orders |
+| #FL-1019 | 2022-05-24 | 2022-05-25 | rooted reef | whiterabbitemporium.com | $701.28 | Florida, ParcelDelivery | Vosamana Kava: #B-1492, 2022-10-25, $360.00 |
+| #FL-1020 | 2022-05-24 | 2022-05-25 | Vosamana Kava | att.net | $797.76 | Florida, ParcelDelivery | Vosamana Kava: #B-1492, 2022-10-25, $360.00 |
+| #FL-1021 | 2022-05-24 | 2022-05-25 | Awa Na Vapor | whiterabbitemporium.com | $199.44 | Florida, ParcelDelivery | Awa Na Kava (likely): #B-1138, 2022-08-25, $499.72 |
+| #FL-1022 | 2022-05-24 | 2022-05-25 | Tribal Kava | gmail.com | $664.80 | Florida, Fulfilled In Previous Month, ParcelDelivery | Tribal kava inc: #B-1930, 2023-02-08, $215.00 |
+| #FL-1023 | 2022-05-24 | 2022-05-25 | Alicia Vapor Toro | whiterabbitemporium.com | $199.44 | Florida, ParcelDelivery | Vapor Toro: no paid orders |
+| #FL-1024 | 2022-05-28 | 2022-06-01 | Moon Mountain Vapor Cafe Winter Haven | moonmountain.com | $299.16 | Florida, ParcelDelivery | Moon Mountain Vapor Cafe - Brandon (other store): #B-1300, 2022-09-08, $215.00 |
+| #FL-1025 | 2022-05-29 | 2022-07-29 | InVision Cafe | gmail.com | $199.44 | Florida, Fulfilled In Previous Month, ParcelDelivery | InVision Cafe: #B-1091, 2022-08-15, $166.20 |
+| #FL-1026 | 2022-05-31 | 2022-06-01 | Beach Life Kava Bar / Healing Botanicals | gmail.com | $265.92 | Florida, ParcelDelivery | Beach Life Kava Bar: #B-1063, 2022-08-05, $265.92 |
+| #FL-1027 | 2022-06-03 | 2022-07-29 | Burnies Smoke Shop | gmail.com | $731.28 | Florida, Fulfilled In Previous Month, ParcelDelivery | Burnies Smoke Shop: #B-1115, 2022-08-15, $645.00 |
+| #FL-1028 | 2022-06-06 | 2022-07-29 | sodo kava llc | fasteddiesvape.com | $565.08 | Florida, Fulfilled In Previous Month, ParcelDelivery | SODO Kava: #B-1105, 2022-08-15, $500.00 |
+| #FL-1029 | 2022-06-11 | 2022-07-29 | Muddy Root | gmail.com | $498.60 | Florida, Fulfilled In Previous Month, ParcelDelivery | Civil Vapes (likely): #B-1112, 2022-08-15, $430.00 |
+| #FL-1030 | 2022-06-14 | 2022-07-29 | Miami Kava LLC | miamikava.com | $199.44 | Florida, Fulfilled In Previous Month, ParcelDelivery | Miami Kava: #B-1106, 2022-08-15, $199.44 |
+| #FL-1032 | 2022-06-20 | 2022-07-29 | Miami Kava LLC | miamikava.com | $398.88 | Florida, Fulfilled In Previous Month, ParcelDelivery | Miami Kava: #B-1106, 2022-08-15, $199.44 |
+| #FL-1033 | 2022-06-21 | 2022-07-29 | sodo kava llc | fasteddiesvape.com | $365.64 | Florida, Fulfilled In Previous Month, ParcelDelivery | SODO Kava: #B-1105, 2022-08-15, $500.00 |
+| #FL-1034 | 2022-06-22 | 2022-07-29 | Muddy Root | gmail.com | $596.20 | Florida, Fulfilled In Previous Month, ParcelDelivery | Civil Vapes (likely): #B-1112, 2022-08-15, $430.00 |
+| #FL-1035 | 2022-06-30 | 2022-07-27 | Miami Kava LLC | miamikava.com | $398.88 | Florida, ParcelDelivery | Miami Kava: #B-1106, 2022-08-15, $199.44 |
+| #FL-1036 | 2022-07-05 | 2022-07-27 | The Chill Room, LLC | thechillroom.com | $498.60 | Florida, ParcelDelivery | The Chill Room, LLC: #B-1069, 2022-08-17, $199.44 |
+| #FL-1037 | 2022-07-05 | 2022-07-27 | sodo kava llc | fasteddiesvape.com | $432.12 | Florida, ParcelDelivery | SODO Kava: #B-1105, 2022-08-15, $500.00 |
+| #FL-1038 | 2022-07-05 | 2022-07-27 | Kava Luv Inc | kavaluv.com | $199.44 | Florida, ParcelDelivery | Kava Luv Inc: #B-1206, 2022-08-23, $215.00 |
+| #FL-1039 | 2022-07-05 | 2022-07-27 | Goodleaf wellness co | finaldistro.com | $166.20 | Florida, ParcelDelivery | Goodleaf wellness co: no paid orders |
+| #FL-1040 | 2022-07-06 | 2022-07-27 | Karma Kava | karmakavabar.com | $1,290.00 | Florida, ParcelDelivery | Karma Kava: #C8UZTMWWJX, 2022-09-07, $1,291.68 |
+| #FL-1041 | 2022-07-06 | 2022-07-27 | Muddy Root | gmail.com | $562.96 | Florida, ParcelDelivery | Civil Vapes (likely): #B-1112, 2022-08-15, $430.00 |
+| #FL-1042 | 2022-07-06 | 2022-07-27 | Dhebora Cepinho | gmail.com | $498.60 | Florida, ParcelDelivery | Native Kava - Boynton Beach: #B-3434, 2023-09-28, $215.28 |
+| #FL-1043 | 2022-07-07 | 2022-07-27 | Kava daddy | gmail.com | $199.44 | Florida, ParcelDelivery | Kava Daddy: #B-1064, 2022-08-05, $199.44 |
+| #FL-1045 | 2022-07-09 | 2022-07-27 | Burnies Smoke Shop | gmail.com | $598.32 | Florida, ParcelDelivery | Burnies Smoke Shop: #B-1115, 2022-08-15, $645.00 |
+| #FL-1046 | 2022-07-12 | 2022-07-27 | Deborah Pollman- Tiki Tide | gmail.com | $199.44 | Florida, ParcelDelivery | TIKI TIDE: #B-1548, 2022-11-11, $347.98 |
+| #FL-1047 | 2022-07-14 | 2022-07-27 | sodo kava llc | fasteddiesvape.com | $199.44 | Florida, ParcelDelivery | SODO Kava: #B-1105, 2022-08-15, $500.00 |
+| #FL-1048 | 2022-07-16 | 2022-07-27 | Kava Luv Inc | kavaluv.com | $332.40 | Florida, ParcelDelivery | Kava Luv Inc: #B-1206, 2022-08-23, $215.00 |
+| #FL-1049 | 2022-07-18 | 2022-07-27 | Island Roots | gmail.com | $6,382.08 | Florida, ParcelDelivery, weston | Island Roots: #B-2606, 2023-05-25, $1,200.00 |
+| #FL-1050 | 2022-07-18 | 2022-07-27 | Tribal Kava | gmail.com | $266.76 | Florida, ParcelDelivery | Tribal kava inc: #B-1930, 2023-02-08, $215.00 |
+| #FL-1051 | 2022-07-18 | 2022-07-27 | Hakuna Makava | gmail.com | $398.88 | Florida, ParcelDelivery | Hakuna Makava: #B-1335, 2022-09-15, $562.98 |
+| #FL-1052 | 2022-07-19 | 2022-07-27 | Awa Na Kava | gmail.com | $232.68 | Florida, ParcelDelivery | Awa Na Kava: #B-1138, 2022-08-25, $499.72 |
+| #FL-1053 | 2022-07-20 | 2022-07-27 | Mystic Joint | gmail.com | $332.40 | Florida, ParcelDelivery | Mystic Joint: #B-1156, 2022-08-18, $645.00 |
+| #FL-1054 | 2022-07-21 | 2022-07-27 | sodo kava llc | fasteddiesvape.com | $365.64 | Florida, ParcelDelivery | SODO Kava: #B-1105, 2022-08-15, $500.00 |
+| #FL-1055 | 2022-07-21 | 2022-07-27 | The Chill Room, LLC | thechillroom.com | $199.44 | Florida, ParcelDelivery | The Chill Room, LLC: #B-1069, 2022-08-17, $199.44 |
+| #FL-1056 | 2022-07-21 | 2022-07-27 | Kava daddy | gmail.com | $265.92 | Florida, ParcelDelivery | Kava Daddy: #B-1064, 2022-08-05, $199.44 |
+| #FL-1057 | 2022-07-22 | 2022-07-27 | Goodleaf wellness co | finaldistro.com | $199.44 | Florida, ParcelDelivery | Goodleaf wellness co: no paid orders |
+| #FL-1058 | 2022-07-25 | 2022-07-27 | Midtown Kava Lounge | gmail.com | $645.00 | Florida, ParcelDelivery | Midtown Kava Lounge: #B-1319, 2022-09-14, $233.25 |
+| #FL-1059 | 2022-07-26 | 2022-07-27 | Moon Mountain Vapor Cafe Winter Haven | moonmountain.com | $199.44 | Florida, ParcelDelivery | Moon Mountain Vapor Cafe - Brandon (other store): #B-1300, 2022-09-08, $215.00 |
+| #FL-1060 | 2022-07-26 | 2022-07-27 | Miami Kava LLC | miamikava.com | $199.44 | Florida, ParcelDelivery | Miami Kava: #B-1106, 2022-08-15, $199.44 |
+| #FL-1061 | 2022-07-26 | 2022-07-27 | Kava daddy | gmail.com | $265.92 | Florida, ParcelDelivery | Kava Daddy: #B-1064, 2022-08-05, $199.44 |
+| #FL-1062 | 2022-07-27 | 2022-07-29 | Muddy Root | gmail.com | $332.40 | Florida, ParcelDelivery | Civil Vapes (likely): #B-1112, 2022-08-15, $430.00 |
+
+### Airgoods marketplace orders (20 orders, $7,557.60)
+
+These have the `airgoods` and `stack` tags. An `airgoods.com` email domain is the marketplace's address, not the store's.
+
+| Order | Ordered | Fulfilled | Customer | Email domain | Total | Tags | Same customer's nearest paid HubSpot order |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S406267 | 2023-08-02 | 2023-08-08 | Verbena Free Spirited | verbenafreespirited.com | $215.28 | airgoods, ParcelDelivery, stack | Verbena Free Spirited Shoppe: #EYR8UN4PGR, 2023-09-12, $215.28 |
+| A930774 | 2023-08-16 | 2023-08-17 | Scott Hughes | gmail.com | $861.12 | airgoods, ParcelDelivery, stack | WildEye Wellness (likely): #D4YJUACMZZ, 2023-06-07, $215.28 |
+| A139025 | 2023-08-22 | 2023-08-22 | Andre Albert | gmail.com | $215.28 | airgoods, ParcelDelivery, stack | Hops & Vine Craft Beer and Wine: #B-2990, 2023-07-21, $215.00 |
+| A042834 | 2023-08-28 | 2023-08-28 | Free Spirit ATTN Christa | airgoods.com | $215.28 | airgoods, ParcelDelivery, stack | Free Spirit: #B-2800, 2023-06-23, $1,161.84 |
+| A710402 | 2023-08-28 | 2023-08-28 | Owais Jadoon | thekwikstop.com | $430.56 | airgoods, ParcelDelivery, stack | Jadoon's Park Circle Market: #HRB3KGXCJ9, 2023-08-10, $696.48 |
+| A631199 | 2023-09-06 | 2023-09-06 | Killjoy ATTN Stephanie | killjoyclub.com | $215.28 | airgoods, ParcelDelivery, stack | Kill Joy: #B-2996, 2023-07-24, $215.00 |
+| A791516 | 2023-09-11 | 2023-09-12 | Free Spirit ATTN Christa | airgoods.com | $430.56 | airgoods, ParcelDelivery, stack | Free Spirit: #B-2800, 2023-06-23, $1,161.84 |
+| A915799 | 2023-09-29 | 2023-10-02 | Paul Vairo | gmail.com | $215.28 | airgoods, ParcelDelivery, stack | viper vape: no paid orders |
+| A527667 | 2023-10-03 | 2023-10-03 | JODY SIDLE | gmail.com | $696.48 | airgoods, ParcelDelivery, stack | Point 5, LLC: #B-4141, 2024-01-08, $717.60 |
+| A915106 | 2023-10-19 | 2023-10-20 | Magic City Organics ATTN Greg Otwell | magiccityorganics.com | $215.28 | airgoods, ParcelDelivery, stack | Magic City Organics: #B-2966, 2023-07-18, $215.00 |
+| A034862 | 2023-10-30 | 2023-10-30 | Free Spirit ATTN Christa | airgoods.com | $215.28 | airgoods, ParcelDelivery, stack | Free Spirit: #B-4111, 2024-01-04, $430.56 |
+| A406912 | 2023-11-06 | 2023-11-07 | Jody Short | airgoods.com | $430.56 | airgoods, ParcelDelivery, stack | Point 5, LLC: #B-4141, 2024-01-08, $717.60 |
+| A913243 | 2023-11-06 | 2023-11-07 | Killjoy ATTN Stephanie | killjoyclub.com | $215.28 | airgoods, ParcelDelivery, stack | Kill Joy: #B-4015, 2023-12-18, $215.28 |
+| A537560 | 2023-11-06 | 2023-11-07 | Free Spirit ATTN Christa | airgoods.com | $215.28 | airgoods, ParcelDelivery, stack | Free Spirit: #B-4111, 2024-01-04, $430.56 |
+| A218566 | 2023-11-16 | 2023-11-16 | Lara Valente | airgoods.com | $502.32 | airgoods, ParcelDelivery, stack | Marigold: #JTK9QDPR3A, 2022-11-11, $215.28 |
+| A297882 | 2023-11-17 | 2023-11-17 | Jody Short | airgoods.com | $430.56 | airgoods, ParcelDelivery, stack | Point 5, LLC: #B-4141, 2024-01-08, $717.60 |
+| A442607 | 2023-11-28 | 2023-11-29 | Ocean Beach Cafe | gmail.com | $215.28 | airgoods, ParcelDelivery, stack | Ocean Beach Cafe: #B-4027, 2023-12-19, $149.60 |
+| A273522 | 2023-11-29 | 2023-11-30 | Magic City Organics ATTN Greg Otwell | magiccityorganics.com | $215.28 | airgoods, ParcelDelivery, stack | Magic City Organics: #B-4905, 2024-04-08, $450.56 |
+| A932795 | 2023-12-04 | 2023-12-05 | Free Spirit ATTN Christa | airgoods.com | $775.44 | airgoods, ParcelDelivery, stack | Free Spirit: #B-4111, 2024-01-04, $430.56 |
+| A457449 | 2023-12-11 | 2023-12-12 | Rayed Almontaser | airgoods.com | $631.92 | airgoods, ParcelDelivery, stack | Casablanca Kratom (likely): #DSD-07036, 2026-08-18, $179.40 |
 
 ## What I could not check
 
