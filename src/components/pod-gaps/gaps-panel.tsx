@@ -144,7 +144,7 @@ export function AccountGapsPanel({
                       <span className="tabular-nums">
                         {formatCount(entry.stores)} of {formatCount(entry.of)}
                       </span>{" "}
-                      {entry.of === 1 ? "store" : "stores"}
+                      active {entry.of === 1 ? "location" : "locations"}
                       {fitNotes.reasons.get(entry.kind) ? <span className="block text-xs text-muted">{fitNotes.reasons.get(entry.kind)}</span> : null}
                     </li>
                   ))}

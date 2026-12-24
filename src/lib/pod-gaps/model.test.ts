@@ -308,12 +308,12 @@ describe("product opportunities", () => {
     assert.deepEqual(
       notes.map((note) => [note.kind, note.fit, note.reason]),
       [
-        ["powder", false, "no Smoke/Head Shop stores carry it"],
-        ["extract", true, "30% of Smoke/Head Shop stores carry it"],
-        ["flakes", false, "no Smoke/Head Shop stores carry it"],
+        ["powder", false, "no Smoke/Head Shops carry it"],
+        ["extract", true, "30% of Smoke/Head Shops carry it"],
+        ["flakes", false, "no Smoke/Head Shops carry it"],
       ],
     );
-    assert.equal(notShownLine(notes), "Not shown: Kava powder, Kava flakes, no Smoke/Head Shop stores carry it");
+    assert.equal(notShownLine(notes), "Not shown: Kava powder, Kava flakes, no Smoke/Head Shops carry it");
     const liquor = gapRow(snapshot.locations.find((row) => row.id === "Liquor Store-0")!, snapshot);
     assert.equal(notShownLine(neverOrderedNotes(liquor, snapshot.fit)), "Not shown: Kava powder, Kava extract, Kava flakes, not a fit for Liquor Store");
     const always = withFit(base, { ...STARTING_FIT_CONFIG, rules: { "Liquor Store": { powder: "always" } } });

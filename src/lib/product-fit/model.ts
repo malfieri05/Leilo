@@ -137,10 +137,12 @@ export function formatShare(share: number | null) {
   return `${Math.round(share * 100)}%`;
 }
 
-/** "Kava Bars", "Independent Grocery stores", "all active stores" (blank Industry Type). */
+/** "Kava Bars", "Liquor Stores", "Smoke/Head Shops", "Independent Grocery stores", "all active stores" (blank). */
 export function peerLabel(industry: string) {
   if (!industry) return "all active stores";
-  return /s$/i.test(industry) ? industry : `${industry} stores`;
+  if (/s$/i.test(industry)) return industry;
+  if (/(store|shop)$/i.test(industry)) return `${industry}s`;
+  return `${industry} stores`;
 }
 
 /** Why a never-ordered type is flagged: "marked as a fit", "38% of Kava Bars carry it". */
@@ -152,7 +154,7 @@ export function opportunityReason(cell: FitCell, industry: string) {
 /** Why a never-ordered type is not flagged. */
 export function notShownReason(cell: FitCell, industry: string, settings: FitSettings) {
   if (cell.reason === "never") return `not a fit for ${industry || "stores with no Industry Type"}`;
-  if (cell.reason === "few") return `fewer than ${settings.minActive} active ${peerLabel(industry)}`;
+  if (cell.reason === "few") return `fewer than ${settings.minActive} active ${industry ? peerLabel(industry) : "stores"}`;
   if (!cell.buyers) return `no ${industry ? peerLabel(industry) : "active stores"} carry it`;
   return `only ${formatShare(cell.adoption)} of ${peerLabel(industry)} carry it, under ${formatShare(settings.minAdoption)}`;
 }

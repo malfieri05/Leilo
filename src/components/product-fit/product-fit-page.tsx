@@ -94,7 +94,7 @@ export function ProductFitPage({
               value={Math.round(grid.settings.minAdoption * 10_000) / 100}
               min={0}
               max={100}
-              step={1}
+              step={0.1}
               busy={busy}
               onSave={(value, done) => run(() => setFitSettingAction("minAdoption", value), done)}
             />
@@ -157,12 +157,12 @@ export function ProductFitPage({
                 ))}
                 <th className="text-right">
                   <span className="inline-flex items-center justify-end gap-1.5">
-                    Active <InfoTip text={FIT_TIPS.active} ariaLabel="How active stores are counted" placement="below-end" />
+                    Active locations <InfoTip text={FIT_TIPS.active} ariaLabel="How active locations are counted" placement="below-end" />
                   </span>
                 </th>
                 <th className="text-right">
                   <span className="inline-flex items-center justify-end gap-1.5">
-                    With an opportunity <InfoTip text={FIT_TIPS.withOpportunity} ariaLabel="How locations with an opportunity are counted" placement="below-end" />
+                    Locations with an opportunity <InfoTip text={FIT_TIPS.withOpportunity} ariaLabel="How locations with an opportunity are counted" placement="below-end" />
                   </span>
                 </th>
               </tr>
@@ -194,7 +194,7 @@ export function ProductFitPage({
                   const column = grid.columns[kind];
                   return (
                     <td key={kind} className="align-top">
-                      Flagging · {count(column.flagging)}
+                      Flagging · {count(column.flagging)} locations
                       <span className="block text-xs font-normal text-muted">
                         {formatShare(column.active ? column.buyers / column.active : null)} of all active stores carry it
                       </span>
@@ -314,10 +314,10 @@ function RuleCell({
       <div className="mt-1.5 text-xs leading-5 text-muted">
         <span className="block">{formatShare(cell.adoption)} carry it</span>
         <span className="block">
-          {count(cell.active)} active{row.industry ? "" : " (all stores)"}
+          {count(cell.active)} active {row.industry ? "locations" : "locations (all)"}
         </span>
         <span className={`block ${cell.fit ? "font-semibold text-heading" : ""}`}>
-          {cell.fit ? `Flagging · ${count(cell.flagging)} ${cell.flagging === 1 ? "store" : "stores"}` : "Not flagging"}
+          {cell.fit ? `Flagging · ${count(cell.flagging)} ${cell.flagging === 1 ? "location" : "locations"}` : "Not flagging"}
         </span>
         {cell.why ? <span className="block">{cell.why}</span> : null}
       </div>
@@ -411,7 +411,7 @@ function changeLabel(entry: FitLogEntry) {
 function valueLabel(entry: FitLogEntry, value: string | null) {
   if (value == null) return "—";
   if (entry.action === "rule") return FIT_RULE_LABELS[value as FitRule] ?? value;
-  if (entry.action === "setting" && entry.setting === "minAdoption") return formatShare(Number(value));
+  if (entry.action === "setting" && entry.setting === "minAdoption") return `${Math.round(Number(value) * 10_000) / 100}%`;
   if (entry.action === "apply") return "—";
   return value;
 }

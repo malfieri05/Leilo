@@ -122,12 +122,12 @@ describe("product fit", () => {
     const bar = fitRow(table, "Kava Bars")!;
     assert.equal(opportunityReason(bar.cells.extract, "Kava Bars"), "marked as a fit");
     const auto = fitTable(group("Shop", 20, { extract: 8 }), asOf, config());
-    assert.equal(opportunityReason(fitRow(auto, "Shop")!.cells.extract, "Shop"), "40% of Shop stores carry it");
+    assert.equal(opportunityReason(fitRow(auto, "Shop")!.cells.extract, "Shop"), "40% of Shops carry it");
     const liquor = fitRow(table, "Liquor Store")!;
     assert.equal(notShownReason(liquor.cells.extract, "Liquor Store", table.settings), "not a fit for Liquor Store");
     assert.equal(
       notShownReason(fitRow(auto, "Shop")!.cells.powder, "Shop", auto.settings),
-      "no Shop stores carry it",
+      "no Shops carry it",
     );
   });
 
