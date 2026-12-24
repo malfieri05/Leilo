@@ -208,3 +208,29 @@ without changing how the numbers are calculated, so it was not added.
 
 Timing tool: `scripts/perf-browser.js` (paste into a signed-in tab kept in front). It records first screen ready,
 stream finished and fully loaded per run, and throws away runs taken while the window was hidden or not in front.
+
+## New pages (Dec 24): POD Gaps, weeks of supply, Goals, Gaps panels
+
+Local production build (`npm run build`, `next start -p 3100`), signed in, Chrome. "First visit" is the first request
+after starting the server (empty cache), timed as the whole page response with `fetch`; "again" is the next request.
+"Ready" and "full" are p50/p95 of 3 runs with `scripts/perf-browser.js` (1440×900, phone 390×844), cache warm. Local
+numbers; not comparable with the live table above.
+
+| Page | First visit (ms) | Again (ms) | Desktop ready / full | Phone ready / full | Page size |
+|---|---:|---:|---:|---:|---:|
+| POD Gaps (`/pod-gaps`) | 12,504 | 99 to 106 | 147/157 / 147/157 | 156/161 / 156/161 | 569 KB |
+| Stock Status / Fill Rates (with weeks of supply) | 3,065 | 137 | 217/231 / 217/231 | 178/199 / 178/199 | 1,381 KB |
+| Account page with Gaps panel (Sprouts) | 4,865 | 355 | 94/213 / 395/429 | | 490 KB |
+| Location page with Gaps panel (Sprouts #656) | 1,302 | 182 | 74/167 / 187/216 | | 143 KB |
+| KEHE distributor page (weeks of supply) | 5,235 | 251 | 65/74 / 259/290 | | 473 KB |
+| My Accounts (Gaps in your book tile) | 2,795 | 128 | 158/185 / 158/185 | | 159 KB |
+| Goals (`/goals`) | 171 | 9 to 15 | (too little text for the timer) | | 46 KB |
+
+- The POD Gaps first visit (12.5 s) is the once-per-data-version build: one nationwide query (about 3.2 s of database
+  time on a warm database) plus the first-request costs of a fresh server. The refresh job builds it after every sync
+  (`laterViews` in `src/lib/sales-warm.ts`, first in the list, then weeks of supply), so people get the cached copy.
+  The cached snapshot is 2.7 MB of JSON, packed to about 0.4 MB; unpacking takes about 10 ms per request, and the page
+  works out every location's gaps in about 30 ms.
+- Weeks of supply: one cached entry per data version; its queries take about 1 s on a warm database.
+- The account, location, distributor and My Accounts first visits include their existing loaders, which were cold
+  too; the new parts read the two shared snapshots above.

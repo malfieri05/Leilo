@@ -1,6 +1,6 @@
 # Handoff
 
-Last updated Dec 21, 2026. Read `CLAUDE.md` first: it holds the standing rules. This file holds the status and the report from the work so far.
+Last updated Dec 24, 2026. Read `CLAUDE.md` first: it holds the standing rules. This file holds the status and the report from the work so far.
 
 ## Database (moved Dec 20, 2026)
 
@@ -32,6 +32,26 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Fix:** `industries` is declared as `{ industry: string; count: number }[]`. Runtime behavior is unchanged.
 
 ## Done so far
+
+### Quarters, POD Gaps, Bookmarks, weeks of supply, Goals (Dec 24, 2026)
+Backlog items 14, 3, 13, 6 and the Goals placeholder for 12 (see `docs/backlog.md`). No existing number changed:
+every value in the snapshot (8 groups, about 3.36 million values) matches the code from before, after each commit.
+Timings are in `docs/perf/after.md` ("New pages").
+
+- **Quarterly views:** QTD and Q1 to Q4 (with a year picker) in every Period filter. `range=q3&year=2025` in the URL.
+  A past quarter compares with the same quarter a year earlier; the running quarter stops at today. Channel QTD views
+  are preloaded after syncs. Code: `sales-overview-model.ts` (`quarterStart`, `periodSlug`), `sales-filters.tsx`.
+- **POD Gaps** (`/pod-gaps`, under Accounts): missing flavors, never-ordered types, lost PODs (90 days) per location;
+  Gaps panels on account and location pages; "Gaps in your book" on My Accounts. Rules: `src/lib/pod-gaps/model.ts`
+  (tests next to it). Retired SKUs never count, so a store that only bought retired flavors shows "never ordered" cans,
+  the same as its POD count of 0. Cans with no flavor reported in the last 90 days make that type's flavors unknown.
+- **Bookmarks:** star by every page title and in record drawers; sidebar group above My Accounts; admins pin Team
+  bookmarks. Table `user_bookmarks` (new; no existing table changed). Every query is limited to the signed-in email
+  or to team rows (admins only for changes). Code: `src/lib/bookmarks/`, `src/app/(dashboard)/bookmark-actions.ts`.
+- **Weeks of supply** (top of Stock Status / Fill Rates, and under each flavor on the KEHE distributor page): KEHE on
+  hand ÷ average weekly units shipped to stores over 8 weeks. KEHE only (no other distributor sends stock data), and
+  per SKU across all KEHE warehouses (KEHE order lines don't name the warehouse). Code: `src/lib/supply/`.
+- **Goals:** Finance is now a dropdown (Finance, Goals). `/goals` says "2027 goals coming soon." Content still open.
 
 ### Speed project (Dec 23, 2026)
 Speed only: no number, label or design changed. Measurements and the budget are in `docs/perf/` (`baseline.md`,
