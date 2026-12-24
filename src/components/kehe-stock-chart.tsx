@@ -92,6 +92,8 @@ function WeeksCoverage({ rows }: { rows: KeheStockCell[] }) {
       ...section,
       skus: [...section.skus].sort(
         (a, b) =>
+          // A KEHE data error has no usable weeks, so it sorts last rather than as the lowest stock.
+          Number(a.dataError) - Number(b.dataError) ||
           a.combinedWeeks - b.combinedWeeks ||
           (a.description || a.upc).localeCompare(b.description || b.upc),
       ),
