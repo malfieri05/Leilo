@@ -1,6 +1,6 @@
 import { formatDay } from "@/components/directory/format";
 import { flavorColor } from "@/lib/flavor-color";
-import { kindLabel, lostLabel, type FlavorKind, type GapKind, type LostPod } from "@/lib/pod-gaps/model";
+import { kindLabel, lostLabel, type FlavorKind, type KindNote, type LostPod } from "@/lib/pod-gaps/model";
 
 export function FlavorDot({ flavor }: { flavor: string | null }) {
   return (
@@ -39,13 +39,15 @@ export function MissingList({ missing, unknown }: { missing: Record<FlavorKind, 
   );
 }
 
-export function NeverList({ never }: { never: GapKind[] }) {
-  if (!never.length) return <Dash />;
+/** Product opportunities, each with why it was flagged. A type that is not a fit (Show all never-ordered types) is muted. */
+export function OpportunityList({ notes }: { notes: KindNote[] }) {
+  if (!notes.length) return <Dash />;
   return (
-    <span className="flex flex-col gap-0.5">
-      {never.map((kind) => (
-        <span key={kind} className="whitespace-nowrap">
-          {kindLabel(kind)}
+    <span className="flex flex-col gap-1">
+      {notes.map((note) => (
+        <span key={note.kind} className={`flex min-w-[10.5rem] flex-col ${note.fit ? "" : "text-muted"}`}>
+          <span className="whitespace-nowrap">{kindLabel(note.kind)}</span>
+          <span className="text-xs text-muted">{note.reason}</span>
         </span>
       ))}
     </span>

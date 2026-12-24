@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  neverOrderedNotes,
+  notShownLine,
   accountGaps,
   flavorSummary,
   gapRow,
@@ -280,5 +282,46 @@ describe("product opportunities", () => {
   it("counts every never-ordered type when asked", () => {
     const liquor = gapRow(snapshot.locations.find((row) => row.id === "Liquor Store-0")!, snapshot, true);
     assert.deepEqual(liquor.opportunities, ["powder", "extract", "flakes"]);
+  });
+
+  it("shows every never-ordered type with Show all, and the old count comes back", () => {
+    const filters = parseGapFilters({ types: "all" });
+    assert.equal(filters.types, "all");
+    const view = gapView(snapshot, filters);
+    assert.equal(view.counts.opportunity, 20);
+    assert.equal(parseGapFilters({}).types, "fit");
+  });
+
+  it("filters by product type: only gaps of those types count", () => {
+    const filters = parseGapFilters({ product: "powder,nonsense" });
+    assert.deepEqual(filters.product, ["powder"]);
+    assert.equal(gapView(snapshot, filters).counts.locations, 0);
+    assert.equal(gapView(snapshot, parseGapFilters({ product: "extract" })).counts.opportunity, 7);
+    const all = gapView(snapshot, parseGapFilters({ product: "powder", types: "all" }));
+    assert.equal(all.counts.opportunity, 20);
+    assert.ok(all.rows.every((row) => row.opportunities.join() === "powder" && row.lost.length === 0));
+  });
+
+  it("gives each opportunity its reason, and says why the others are not shown", () => {
+    const smoke = gapRow(snapshot.locations.find((row) => row.id === "Smoke/Head Shop-5")!, snapshot);
+    const notes = neverOrderedNotes(smoke, snapshot.fit);
+    assert.deepEqual(
+      notes.map((note) => [note.kind, note.fit, note.reason]),
+      [
+        ["powder", false, "no Smoke/Head Shop stores carry it"],
+        ["extract", true, "30% of Smoke/Head Shop stores carry it"],
+        ["flakes", false, "no Smoke/Head Shop stores carry it"],
+      ],
+    );
+    assert.equal(notShownLine(notes), "Not shown: Kava powder, Kava flakes, no Smoke/Head Shop stores carry it");
+    const liquor = gapRow(snapshot.locations.find((row) => row.id === "Liquor Store-0")!, snapshot);
+    assert.equal(notShownLine(neverOrderedNotes(liquor, snapshot.fit)), "Not shown: Kava powder, Kava extract, Kava flakes, not a fit for Liquor Store");
+    const always = withFit(base, { ...STARTING_FIT_CONFIG, rules: { "Liquor Store": { powder: "always" } } });
+    assert.equal(neverOrderedNotes(liquor, always.fit)[0].reason, "marked as a fit");
+  });
+
+  it("rolls an account's opportunities up across its active stores", () => {
+    const rows = snapshot.locations.filter((row) => row.industry === "Smoke/Head Shop").map((row) => gapRow(row, snapshot));
+    assert.deepEqual(accountGaps(rows, snapshot).opportunities, [{ kind: "extract", stores: 7, of: 10 }]);
   });
 });

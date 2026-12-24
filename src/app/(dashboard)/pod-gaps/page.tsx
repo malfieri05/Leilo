@@ -6,6 +6,7 @@ import { PodGaps } from "@/components/pod-gaps/pod-gaps";
 import { loadPodGaps } from "@/lib/pod-gaps/load";
 import { gapView, parseGapFilters } from "@/lib/pod-gaps/model";
 import { loadPartnerHrefs } from "@/lib/reorder/partner-links";
+import { requireAdmin } from "@/lib/auth/admin";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 
 export const metadata: Metadata = { title: "POD Gaps" };
@@ -21,12 +22,16 @@ export default function PodGapsPage({ searchParams }: PageProps<"/pod-gaps">) {
 async function PodGapsResults({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
   const input = await searchParams;
-  const [result, partnerHrefs] = await Promise.all([loadPodGaps(todayIso()), loadPartnerHrefs()]);
+  const [result, partnerHrefs, admin] = await Promise.all([
+    loadPodGaps(todayIso()),
+    loadPartnerHrefs(),
+    requireAdmin().then((actor) => !("error" in actor)),
+  ]);
   const notice = stateNotice(result, "POD Gaps");
   if (notice) return notice;
   if (result.state !== "ready") return null;
   const { locations, ...snapshot } = result.data;
   const filters = parseGapFilters(input);
   const view = gapView({ ...snapshot, locations }, filters);
-  return <PodGaps snapshot={snapshot} view={view} filters={filters} input={input} partnerHrefs={partnerHrefs} />;
+  return <PodGaps snapshot={snapshot} view={view} filters={filters} input={input} partnerHrefs={partnerHrefs} admin={admin} />;
 }

@@ -8,7 +8,7 @@ import { formatCount, formatDay, formatMoney } from "@/components/directory/form
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
 import { PodGapsToolbar } from "@/components/pod-gaps/pod-gaps-toolbar";
-import { FlavorDot, LostList, MissingList, NeverList } from "@/components/pod-gaps/gap-bits";
+import { FlavorDot, LostList, MissingList, OpportunityList } from "@/components/pod-gaps/gap-bits";
 import { ListCsv, TableCsv } from "@/components/table-csv";
 import { dsdPartnerBySlug } from "@/config/dsd-partners";
 import type { DirectoryColumn } from "@/lib/directory/columns";
@@ -21,6 +21,7 @@ import {
   NO_INDUSTRY_LABEL,
   NO_OWNER,
   kindLabel,
+  neverOrderedNotes,
   type GapFilters,
   type GapRow,
   type GapSnapshot,
@@ -28,6 +29,7 @@ import {
   type GapView,
 } from "@/lib/pod-gaps/model";
 import { GAP_TIPS } from "@/lib/pod-gaps/tips";
+import type { FitTable } from "@/lib/product-fit/model";
 
 const BASE = "/pod-gaps";
 
@@ -40,7 +42,7 @@ const COLUMNS: (DirectoryColumn & { tip?: string })[] = [
   { id: "industry", label: "Industry type" },
   { id: "state", label: "State", sort: "state" },
   { id: "missing", label: "Missing flavors", sort: "missing", tip: GAP_TIPS.missing },
-  { id: "never", label: "Never-ordered types", sort: "never", tip: GAP_TIPS.never },
+  { id: "never", label: "Product opportunities", sort: "never", tip: GAP_TIPS.opportunity },
   { id: "lost", label: "Lost PODs", sort: "lost", tip: GAP_TIPS.lost },
   { id: "lastOrder", label: "Last order", sort: "lastOrder", tip: GAP_TIPS.lastOrder },
   { id: "revenue", label: "Revenue, 12 months", sort: "revenue", right: true, tip: GAP_TIPS.revenue },
@@ -69,6 +71,10 @@ function buildChips(filters: GapFilters): FilterChip[] {
   for (const gap of filters.gap) {
     chips.push({ key: `gap-${gap}`, label: `Gap: ${GAP_TYPE_LABELS[gap]}`, clear: { gap: without(filters.gap, gap) } });
   }
+  for (const kind of filters.product) {
+    chips.push({ key: `product-${kind}`, label: `Product type: ${kindLabel(kind)}`, clear: { product: without(filters.product, kind) } });
+  }
+  if (filters.types === "all") chips.push({ key: "types", label: "All never-ordered types", clear: { types: null } });
   if (filters.show === "all") chips.push({ key: "show", label: "Past customers included", clear: { show: null } });
   return chips;
 }
@@ -79,12 +85,15 @@ export function PodGaps({
   filters,
   input,
   partnerHrefs,
+  admin,
 }: {
   snapshot: Omit<GapSnapshot, "locations">;
   view: GapView;
   filters: GapFilters;
   input: SearchInput;
   partnerHrefs: Record<string, string>;
+  /** Shows the link to Admin > Product Fit. */
+  admin: boolean;
 }) {
   const at = (patch: Record<string, string | null>) => directoryHref(BASE, input, { limit: null, ...patch });
   const chips = buildChips(filters);
@@ -114,7 +123,13 @@ export function PodGaps({
             detail={filters.show === "all" ? "Past customers included" : "Active customers"}
           />
           <SummaryTile {...tile("missing")} label="Missing flavors" tip={GAP_TIPS.missing} value={formatCount(view.counts.missing)} detail="Locations" />
-          <SummaryTile {...tile("opportunity")} label="Never-ordered types" tip={GAP_TIPS.never} value={formatCount(view.counts.opportunity)} detail="Locations" />
+          <SummaryTile
+            {...tile("opportunity")}
+            label="Product opportunities"
+            tip={filters.types === "all" ? GAP_TIPS.allTypes : GAP_TIPS.opportunity}
+            value={formatCount(view.counts.opportunity)}
+            detail={filters.types === "all" ? "Locations, every never-ordered type" : "Locations"}
+          />
           <SummaryTile {...tile("lost")} label="Lost PODs" tip={GAP_TIPS.lost} value={formatCount(view.counts.lost)} detail="Locations" />
           <SummaryTile
             href={at({ show: filters.show === "all" ? null : "all" })}
@@ -129,6 +144,14 @@ export function PodGaps({
           As of {formatDay(snapshot.asOf)}. Orders are loaded through{" "}
           {snapshot.loadedThrough.map((entry) => `${formatDay(entry.date)} for ${entry.channel}`).join(", ")}, so a
           distributor order since then can make a POD look lost until the next report arrives.
+          {admin ? (
+            <>
+              {" "}
+              <Link href="/admin/product-fit" className="underline hover:text-heading">
+                Edit product fit rules
+              </Link>
+            </>
+          ) : null}
         </p>
       </section>
 
@@ -148,7 +171,7 @@ export function PodGaps({
             ) : null}
           </EmptyRows>
         ) : (
-          <GapTable rows={shownRows} partnerHrefs={partnerHrefs} filters={filters} href={at} />
+          <GapTable rows={shownRows} fit={snapshot.fit} partnerHrefs={partnerHrefs} filters={filters} href={at} />
         )}
         {view.rows.length > shownRows.length ? (
           <div className="mt-4 flex items-center justify-between gap-3 text-sm text-muted">
@@ -248,11 +271,13 @@ function SummaryTile({
 
 function GapTable({
   rows,
+  fit,
   partnerHrefs,
   filters,
   href,
 }: {
   rows: GapRow[];
+  fit: FitTable;
   partnerHrefs: Record<string, string>;
   filters: Pick<GapFilters, "sort" | "dir">;
   href: (patch: Record<string, string | null>) => string;
@@ -307,7 +332,7 @@ function GapTable({
                 <MissingList missing={row.missing} unknown={row.flavorsUnknown} />
               </Td>
               <Td>
-                <NeverList never={row.opportunities} />
+                <OpportunityList notes={neverOrderedNotes(row, fit).filter((note) => row.opportunities.includes(note.kind))} />
               </Td>
               <Td>
                 <LostList lost={row.lost} />

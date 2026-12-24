@@ -153,6 +153,7 @@ export function opportunityReason(cell: FitCell, industry: string) {
 export function notShownReason(cell: FitCell, industry: string, settings: FitSettings) {
   if (cell.reason === "never") return `not a fit for ${industry || "stores with no Industry Type"}`;
   if (cell.reason === "few") return `fewer than ${settings.minActive} active ${peerLabel(industry)}`;
+  if (!cell.buyers) return `no ${industry ? peerLabel(industry) : "active stores"} carry it`;
   return `only ${formatShare(cell.adoption)} of ${peerLabel(industry)} carry it, under ${formatShare(settings.minAdoption)}`;
 }
 

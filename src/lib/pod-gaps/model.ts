@@ -2,7 +2,7 @@ import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import { one, type SearchInput } from "@/lib/directory/params";
 import type { DirectoryStatus } from "@/lib/directory/types";
 import { POD_KIND_LABELS, POD_KINDS, type PodKind } from "@/lib/pods/events";
-import { fittingKinds, type FitTable } from "@/lib/product-fit/model";
+import { fitRow, fittingKinds, notShownReason, opportunityReason, type FitTable } from "@/lib/product-fit/model";
 import { addDays, regionKeys, regionStates, type RegionKey } from "@/lib/sources/sales-overview-model";
 
 /**
@@ -168,7 +168,43 @@ export function hasGap(row: Pick<GapRow, "missingCount" | "opportunities" | "los
 }
 
 /** Every filter key the POD Gaps toolbar writes. Region has its own control and stays. */
-export const GAP_FILTER_KEYS = ["q", "channel", "owner", "state", "industry", "partner", "gap", "show"] as const;
+export const GAP_FILTER_KEYS = ["q", "channel", "owner", "state", "industry", "partner", "gap", "product", "types", "show"] as const;
+
+/** A never-ordered type and why it is, or is not, a product opportunity for the location's Industry Type. */
+export type KindNote = { kind: GapKind; fit: boolean; reason: string };
+
+/** Each never-ordered type with its reason: "38% of Kava Bars carry it", "not a fit for Liquor Store". */
+export function neverOrderedNotes(row: Pick<GapRow, "never" | "industry">, fit: FitTable): KindNote[] {
+  const peers = fitRow(fit, row.industry);
+  return row.never.map((kind) => {
+    if (!peers) return { kind, fit: false, reason: "not counted for this Industry Type" };
+    const cell = peers.cells[kind];
+    return cell.fit
+      ? { kind, fit: true, reason: opportunityReason(cell, peers.industry) }
+      : { kind, fit: false, reason: notShownReason(cell, peers.industry, fit.settings) };
+  });
+}
+
+/** "Not shown: Kava extract, Kava flakes, not a fit for Independent Grocery", or null when every type is shown. */
+export function notShownLine(notes: readonly KindNote[]): string | null {
+  const byReason = new Map<string, GapKind[]>();
+  for (const note of notes) if (!note.fit) byReason.set(note.reason, [...(byReason.get(note.reason) ?? []), note.kind]);
+  if (!byReason.size) return null;
+  return `Not shown: ${[...byReason].map(([reason, kinds]) => `${kinds.map(kindLabel).join(", ")}, ${reason}`).join("; ")}`;
+}
+
+/** The row with only the gaps in these product types (all of them when none are picked). */
+export function onlyKinds(row: GapRow, kinds: readonly GapKind[]): GapRow {
+  if (!kinds.length) return row;
+  const missing = { can: kinds.includes("can") ? row.missing.can : [], powder: kinds.includes("powder") ? row.missing.powder : [] };
+  return {
+    ...row,
+    missing,
+    missingCount: missing.can.length + missing.powder.length,
+    opportunities: row.opportunities.filter((kind) => kinds.includes(kind)),
+    lost: row.lost.filter((pod) => kinds.includes(pod.kind)),
+  };
+}
 
 /** "Gaps in your book" on My Accounts: active locations of one owner (all owners for null) with any gap. */
 export function repGapCount(snapshot: GapSnapshot, owner: string | null, region: RegionKey) {
@@ -197,6 +233,10 @@ export type GapFilters = {
   industry: string[];
   partner: string[];
   gap: GapType[];
+  /** Only gaps in these product types; none picked means all four. */
+  product: GapKind[];
+  /** "all" lists every never-ordered type as an opportunity, whatever its fit (the view from before Product Fit). */
+  types: "fit" | "all";
   /** "active" (the default) leaves out Past customers and locations with no status. */
   show: "active" | "all";
   sort: GapSort;
@@ -234,6 +274,8 @@ export function parseGapFilters(input: SearchInput): GapFilters {
     industry: list(one(input.industry)),
     partner: list(one(input.partner)).filter((value) => partners.has(value)),
     gap: GAP_TYPES.filter((type) => gaps.includes(type)),
+    product: GAP_KINDS.filter((kind) => list(one(input.product)).includes(kind)),
+    types: one(input.types) === "all" ? "all" : "fit",
     show: one(input.show) === "all" ? "all" : "active",
     sort,
     dir: dirRaw === "asc" || dirRaw === "desc" ? dirRaw : naturalDir(sort),
@@ -310,7 +352,7 @@ export function gapView(snapshot: GapSnapshot, filters: GapFilters): GapView {
   const states = regionStates(filters.region);
   const all = snapshot.locations
     .filter((row) => !states || (row.state != null && states.includes(row.state)))
-    .map((row) => gapRow(row, snapshot));
+    .map((row) => onlyKinds(gapRow(row, snapshot, filters.types === "all"), filters.product));
   const q = filters.q.toLowerCase();
   const matching = all.filter(
     (row) =>
@@ -378,6 +420,8 @@ export type AccountGaps = {
   /** Locations with each kind of gap. */
   locations: Record<GapType, number>;
   lostPods: number;
+  /** Per product type with any opportunity: active locations (not Past customers) where it is one, of all active locations. */
+  opportunities: { kind: GapKind; stores: number; of: number }[];
 };
 
 /** An account's gaps, rolled up from its locations. */
@@ -400,6 +444,11 @@ export function accountGaps(rows: readonly GapRow[], snapshot: Pick<GapSnapshot,
       lost: rows.filter((row) => hasGap(row, "lost")).length,
     },
     lostPods: rows.reduce((sum, row) => sum + row.lost.length, 0),
+    opportunities: GAP_KINDS.map((kind) => ({
+      kind,
+      stores: rows.filter((row) => row.active && row.opportunities.includes(kind)).length,
+      of: rows.filter((row) => row.active).length,
+    })).filter((entry) => entry.stores > 0),
   };
 }
 

@@ -3,15 +3,19 @@ import { EmptyRows } from "@/components/directory/directory-ui";
 import { formatCount } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
-import { FlavorDot, LostList, MissingList, NeverList } from "@/components/pod-gaps/gap-bits";
+import { FlavorDot, LostList, MissingList, OpportunityList } from "@/components/pod-gaps/gap-bits";
 import {
   GAP_KINDS,
   accountGaps,
   gapRow,
   kindLabel,
+  neverOrderedNotes,
+  notShownLine,
+  type GapKind,
   type GapRow,
   type GapSnapshot,
 } from "@/lib/pod-gaps/model";
+import { industryKey } from "@/lib/product-fit/model";
 import { GAP_TIPS } from "@/lib/pod-gaps/tips";
 
 function Section({ title, tip, children }: { title: string; tip?: string; children: React.ReactNode }) {
@@ -26,10 +30,12 @@ function Section({ title, tip, children }: { title: string; tip?: string; childr
   );
 }
 
-/** One location's missing flavors, never-ordered types and lost PODs. */
+/** One location's missing flavors, product opportunities and lost PODs. */
 export function LocationGapsPanel({ snapshot, locationId }: { snapshot: GapSnapshot; locationId: string }) {
   const input = snapshot.locations.find((row) => row.id === locationId);
   const row = input ? gapRow(input, snapshot) : null;
+  const notes = row ? neverOrderedNotes(row, snapshot.fit) : [];
+  const notShown = notShownLine(notes);
   return (
     <Panel title="POD gaps" infoTip={GAP_TIPS.location} action={<Link href="/pod-gaps" className="text-sm text-muted underline">All POD gaps</Link>}>
       {!row ? (
@@ -39,8 +45,9 @@ export function LocationGapsPanel({ snapshot, locationId }: { snapshot: GapSnaps
           <Section title="Missing flavors" tip={GAP_TIPS.missing}>
             <MissingList missing={row.missing} unknown={row.flavorsUnknown} />
           </Section>
-          <Section title="Never ordered" tip={GAP_TIPS.never}>
-            <NeverList never={row.opportunities} />
+          <Section title="Product opportunities" tip={GAP_TIPS.opportunity}>
+            <OpportunityList notes={notes.filter((note) => note.fit)} />
+            {notShown ? <p className="mt-1.5 text-xs text-muted">{notShown}</p> : null}
           </Section>
           <Section title="Lost PODs" tip={GAP_TIPS.lost}>
             <LostList lost={row.lost} />
@@ -63,6 +70,7 @@ export function AccountGapsPanel({
 }) {
   const rows: GapRow[] = snapshot.locations.filter((row) => row.accountId === accountId).map((row) => gapRow(row, snapshot));
   const account = accountGaps(rows, snapshot);
+  const fitNotes = accountFitNotes(rows, account.opportunities.map((entry) => entry.kind), snapshot);
   const listHref = `/pod-gaps?show=all&q=${encodeURIComponent(accountName)}`;
   return (
     <Panel
@@ -113,8 +121,24 @@ export function AccountGapsPanel({
             </table>
           </Section>
           <div className="flex flex-col gap-5">
-            <Section title="Never ordered by any location" tip={GAP_TIPS.never}>
-              <NeverList never={account.never} />
+            <Section title="Product opportunities" tip={GAP_TIPS.accountOpportunities}>
+              {account.opportunities.length ? (
+                <ul className="flex flex-col gap-1">
+                  {account.opportunities.map((entry) => (
+                    <li key={entry.kind}>
+                      {kindLabel(entry.kind)}: opportunity at{" "}
+                      <span className="tabular-nums">
+                        {formatCount(entry.stores)} of {formatCount(entry.of)}
+                      </span>{" "}
+                      {entry.of === 1 ? "store" : "stores"}
+                      {fitNotes.reasons.get(entry.kind) ? <span className="block text-xs text-muted">{fitNotes.reasons.get(entry.kind)}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="text-muted">None at its active locations</span>
+              )}
+              {fitNotes.notShown ? <p className="mt-1.5 text-xs text-muted">{fitNotes.notShown}</p> : null}
             </Section>
             <Section title="Locations with gaps">
               <ul className="flex flex-col gap-1">
@@ -126,7 +150,7 @@ export function AccountGapsPanel({
                 </li>
                 <li className="flex justify-between gap-3">
                   <span className="flex items-center gap-1.5">
-                    Never-ordered types <InfoTip text={GAP_TIPS.never} ariaLabel="How never-ordered types are counted" />
+                    Product opportunities <InfoTip text={GAP_TIPS.opportunity} ariaLabel="How product opportunities are counted" />
                   </span>
                   <span className="tabular-nums">{formatCount(account.locations.opportunity)}</span>
                 </li>
@@ -148,4 +172,26 @@ export function AccountGapsPanel({
       )}
     </Panel>
   );
+}
+
+/**
+ * Reasons for an account's product opportunities, from its active locations. When they share one Industry Type each
+ * opportunity gets its reason; types none of them flag get a "Not shown" line.
+ */
+function accountFitNotes(rows: readonly GapRow[], shown: readonly GapKind[], snapshot: GapSnapshot) {
+  const active = rows.filter((row) => row.active);
+  const industries = [...new Set(active.map((row) => industryKey(row.industry)))];
+  const hidden = GAP_KINDS.filter((kind) => !shown.includes(kind) && active.some((row) => row.never.includes(kind)));
+  if (industries.length !== 1) {
+    return {
+      reasons: new Map<GapKind, string>(),
+      notShown: hidden.length ? `Not shown: ${hidden.map(kindLabel).join(", ")}, not a fit for these stores' Industry Types` : null,
+    };
+  }
+  const industry = industries[0];
+  const notes = neverOrderedNotes({ never: [...shown, ...hidden], industry }, snapshot.fit);
+  return {
+    reasons: new Map(notes.filter((note) => note.fit).map((note) => [note.kind, note.reason])),
+    notShown: notShownLine(notes),
+  };
 }

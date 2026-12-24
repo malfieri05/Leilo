@@ -126,7 +126,7 @@ describe("product fit", () => {
     assert.equal(notShownReason(liquor.cells.extract, "Liquor Store", table.settings), "not a fit for Liquor Store");
     assert.equal(
       notShownReason(fitRow(auto, "Shop")!.cells.powder, "Shop", auto.settings),
-      "only 0% of Shop stores carry it, under 15%",
+      "no Shop stores carry it",
     );
   });
 

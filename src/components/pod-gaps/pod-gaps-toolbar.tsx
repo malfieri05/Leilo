@@ -9,7 +9,18 @@ import {
   type FilterChip,
 } from "@/components/directory/directory-toolbar";
 import { SlideToggle } from "@/components/slide-toggle";
-import { GAP_CHANNELS, GAP_FILTER_KEYS, GAP_TYPES, GAP_TYPE_LABELS, type GapFilters, type GapView } from "@/lib/pod-gaps/model";
+import { InfoTip } from "@/components/info-tip";
+import {
+  GAP_CHANNELS,
+  GAP_FILTER_KEYS,
+  GAP_KINDS,
+  GAP_TYPES,
+  GAP_TYPE_LABELS,
+  kindLabel,
+  type GapFilters,
+  type GapView,
+} from "@/lib/pod-gaps/model";
+import { GAP_TIPS } from "@/lib/pod-gaps/tips";
 
 export function PodGapsToolbar({
   filters,
@@ -40,6 +51,12 @@ export function PodGapsToolbar({
           options={GAP_TYPES.map((type) => ({ id: type, label: GAP_TYPE_LABELS[type] }))}
           selected={filters.gap}
           onChange={(next) => go({ gap: next.join(",") || null })}
+        />
+        <MultiSelect
+          label="Product type"
+          options={GAP_KINDS.map((kind) => ({ id: kind, label: kindLabel(kind) }))}
+          selected={filters.product}
+          onChange={(next) => go({ product: next.join(",") || null })}
         />
         <MultiSelect
           label="Channel"
@@ -84,6 +101,20 @@ export function PodGapsToolbar({
           ]}
           onChange={(next) => go({ show: next === "active" ? null : next })}
         />
+        <span className="col-span-2 flex items-center gap-2 justify-self-start text-sm text-muted">
+          Show all never-ordered types
+          <SlideToggle
+            size="compact"
+            label="Show all never-ordered types"
+            value={filters.types === "all" ? "on" : "off"}
+            options={[
+              { id: "off" as const, label: "Off" },
+              { id: "on" as const, label: "On" },
+            ]}
+            onChange={(next) => go({ types: next === "on" ? "all" : null })}
+          />
+          <InfoTip text={GAP_TIPS.allTypes} ariaLabel="What Show all never-ordered types does" />
+        </span>
       </div>
       <FilterChips
         chips={chips}

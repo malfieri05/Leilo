@@ -163,7 +163,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     title: "POD Gaps",
     infoTitle: "How this is counted",
     description:
-      "Locations with something they could carry and do not: missing flavors (Active can and Kava powder flavors never bought, inside a product type the location buys), never-ordered product types (Can, Kava powder, Kava extract, Kava flakes) and lost PODs (bought before, not in the last 90 days). Paid retailer orders and line items mapped through the SKU crosswalk, the same as POD counts. Samples and retired SKUs never count. KEHE and DSD reports arrive days later than Direct orders, so a lost POD can be a distributor order not loaded yet. Past customers are left out until you pick All.",
+      "Locations with something they could carry and do not: missing flavors (Active can and Kava powder flavors never bought, inside a product type the location buys), product opportunities (Can, Kava powder, Kava extract or Kava flakes never bought, where the type fits the store's Industry Type; admins set the fit on Admin > Product Fit) and lost PODs (bought before, not in the last 90 days). Paid retailer orders and line items mapped through the SKU crosswalk, the same as POD counts. Samples and retired SKUs never count. KEHE and DSD reports arrive days later than Direct orders, so a lost POD can be a distributor order not loaded yet. Past customers are left out until you pick All.",
   },
   {
     href: "/my-accounts",

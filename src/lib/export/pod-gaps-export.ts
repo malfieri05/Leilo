@@ -6,10 +6,12 @@ import {
   NO_OWNER,
   gapView,
   kindLabel,
+  neverOrderedNotes,
   lostLabel,
   parseGapFilters,
   type GapRow,
 } from "@/lib/pod-gaps/model";
+import type { FitTable } from "@/lib/product-fit/model";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 
 export const GAP_EXPORT_COLUMNS: ExportColumn[] = [
@@ -22,13 +24,13 @@ export const GAP_EXPORT_COLUMNS: ExportColumn[] = [
   { key: "state", header: "State", kind: "text" },
   { key: "missingCan", header: "Missing can flavors", kind: "text" },
   { key: "missingPowder", header: "Missing Kava powder flavors", kind: "text" },
-  { key: "never", header: "Never-ordered types", kind: "text" },
+  { key: "never", header: "Product opportunities", kind: "text" },
   { key: "lost", header: "Lost PODs (last order)", kind: "text" },
   { key: "lastOrder", header: "Last order", kind: "date" },
   { key: "revenue", header: "Revenue, last 12 months", kind: "money" },
 ];
 
-export function gapExportRow(row: GapRow) {
+export function gapExportRow(row: GapRow, fit: FitTable) {
   return {
     name: row.name,
     account: row.hasParent ? row.accountName : "Stands alone",
@@ -39,7 +41,10 @@ export function gapExportRow(row: GapRow) {
     state: row.state,
     missingCan: row.missing.can.join("; "),
     missingPowder: row.missing.powder.join("; "),
-    never: row.opportunities.map(kindLabel).join("; "),
+    never: neverOrderedNotes(row, fit)
+      .filter((note) => row.opportunities.includes(note.kind))
+      .map((note) => `${kindLabel(note.kind)} (${note.reason})`)
+      .join("; "),
     lost: row.lost.map((pod) => `${lostLabel(pod)} (${pod.last})`).join("; "),
     lastOrder: row.lastOrder,
     revenue: row.revenue12m,
@@ -57,7 +62,7 @@ export async function podGapSheets(
   return {
     ok: true,
     sheets: [
-      { name: "POD gaps", columns: GAP_EXPORT_COLUMNS, rows: view.rows.map(gapExportRow) },
+      { name: "POD gaps", columns: GAP_EXPORT_COLUMNS, rows: view.rows.map((row) => gapExportRow(row, result.data.fit)) },
       {
         name: "Flavor summary",
         columns: [
