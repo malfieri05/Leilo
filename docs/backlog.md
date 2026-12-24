@@ -31,7 +31,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 25 | Goals content (the content for item 12) | Open |
 | 26 | Per-user permissions: control what each user can see, e.g. not other reps' accounts | Open |
 | 27 | Remove data ARK no longer pulls (possibly Shopify) | Open |
-| 28 | KEHE DC stock status reporting gap | Open |
+| 28 | KEHE DC stock status reporting gap: now "No movement" with streaks and KEHE data error labels, plus ARK weeks of supply by DC from the stock report history | Done (5426ad3, bfc2b1d) |
 | 29 | Clean up the velocity sections | Open |
 
 ## Later
