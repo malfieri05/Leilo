@@ -228,10 +228,15 @@ export function dcBars(report: Pick<DcSupplyReport, "rows" | "dcTotals">, upc: s
     .map(([dcCode, rows]) => {
       const onHand = rows.reduce((sum, row) => sum + row.onHand, 0);
       const onPo = rows.reduce((sum, row) => sum + row.onPo, 0);
-      const estimated = rows.filter((row) => row.weekly != null);
-      const weekly = estimated.reduce((sum, row) => sum + (row.weekly ?? 0), 0);
-      const known = estimated.length > 0 ? weekly : null;
-      const arkOnHand = arkWeeks(onHand, known);
+      // Weeks come only from SKUs that move: stock with no estimate or No movement would otherwise pad the bar and
+      // hide a SKU that is running out. With nothing moving the bar says No movement (or 0 when nothing is on hand).
+      const moving = rows.filter((row) => (row.weekly ?? 0) > 0);
+      const weekly = moving.reduce((sum, row) => sum + (row.weekly ?? 0), 0);
+      const movingOnHand = moving.reduce((sum, row) => sum + row.onHand, 0);
+      const movingOnPo = moving.reduce((sum, row) => sum + row.onPo, 0);
+      const anyEstimate = rows.some((row) => row.weekly != null);
+      const arkOnHand = moving.length ? arkWeeks(movingOnHand, weekly) : anyEstimate ? arkWeeks(onHand, 0) : null;
+      const arkOnPo = moving.length ? arkWeeks(movingOnPo, weekly) : anyEstimate ? arkWeeks(onPo, 0) : null;
       let keheTotalWeeks: number | null = null;
       if (upc) {
         const row = rows[0]!;
@@ -248,7 +253,7 @@ export function dcBars(report: Pick<DcSupplyReport, "rows" | "dcTotals">, upc: s
         onPo,
         weekly,
         arkWeeksOnHand: arkOnHand,
-        arkWeeksOnPo: arkWeeks(onPo, known),
+        arkWeeksOnPo: arkOnPo,
         keheTotalWeeks,
         level: onHandLevel(arkOnHand),
       };

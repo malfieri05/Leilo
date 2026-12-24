@@ -40,9 +40,21 @@ describe("DC weeks of supply", () => {
     assert.equal(dallas.onHand, 278);
     assert.equal(dallas.weekly, 98);
     assert.equal(dallas.keheTotalWeeks, 17);
+    // The 250 Relax Berry units never move, so they do not pad the bar: Piña Colada alone sets it (28 / 98 = 0.29 wk).
+    assert.ok(Math.abs((dallas.arkWeeksOnHand as number) - 28 / 98) < 1e-9);
+    assert.equal(dallas.level, "red");
     const berry = dcBars(report, "850031385689").find((bar) => bar.dcCode === "19")!;
     assert.equal(berry.keheTotalWeeks, null);
+    assert.equal(berry.arkWeeksOnHand, "no-movement");
     const pina = dcBars(report, "850031385009").find((bar) => bar.dcCode === "19")!;
     assert.equal(pina.keheTotalWeeks, 9);
+  });
+
+  it("leaves rows with no estimate out of the DC bar", () => {
+    const base = report.rows.find((r) => r.dcCode === "19" && r.upc === "850031385009")!;
+    const fresh = { ...base, upc: "999", sku: "New SKU", onHand: 900, onPo: 0, weekly: null };
+    const bar = dcBars({ rows: [base, fresh], dcTotals: [] }, null)[0]!;
+    assert.ok(Math.abs((bar.arkWeeksOnHand as number) - 28 / 98) < 1e-9);
+    assert.equal(bar.onHand, 928);
   });
 });
