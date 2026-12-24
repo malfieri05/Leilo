@@ -119,7 +119,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/reference/ark-brain",
     title: "ARK Brain",
     description:
-      "Weston's live Google Doc — definitions, distributors, HubSpot fields, and data-source rules. Sync from Sources (ARK Brain).",
+      "Leilo's central knowledge base: definitions, company info, HubSpot property definitions, rules and key links. It lives in a Google Doc.",
   },
   {
     href: "/sources",
