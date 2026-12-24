@@ -89,12 +89,18 @@ function estimateUnknownReceipts(intervals: MovementInterval[]): MovementInterva
   });
 }
 
-/** Units a day over up to NEAREST_MEASURED_INTERVALS measured intervals on each side of `index`. */
+/**
+ * Units a day over up to NEAREST_MEASURED_INTERVALS measured intervals on each side of `index`, taken only from within
+ * MOVEMENT_WINDOW_DAYS of it, so an old reading never stands in for recent movement.
+ */
 function nearestRate(intervals: MovementInterval[], index: number): number | null {
   const picked: MovementInterval[] = [];
+  const here = Date.parse(`${intervals[index]!.from}Z`);
+  const near = (interval: MovementInterval) => Math.abs(Date.parse(`${interval.from}Z`) - here) <= MOVEMENT_WINDOW_DAYS * DAY_MS;
   for (const step of [-1, 1]) {
     let found = 0;
     for (let at = index + step; at >= 0 && at < intervals.length && found < NEAREST_MEASURED_INTERVALS; at += step) {
+      if (!near(intervals[at]!)) break;
       if (intervals[at]!.status === "valid") {
         picked.push(intervals[at]!);
         found += 1;

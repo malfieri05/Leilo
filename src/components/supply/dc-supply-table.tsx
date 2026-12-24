@@ -19,7 +19,8 @@ type SortKey =
   | "keheWeeksOnHand"
   | "keheWeeksOnPo"
   | "difference"
-  | "confidence";
+  | "confidence"
+  | "estimated";
 
 const FLAG_ORDER: DcFlag[] = ["discontinuation", "no-movement-30", "no-movement", "data-error", "kehe-off"];
 
@@ -36,6 +37,7 @@ const COLUMNS: { key: SortKey; label: string; tip: string; numeric?: boolean }[]
   { key: "keheWeeksOnPo", label: "KEHE wks on PO", tip: DC_SUPPLY_TIPS.keheWeeksOnPo, numeric: true },
   { key: "difference", label: "Difference", tip: DC_SUPPLY_TIPS.difference, numeric: true },
   { key: "confidence", label: "Confidence", tip: DC_SUPPLY_TIPS.confidence },
+  { key: "estimated", label: "Estimated", tip: DC_SUPPLY_TIPS.estimated, numeric: true },
 ];
 
 /** Every DC × SKU row of the newest report: sortable, filterable by DC, SKU and flag. */
@@ -133,8 +135,8 @@ export function DcSupplyTable({ rows, historyStart }: { rows: DcSkuRow[]; histor
                 <td className="text-right tabular-nums">{formatDifference(row.difference)}</td>
                 <td title={`${row.validIntervals} measured intervals, ${row.estimatedIntervals} estimated, ${row.skippedIntervals} skipped`}>
                   {row.confidence}
-                  {row.estimatedIntervals ? <span className="block text-xs text-muted">{row.estimatedIntervals} estimated</span> : null}
                 </td>
+                <td className="text-right tabular-nums">{row.estimatedIntervals}</td>
                 <td>
                   <span className="flex flex-wrap gap-1">
                     {row.flags.length === 0 ? <span className="text-muted">—</span> : null}
@@ -238,6 +240,8 @@ function compare(a: DcSkuRow, b: DcSkuRow, key: SortKey) {
       return a.dcLabel.localeCompare(b.dcLabel);
     case "sku":
       return compareStockSkus(a.sku, b.sku);
+    case "estimated":
+      return a.estimatedIntervals - b.estimatedIntervals;
     case "confidence":
       return CONFIDENCE_RANK[a.confidence] - CONFIDENCE_RANK[b.confidence];
     case "weekly":

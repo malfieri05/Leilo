@@ -83,6 +83,20 @@ describe("weekly movement and confidence", () => {
     assert.equal(movement.confidence, "Low");
   });
 
+  it("takes no rate from a measured interval more than 28 days away", () => {
+    const points = [
+      point("2026-09-01", 100, 0),
+      point("2026-09-02", 50, 0), // 50 out, three months before
+      point("2026-11-20", 60, 0),
+      point("2026-11-27", 80, 0),
+      point("2026-12-04", 100, 0),
+    ];
+    const intervals = movementIntervals(points);
+    assert.equal(intervals[0]!.status, "valid");
+    assert.deepEqual(intervals.slice(2).map((interval) => interval.status), ["unexplained", "unexplained"]);
+    assert.equal(weeklyMovement(intervals, "2026-12-04T10:40:00").weekly, null);
+  });
+
   it("still skips an unknown delivery when the row has no measured interval to take a rate from", () => {
     const intervals = movementIntervals([point("2026-12-03", 100, 0), point("2026-12-05", 300, 0), point("2026-12-07", 500, 0)]);
     assert.deepEqual(intervals.map((interval) => interval.status), ["unexplained", "unexplained"]);
