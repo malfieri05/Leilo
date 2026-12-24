@@ -39,7 +39,7 @@ export function gapExportRow(row: GapRow) {
     state: row.state,
     missingCan: row.missing.can.join("; "),
     missingPowder: row.missing.powder.join("; "),
-    never: row.never.map(kindLabel).join("; "),
+    never: row.opportunities.map(kindLabel).join("; "),
     lost: row.lost.map((pod) => `${lostLabel(pod)} (${pod.last})`).join("; "),
     lastOrder: row.lastOrder,
     revenue: row.revenue12m,

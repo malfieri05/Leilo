@@ -114,7 +114,7 @@ export function PodGaps({
             detail={filters.show === "all" ? "Past customers included" : "Active customers"}
           />
           <SummaryTile {...tile("missing")} label="Missing flavors" tip={GAP_TIPS.missing} value={formatCount(view.counts.missing)} detail="Locations" />
-          <SummaryTile {...tile("never")} label="Never-ordered types" tip={GAP_TIPS.never} value={formatCount(view.counts.never)} detail="Locations" />
+          <SummaryTile {...tile("opportunity")} label="Never-ordered types" tip={GAP_TIPS.never} value={formatCount(view.counts.opportunity)} detail="Locations" />
           <SummaryTile {...tile("lost")} label="Lost PODs" tip={GAP_TIPS.lost} value={formatCount(view.counts.lost)} detail="Locations" />
           <SummaryTile
             href={at({ show: filters.show === "all" ? null : "all" })}
@@ -307,7 +307,7 @@ function GapTable({
                 <MissingList missing={row.missing} unknown={row.flavorsUnknown} />
               </Td>
               <Td>
-                <NeverList never={row.never} />
+                <NeverList never={row.opportunities} />
               </Td>
               <Td>
                 <LostList lost={row.lost} />

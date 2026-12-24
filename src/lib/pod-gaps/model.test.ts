@@ -9,10 +9,17 @@ import {
   lostLabel,
   parseGapFilters,
   repGapCount,
+  type GapBase,
   type GapItem,
   type GapLocationInput,
   type GapSnapshot,
 } from "@/lib/pod-gaps/model";
+import { fitTable, STARTING_FIT_CONFIG, type FitConfig } from "@/lib/product-fit/model";
+
+const withFit = (base: GapBase, config: FitConfig = STARTING_FIT_CONFIG): GapSnapshot => ({
+  ...base,
+  fit: fitTable(base.locations, base.asOf, config),
+});
 
 const AS_OF = "2026-12-20";
 const FLAVORS: GapSnapshot["flavors"] = [
@@ -139,7 +146,7 @@ describe("location gaps", () => {
 });
 
 describe("POD gaps page", () => {
-  const snapshot: GapSnapshot = {
+  const snapshot: GapSnapshot = withFit({
     asOf: AS_OF,
     flavors: FLAVORS,
     loadedThrough: [],
@@ -149,7 +156,7 @@ describe("POD gaps page", () => {
       loc("c", [{ kind: "can", item: "Moscow Mule", last: "2026-08-01" }], { status: "past", revenue12m: 5000 }),
       loc("d", [{ kind: "powder", item: "Berry", last: "2026-12-01" }], { state: "FL", channels: ["KEHE"], owner: null }),
     ],
-  };
+  });
 
   it("hides past customers by default and sorts active, then revenue", () => {
     const view = gapView(snapshot, parseGapFilters({}));
@@ -215,5 +222,63 @@ describe("POD gaps page", () => {
     assert.equal(parseGapFilters({}).limit, 100);
     assert.equal(parseGapFilters({ limit: "200" }).limit, 200);
     assert.equal(parseGapFilters({ limit: "7" }).limit, 100);
+  });
+});
+
+describe("product opportunities", () => {
+  // Two Industry Types of 10 active stores each. Every store buys cans of every flavor, so only product types are gaps.
+  const allCans = [
+    { kind: "can" as const, item: "Tangerine Mango", last: "2026-12-01" },
+    { kind: "can" as const, item: "Moscow Mule", last: "2026-12-01" },
+    { kind: "can" as const, item: "Pina Colada", last: "2026-12-01" },
+  ];
+  const stores = (industry: string, count: number, extra: GapItem[] = []) =>
+    Array.from({ length: count }, (_, n) => loc(`${industry}-${n}`, [...allCans, ...(n < 3 ? extra : [])], { industry }));
+  const base: GapBase = {
+    asOf: AS_OF,
+    flavors: FLAVORS.filter((flavor) => flavor.kind === "can"),
+    loadedThrough: [],
+    locations: [
+      // 3 of 10 bought extract (30%): Auto makes extract a fit for the other 7.
+      ...stores("Smoke/Head Shop", 10, [{ kind: "extract", item: "", last: "2026-11-01" }]),
+      // Liquor stores: powder, extract and flakes are Never, so nothing is flagged.
+      ...stores("Liquor Store", 10),
+    ],
+  };
+  const snapshot = withFit(base);
+
+  it("flags only never-ordered types that fit the Industry Type", () => {
+    const smoke = gapRow(snapshot.locations.find((row) => row.id === "Smoke/Head Shop-5")!, snapshot);
+    assert.deepEqual(smoke.never, ["powder", "extract", "flakes"]);
+    assert.deepEqual(smoke.opportunities, ["extract"]);
+    const buyer = gapRow(snapshot.locations.find((row) => row.id === "Smoke/Head Shop-0")!, snapshot);
+    assert.deepEqual(buyer.opportunities, []);
+    const liquor = gapRow(snapshot.locations.find((row) => row.id === "Liquor Store-0")!, snapshot);
+    assert.deepEqual(liquor.never, ["powder", "extract", "flakes"]);
+    assert.deepEqual(liquor.opportunities, []);
+  });
+
+  it("drops locations with no gap left, and counts the rest", () => {
+    const view = gapView(snapshot, parseGapFilters({}));
+    assert.equal(view.counts.locations, 7);
+    assert.equal(view.counts.opportunity, 7);
+    assert.ok(view.rows.every((row) => row.industry === "Smoke/Head Shop"));
+    assert.equal(repGapCount(snapshot, null, "nationwide"), 7);
+  });
+
+  it("follows the rules: Always flags every never-ordered store, whatever its peers buy", () => {
+    const always = withFit(base, { ...STARTING_FIT_CONFIG, rules: { "Liquor Store": { powder: "always" } } });
+    assert.equal(gapView(always, parseGapFilters({})).counts.opportunity, 17);
+    const liquor = gapRow(always.locations.find((row) => row.id === "Liquor Store-0")!, always);
+    assert.deepEqual(liquor.opportunities, ["powder"]);
+  });
+
+  it("reads the old gap name in saved links", () => {
+    assert.deepEqual(parseGapFilters({ gap: "never,lost" }).gap, ["opportunity", "lost"]);
+  });
+
+  it("counts every never-ordered type when asked", () => {
+    const liquor = gapRow(snapshot.locations.find((row) => row.id === "Liquor Store-0")!, snapshot, true);
+    assert.deepEqual(liquor.opportunities, ["powder", "extract", "flakes"]);
   });
 });

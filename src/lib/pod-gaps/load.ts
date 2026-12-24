@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { NEW_CUSTOMER_EXCLUDED_INDUSTRIES } from "@/config/new-customers";
 import { ACTIVE_STATUS, CAN_PRODUCT_TYPE, POD_TYPES, PRODUCT_PODS } from "@/config/sku-pods";
 import { dataGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
@@ -13,9 +14,12 @@ import {
   type GapChannel,
   type GapItem,
   type GapKind,
+  type GapBase,
   type GapLocationInput,
   type GapSnapshot,
 } from "@/lib/pod-gaps/model";
+import { appliedFitState } from "@/lib/product-fit/load";
+import { fitTable, type FitConfig } from "@/lib/product-fit/model";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { addDays } from "@/lib/sources/sales-overview-model";
 
@@ -27,19 +31,35 @@ export type GapResult =
   | { state: "error"; message: string }
   | { state: "ready"; data: GapSnapshot };
 
-/** Every location's POD gaps nationwide, as of `today` (Pacific). Built once per data version in the shared cache. */
-export async function loadPodGaps(today: string): Promise<GapResult> {
+/** Distributors and sub-distributors are not retail locations: left out of POD Gaps, as on New Customers. */
+const EXCLUDED_INDUSTRIES = new Set(NEW_CUSTOMER_EXCLUDED_INDUSTRIES.map((value) => value.toLowerCase()));
+
+/**
+ * Every location's POD gaps nationwide, as of `today` (Pacific), with the Product Fit table that decides which
+ * never-ordered types are product opportunities. The locations are built once per data version in the shared cache;
+ * the fit table once per data version and applied rules, so "Recalculate now" does not rerun the big query.
+ * `applied` is for the refresh after a sync, which reads the rules straight from the database.
+ */
+export async function loadPodGaps(today: string, applied?: FitConfig): Promise<GapResult> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
-    return { state: "ready", data: unpackJson(await cachedGaps(today)) };
+    const config = applied ?? (await appliedFitState());
+    const [base, fit] = await Promise.all([
+      dataGeneration().then((generation) => cachedGapsFor(generation, today)),
+      dataGeneration().then((generation) => cachedFitFor(generation, today, config)),
+    ]);
+    return { state: "ready", data: { ...unpackJson(base), fit } };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
 }
 
-/** The shared result for the data version pages read now. See data-generation.ts. */
-function cachedGaps(today: string) {
-  return dataGeneration().then((generation) => cachedGapsFor(generation, today));
+async function cachedFitFor(generation: number, today: string, config: FitConfig) {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
+  const base: GapBase = unpackJson(await cachedGapsFor(generation, today));
+  return fitTable(base.locations, today, config);
 }
 
 async function cachedGapsFor(generation: number, today: string) {
@@ -52,7 +72,7 @@ async function cachedGapsFor(generation: number, today: string) {
   return packJson(await queryPodGaps(sql, await leiloOrganizationId(sql), today));
 }
 
-export async function queryPodGaps(sql: Sql, organizationId: string, today: string): Promise<GapSnapshot> {
+export async function queryPodGaps(sql: Sql, organizationId: string, today: string): Promise<GapBase> {
   // All time and nationwide: the page filters by region. Status and the 90 days are as of today.
   const { scope } = parseDirectoryScope({ range: "all" }, new Date(`${today}T20:00:00Z`));
   const ctes = buildCtes({ organizationId, scope: { ...scope, asOf: today, today }, allPodDates: true });
@@ -126,7 +146,7 @@ export async function queryPodGaps(sql: Sql, organizationId: string, today: stri
   return {
     asOf: today,
     flavors,
-    locations: list.map(locationRow),
+    locations: list.map(locationRow).filter((location) => !EXCLUDED_INDUSTRIES.has((location.industry ?? "").trim().toLowerCase())),
     loadedThrough: GAP_CHANNELS.flatMap((channel) => (loaded[channel] ? [{ channel, date: loaded[channel] }] : [])),
   };
 }

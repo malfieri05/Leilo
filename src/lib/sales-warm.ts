@@ -24,6 +24,7 @@ import { loadVelocity, velocityScope } from "@/lib/pods/velocity";
 import { loadReorderSnapshot } from "@/lib/reorder/load";
 import { loadNewCustomerSnapshot } from "@/lib/new-customers/load";
 import { loadPodGaps } from "@/lib/pod-gaps/load";
+import { applyFitAfterSync, readAppliedFit } from "@/lib/product-fit/load";
 import { loadWeeksOfSupply } from "@/lib/supply/load";
 import { loadRepSnapshot } from "@/lib/reps/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
@@ -87,8 +88,9 @@ function laterViews(now: Date): WarmView[] {
   const regional = (region: RegionKey) =>
     channelKeys.map((channel) => ({ name: `${channel} ytd ${region}`, load: () => loadPage(channel, "ytd", now, region) }));
   return [
-    // Account, location and My Accounts pages read POD gaps too, so it goes first.
-    { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now))] },
+    // Account, location and My Accounts pages read POD gaps too, so it goes first. The Product Fit rules are read
+    // straight from the database: the shared copy can be 30 seconds old after a sync applied new rules.
+    { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now), await readAppliedFit())] },
     { name: "weeks of supply", load: async () => [await loadWeeksOfSupply(todayIso(now))] },
     ...channelKeys.map((channel) => ({ name: `${channel} qtd`, load: () => loadPage(channel, "qtd", now) })),
     ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),
@@ -305,6 +307,8 @@ export async function refreshAfterSync(startedAt: number) {
     const sql = getSql();
     if (!sql) throw new Error("DATABASE_URL is not set.");
     await startGeneration(sql);
+    // Product Fit rule changes saved since the last "Recalculate now" take effect with the new data.
+    await applyFitAfterSync(sql);
   } catch (error) {
     console.error("Could not start a new data version, so the shared results are marked stale.", error);
     clearSalesReports();
@@ -336,6 +340,7 @@ export async function publishAfterManualSync() {
     const sql = getSql();
     if (!sql) throw new Error("DATABASE_URL is not set.");
     await publishNewGeneration(sql);
+    await applyFitAfterSync(sql);
   } catch (error) {
     console.error("Could not publish a new data version, so the shared results are cleared.", error);
     updateTag(SALES_REPORTS_TAG);

@@ -38,7 +38,7 @@ describe("shared sales cache", () => {
     const files = readdirSync(join(process.cwd(), "src"), { recursive: true, encoding: "utf8" })
       .map((file) => file.replaceAll("\\", "/"))
       .filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".test.ts"));
-    const unversioned = new Set(["warmMarker", "generationState", "savedSyncRow"]);
+    const unversioned = new Set(["warmMarker", "generationState", "savedSyncRow", "appliedFitState"]);
     let versioned = 0;
     for (const file of files) {
       const source = read(`src/${file}`);
@@ -64,6 +64,14 @@ describe("shared sales cache", () => {
     assert.doesNotMatch(warm, /await generationState\(\)/);
   });
 
+  it("applies Product Fit changes after each sync, and lets pages see applied rules within 30 seconds", () => {
+    assert.match(read("src/lib/product-fit/load.ts"), /cacheLife\(\{ stale: 30, revalidate: 30, expire: [^}]+\}\);\s*cacheTag\(PRODUCT_FIT_TAG\);/);
+    const warm = read("src/lib/sales-warm.ts");
+    assert.match(warm, /await startGeneration\(sql\);\s*\/\/[^\n]*\n\s*await applyFitAfterSync\(sql\);/);
+    assert.match(warm, /await publishNewGeneration\(sql\);\s*await applyFitAfterSync\(sql\);/);
+    assert.match(warm, /loadPodGaps\(todayIso\(now\), await readAppliedFit\(\)\)/);
+  });
+
   it("lets the next check take over a refresh that was cut off or failed", () => {
     const warm = read("src/lib/sales-warm.ts");
     assert.match(warm, /const mine = await claimWarm\(sql, key\);/);
@@ -79,7 +87,7 @@ describe("shared sales cache", () => {
     for (const file of files) {
       const source = read(`src/${file}`);
       for (const part of source.split(/^\s*"use cache: remote";/m).slice(1)) {
-        if (/^\s*cacheLife\((?:"minutes"|\{[^}]*\})\);\s*cacheTag\((?:DATA_GENERATION_TAG|SYNC_STATUS_TAG)\);/.test(part)) continue;
+        if (/^\s*cacheLife\((?:"minutes"|\{[^}]*\})\);\s*cacheTag\((?:DATA_GENERATION_TAG|SYNC_STATUS_TAG|PRODUCT_FIT_TAG)\);/.test(part)) continue;
         shared += 1;
         assert.match(part, /^\s*cacheLife\("(?:hours|days)"\);\s*cacheTag\(SALES_REPORTS_TAG(?:, WARM_TAG)?\);/, file);
       }

@@ -2,6 +2,7 @@ import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import { one, type SearchInput } from "@/lib/directory/params";
 import type { DirectoryStatus } from "@/lib/directory/types";
 import { POD_KIND_LABELS, POD_KINDS, type PodKind } from "@/lib/pods/events";
+import { fittingKinds, type FitTable } from "@/lib/product-fit/model";
 import { addDays, regionKeys, regionStates, type RegionKey } from "@/lib/sources/sales-overview-model";
 
 /**
@@ -9,7 +10,8 @@ import { addDays, regionKeys, regionStates, type RegionKey } from "@/lib/sources
  *
  * - Missing flavors: active can and Kava powder flavors the location never bought, only for a product type it already
  *   buys with a known flavor. A location whose cans all came in as "flavor not reported" shows no missing flavors.
- * - Never ordered: Can, Kava powder, Kava extract or Kava flakes, never bought.
+ * - Never ordered: Can, Kava powder, Kava extract or Kava flakes, never bought. Product opportunities are the ones that
+ *   fit the location's Industry Type (Product Fit, src/lib/product-fit/); only those count as a gap.
  * - Lost PODs: a can or Kava powder flavor, or Kava extract or Kava flakes, bought before but not in the last 90 days,
  *   the same 90 days the POD counts use.
  *
@@ -52,7 +54,8 @@ export type GapLocationInput = {
   items: GapItem[];
 };
 
-export type GapSnapshot = {
+/** The locations and what they bought, built once per data version. */
+export type GapBase = {
   asOf: string;
   /** Active flavors on the crosswalk sheet, in sheet order. */
   flavors: { kind: FlavorKind; flavor: string }[];
@@ -60,6 +63,9 @@ export type GapSnapshot = {
   /** Newest order loaded for each channel. KEHE and DSD reports arrive days later than Direct orders. */
   loadedThrough: { channel: GapChannel; date: string }[];
 };
+
+/** The base plus the Product Fit table for the rules in use. Distributor Industry Types are not in it. */
+export type GapSnapshot = GapBase & { fit: FitTable };
 
 export type LostPod = { kind: GapKind; flavor: string | null; last: string };
 
@@ -77,7 +83,13 @@ export type LocationGaps = {
   current: { flavors: Record<FlavorKind, string[]>; kinds: GapKind[] };
 };
 
-export type GapRow = GapLocationInput & LocationGaps & { missingCount: number; active: boolean };
+export type GapRow = GapLocationInput &
+  LocationGaps & {
+    missingCount: number;
+    active: boolean;
+    /** Never-ordered types that fit the location's Industry Type; every never-ordered type when `allTypes`. */
+    opportunities: GapKind[];
+  };
 
 export function recentCutoff(asOf: string) {
   return addDays(asOf, -GAP_RECENT_DAYS);
@@ -129,27 +141,29 @@ export function isActiveStatus(status: DirectoryStatus | null) {
   return status != null && status !== "past";
 }
 
-export function gapRow(location: GapLocationInput, snapshot: Pick<GapSnapshot, "flavors" | "asOf">): GapRow {
+/** A location's gaps. `allTypes` counts every never-ordered type as an opportunity, whatever the fit. */
+export function gapRow(location: GapLocationInput, snapshot: Pick<GapSnapshot, "flavors" | "asOf" | "fit">, allTypes = false): GapRow {
   const gaps = locationGaps(location.items, snapshot.flavors, snapshot.asOf);
   return {
     ...location,
     ...gaps,
     missingCount: gaps.missing.can.length + gaps.missing.powder.length,
     active: isActiveStatus(location.status),
+    opportunities: allTypes ? gaps.never : fittingKinds(gaps.never, location.industry, snapshot.fit),
   };
 }
 
-export const GAP_TYPES = ["missing", "never", "lost"] as const;
+export const GAP_TYPES = ["missing", "opportunity", "lost"] as const;
 export type GapType = (typeof GAP_TYPES)[number];
 export const GAP_TYPE_LABELS: Record<GapType, string> = {
   missing: "Missing flavors",
-  never: "Never-ordered types",
+  opportunity: "Product opportunities",
   lost: "Lost PODs",
 };
 
-export function hasGap(row: Pick<GapRow, "missingCount" | "never" | "lost">, type: GapType) {
+export function hasGap(row: Pick<GapRow, "missingCount" | "opportunities" | "lost">, type: GapType) {
   if (type === "missing") return row.missingCount > 0;
-  if (type === "never") return row.never.length > 0;
+  if (type === "opportunity") return row.opportunities.length > 0;
   return row.lost.length > 0;
 }
 
@@ -207,7 +221,8 @@ export function parseGapFilters(input: SearchInput): GapFilters {
   const sort = GAP_SORTS.includes(sortRaw) ? sortRaw : "opportunity";
   const dirRaw = one(input.dir);
   const channels = list(one(input.channel)).map((value) => value.toLowerCase());
-  const gaps = list(one(input.gap));
+  // "never" is the old name of "opportunity", kept so saved links and bookmarks still work.
+  const gaps = list(one(input.gap)).map((value) => (value === "never" ? "opportunity" : value));
   const partners = new Set(DSD_PARTNER_CONFIG.map((partner) => partner.slug));
   const limit = Math.floor(Number(one(input.limit)));
   return {
@@ -246,7 +261,7 @@ const SORT_VALUE: Record<Exclude<GapSort, "opportunity">, (row: GapRow) => strin
   owner: (row) => row.owner?.toLowerCase() ?? null,
   state: (row) => row.state,
   missing: (row) => row.missingCount,
-  never: (row) => row.never.length,
+  never: (row) => row.opportunities.length,
   lost: (row) => row.lost.length,
   lastOrder: (row) => row.lastOrder,
   revenue: (row) => row.revenue12m,
@@ -317,7 +332,7 @@ export function gapView(snapshot: GapSnapshot, filters: GapFilters): GapView {
     counts: {
       locations: withGaps.length,
       missing: shown.filter((row) => hasGap(row, "missing")).length,
-      never: shown.filter((row) => hasGap(row, "never")).length,
+      opportunity: shown.filter((row) => hasGap(row, "opportunity")).length,
       lost: shown.filter((row) => hasGap(row, "lost")).length,
       past: matching.filter((row) => !row.active && types.some((type) => hasGap(row, type))).length,
     },
@@ -381,7 +396,7 @@ export function accountGaps(rows: readonly GapRow[], snapshot: Pick<GapSnapshot,
     never: GAP_KINDS.filter((kind) => !bought.has(kind)),
     locations: {
       missing: rows.filter((row) => hasGap(row, "missing")).length,
-      never: rows.filter((row) => hasGap(row, "never")).length,
+      opportunity: rows.filter((row) => hasGap(row, "opportunity")).length,
       lost: rows.filter((row) => hasGap(row, "lost")).length,
     },
     lostPods: rows.reduce((sum, row) => sum + row.lost.length, 0),

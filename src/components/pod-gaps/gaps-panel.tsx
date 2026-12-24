@@ -40,7 +40,7 @@ export function LocationGapsPanel({ snapshot, locationId }: { snapshot: GapSnaps
             <MissingList missing={row.missing} unknown={row.flavorsUnknown} />
           </Section>
           <Section title="Never ordered" tip={GAP_TIPS.never}>
-            <NeverList never={row.never} />
+            <NeverList never={row.opportunities} />
           </Section>
           <Section title="Lost PODs" tip={GAP_TIPS.lost}>
             <LostList lost={row.lost} />
@@ -128,7 +128,7 @@ export function AccountGapsPanel({
                   <span className="flex items-center gap-1.5">
                     Never-ordered types <InfoTip text={GAP_TIPS.never} ariaLabel="How never-ordered types are counted" />
                   </span>
-                  <span className="tabular-nums">{formatCount(account.locations.never)}</span>
+                  <span className="tabular-nums">{formatCount(account.locations.opportunity)}</span>
                 </li>
                 <li className="flex justify-between gap-3">
                   <span className="flex items-center gap-1.5">

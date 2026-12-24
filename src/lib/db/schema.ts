@@ -643,6 +643,46 @@ export const schemaStatements = [
   )`,
   `CREATE INDEX IF NOT EXISTS user_bookmarks_owner_idx ON user_bookmarks (owner_email, position) WHERE NOT team`,
   `CREATE INDEX IF NOT EXISTS user_bookmarks_team_idx ON user_bookmarks (position) WHERE team`,
+  // Product Fit (Admin > Product Fit): which never-ordered product types POD Gaps flags, per Industry Type. A rule row
+  // exists only for a cell an admin set; the others use the starting rules in src/config/product-fit.ts. industry ''
+  // is a blank Industry Type. See src/lib/product-fit/.
+  `CREATE TABLE IF NOT EXISTS product_fit_rules (
+    organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    industry text NOT NULL,
+    product_type text NOT NULL CHECK (product_type IN ('can', 'powder', 'extract', 'flakes')),
+    rule text NOT NULL CHECK (rule IN ('always', 'auto', 'never')),
+    updated_by text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, industry, product_type)
+  )`,
+  // The two settings, a version bumped by every change, and the rules and settings POD Gaps uses now (applied, set by
+  // "Recalculate now" and after each sync; NULL means the starting rules).
+  `CREATE TABLE IF NOT EXISTS product_fit_settings (
+    organization_id uuid PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+    min_adoption numeric NOT NULL DEFAULT 0.15 CHECK (min_adoption >= 0 AND min_adoption <= 1),
+    min_active int NOT NULL DEFAULT 10 CHECK (min_active >= 1),
+    version bigint NOT NULL DEFAULT 0,
+    applied jsonb,
+    applied_version bigint NOT NULL DEFAULT 0,
+    applied_at timestamptz,
+    applied_by text,
+    updated_by text,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  // Who changed which cell or setting, from what to what, and when; resets and recalculations too.
+  `CREATE TABLE IF NOT EXISTS product_fit_log (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    at timestamptz NOT NULL DEFAULT now(),
+    actor text NOT NULL,
+    action text NOT NULL CHECK (action IN ('rule', 'setting', 'reset', 'apply')),
+    industry text,
+    product_type text,
+    setting text,
+    from_value text,
+    to_value text
+  )`,
+  `CREATE INDEX IF NOT EXISTS product_fit_log_at_idx ON product_fit_log (organization_id, at DESC)`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

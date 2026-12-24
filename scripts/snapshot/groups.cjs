@@ -278,10 +278,19 @@ const GROUPS = {
       Object.fromEntries(
         rows.map((r) => [
           r.id,
-          { never: r.never, missing: r.missing, lost: r.lost, flavorsUnknown: r.flavorsUnknown, current: r.current, active: r.active },
+          {
+            never: r.never,
+            missing: r.missing,
+            lost: r.lost,
+            flavorsUnknown: r.flavorsUnknown,
+            current: r.current,
+            active: r.active,
+            opportunities: r.opportunities,
+          },
         ]),
       ),
     );
+    if (snap.fit) add("gaps fit", async () => snap.fit);
     const owners = [...new Set(snap.locations.map((l) => l.owner ?? GM.NO_OWNER))].sort();
     const filters = [
       {},
