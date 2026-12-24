@@ -9,7 +9,7 @@ import {
   type HubSpotLane,
   type HubSpotSyncState,
 } from "@/lib/sources/hubspot-sync-cursor";
-import { splitOldDirectDuplicates, type SavedBOrder } from "@/lib/sources/hubspot-old-direct";
+import { oldDirectNote, planOldDirect, type OldDirectMatch, type SavedBOrder } from "@/lib/sources/hubspot-old-direct";
 import { runHubSpotLanes } from "@/lib/sources/hubspot-sync-lanes";
 import { emptyPull, persistBundle, refreshDerivedTables } from "@/lib/sources/persist";
 import type { OrderDraft, SyncResult } from "@/lib/sources/types";
@@ -20,7 +20,8 @@ const GEOCODE_MS = 30_000;
 export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, syncRunId: string): Promise<SyncResult> {
   const token = hubspotAccessToken();
   if (!token) return { ok: false, message: "HUBSPOT_ACCESS_TOKEN is empty." };
-  const skipped: string[] = [];
+  const leftOut: OldDirectMatch[] = [];
+  const check: OldDirectMatch[] = [];
   const result = await runHubSpotLanes({
     load: (lane) => loadLane(sql, organizationId, lane),
     fetch: async (state, deadline) => {
@@ -28,20 +29,47 @@ export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, sync
       return fetchHubSpotStreamPage(token, state, deadline, companyIds, companyIds.length < CONTACT_PAGE);
     },
     save: async (page, state) => {
-      let orders = page.orders;
-      if (state.lane === "old_direct" && orders.length) {
-        const split = splitOldDirectDuplicates(orders, await savedBOrders(sql, organizationId, orders));
-        orders = split.kept;
-        skipped.push(...split.duplicates.map(({ order, match }) => `${order.hubspotOrderName} (${match.name})`));
-      }
+      const plan = state.lane === "old_direct" && page.orders.length ? await oldDirectPlan(sql, organizationId, page.orders) : null;
+      const orders = plan?.save ?? page.orders;
       const bundle = { ...emptyPull(""), ...page, orders, skipRaw: true, deferDerived: true };
       await persistBundle(sql, { organizationId, source: "hubspot", partner: "", syncRunId, bundle });
+      if (!plan) return;
+      leftOut.push(...plan.leftOut);
+      check.push(...plan.check);
+      await clearArrivals(sql, organizationId, plan.added);
     },
     saveState: (state) => saveLane(sql, organizationId, state),
     derive: () => refreshDerivedTables(sql, organizationId, GEOCODE_MS),
   });
-  const note = skipped.length ? ` Left out ${skipped.length} old Direct orders already saved as #B-: ${skipped.join(", ")}.` : "";
-  return { ok: true, message: `${result.message}${note}`, continue: result.continue };
+  return { ok: true, message: `${result.message}${oldDirectNote(leftOut, check)}`, continue: result.continue };
+}
+
+async function oldDirectPlan(sql: Sql, organizationId: string, orders: readonly OrderDraft[]) {
+  const ids = orders.map((order) => order.externalId);
+  const [bOrders, saved] = await Promise.all([
+    savedBOrders(sql, organizationId, orders),
+    sql`
+      SELECT external_id FROM orders
+      WHERE organization_id = ${organizationId} AND source = 'hubspot' AND external_id = ANY(${ids})
+    `,
+  ]);
+  return planOldDirect(orders, bOrders, new Set(saved.map((row) => String(row.external_id))));
+}
+
+/**
+ * Saving a new order notes when it arrived, and an arrival after a "Remove from my list" brings the location back.
+ * An order from 2022 or 2023 is not news, so it counts as old, like every order saved before arrivals were kept.
+ */
+async function clearArrivals(sql: Sql, organizationId: string, orders: readonly OrderDraft[]) {
+  if (!orders.length) return;
+  await sql`
+    DELETE FROM order_arrivals
+    WHERE order_id IN (
+      SELECT id FROM orders
+      WHERE organization_id = ${organizationId} AND source = 'hubspot'
+        AND external_id = ANY(${orders.map((order) => order.externalId)})
+    )
+  `;
 }
 
 /** Paid `#B-` orders of the same companies, to catch an old order that was entered again under a `#B-` name. */

@@ -27,7 +27,7 @@ Two closed sets of old Shopify orders count exactly like `#B-`. The rule is `old
 | Order total | Above $0 | Above $0 |
 | Orders found Dec 24, 2026 | 54 | 20 |
 
-An old order is left out when the same company already has a `#B-` order within $1 and 3 days. The sync message names any it leaves out. On Dec 24, 2026 there were none.
+An old order is left out when the same company already has a `#B-` order within $1 and 3 days. The sync message names any it leaves out. On Dec 24, 2026 there were none. The $0 and `#B-` checks apply only when an order is first saved. After that, changes in HubSpot always reach ARK, and a later match is named in the sync message as a possible double count.
 
 Headline revenue, SKU mix, and channel trends sum Direct and sales TO only. Sales through is HubSpot `#K-` / `#DSD-` / `#U-` on the channel tabs and the through side of the distributor panel. Shopify, the KEHE sales sheet, and DSD Drive reports are not used for those KPIs.
 

@@ -79,6 +79,19 @@ describe("HubSpot sync lanes", () => {
     assert.ok(Date.parse(saved.orders!.watermark!) > Date.parse("2026-12-21T16:00:00Z"));
   });
 
+  it("reads the old Direct orders after companies and tickets, and before the tables are rebuilt", async () => {
+    const { run, log, saved } = sync({});
+    await run;
+    assert.ok(log.indexOf("tickets:1") < log.indexOf("orders_fl:1"));
+    assert.ok(log.indexOf("orders_airgoods:1") < log.indexOf("derive"));
+    assert.equal(saved.old_direct?.mode, "incremental");
+    const failed = sync({ fail: "orders_airgoods" });
+    await assert.rejects(failed.run, /HubSpot said no/);
+    assert.equal(failed.saved.records?.mode, "incremental");
+    assert.equal(failed.saved.old_direct?.stream, "orders_airgoods");
+    assert.ok(failed.log.includes("derive"));
+  });
+
   it("keeps saved orders when a later record type fails", async () => {
     const { run, log, saved } = sync({ fail: "tickets" });
     await assert.rejects(run, /HubSpot said no/);

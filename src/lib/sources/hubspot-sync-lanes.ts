@@ -26,7 +26,7 @@ export type HubSpotLaneSteps = {
 };
 
 /**
- * One sync. Orders, then old Direct orders, then companies and tickets, then contacts. Each lane carries on from its own saved place, and the
+ * One sync. Orders, then companies and tickets, then old Direct orders, then contacts. Each lane carries on from its own saved place, and the
  * place is saved only after the rows are. A pass left over from an earlier sync is finished first and then a new one
  * starts, so every sync that reaches the end of orders has the newest ones.
  */
@@ -61,7 +61,7 @@ export async function runHubSpotLanes(steps: HubSpotLaneSteps) {
   }
 
   try {
-    for (const lane of ["orders", "old_direct", "records"] as const) {
+    for (const lane of ["orders", "records", "old_direct"] as const) {
       const done = await runLane(lane, runStart + RECORDS_BUDGET_MS);
       if (!done) unfinished ??= states.get(lane)!;
     }

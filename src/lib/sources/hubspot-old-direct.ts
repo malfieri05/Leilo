@@ -9,7 +9,7 @@ import type { OrderDraft } from "@/lib/sources/types";
  *   since then are named `#B-`.
  *
  * Every part of a rule has to match, so a new order can never fall in. The other `#B-` rules then apply unchanged:
- * dates, company, channel, and cancelled or refunded orders counting $0. Orders of $0 are left out.
+ * dates, company, channel, and cancelled or refunded orders counting $0. `planOldDirect` leaves out $0 orders.
  */
 const WHOLESALE_STORE = "florida-leilo.myshopify.com";
 
@@ -22,8 +22,6 @@ type Properties = Record<string, string | null | undefined>;
 
 export function oldDirectKind(properties: Properties): OldDirectKind | null {
   if ((properties.hs_source_store ?? "").trim().toLowerCase() !== WHOLESALE_STORE) return null;
-  const total = Number((properties.hs_total_price ?? "").trim() || NaN);
-  if (!(total > 0)) return null;
   const created = createdMs(properties.hs_external_created_date);
   const name = normalizeHubSpotOrderName(properties.hs_order_name);
   if (/^#FL-\d{4}$/.test(name) && within(created, FL_CREATED)) return "fl";
@@ -54,22 +52,45 @@ export type SavedBOrder = { name: string; companyId: string; revenue: number; sh
 const SAME_AMOUNT = 1;
 const SAME_DATE_DAYS = 3;
 
+export type OldDirectMatch = { order: OrderDraft; match: SavedBOrder };
+
 /**
- * Leaves out an old order that is already in ARK as a `#B-` order: same company, within $1 and within 3 days.
- * Each `#B-` order can account for one old order only.
+ * Which old orders to save. A new one needs to be paid, and is left out when it is already in ARK as a `#B-` order:
+ * same company, within $1 and within 3 days. Each `#B-` order can account for one old order only.
+ * One that is already saved always goes through, so a later change in HubSpot (even to $0) reaches ARK. If it now
+ * matches a `#B-` order it is reported, not removed.
  */
-export function splitOldDirectDuplicates(orders: readonly OrderDraft[], saved: readonly SavedBOrder[]) {
-  const kept: OrderDraft[] = [];
-  const duplicates: { order: OrderDraft; match: SavedBOrder }[] = [];
+export function planOldDirect(
+  orders: readonly OrderDraft[],
+  bOrders: readonly SavedBOrder[],
+  savedIds: ReadonlySet<string>,
+) {
+  const save: OrderDraft[] = [];
+  const added: OrderDraft[] = [];
+  const leftOut: OldDirectMatch[] = [];
+  const check: OldDirectMatch[] = [];
   const used = new Set<SavedBOrder>();
   for (const order of orders) {
-    const match = saved.find((other) => !used.has(other) && isSameSale(order, other));
-    if (match) {
-      used.add(match);
-      duplicates.push({ order, match });
-    } else kept.push(order);
+    const saved = savedIds.has(order.externalId);
+    if (!saved && !(Number(order.revenue) > 0)) continue;
+    const match = bOrders.find((other) => !used.has(other) && isSameSale(order, other));
+    if (match) used.add(match);
+    if (match) (saved ? check : leftOut).push({ order, match });
+    if (match && !saved) continue;
+    save.push(order);
+    if (!saved) added.push(order);
   }
-  return { kept, duplicates };
+  return { save, added, leftOut, check };
+}
+
+/** Added to the sync message. Empty when nothing matched. */
+export function oldDirectNote(leftOut: readonly OldDirectMatch[], check: readonly OldDirectMatch[]) {
+  const names = (rows: readonly OldDirectMatch[]) =>
+    rows.map(({ order, match }) => `${order.hubspotOrderName} (${match.name})`).join(", ");
+  const parts: string[] = [];
+  if (leftOut.length) parts.push(`Left out old Direct orders already saved as #B-: ${names(leftOut)}.`);
+  if (check.length) parts.push(`Possible double count, already saved, check in HubSpot: ${names(check)}.`);
+  return parts.length ? ` ${parts.join(" ")}` : "";
 }
 
 function isSameSale(order: OrderDraft, other: SavedBOrder) {

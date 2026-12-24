@@ -19,12 +19,12 @@ export type HubSpotStream = (typeof HUBSPOT_STREAMS)[number];
 export type HubSpotSyncMode = "backfill" | "incremental";
 
 /**
- * Four lanes, each with its own saved place. Every sync reads orders first, then the old Direct orders, then companies
- * and tickets, then contacts, so a long contact read never holds up new orders.
+ * Four lanes, each with its own saved place. Every sync reads orders first, then companies and tickets, then the old
+ * Direct orders, then contacts, so a long contact read never holds up new orders.
  * The old Direct orders (hubspot-old-direct.ts) have their own lane so that they are read in full once, even where the
  * orders lane is already past its first full read.
  */
-export const HUBSPOT_LANES = ["orders", "old_direct", "records", "contacts"] as const;
+export const HUBSPOT_LANES = ["orders", "records", "old_direct", "contacts"] as const;
 export type HubSpotLane = (typeof HUBSPOT_LANES)[number];
 
 const LANE_STREAMS: Record<HubSpotLane, readonly HubSpotStream[]> = {

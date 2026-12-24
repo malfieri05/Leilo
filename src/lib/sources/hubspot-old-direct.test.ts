@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { oldDirectKind, splitOldDirectDuplicates, type SavedBOrder } from "@/lib/sources/hubspot-old-direct";
+import { oldDirectKind, oldDirectNote, planOldDirect, type SavedBOrder } from "@/lib/sources/hubspot-old-direct";
 import { classifyHubSpotOverviewOrder } from "@/lib/sources/hubspot-sales-segment";
 import { applySliceResult, laneFromLegacy, searchFiltersForState } from "@/lib/sources/hubspot-sync-cursor";
 import type { OrderDraft } from "@/lib/sources/types";
@@ -38,7 +38,6 @@ describe("old Direct orders", () => {
     no({ hs_external_created_date: "2022-08-01T00:00:00Z" });
     no({ hs_external_created_date: "2026-05-01T00:00:00Z" });
     no({ hs_external_created_date: null });
-    for (const hs_total_price of ["0", "", null, "-20"]) no({ hs_total_price });
     no({ hs_source_store: "another-store.myshopify.com" });
     no({ hs_source_store: null });
 
@@ -48,7 +47,6 @@ describe("old Direct orders", () => {
     no({ hs_tags: null }, airgoods);
     no({ hs_external_created_date: "2023-07-31T23:59:59Z" }, airgoods);
     no({ hs_external_created_date: "2024-01-01T00:00:00Z" }, airgoods);
-    no({ hs_total_price: "0" }, airgoods);
   });
 
   it("classifies them the way a #B- order is classified, and still ignores the name alone", () => {
@@ -76,12 +74,13 @@ describe("old Direct double-count guard", () => {
   const b = (change: Partial<SavedBOrder> = {}): SavedBOrder => ({
     name: "#B-3300", companyId: "77", revenue: 215.28, shipDate: "2023-09-06", ...change,
   });
-  const left = (orders: OrderDraft[], saved: SavedBOrder[]) => splitOldDirectDuplicates(orders, saved).duplicates.length;
+  const none = new Set<string>();
+  const left = (orders: OrderDraft[], saved: SavedBOrder[]) => planOldDirect(orders, saved, none).leftOut.length;
 
   it("leaves out an order already saved as #B-", () => {
-    const { kept, duplicates } = splitOldDirectDuplicates([order()], [b()]);
-    assert.equal(kept.length, 0);
-    assert.equal(duplicates[0]?.match.name, "#B-3300");
+    const plan = planOldDirect([order({ hubspotOrderName: "A631199" })], [b()], none);
+    assert.equal(plan.save.length, 0);
+    assert.match(oldDirectNote(plan.leftOut, plan.check), /Left out old Direct orders already saved as #B-: A631199 \(#B-3300\)/);
     assert.equal(left([order()], [b({ revenue: 215, shipDate: "2023-09-09" })]), 1);
   });
 
@@ -90,7 +89,20 @@ describe("old Direct double-count guard", () => {
     assert.equal(left([order()], [b({ revenue: 217 })]), 0);
     assert.equal(left([order()], [b({ shipDate: "2023-09-10" })]), 0);
     assert.equal(left([order({ accountExternalId: null })], [b()]), 0);
-    assert.equal(left([order({ revenue: 0 })], [b({ revenue: 0.5 })]), 0);
+    assert.equal(oldDirectNote([], []), "");
+  });
+
+  it("does not add an unpaid order", () => {
+    for (const revenue of [0, null, -5]) assert.equal(planOldDirect([order({ revenue })], [], none).save.length, 0);
+  });
+
+  it("always updates an order that is already saved, and reports a later match", () => {
+    const saved = new Set(["1"]);
+    const zero = planOldDirect([order({ revenue: 0 })], [b()], saved);
+    assert.deepEqual([zero.save.length, zero.added.length, zero.check.length], [1, 0, 0]);
+    const later = planOldDirect([order({ hubspotOrderName: "A631199" })], [b()], saved);
+    assert.deepEqual([later.save.length, later.leftOut.length, later.check.length], [1, 0, 1]);
+    assert.match(oldDirectNote(later.leftOut, later.check), /Possible double count.*A631199 \(#B-3300\)/);
   });
 
   it("lets one #B- order stand for one old order only", () => {
