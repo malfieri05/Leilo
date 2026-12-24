@@ -37,6 +37,7 @@ import { POD_KIND_LABELS } from "@/lib/pods/events";
 import { velocityOf, velocityText } from "@/lib/pods/velocity-model";
 import { VELOCITY_TIPS } from "@/lib/pods/velocity-tips";
 import { DISTRIBUTOR_KIND_LABELS, type DistributorDetail as DistributorDetailData } from "@/lib/directory/types";
+import type { SupplyRow } from "@/lib/supply/model";
 
 export function DistributorDetail({
   data,
@@ -44,6 +45,7 @@ export function DistributorDetail({
   fillHref,
   canAddNote,
   activity,
+  supply,
 }: {
   data: DistributorDetailData;
   input: SearchInput;
@@ -51,6 +53,8 @@ export function DistributorDetail({
   fillHref: string;
   /** False while HubSpot writes are turned off, which hides the button. */
   canAddNote: boolean;
+  /** KEHE weeks of supply; shown only on KEHE's page. */
+  supply?: SupplyRow[];
   activity: ReactNode;
 }) {
   const { distributor, scope } = data;
@@ -273,7 +277,11 @@ export function DistributorDetail({
               hasThroughData={through}
             />
           </div>
-          <AccountSkuPanel rows={skus} noun="distributor" />
+          <AccountSkuPanel
+            rows={skus}
+            noun="distributor"
+            supply={distributor.throughKey === "kehe" ? supply : undefined}
+          />
           <div className="flex flex-col gap-6">
             <ContactsPanel contacts={data.contacts} />
             <div id="activity" className="scroll-mt-24">

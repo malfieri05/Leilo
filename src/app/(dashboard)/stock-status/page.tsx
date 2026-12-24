@@ -5,8 +5,10 @@ import { KeheFillInventoryView } from "@/components/kehe-fill-inventory-view";
 import { Panel } from "@/components/panel";
 import { SalesChannelFrame } from "@/components/sales-channel-frame";
 import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales-overview-chrome";
+import { WeeksOfSupplySection } from "@/components/supply/weeks-of-supply";
 import { loadKeheOverview } from "@/lib/sources/kehe-overview";
 import { parseSalesQuery, type SalesQuery } from "@/lib/sources/sales-overview-model";
+import { loadWeeksOfSupply } from "@/lib/supply/load";
 
 export const metadata: Metadata = { title: "Stock Status / Fill Rates" };
 
@@ -58,10 +60,16 @@ async function FillInventoryResults({
   const params = await searchParams;
   const parsed = parseSalesQuery({ ...params, channel: "kehe" }, await salesNow());
   const storeId = storeParam(params.store);
-  const report = await loadKeheOverview(parsed.query.region, parsed.period, parsed.today, storeId);
+  const [report, supply] = await Promise.all([
+    loadKeheOverview(parsed.query.region, parsed.period, parsed.today, storeId),
+    loadWeeksOfSupply(parsed.today),
+  ]);
 
   return (
     <SalesChannelFrame channel="kehe">
+      <div className="mb-10">
+        <WeeksOfSupplySection result={supply} />
+      </div>
       {report.state === "no-database" ? (
         <Panel title="Stock Status / Fill Rates">
           <p className="text-sm text-muted">The database is not connected.</p>

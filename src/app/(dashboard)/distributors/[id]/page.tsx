@@ -9,6 +9,8 @@ import { activityWritesEnabled } from "@/lib/activity/write";
 import { getDistributor } from "@/lib/directory";
 import { firstParam, parseDirectoryScope } from "@/lib/directory/params";
 import { fillInventoryHref } from "@/lib/sales-channel";
+import { todayIso } from "@/lib/sources/sales-overview-model";
+import { loadWeeksOfSupply } from "@/lib/supply/load";
 
 export const metadata: Metadata = { title: "Distributor" };
 
@@ -31,7 +33,7 @@ async function DistributorDetailResults({
   const { id } = await params;
   const input = await searchParams;
   const { scope, query } = parseDirectoryScope(input, new Date());
-  const result = await getDistributor(id, scope);
+  const [result, supply] = await Promise.all([getDistributor(id, scope), loadWeeksOfSupply(todayIso())]);
   const notice = stateNotice(result, "Distributor");
   if (notice) return notice;
   if (result.state !== "ready") return null;
@@ -42,6 +44,7 @@ async function DistributorDetailResults({
       input={input}
       fillHref={`${fillInventoryHref(query)}#kehe-fill`}
       canAddNote={activityWritesEnabled()}
+      supply={supply.state === "ready" ? supply.data.rows : undefined}
       activity={
         <Suspense
           fallback={

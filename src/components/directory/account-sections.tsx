@@ -6,6 +6,8 @@ import { RecordsButton } from "@/components/directory/account-records";
 import { DataTable, EmptyRows, NameLink, StatusBadge, Td, Th } from "@/components/directory/directory-ui";
 import { canPodText, formatCount, formatDay, formatMoney, formatPct, mixPodText } from "@/components/directory/format";
 import { Panel } from "@/components/panel";
+import { InfoTip } from "@/components/info-tip";
+import { SUPPLY_TIPS, WeeksBadge } from "@/components/supply/weeks-of-supply";
 import { SheetCsv } from "@/components/table-csv";
 import { monthlyPoints, podCount, type LocationStatusKey, type SkuListRow } from "@/lib/directory/account-view";
 import { revenueLabel } from "@/lib/directory/columns";
@@ -19,6 +21,7 @@ import {
   type DirectoryScope,
 } from "@/lib/directory/types";
 import { flavorColor } from "@/lib/flavor-color";
+import { supplyForFlavor, type SupplyRow } from "@/lib/supply/model";
 import type { LocationRecord } from "@/lib/metric-records-model";
 
 const ORDERS_SHOWN = 15;
@@ -263,7 +266,16 @@ function podAction(rows: SkuListRow[]) {
   return `${formatCount(can.carried)} of ${formatCount(can.of)} can · ${formatCount(mix.carried)} of ${formatCount(mix.of)} Kava powder PODs`;
 }
 
-export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun | "distributor" }) {
+export function AccountSkuPanel({
+  rows,
+  noun,
+  supply,
+}: {
+  rows: SkuListRow[];
+  noun: Noun | "distributor";
+  /** KEHE weeks of supply, shown as a column on the KEHE distributor page. */
+  supply?: SupplyRow[];
+}) {
   const groups: { name: string; rows: SkuListRow[] }[] = [];
   for (const row of rows) {
     const name = row.kind === "flavor" ? `${row.group} (PODs)` : row.kind === "format" ? "Formats" : row.group;
@@ -281,7 +293,16 @@ export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun
           <DataTable compact>
             <thead>
               <tr>
-                <Th>Product</Th>
+                <Th>
+                  {supply ? (
+                    <span className="inline-flex items-center gap-1">
+                      Product · weeks of supply
+                      <InfoTip text={SUPPLY_TIPS.distributor} ariaLabel="About weeks of supply" />
+                    </span>
+                  ) : (
+                    "Product"
+                  )}
+                </Th>
                 <Th>Last ordered</Th>
               </tr>
             </thead>
@@ -311,6 +332,7 @@ export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun
                       {row.note && row.state === "not-carried" ? (
                         <span className="mt-0.5 block pl-5 text-xs text-muted">{row.note}</span>
                       ) : null}
+                      {supply ? <FlavorSupply row={row} supply={supply} /> : null}
                     </Td>
                     <Td muted>{row.lastOrdered ? formatDay(row.lastOrdered) : noun === "distributor" ? "—" : "Never"}</Td>
                   </tr>
@@ -330,5 +352,23 @@ export function AccountSkuPanel({ rows, noun }: { rows: SkuListRow[]; noun: Noun
         </div>
       )}
     </Panel>
+  );
+}
+
+/** Weeks of supply for a flavor row: its single-unit SKU, then its 4-pack when KEHE stocks one. */
+function FlavorSupply({ row, supply }: { row: SkuListRow; supply: SupplyRow[] }) {
+  if (row.kind !== "flavor") return null;
+  const kind = /powder/i.test(row.group) ? "powder" : "can";
+  const matches = supplyForFlavor(supply, row.name, kind);
+  if (!matches.length) return <span className="mt-1 block pl-5 text-xs text-muted">Not in KEHE stock</span>;
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-1.5 pl-5">
+      {matches.map((match) => (
+        <span key={match.upc} className="inline-flex items-center gap-1">
+          {match.fourPack ? <span className="text-xs text-muted">4-pack</span> : null}
+          <WeeksBadge row={match} />
+        </span>
+      ))}
+    </span>
   );
 }

@@ -9,7 +9,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 3 | POD gaps / white space (`/pod-gaps`, under Accounts; Gaps panels on account and location pages; My Accounts tile) | Done |
 | 4 | Velocity: dollars and units per POD per week | Done |
 | 5 | Rep scorecard / My Accounts | Done |
-| 6 | Distributor weeks of supply (goes on Stock Status / Fill Rates, `/stock-status`) | Not started |
+| 6 | Distributor weeks of supply (on Stock Status / Fill Rates, `/stock-status`, and the KEHE distributor page). KEHE only: no other distributor sends stock data, and KEHE orders don't say which warehouse shipped, so it is per SKU across all KEHE warehouses | Done |
 | 7 | Promo tracker: on Promo Calendar (`/promo-calendar`), plus a promo summary on each account with a promo | Later (see below) |
 | 8 | Charts: new vs lost locations waterfall, POD growth over time, state heat map, cohort chart | Done |
 | 9 | Last-synced badge | Done |
