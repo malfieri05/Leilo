@@ -37,7 +37,7 @@ export async function avgRevenuePerLocationFor(generation: number, territory: Re
 }
 
 export async function queryLocationAverage(sql: Sql, organizationId: string, territory: RegionKey, asOf: string): Promise<LocationAverage> {
-  const rows = await queryLocationRunRates(sql, organizationId, territory, asOf);
+  const rows = averagedLocations(await queryLocationRunRates(sql, organizationId, territory, asOf));
   const window = runRateWindow(asOf);
   return {
     ...averageRunRate(rows),
@@ -47,18 +47,46 @@ export async function queryLocationAverage(sql: Sql, organizationId: string, ter
   };
 }
 
-export type LocationRunRateRow = { locationId: string; rootId: string; firstOrder: string | null; monthly: number; tooEarly: boolean };
+export type LocationRunRateRow = {
+  locationId: string;
+  rootId: string;
+  firstOrder: string | null;
+  monthly: number;
+  tooEarly: boolean;
+  /** For a store of a self-distribution chain, the chain's active locations (its rate is the chain's ÷ this); else 1. */
+  share: number;
+  selfDistribution: boolean;
+};
+
+/**
+ * The locations an average counts. Only stores with orders have a row, so a self-distribution chain is replaced by
+ * one row per active store, each at the chain's run rate ÷ active stores, however many of them the orders sit on.
+ */
+export function averagedLocations(rows: readonly LocationRunRateRow[]): LocationRunRateRow[] {
+  const out: LocationRunRateRow[] = [];
+  const chains = new Map<string, LocationRunRateRow>();
+  for (const row of rows) {
+    if (!row.selfDistribution) out.push(row);
+    else if (!chains.has(row.rootId)) chains.set(row.rootId, row);
+  }
+  for (const row of chains.values()) {
+    for (let i = 0; i < Math.max(1, row.share); i += 1) out.push(row);
+  }
+  return out;
+}
 
 /** Every location's run rate in a territory as of a day. */
 export async function queryLocationRunRates(sql: Sql, organizationId: string, territory: RegionKey, asOf: string): Promise<LocationRunRateRow[]> {
   const rows = await runRateQuery(sql, organizationId, territory, asOf, (asOfSlot) =>
-    `SELECT loc_id::text AS loc_id, root_id::text AS root_id, rr_first::text AS rr_first, rr_monthly, rr_too_early, ${asOfSlot}::text AS rr_as_of FROM rr_loc`);
+    `SELECT loc_id::text AS loc_id, root_id::text AS root_id, rr_first::text AS rr_first, rr_monthly, rr_too_early, rr_share, rr_self, ${asOfSlot}::text AS rr_as_of FROM rr_loc`);
   return rows.map((row) => ({
     locationId: String(row.loc_id),
     rootId: String(row.root_id),
     firstOrder: row.rr_first ? String(row.rr_first).slice(0, 10) : null,
     monthly: Number(row.rr_monthly ?? 0) || 0,
     tooEarly: row.rr_too_early === true,
+    share: Number(row.rr_share ?? 1) || 1,
+    selfDistribution: row.rr_self === true,
   }));
 }
 
@@ -71,12 +99,32 @@ export async function queryParentRunRates(sql: Sql, organizationId: string, terr
   return new Map(rows.map((row) => [String(row.root_id), parentRunRateFromRow(row)]));
 }
 
+/**
+ * The run-rate columns (`rr_first`, `rr_window`, `rr_to_date`, `rr_share`, `rr_self`, `rr_as_of`) for a store of a
+ * self-distribution chain that has no orders of its own: the chain's figures and active store count, as the Retailer
+ * Map popup shows. Null when the chain is not self-distribution. Reads only the chain's orders.
+ */
+export async function queryChainStoreRunRateRow(
+  sql: Sql,
+  organizationId: string,
+  territory: RegionKey,
+  asOf: string,
+  rootId: string,
+): Promise<Record<string, unknown> | null> {
+  const rows = await runRateQuery(sql, organizationId, territory, asOf, (asOfSlot, bind) =>
+    `SELECT c.rr_first::text AS rr_first, c.rr_window, c.rr_to_date, GREATEST(n.active, 1) AS rr_share, TRUE AS rr_self,
+            ${asOfSlot}::text AS rr_as_of
+     FROM rr_self_in c JOIN rr_self_n n ON n.root_id = c.root_id
+     WHERE c.root_id = ${bind(rootId)}::uuid`);
+  return rows[0] ?? null;
+}
+
 async function runRateQuery(
   sql: Sql,
   organizationId: string,
   territory: RegionKey,
   asOf: string,
-  select: (asOfSlot: string) => string,
+  select: (asOfSlot: string, bind: (value: unknown) => string) => string,
 ): Promise<Record<string, unknown>[]> {
   const params: unknown[] = [organizationId];
   const bind = (value: unknown) => {
@@ -102,6 +150,6 @@ async function runRateQuery(
       ${excludeDistributorAccountSql("a")}
   ),
   ${runRateCtes(slots, self)}
-  ${select(slots.asOf)}`;
+  ${select(slots.asOf, bind)}`;
   return (await sql.query(text, params)) as Record<string, unknown>[];
 }

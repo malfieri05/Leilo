@@ -1,4 +1,5 @@
 import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
+import { queryChainStoreRunRateRow } from "@/lib/run-rate-load";
 import type { Sql } from "@/lib/db";
 import { channelDistributor, type DistributorCompany } from "@/lib/directory/account-view";
 import { asRows, blank, dateOnly, num, round1, str, withDirectoryDb } from "@/lib/directory/db-access";
@@ -131,7 +132,7 @@ export function getLocation(id: string, scope: DirectoryScope): Promise<Loaded<L
     const orderedRow = rows[0]?.row as Record<string, unknown> | undefined;
     const location = orderedRow
       ? toLocationRow(orderedRow)
-      : await loadUnorderedLocation(sql, organizationId, found.id, found.rootId);
+      : await loadUnorderedLocation(sql, organizationId, found.id, found.rootId, scope);
     if (!location) return { state: "not-found" };
     const [account, extras, channels, fill] = await Promise.all([
       loadAccountWithLocations(sql, organizationId, scope, found.rootId, false).then((value) => value.account),
@@ -282,7 +283,10 @@ async function loadUnorderedLocation(
   organizationId: string,
   id: string,
   rootId: string,
+  scope: DirectoryScope,
 ): Promise<AccountLocationRow | null> {
+  // A store of a self-distribution chain shows the chain's run rate ÷ its active stores, as on the Retailer Map.
+  const chainRate = queryChainStoreRunRateRow(sql, organizationId, scope.region, scope.asOf, rootId);
   const rows = asRows(
     await sql.query(
       `WITH ${hubspotIndustryCte()}
@@ -301,5 +305,6 @@ async function loadUnorderedLocation(
     ),
   );
   const row = rows[0];
-  return row ? { ...toLocationRow({ ...row, keys: [] }), hasOrdered: false } : null;
+  const rate = await chainRate;
+  return row ? { ...toLocationRow({ ...row, ...(rate ?? {}), keys: [] }), hasOrdered: false } : null;
 }
