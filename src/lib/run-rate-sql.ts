@@ -1,3 +1,5 @@
+// Circular with directory/sql.ts, safe: only called inside functions.
+import { storedStatusKeySql } from "@/lib/directory/sql";
 import { runRateSql, tooEarlySql } from "@/lib/run-rate";
 import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { overviewLandedSql } from "@/lib/sources/landed-state";
@@ -11,7 +13,7 @@ import type { RegionKey } from "@/lib/sources/sales-overview-model";
  * `runRateCtes` expects two CTEs before it:
  * - `paid` (loc_id, root_id, ship_date, revenue): the page's retailer-paid order rows, one per order.
  * - `tree` (id, root_id): every HubSpot company with its chain root.
- * and `selfPaid`, a SELECT of (root_id, ship_date, revenue) for every paid order of the self-distribution chains,
+ * and `selfPaid`, a SELECT of (loc_id, root_id, ship_date, revenue) for every paid order of the self-distribution chains,
  * without the page's narrowing filters, so a chain's run rate is the whole chain's even on one store's page.
  *
  * It adds:
@@ -42,17 +44,27 @@ export function runRateCtes(slots: { asOf: string; from: string; to: string }, s
     WHERE m.self_distribution
   ),
   rr_self_in AS (
-    SELECT q.root_id, ${range("q")}
+    SELECT q.root_id, ${range("q")}, bool_or(q.loc_id = q.root_id) AS rr_root_orders
     FROM (${selfPaid}) q
     GROUP BY q.root_id
   ),
-  -- A chain's active locations are the stores the Retailer Map shows for it: every company under the parent, plus the
-  -- parent when it orders itself.
+  -- A chain's active locations: the stores under the parent whose HubSpot Type (their own, else their parent's, else
+  -- the chain root's) is Key, Mature, New or At Risk Customer, as on the Retailer Map, distributors left out; plus the
+  -- parent when it orders itself. Both from the whole chain, not the page's filters, so a store's page and the lists
+  -- divide by the same count. Not limited to the region: a chain's stores are counted wherever they are.
   rr_self_n AS (
     SELECT s.root_id,
-           (SELECT COUNT(*) FROM tree t WHERE t.root_id = s.root_id AND t.id <> t.root_id)
-             + CASE WHEN EXISTS (SELECT 1 FROM rr_loc_in l WHERE l.loc_id = s.root_id) THEN 1 ELSE 0 END AS active
+           (SELECT COUNT(*)
+              FROM tree t
+              JOIN accounts m ON m.id = t.id
+              LEFT JOIN accounts p ON p.id = m.parent_account_id
+              JOIN accounts r ON r.id = t.root_id
+             WHERE t.root_id = s.root_id AND t.id <> t.root_id
+               AND ${storedStatusKeySql("COALESCE(NULLIF(btrim(m.customer_type), ''), NULLIF(btrim(p.customer_type), ''), NULLIF(btrim(r.customer_type), ''))")} IN ('key', 'mature', 'new', 'at-risk')
+               ${excludeDistributorAccountSql("m")})
+             + CASE WHEN COALESCE(c.rr_root_orders, FALSE) THEN 1 ELSE 0 END AS active
     FROM rr_self s
+    LEFT JOIN rr_self_in c ON c.root_id = s.root_id
   ),
   rr_loc AS (
     SELECT z.*, ${rate("z")} / z.rr_share AS rr_monthly, ${early("z")} AS rr_too_early
@@ -94,7 +106,7 @@ export function runRateCtes(slots: { asOf: string; from: string; to: string }, s
  * region rule and distributor exclusion as the directory. Reads `tree` and `rr_self`.
  */
 export function selfPaidSql(region: RegionKey, params: unknown[]) {
-  return `SELECT t.root_id, o.ship_date, o.revenue
+  return `SELECT a.id AS loc_id, t.root_id, o.ship_date, o.revenue
       FROM orders o
       JOIN accounts a ON a.id = o.account_id
       JOIN tree t ON t.id = a.id AND t.root_id IN (SELECT root_id FROM rr_self)
