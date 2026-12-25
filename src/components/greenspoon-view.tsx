@@ -21,7 +21,7 @@ const LINKS: { label: string; url: string; icon: ReactNode }[] = [
 
 export function GreenspoonView() {
   return (
-    <Panel title="Greenspoon" csv={null}>
+    <Panel title="Reports and files" csv={null}>
       <ul className="grid gap-4 lg:grid-cols-3">
         {LINKS.map((link) => (
           <li key={link.label}>
@@ -34,7 +34,7 @@ export function GreenspoonView() {
               <svg
                 viewBox="0 0 20 20"
                 aria-hidden
-                className="h-6 w-6 shrink-0 text-lagoon"
+                className="h-6 w-6 shrink-0 text-heading"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.5"
