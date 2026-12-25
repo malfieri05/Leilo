@@ -32,14 +32,21 @@ export type VelocityCell = {
  * A POD's span, the same rule as the velocity SQL in velocity.ts: 12+ months old uses the window's days; newer uses
  * the days since its first order, at least 7 and at most the window. Under 60 days it is too early.
  */
+function addDays(day: string, days: number) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 export function podClock(first: string, asOf: string) {
   const window = runRateWindow(asOf);
   const windowDays = daysIn(window.from, window.to);
   const since = daysIn(first, asOf) - 1;
   const established = first <= window.from;
+  const days = established ? windowDays : Math.min(Math.max(7, since), windowDays);
   return {
     established,
-    days: established ? windowDays : Math.min(Math.max(7, since), windowDays),
+    days,
+    /** First day whose sales count: the window's start, the first order, or, when the weeks are capped, the window's length before `asOf`. */
+    countFrom: established ? window.from : since >= windowDays ? addDays(asOf, -(windowDays - 1)) : first,
     tooEarly: since < TOO_EARLY_DAYS,
   };
 }

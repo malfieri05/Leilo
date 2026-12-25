@@ -130,7 +130,8 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
        ),
        -- Per POD (location × flavor or product, per group): its clock starts at the location's first order of it.
        -- 12+ months old: sales in the last 12 full months ÷ the window's weeks. Newer: sales since the first order ÷
-       -- weeks since it (at least 1, at most the window). Under 60 days: counted apart, never in the velocity.
+       -- weeks since it (at least 1, at most the window; when capped, only the sales of the window's length before the
+       -- end count, so sales and weeks cover the same days). Under 60 days: counted apart, never in the velocity.
        pod_lines AS (
          SELECT x.*, MIN(x.ship_date) OVER (PARTITION BY x.g, x.loc_id, x.kind, x.item) AS first
          FROM (
@@ -148,7 +149,7 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
                 COALESCE(SUM(revenue) FILTER (WHERE counts AND units <= 0), 0) AS no_units
          FROM (
            SELECT l.*, CASE WHEN l.first <= ${winFrom}::date THEN l.ship_date BETWEEN ${winFrom}::date AND ${winTo}::date
-                            ELSE l.ship_date BETWEEN l.first AND ${toSlot}::date END AS counts
+                            ELSE l.ship_date BETWEEN GREATEST(l.first, ${toSlot}::date - (${winTo}::date - ${winFrom}::date)) AND ${toSlot}::date END AS counts
            FROM pod_lines l
          ) y
          GROUP BY g, kind, item, loc_id, first
