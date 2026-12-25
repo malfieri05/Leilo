@@ -91,7 +91,7 @@ describe("retention rules", () => {
     assert.deepEqual(counts(result.last.all.customers), [2, 2]);
     assert.deepEqual(counts(result.samePoint!.all.customers), [1, 2]);
     assert.deepEqual(result.quarters.at(-1)!.partial, true);
-    assert.ok(result.quarterSamePoint);
+    assert.ok(result.quarterSamePoint[2]);
   });
 
   it("handles leap days and quarter ends", () => {
@@ -117,5 +117,16 @@ describe("late KEHE and DSD reports", () => {
   it("counts orders of a distributor that stopped reporting long ago", () => {
     const rows = [...base, sale("a", "2026-01-10", "DSD", "x"), sale("b", "2026-05-01", "DSD", "x")];
     assert.equal(buildRetention(rows, {}, 2027, "2027-06-30").samePoint!.all.customers.kept, 2);
+    // Right after it passes the lag, and in the middle of a quarter.
+    assert.equal(report([...base, sale("a", "2026-01-10", "DSD", "x")]).kept, 1);
+    const stopped = [...base, sale("a", "2026-01-10", "DSD", "x"), sale("b", "2026-04-10", "DSD", "x"), sale("c", "2027-05-01", "Direct")];
+    assert.equal(buildRetention(stopped, {}, 2027, "2027-05-20").quarterSamePoint[2].customers.kept, 1);
+  });
+  it("keeps comparing a finished quarter with what has been reported until the reports are in", () => {
+    const rows = [...base, sale("a", "2026-01-10", "KEHE"), sale("b", "2026-02-10", "KEHE"), sale("c", "2026-03-25", "KEHE"), sale("a", "2027-01-10", "KEHE"), sale("b", "2027-03-10", "KEHE")];
+    const q1 = (day: string, more: PaidRow[] = []) => buildRetention([...rows, ...more], {}, 2027, day).quarterSamePoint[1].customers.kept;
+    assert.equal(q1("2027-03-30"), 2);
+    assert.equal(q1("2027-04-02"), 2);
+    assert.equal(q1("2027-04-20", [sale("c", "2027-04-05", "KEHE")]), 3);
   });
 });

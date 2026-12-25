@@ -44,10 +44,14 @@ export type GoalsData = {
 type Board = GoalsData & { frame: Frame; isOpen: (id: string) => boolean; toggle: (id: string) => void };
 
 export function GoalsBoard(props: GoalsData) {
-  // The address wins, so a bookmark to another view works from here too.
+  const [view, setView] = useState(props.view);
+  // A bookmark to another view changes only the address, so follow it when it changes.
   const asked = useSearchParams().get("view");
-  const [chosen, setView] = useState(props.view);
-  const view = isGoalView(asked) ? asked : chosen;
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
+    setView(isGoalView(asked) ? asked : props.view);
+  }
   const [closed, setClosed] = useState(() => new Set(props.closed));
   const saving = useRef(0);
   const canEdit = props.choices != null;
@@ -74,7 +78,7 @@ export function GoalsBoard(props: GoalsData) {
           if (!result.ok || result.message !== "No change.") {
             setToast({
               message: result.message,
-              ...(result.ok && undoable ? { actionLabel: "Undo", onAction: () => void run(() => undoGoalAction(), false) } : {}),
+              ...(result.ok && undoable && result.logId ? { actionLabel: "Undo", onAction: () => void run(() => undoGoalAction(result.logId), false) } : {}),
             });
           }
           resolve(result.ok);
@@ -84,7 +88,7 @@ export function GoalsBoard(props: GoalsData) {
       canEdit,
       editing: canEdit && mode === "edit",
       run: (action: () => Promise<GoalActionResult>) => run(action),
-      undo: () => run(() => undoGoalAction(true), false),
+      undo: () => run(() => undoGoalAction(), false),
       openGoal: (goalId: string, sectionId: string | null) => setDetails({ goalId, sectionId }),
       openHistory: setHistoryOf,
     };
@@ -357,7 +361,7 @@ function EditHeading({ section, board }: { section: GoalSection; board: Board })
       onDragLeave={() => setOver(false)}
       onDrop={(event) => {
         setOver(false);
-        if (!accepts) return;
+        if (!accepts || busy) return;
         event.preventDefault();
         const from = siblings.indexOf(dragged.id);
         const to = siblings.indexOf(section.id);

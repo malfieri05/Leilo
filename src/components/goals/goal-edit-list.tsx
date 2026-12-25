@@ -19,7 +19,8 @@ export function GoalEditList({ section, items, frame }: { section: GoalSection; 
     if (dragged?.kind !== "goal") return;
     const { id, from } = dragged;
     setDragged(null);
-    if (id === beforeId) return;
+    // While a move is saving, the list still shows the old order.
+    if (busy || id === beforeId) return;
     const order = movedBefore(ids, id, beforeId);
     if (from === section.id && order.join() === ids.join()) return;
     void run(() => orderGoalsAction(section.id, order, id, from));

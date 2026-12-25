@@ -10,10 +10,10 @@ import { mayEditGoals } from "@/lib/goals/access";
 import { cleanText, EditError, entryInput, goalPatch, makesLoop, type GoalPatch } from "@/lib/goals/edit";
 import { metricOption } from "@/lib/goals/metrics";
 import { exactGoalNumber, GOAL_TYPES, isGoalView, type Goal, type GoalLogEntry, type GoalPlan, type GoalSection, type GoalType } from "@/lib/goals/model";
-import { commit, readGoalLog, readGoalPlan, saveGoalPrefs, undoLast, type Edit } from "@/lib/goals/store";
+import { editGoals, readGoalLog, saveGoalPrefs, undoChange, type Edit } from "@/lib/goals/store";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 
-export type GoalActionResult = { ok: boolean; message: string; id?: string };
+export type GoalActionResult = { ok: boolean; message: string; id?: string; logId?: string };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const metric = (id: string) => metricOption(id, { year: GOAL_YEAR, distributors: [] });
@@ -52,10 +52,8 @@ async function asEditor(work: (context: { sql: Sql; organizationId: string; acto
 /** Works out a change from the goals as they are now, then saves and logs it in one go. */
 function change(build: (plan: GoalPlan, context: { organizationId: string; actor: string }) => Change): Promise<GoalActionResult> {
   return asEditor(async ({ sql, organizationId, actor }) => {
-    const plan = await readGoalPlan(sql, organizationId);
-    const { action, summary, edits, id } = build(plan, { organizationId, actor });
-    const saved = await commit(sql, organizationId, actor, action, summary, edits);
-    return { ok: true, message: saved ? summary : "No change.", id };
+    const { change: made, logId } = await editGoals(sql, organizationId, actor, (plan) => build(plan, { organizationId, actor }));
+    return { ok: true, message: logId ? made.summary : "No change.", id: made.id, logId: logId ?? undefined };
   });
 }
 
@@ -302,9 +300,11 @@ export async function removeEntryAction(id: string): Promise<GoalActionResult> {
   });
 }
 
-/** `further` passes by changes someone has edited over since. The Undo on a message only ever undoes the last one. */
-export async function undoGoalAction(further = false): Promise<GoalActionResult> {
-  return asEditor(({ sql, organizationId, actor }) => undoLast(sql, organizationId, actor, further === true));
+/** The Undo on a message names its own change. Without one, the last change that can be undone. */
+export async function undoGoalAction(logId?: string): Promise<GoalActionResult> {
+  const only = typeof logId === "string" && /^\d{1,18}$/.test(logId) ? logId : undefined;
+  if (logId !== undefined && !only) return { ok: false, message: "That change cannot be undone." };
+  return asEditor(({ sql, organizationId, actor }) => undoChange(sql, organizationId, actor, only));
 }
 
 export async function goalLogAction(): Promise<{ ok: true; rows: GoalLogEntry[] } | { ok: false; message: string }> {

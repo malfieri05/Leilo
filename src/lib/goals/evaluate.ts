@@ -72,7 +72,7 @@ const PACE_INFO: Record<MetricKind, string> = {
   flow: "Pace: expected to date is each 2026 month grown a little more than the one before. January gets half the yearly growth rate and it rises evenly, so the twelve months add up to the goal. Lines that sold in under 9 months of 2026 use an even month instead.",
   level: "Pace: the gain needed is spread over the year with less in the early months and more in the late ones.",
   rate: "Pace: compared with the goal itself, since it has to hold all year.",
-  retention: "Pace: this date last year, scaled up to the goal. More stores come back as the year goes on.",
+  retention: "Pace: the same point last year, scaled up to the goal. KEHE and DSD count only through the date each distributor has reported to. More stores come back as the year goes on.",
 };
 const QUARTER_PACE_INFO = "Pace: finished quarters' targets in full, plus the running quarter's by days passed.";
 const CHIP_INFO = "Ahead is 105% of expected or more, On pace 95% to 105%, Behind under 95%.";

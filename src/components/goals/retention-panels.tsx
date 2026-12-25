@@ -54,22 +54,23 @@ export function QuarterlyRetention({ report }: { report: RetentionReport }) {
           {[1, 2, 3, 4].map((quarter) => {
             const last = at(year - 1, quarter);
             const now = at(year, quarter);
-            // A running quarter is compared with the same day of last year's, not with the whole quarter.
-            const against = now?.partial ? quarterSamePoint : last;
+            // Compared with as much of last year's quarter as this year's reports cover, until all of them are in.
+            const against = quarterSamePoint[quarter];
+            const settled = now && last && !now.partial && against?.customers.kept === last.customers.kept && against.revenue.kept === last.revenue.kept;
             return (
               <tr key={quarter}>
                 <td className="font-semibold text-heading">
                   Q{quarter}
-                  {last?.partial || now?.partial ? <span className="font-normal text-muted"> so far</span> : null}
+                  {last?.partial || (now && !settled) ? <span className="font-normal text-muted"> so far</span> : null}
                 </td>
                 <td className="num" title={customers(last?.customers)}>{pct(last?.customers.rate)}</td>
                 <td className="num" title={customers(now?.customers)}>{pct(now?.customers.rate)}</td>
                 <td className="num">{points(now?.customers.rate, against?.customers.rate)}</td>
-                <td className="num">{now?.partial ? "–" : points(now?.customers.rate, quarterAverage.customers)}</td>
+                <td className="num">{!settled ? "–" : points(now?.customers.rate, quarterAverage.customers)}</td>
                 <td className="num" title={dollars(last?.revenue)}>{pct(last?.revenue.rate)}</td>
                 <td className="num" title={dollars(now?.revenue)}>{pct(now?.revenue.rate)}</td>
                 <td className="num">{points(now?.revenue.rate, against?.revenue.rate)}</td>
-                <td className="num">{now?.partial ? "–" : points(now?.revenue.rate, quarterAverage.revenue)}</td>
+                <td className="num">{!settled ? "–" : points(now?.revenue.rate, quarterAverage.revenue)}</td>
               </tr>
             );
           })}
@@ -126,7 +127,7 @@ export function RetentionPace({ report, today }: { report: RetentionReport; toda
             {hover != null ? <strong className="tabular-nums text-heading">{pct(item.values[hover])}</strong> : null}
           </span>
         ))}
-        {hover != null ? <span className="text-muted">{hover === running ? "so far in" : "by the end of"} {MONTHS[hover]}</span> : null}
+        {hover != null ? <span className="text-muted">by the end of {MONTHS[hover]}{hover === running ? ` (${today.slice(0, 4)} so far)` : ""}</span> : null}
       </p>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-1 w-full" role="img" aria-label={series.map((item) => `${item.name}: ${item.values.map((value, index) => `${MONTHS[index]} ${pct(value)}`).join(", ")}`).join(". ")} onMouseLeave={() => setHover(null)}>
         {[0, 0.5, 1].map((value) => (

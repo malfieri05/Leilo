@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { EditError } from "@/lib/goals/edit";
 import {
   isGoalView,
   type Goal,
@@ -124,27 +125,30 @@ function changeQuery(sql: Sql, change: Pick<Change, "table" | "key" | "after"> &
   return sql.query(`UPDATE ${table} t SET ${set} FROM jsonb_populate_record(NULL::${table}, $1::jsonb) r WHERE ${match}`, [row]);
 }
 
-/** Fails the transaction when the row is no longer as it was read, and holds it until the transaction ends. */
-function unchangedQuery(sql: Sql, table: Table, key: Row, row: Row) {
-  const match = TABLES[table].key.map((column) => `t.${column} = r.${column}`).join(" AND ");
-  return sql.query(
-    `SELECT 1 / (SELECT COUNT(*) FROM (
-       SELECT 1 FROM ${table} t JOIN jsonb_populate_record(NULL::${table}, $1::jsonb) r ON ${match}
-       WHERE to_jsonb(t) = $2::jsonb FOR UPDATE OF t
-     ) same)`,
-    [JSON.stringify(key), JSON.stringify(row)],
-  );
+const OVERTAKEN = "22012";
+
+/** The newest log entry. Every edit adds one, so an unchanged number means the goals are as they were read. */
+async function readVersion(sql: Sql, organizationId: string): Promise<string> {
+  const [row] = await sql`SELECT COALESCE(MAX(id), 0)::text AS version FROM goal_log WHERE organization_id = ${organizationId}`;
+  return String(row.version);
 }
 
-/** Division by zero from unchangedQuery, or a row someone else just added: read again and retry. */
-const wasOvertaken = (error: unknown) => ["22012", "23505"].includes(String((error as { code?: unknown } | null)?.code));
+/** Lets one edit through at a time, and fails it (division by zero) when another got in after `version` was read. */
+function onlyIfUnchanged(sql: Sql, organizationId: string, version: string) {
+  return [
+    sql`SELECT pg_advisory_xact_lock(hashtext('goals'), hashtext(${organizationId}))`,
+    sql`SELECT 1 / (CASE WHEN COALESCE(MAX(id), 0) = ${version}::bigint THEN 1 ELSE 0 END) FROM goal_log WHERE organization_id = ${organizationId}`,
+  ];
+}
 
+/** Runs `work` again from the start, on freshly read goals, when someone else's edit got in first. */
 async function retried<T>(work: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await work();
     } catch (error) {
-      if (attempt === 3 || !wasOvertaken(error)) throw error;
+      if ((error as { code?: unknown } | null)?.code !== OVERTAKEN) throw error;
+      if (attempt === 5) throw new EditError("Someone else is changing the goals right now. Try again.");
     }
   }
 }
@@ -169,12 +173,22 @@ export function sameValue(left: unknown, right: unknown): boolean {
   return (typeof left === "number" || typeof right === "number") && a.trim() !== "" && b.trim() !== "" && Number(a) === Number(b);
 }
 
-/** Saves the edits and one log row together. Returns false when nothing would change. */
-export function commit(sql: Sql, organizationId: string, actor: string, action: string, summary: string, edits: Edit[]) {
-  return retried(() => commitOnce(sql, organizationId, actor, action, summary, edits));
+export type GoalChange = { action: string; summary: string; edits: Edit[] };
+
+/**
+ * Works a change out from the goals as they are now, then saves it with its log row. Returns the log entry's ID, or
+ * null when nothing would change.
+ */
+export function editGoals<T extends GoalChange>(sql: Sql, organizationId: string, actor: string, build: (plan: GoalPlan) => T): Promise<{ change: T; logId: string | null }> {
+  return retried(async () => {
+    // Read before the goals, so an edit that lands in between is noticed.
+    const version = await readVersion(sql, organizationId);
+    const change = build(await readGoalPlan(sql, organizationId));
+    return { change, logId: await commit(sql, organizationId, actor, version, change) };
+  });
 }
 
-async function commitOnce(sql: Sql, organizationId: string, actor: string, action: string, summary: string, edits: Edit[]) {
+async function commit(sql: Sql, organizationId: string, actor: string, version: string, { action, summary, edits }: GoalChange): Promise<string | null> {
   const rows = await Promise.all(edits.map((edit) => currentRow(sql, edit.table, edit.key)));
   const changes: Change[] = [];
   edits.forEach((edit, index) => {
@@ -192,14 +206,15 @@ async function commitOnce(sql: Sql, organizationId: string, actor: string, actio
     const pick = (from: Row) => Object.fromEntries(columns.map((column) => [column, from[column] ?? null]));
     changes.push({ table: edit.table, key: edit.key, before: pick(row), after: pick(edit.set) });
   });
-  if (!changes.length) return false;
-  await sql.transaction([
-    ...edits.flatMap((edit, index) => (rows[index] ? [unchangedQuery(sql, edit.table, edit.key, rows[index]!)] : [])),
+  if (!changes.length) return null;
+  const results = await sql.transaction([
+    ...onlyIfUnchanged(sql, organizationId, version),
     ...changes.map((change) => changeQuery(sql, { ...change, adding: change.before == null })),
     sql`INSERT INTO goal_log (organization_id, actor, action, summary, changes)
-        VALUES (${organizationId}, ${actor}, ${action}, ${summary.slice(0, 500)}, ${JSON.stringify(changes)}::jsonb)`,
+        VALUES (${organizationId}, ${actor}, ${action}, ${summary.slice(0, 500)}, ${JSON.stringify(changes)}::jsonb)
+        RETURNING id::text AS log_id`,
   ]);
-  return true;
+  return String(results.at(-1)![0].log_id);
 }
 
 /** What puts a change back. Goals, sections and entries that were added are marked deleted, so nothing is lost. */
@@ -217,38 +232,52 @@ export function changedSince(change: Change, row: Row | null): boolean {
 }
 
 /**
- * Puts back this person's last change. Pressing it again goes one further back. With `skipChanged`, a change someone
- * has edited over since is passed by, so it does not block the older ones.
+ * Puts back one of this person's changes: the one named, or the last that can be. A change someone has edited over
+ * since is passed by and named in the message, so it does not block the older ones.
  */
-export function undoLast(sql: Sql, organizationId: string, actor: string, skipChanged = false): Promise<{ ok: boolean; message: string }> {
-  return retried(() => undoOnce(sql, organizationId, actor, skipChanged));
+export function undoChange(sql: Sql, organizationId: string, actor: string, logId?: string): Promise<{ ok: boolean; message: string }> {
+  return retried(async () => {
+    const version = await readVersion(sql, organizationId);
+    // `log_id`, because sorting a text column called id would put 9 after 10.
+    const log = await sql`
+      SELECT id::text AS log_id, summary, changes FROM goal_log
+      WHERE organization_id = ${organizationId} AND actor = ${actor} AND undone_at IS NULL AND action <> 'undo'
+        AND (${logId ?? null}::bigint IS NULL OR id = ${logId ?? null}::bigint)
+      ORDER BY goal_log.id DESC LIMIT 30
+    `;
+    if (!log.length) return { ok: false, message: logId ? "That change was already undone." : "There is nothing of yours to undo." };
+    for (const [index, entry] of log.entries()) {
+      const changes = entry.changes as Change[];
+      const rows = await Promise.all(changes.map((change) => currentRow(sql, change.table, change.key)));
+      if (changes.some((change, at) => changedSince(change, rows[at]))) continue;
+      if (await usedSince(sql, organizationId, String(entry.log_id), changes)) continue;
+      const now = new Date().toISOString();
+      // Rows go back in reverse order, so a goal exists again before its links do.
+      const back = [...changes].reverse().map((change) => ({ change, ...reverseChange(change, now) }));
+      await sql.transaction([
+        ...onlyIfUnchanged(sql, organizationId, version),
+        ...back.map(({ change, after, adding }) => changeQuery(sql, { table: change.table, key: change.key, after, adding })),
+        sql`UPDATE goal_log SET undone_at = now() WHERE id = ${String(entry.log_id)}`,
+        sql`INSERT INTO goal_log (organization_id, actor, action, summary) VALUES (${organizationId}, ${actor}, 'undo', ${`Undid: ${entry.summary}`})`,
+      ]);
+      const skipped = index ? `. Left "${log[0].summary}", which was changed again since` : "";
+      return { ok: true, message: `Undid: ${entry.summary}${skipped}` };
+    }
+    return { ok: false, message: `"${log[0].summary}" was changed again since, so it was not undone.` };
+  });
 }
 
-async function undoOnce(sql: Sql, organizationId: string, actor: string, skipChanged: boolean) {
-  // `log_id`, because sorting a text column called id would put 9 after 10.
-  const log = await sql`
-    SELECT id::text AS log_id, summary, changes FROM goal_log
-    WHERE organization_id = ${organizationId} AND actor = ${actor} AND undone_at IS NULL AND action <> 'undo'
-    ORDER BY goal_log.id DESC LIMIT ${skipChanged ? 30 : 1}
+/** Undoing an added goal, section or entry deletes it, so not when a later edit that still stands touches it. */
+async function usedSince(sql: Sql, organizationId: string, logId: string, changes: Change[]) {
+  const added = changes.filter((change) => change.before == null && TABLES[change.table].key.length === 1).map((change) => `%${String(change.key.id)}%`);
+  if (!added.length) return false;
+  const [row] = await sql`
+    SELECT EXISTS (
+      SELECT 1 FROM goal_log WHERE organization_id = ${organizationId} AND id > ${logId}::bigint AND undone_at IS NULL
+        AND action <> 'undo' AND changes::text LIKE ANY (${added}::text[])
+    ) AS used
   `;
-  if (!log.length) return { ok: false, message: "There is nothing of yours to undo." };
-  for (const entry of log) {
-    const changes = entry.changes as Change[];
-    const rows = await Promise.all(changes.map((change) => currentRow(sql, change.table, change.key)));
-    if (changes.some((change, index) => changedSince(change, rows[index]))) continue;
-    const now = new Date().toISOString();
-    // Rows go back in reverse order, so a goal exists again before its links do.
-    const back = [...changes].reverse().map((change) => ({ change, ...reverseChange(change, now) }));
-    await sql.transaction([
-      sql`SELECT 1 / (SELECT COUNT(*) FROM (SELECT 1 FROM goal_log WHERE id = ${String(entry.log_id)} AND undone_at IS NULL FOR UPDATE) open)`,
-      ...changes.flatMap((change, index) => (rows[index] ? [unchangedQuery(sql, change.table, change.key, rows[index]!)] : [])),
-      ...back.map(({ change, after, adding }) => changeQuery(sql, { table: change.table, key: change.key, after, adding })),
-      sql`UPDATE goal_log SET undone_at = now() WHERE id = ${String(entry.log_id)}`,
-      sql`INSERT INTO goal_log (organization_id, actor, action, summary) VALUES (${organizationId}, ${actor}, 'undo', ${`Undid: ${entry.summary}`})`,
-    ]);
-    return { ok: true, message: `Undid: ${entry.summary}` };
-  }
-  return { ok: false, message: `"${log[0].summary}" was changed again since, so it was not undone.` };
+  return row.used === true;
 }
 
 export async function readGoalLog(sql: Sql, organizationId: string, limit = 100): Promise<GoalLogEntry[]> {

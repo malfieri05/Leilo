@@ -25,7 +25,7 @@ export type PaidRow = {
 /** Stores of the marked chains, by top company. */
 export type SelfChains = Record<string, string[]>;
 
-/** A distributor quiet for longer than this has stopped, so its missing orders count as missing. */
+/** A distributor quiet for longer than this has stopped, so orders it no longer brings count as lost. */
 const REPORT_LAG_DAYS = 60;
 
 type Span = { from: string; to: string };
@@ -48,8 +48,8 @@ export type RetentionReport = {
   samePoint: Record<RetentionChannel, RetentionPair> | null;
   /** Four quarters of last year, then the started quarters of this year. */
   quarters: RetentionQuarter[];
-  /** Last year's running quarter as it stood on this date. */
-  quarterSamePoint: RetentionPair | null;
+  /** By quarter of this year: last year's, counting only what each distributor has reported to this year. */
+  quarterSamePoint: Record<number, RetentionPair>;
   /** Plain average of last year's four quarters. */
   quarterAverage: { customers: number | null; revenue: number | null };
   /** Share of the prior year's stores back by the end of each month. */
@@ -86,12 +86,13 @@ export function reportedBy(rows: readonly PaidRow[], year: number, today: string
     if (row.day > (latest.get(reporter(row)) ?? "")) latest.set(reporter(row), row.day);
   }
   const oldest = addDays(today, -REPORT_LAG_DAYS);
+  const lastYear = sameDayIn(year - 1, today);
   return (row) => {
     if (row.channel === "Direct") return true;
     const through = latest.get(reporter(row)) ?? "";
+    if (through < oldest) return row.day <= lastYear;
     // Still in last year: nothing of this year is in yet, so none of last year's counts either.
-    const cut = through > oldest ? through : oldest;
-    return cut >= `${year}-01-01` && row.day <= sameDayIn(year - 1, cut);
+    return through >= `${year}-01-01` && row.day <= sameDayIn(year - 1, through);
   };
 }
 
@@ -164,7 +165,6 @@ export function buildRetention(rows: readonly PaidRow[], chains: SelfChains, yea
   const last = quarters.filter((item) => item.year === year - 1);
   const average = (values: (number | null)[]) =>
     values.length === 4 && values.every((value) => value != null) ? values.reduce((sum: number, value) => sum + value!, 0) / 4 : null;
-  const running = quarters.find((item) => item.year === year && item.partial);
 
   const curve = (at: number) =>
     Array.from({ length: 12 }, (_, index) => {
@@ -186,7 +186,9 @@ export function buildRetention(rows: readonly PaidRow[], chains: SelfChains, yea
     current: started ? everyChannel(thisBefore, yearSpan(year, today)) : null,
     samePoint: started ? everyChannel(lastBefore, { from: `${year - 1}-01-01`, to: lastDay }, reported) : null,
     quarters,
-    quarterSamePoint: running ? quarter(year - 1, running.quarter, lastDay, reported) : null,
+    quarterSamePoint: Object.fromEntries(
+      quarters.filter((item) => item.year === year).map((item) => [item.quarter, quarter(year - 1, item.quarter, lastDay, reported)]),
+    ),
     quarterAverage: { customers: average(last.map((item) => item.customers.rate)), revenue: average(last.map((item) => item.revenue.rate)) },
     pace: { last: curve(year - 1), current: curve(year) },
     direct,
