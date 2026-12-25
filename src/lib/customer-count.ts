@@ -1,10 +1,8 @@
-import { cacheLife, cacheTag } from "next/cache";
 import { LOCATOR_LISTED_TYPES } from "@/config/store-locator";
 import { dataGeneration } from "@/lib/data-generation";
-import { ensureSchema, getSql, hasDatabase, leiloOrganizationId } from "@/lib/db";
+import { getSql, hasDatabase } from "@/lib/db";
 import type { DirectoryStatus } from "@/lib/directory/types";
-import { queryRetailerMap } from "@/lib/retailer-map";
-import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
+import { cachedRetailerMapFor } from "@/lib/retailer-map-load";
 import { regionStates, type RegionKey } from "@/lib/sources/sales-overview-model";
 
 /**
@@ -13,7 +11,9 @@ import { regionStates, type RegionKey } from "@/lib/sources/sales-overview-model
  * their parent's Type when their own is blank; distributors and chain parents that do not order do not.
  *
  * The HubSpot Type is today's: HubSpot keeps no history here, so `asOf` only sets the as-of day for the rest of the
- * map's data. The territory is the company's state. For the Goals page.
+ * map's data. The territory is the company's state. For the Goals page. Counted from the Retailer Map's shared result
+ * for the data version, so it costs nothing once the map is cached. Null when there is no database, like
+ * avgRevenuePerLocation.
  */
 export type ActiveCustomerCount = {
   territory: RegionKey;
@@ -23,19 +23,9 @@ export type ActiveCustomerCount = {
   byType: Record<"key" | "mature" | "new" | "at-risk", number>;
 };
 
-export async function activeCustomerCount({ territory, asOf }: { territory: RegionKey; asOf: string }): Promise<ActiveCustomerCount> {
-  if (!hasDatabase() || !getSql()) throw new Error("The database is not connected.");
-  return dataGeneration().then((generation) => activeCustomerCountFor(generation, territory, asOf));
-}
-
-async function activeCustomerCountFor(generation: number, territory: RegionKey, asOf: string): Promise<ActiveCustomerCount> {
-  "use cache: remote";
-  cacheLife("hours");
-  cacheTag(SALES_REPORTS_TAG);
-  const sql = getSql();
-  if (!sql) throw new Error("The database is not connected.");
-  await ensureSchema();
-  const map = await queryRetailerMap(sql, await leiloOrganizationId(sql), asOf);
+export async function activeCustomerCount({ territory, asOf }: { territory: RegionKey; asOf: string }): Promise<ActiveCustomerCount | null> {
+  if (!hasDatabase() || !getSql()) return null;
+  const map = await dataGeneration().then((generation) => cachedRetailerMapFor(generation, asOf));
   return countActive(map.doors, territory, asOf);
 }
 
