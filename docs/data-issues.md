@@ -27,6 +27,10 @@ Sales follow-up thresholds live in `src/config/sales-follow-up.ts`. These rows c
 
 The owner map (property to owner) is `PROPERTY_OWNERS` in the config file. Change it there and every list regroups.
 
+## Possible duplicate old orders
+
+A section of its own (`<OldOrderDuplicates />`, `src/components/old-order-duplicates.tsx`), not one of the lists above, because it has a choice to make: Keep or Exclude, admins only. It changes ARK, never HubSpot. Rows come live from `loadOldOrderDuplicates` (`src/lib/data-issues/old-orders.ts`). What gets flagged: [`hubspot-overview-segmentation.md`](hubspot-overview-segmentation.md#old-direct-orders-without-a-b--name).
+
 ## API
 
 Read-only. Nothing in this route writes to HubSpot or to the database.

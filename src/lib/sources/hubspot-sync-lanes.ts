@@ -18,7 +18,7 @@ const CHUNK_MS = 40_000;
 export type HubSpotLaneSteps = {
   load: (lane: HubSpotLane) => Promise<HubSpotSyncState>;
   fetch: (state: HubSpotSyncState, deadline: number) => Promise<HubSpotStreamPage>;
-  save: (page: HubSpotStreamPage, state: HubSpotSyncState) => Promise<void>;
+  save: (page: HubSpotStreamPage) => Promise<void>;
   saveState: (state: HubSpotSyncState) => Promise<void>;
   /** Rebuild the summary tables. Runs once, after orders and records, and before contacts. */
   derive: () => Promise<void>;
@@ -26,8 +26,8 @@ export type HubSpotLaneSteps = {
 };
 
 /**
- * One sync. Orders, then companies and tickets, then old Direct orders, then contacts. Each lane carries on from its own saved place, and the
- * place is saved only after the rows are. A pass left over from an earlier sync is finished first and then a new one
+ * One sync. Orders, then companies and tickets, then old Direct orders, then contacts. Each lane carries on from its
+ * own saved place, and the place is saved only after the rows are. A pass left over from an earlier sync is finished first and then a new one
  * starts, so every sync that reaches the end of orders has the newest ones.
  */
 export async function runHubSpotLanes(steps: HubSpotLaneSteps) {
@@ -45,7 +45,7 @@ export async function runHubSpotLanes(steps: HubSpotLaneSteps) {
       if (now() >= deadline) return false;
       state = beginPass(state, new Date(now()));
       const page = await steps.fetch(state, Math.min(deadline, now() + CHUNK_MS));
-      await steps.save(page, state);
+      await steps.save(page);
       if (page.accounts.length || page.orders.length) changed = true;
       counts.orders += page.orders.length;
       if (state.stream === "companies") counts.companies += page.accounts.length;

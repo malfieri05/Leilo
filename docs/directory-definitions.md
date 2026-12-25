@@ -18,6 +18,12 @@ Every count in the UI says Accounts or Locations.
 - **Location status** is computed: Key (16+ paid orders, last order under 120 days), Mature (3-15), New (1-2), At Risk (120-179 days), Past Customer (stored HubSpot Type and no tracked status). Same rules as the dashboard Location snapshot. Each location is counted once.
 - **Account status** is the best status among its locations, in this order: Key, Mature, New, At Risk, Past Customer. It does not use the HubSpot Type on the account company. Accounts whose Type disagrees with the calculated status appear on the Data issues page.
 
+## Self-distribution chains
+
+A self-distribution chain has several stores; Leilo ships to one and it supplies the rest. The marker is the HubSpot company property **Self-Distribution** (`self_distribution`), copied to `accounts.self_distribution` by each HubSpot sync (read-only). When any company in a chain has it, every store under the chain's parent counts as active **on the Retailer Map and the Find Us list**, with the chain's account status and last order. The orders can sit on any store. Revenue stays on the store that has the orders. The parent record itself is not a store unless it has orders. These stores are geocoded for their pins, so one with an address the Census cannot place also shows on the Data issues page.
+
+Everywhere else (dashboard Location snapshot, Accounts, Locations, My Accounts) a location still goes by its own orders. Code: `src/lib/sources/self-distribution.ts`, `src/lib/retailer-map.ts`.
+
 ## Order scope
 
 Directory revenue uses the same orders as the dashboard Location snapshot: retailer paid orders (Direct plus through KEHE, UNFI, DSD), landed in the selected region, with distributor-named companies excluded. Account revenue is the sum of its locations, so nothing is counted twice.

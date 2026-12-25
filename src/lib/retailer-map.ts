@@ -2,9 +2,10 @@ import type { Sql } from "@/lib/db";
 import { loadAccountCommerceMap } from "@/lib/door-commerce";
 import { companyLocationHref } from "@/lib/directory/links";
 import { statusFromKey } from "@/lib/directory/rows";
-import { buildCtes } from "@/lib/directory/sql";
+import { buildCtes, industrySql } from "@/lib/directory/sql";
 import type { DirectoryScope } from "@/lib/directory/types";
 import { addDays, cityFromAccountAddress } from "@/lib/sources/sales-overview-model";
+import { SELF_CHAIN_CTE } from "@/lib/sources/self-distribution";
 import { normalizeStateCode } from "@/lib/sources/landed-state";
 import type { StoreLocation } from "@/lib/store-location-types";
 
@@ -13,12 +14,16 @@ import type { StoreLocation } from "@/lib/store-location-types";
  * same rules as the Locations list), at the coordinates the DSD map and distributor list use (the company's own pin,
  * else its Census address match). Customer type, industry type and last order come from the Locations list query;
  * revenue is the last 12 months of paid HubSpot orders, and top SKUs come from the same orders.
+ * A store of a self-distribution chain (self-distribution.ts) counts with or without orders of its own, with the chain's
+ * customer type and last order. Its revenue stays its own.
+ * Only locations with one of the five customer types are doors; the rest are counted in `untyped`.
  * Nothing here reads the Leilo locations sheet.
  */
 export type RetailerMapData = {
+  /** Every ordering location with a customer type, pinned or not. */
   doors: StoreLocation[];
-  /** Every ordering location, pinned or not. */
-  total: number;
+  /** Ordering locations left out because they have no customer type (Key, At risk, New, Mature or Past). */
+  untyped: number;
   hubspotSyncedAt: string | null;
 };
 
@@ -38,12 +43,32 @@ export async function queryRetailerMap(sql: Sql, organizationId: string, today: 
   const ctes = buildCtes({ organizationId, scope, rootId: null, locationId: null });
   const [rows, commerce, synced] = await Promise.all([
     sql.query(
-      `${ctes.text}
-       SELECT x.id::text AS id, x.name, x.address, x.state, a.region, x.industry, x.status,
+      `${ctes.text},
+       ${SELF_CHAIN_CTE},
+       -- The chain's customer type is its account status: the best among its stores with orders.
+       chain AS (
+         SELECT s.root_id, r.status, r.last_order FROM self_chain s JOIN acct_rows r ON r.id = s.root_id
+       ),
+       store AS (
+         SELECT x.id, x.name, x.address, x.state, x.industry, x.period_revenue,
+                CASE WHEN c.root_id IS NULL THEN x.status ELSE c.status END AS status,
+                CASE WHEN c.root_id IS NULL THEN x.last_order ELSE c.last_order END AS last_order,
+                c.root_id IS NOT NULL AS self_distribution
+         FROM loc_rows x
+         LEFT JOIN chain c ON c.root_id = x.account_id
+         UNION ALL
+         SELECT a.id, a.name, a.address, NULLIF(a.state_code, ''), ${industrySql("h", "a")}, 0, c.status, c.last_order, true
+         FROM chain c
+         JOIN tree t ON t.root_id = c.root_id AND t.id <> t.root_id
+         JOIN accounts a ON a.id = t.id
+         LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id
+         WHERE NOT EXISTS (SELECT 1 FROM loc l WHERE l.loc_id = t.id)
+       )
+       SELECT x.id::text AS id, x.name, x.address, x.state, a.region, x.industry, x.status, x.self_distribution,
               x.last_order::text AS last_order, x.period_revenue,
               COALESCE(CASE WHEN a.geocode_query <> '' THEN a.lat END, g.lat) AS lat,
               COALESCE(CASE WHEN a.geocode_query <> '' THEN a.lng END, g.lng) AS lng
-       FROM loc_rows x
+       FROM store x
        JOIN accounts a ON a.id = x.id
        LEFT JOIN location_geocodes g
          ON g.organization_id = a.organization_id AND g.account_id = a.id AND g.status = 'matched'
@@ -60,8 +85,9 @@ export async function queryRetailerMap(sql: Sql, organizationId: string, today: 
     ),
   ]);
   const list = Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
-  const doors = list.map((row) => toDoor(row, commerce));
-  return { doors, total: doors.length, hubspotSyncedAt: syncTime(synced) };
+  const all = list.map((row) => toDoor(row, commerce));
+  const doors = all.filter((door) => door.customerType);
+  return { doors, untyped: all.length - doors.length, hubspotSyncedAt: syncTime(synced) };
 }
 
 export function toDoor(
@@ -88,6 +114,7 @@ export function toDoor(
     lastShip: text(row.last_order).slice(0, 10) || null,
     customerType: statusFromKey(row.status),
     industryType: text(row.industry) || null,
+    ...(row.self_distribution === true ? { selfDistribution: true } : {}),
     commerce: revenue > 0 || skus.length ? { periodLabel: "Last 12 months", revenue, skus } : null,
   };
 }

@@ -8,6 +8,8 @@ import {
   type BatchAddress,
   type GeocodeResult,
 } from "@/lib/geocode/census-batch";
+import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
+import { SELF_CHAIN_CTE } from "@/lib/sources/self-distribution";
 
 type LocationRow = {
   id: string;
@@ -32,7 +34,8 @@ export type GeocodeRunStats = {
 };
 
 /**
- * Geocode locations whose street address is new or changed. A location is a company that appears on an order.
+ * Geocode locations whose street address is new or changed. A location is a company that appears on an order, or a
+ * store of a self-distribution chain, which is on the Retailer Map without orders of its own.
  * Results go to location_geocodes only. Nothing is written to HubSpot.
  */
 export async function geocodePendingLocations(
@@ -45,11 +48,17 @@ export async function geocodePendingLocations(
   const deadline = options.deadlineMs ? Date.now() + options.deadlineMs : Number.POSITIVE_INFINITY;
 
   const rows = (await sql.query(
-    `SELECT a.id::text AS id, a.address, a.region, a.postal_code, g.address_hash AS known_hash
+    `WITH ${accountRootsCte()},
+     tree AS (
+       SELECT a.id, ${accountRootSql("a")} AS root_id FROM accounts a WHERE a.organization_id = $1 AND a.source = 'hubspot'
+     ),
+     ${SELF_CHAIN_CTE}
+     SELECT a.id::text AS id, a.address, a.region, a.postal_code, g.address_hash AS known_hash
        FROM accounts a
        LEFT JOIN location_geocodes g ON g.organization_id = a.organization_id AND g.account_id = a.id
       WHERE a.organization_id = $1
-        AND EXISTS (SELECT 1 FROM orders o WHERE o.organization_id = a.organization_id AND o.account_id = a.id)`,
+        AND (EXISTS (SELECT 1 FROM orders o WHERE o.organization_id = a.organization_id AND o.account_id = a.id)
+          OR a.id IN (SELECT t.id FROM tree t JOIN self_chain s ON s.root_id = t.root_id WHERE t.id <> t.root_id))`,
     [organizationId],
   )) as LocationRow[];
 

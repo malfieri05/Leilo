@@ -52,7 +52,7 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
   ].join("");
 
   const lastOrder = store.lastShip
-    ? line("door-line", boxIcon(), `Last order ${escapeHtml(formatIso(store.lastShip))}`)
+    ? line("door-line", boxIcon(), `${store.selfDistribution ? "Chain’s last order" : "Last order"} ${escapeHtml(formatIso(store.lastShip))}`)
     : "";
 
   return `<div class="door-popup door-popup--wide">
@@ -75,7 +75,10 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
 function commerceColumn(store: StoreLocation) {
   const commerce = store.commerce;
   if (!commerce || (commerce.revenue <= 0 && commerce.skus.length === 0)) {
-    return `<p class="door-commerce-empty">No paid orders in the last 12 months.</p>`;
+    const empty = store.selfDistribution
+      ? "No orders of its own in the last 12 months. This chain supplies its own stores."
+      : "No paid orders in the last 12 months.";
+    return `<p class="door-commerce-empty">${empty}</p>`;
   }
   const skuRows = commerce.skus
     .map(

@@ -120,6 +120,8 @@ export type OrderDraft = {
   hubspotObjectId?: string | null;
   /** HubSpot `hs_order_name`, such as #K-1234. Lets KEHE, UNFI and DSD rows find their HubSpot record. */
   hubspotOrderName?: string | null;
+  /** An old #FL- or Airgoods-numbered Direct order (hubspot-old-direct.ts). */
+  oldDirect?: boolean;
   /** Shopify order name, such as #B-2586, used to join ShipStation tracking. */
   reference?: string | null;
   shipCompany?: string | null;

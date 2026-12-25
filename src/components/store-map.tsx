@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LayerGroup, Map as LeafletMap, CircleMarker } from "leaflet";
+import { isListedOnLocator } from "@/config/store-locator";
+import type { DirectoryStatus } from "@/lib/directory/types";
+import { MultiSelect } from "@/components/directory/directory-toolbar";
 import { doorPopupHtml } from "@/components/door-detail-card";
 import { InfoTip } from "@/components/info-tip";
 import { SlideToggle } from "@/components/slide-toggle";
@@ -12,13 +15,17 @@ import {
   addPinHalo,
   haloRadius,
   MAP_PIN_BORDER,
+  MAP_PIN_PAST,
   MAP_PIN_RADIUS,
   MAP_PIN_RADIUS_SELECTED,
+  MAP_PIN_STORE,
   type MapBaseMode,
 } from "@/lib/leaflet/map-base-layers";
 import { addMapViewResetControl, MAP_USA_DEFAULT_VIEW } from "@/lib/leaflet/map-view-reset";
 import { storeRegionsFrom, type StoreLocation } from "@/lib/store-location-types";
 import {
+  cleanCustomerTypes,
+  countByCustomerType,
   CUSTOMER_TYPE_OPTIONS,
   filterRetailerDoors,
   industryOptions,
@@ -29,20 +36,32 @@ import "leaflet/dist/leaflet.css";
 
 const LIST_LIMIT = 40;
 
-function markerStyle(selected: boolean) {
+function typeLabels(include: (type: DirectoryStatus) => boolean) {
+  return CUSTOMER_TYPE_OPTIONS.filter((option) => include(option.id)).map((option) => option.label).join(", ");
+}
+
+function hasPin(store: Pick<StoreLocation, "lat" | "lng">) {
+  return Number.isFinite(store.lat) && Number.isFinite(store.lng);
+}
+
+function pinColor(store: Pick<StoreLocation, "customerType"> | undefined) {
+  return store?.customerType === "past" ? MAP_PIN_PAST : MAP_PIN_STORE;
+}
+
+function markerStyle(selected: boolean, fillColor: string) {
   return selected
     ? {
         radius: MAP_PIN_RADIUS_SELECTED,
         color: MAP_PIN_BORDER,
         weight: 3,
-        fillColor: "#57c3ee",
+        fillColor,
         fillOpacity: 1,
       }
     : {
         radius: MAP_PIN_RADIUS,
         color: MAP_PIN_BORDER,
         weight: 2,
-        fillColor: "#57c3ee",
+        fillColor,
         fillOpacity: 1,
       };
 }
@@ -56,17 +75,17 @@ const { center: USA_CENTER, zoom: USA_ZOOM } = MAP_USA_DEFAULT_VIEW;
 
 export function StoreMap({
   locations,
-  total,
+  untyped,
   syncedAt = null,
   orderActivityAsOf,
   locatorActiveDays,
   initialFilters,
   initialQuery = "",
 }: {
-  /** HubSpot locations with a paid order in any channel. */
+  /** HubSpot locations with a paid order in any channel, plus the stores of self-distribution chains, with one of the five customer types. With or without a pin. */
   locations: StoreLocation[];
-  /** Every ordering location, with or without a map pin. */
-  total: number;
+  /** Ordering locations with no customer type, which are not shown. */
+  untyped: number;
   syncedAt?: string | null;
   /** YYYY-MM-DD in America/New_York — anchor for 90 / 150 day windows. */
   orderActivityAsOf: string;
@@ -91,7 +110,7 @@ export function StoreMap({
   const [markerVersion, setMarkerVersion] = useState(0);
   const [query, setQuery] = useState(initialQuery);
   const [filters, setFilters] = useState<RetailerMapFilters>(initialFilters);
-  const { region, ordered: orderActivity, customerType, industry } = filters;
+  const { region, ordered: orderActivity, customerTypes, industry } = filters;
   const [showDoors, setShowDoors] = useState(true);
 
   // Filters live in the URL, so a link or a reload opens the same view. Replacing history keeps Back for real moves.
@@ -104,24 +123,22 @@ export function StoreMap({
   const setOrderActivity = (value: OrderActivityWindow) => updateFilters({ ordered: value });
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
 
-  const geocoded = useMemo(
-    () => locations.filter((store) => Number.isFinite(store.lat) && Number.isFinite(store.lng)),
-    [locations],
-  );
+  const pinned = useMemo(() => locations.filter(hasPin).length, [locations]);
 
   const withOrderWindow = useMemo(
-    () => filterByOrderActivity(geocoded, orderActivity, orderActivityAsOf, locatorActiveDays),
-    [geocoded, locatorActiveDays, orderActivity, orderActivityAsOf],
+    () => filterByOrderActivity(locations, orderActivity, orderActivityAsOf, locatorActiveDays),
+    [locations, locatorActiveDays, orderActivity, orderActivityAsOf],
   );
 
   const orderActivityHelp = `Last order is the latest paid HubSpot order on any channel (Direct, KEHE, DSD, UNFI), same rules as the Locations list. The ${locatorActiveDays}-day window matches the public Find Us store locator. As of ${formatAsOf(orderActivityAsOf)}.`;
   const filterHelp =
-    "Customer type follows the same rules as the Locations list: Key, Mature, New and At risk come from paid order count and recency; Past customer uses the HubSpot Type. Industry Type is the HubSpot Industry Type property.";
+    `Customer type follows the same rules as the Locations list: Key, Mature, New and At risk come from paid order count and recency; Past customer uses the HubSpot Type. The map opens with the types listed on Find Us (${typeLabels(isListedOnLocator)}). Turn on Past customer to see where Leilo is losing customers. ${untyped.toLocaleString()} ordering locations have none of these types and are not shown. Industry Type is the HubSpot Industry Type property.`;
 
-  const filtered = useMemo(() => {
-    if (!showDoors) return [];
+  // Everything but the customer type, so the menu and legend can say how many of each type the other filters leave.
+  const anyType = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return filterRetailerDoors(withOrderWindow, { customerType, industry, region }).filter((store) => {
+    const every = CUSTOMER_TYPE_OPTIONS.map((option) => option.id);
+    return filterRetailerDoors(withOrderWindow, { customerTypes: every, industry, region }).filter((store) => {
       if (!needle) return true;
       return (
         store.name.toLowerCase().includes(needle) ||
@@ -130,7 +147,18 @@ export function StoreMap({
         store.region.toLowerCase().includes(needle)
       );
     });
-  }, [withOrderWindow, query, region, showDoors, customerType, industry]);
+  }, [withOrderWindow, query, region, industry]);
+  const typeCounts = useMemo(() => countByCustomerType(anyType.filter(hasPin)), [anyType]);
+  const { filtered, unpinned } = useMemo(() => {
+    const chosen = filterRetailerDoors(anyType, { customerTypes, industry: "all", region: "all" });
+    const onMap = chosen.filter(hasPin);
+    return { filtered: showDoors ? onMap : [], unpinned: chosen.length - onMap.length };
+  }, [anyType, showDoors, customerTypes]);
+  const pastOnMap = showDoors && customerTypes.includes("past") ? typeCounts.past : 0;
+  const legend = [
+    { color: MAP_PIN_STORE, label: typeLabels((type) => type !== "past" && customerTypes.includes(type)), count: filtered.length - pastOnMap, on: customerTypes.some((type) => type !== "past") },
+    { color: MAP_PIN_PAST, label: "Past customer", count: pastOnMap, on: customerTypes.includes("past") },
+  ].filter((item) => item.on);
 
   const preview = filtered.slice(0, LIST_LIMIT);
   selectedIdRef.current = selectedId;
@@ -200,7 +228,7 @@ export function StoreMap({
         const isSelected = store.id === selectedIdRef.current;
         const halo = addPinHalo(L, [store.lat, store.lng], isSelected ? MAP_PIN_RADIUS_SELECTED : MAP_PIN_RADIUS);
         const marker = L.circleMarker([store.lat, store.lng], {
-          ...markerStyle(isSelected),
+          ...markerStyle(isSelected, pinColor(store)),
           bubblingMouseEvents: false,
         });
         marker.bindPopup(doorPopupHtml(store), {
@@ -231,19 +259,20 @@ export function StoreMap({
   }, [filtered, mapReady]);
 
   useEffect(() => {
+    const colorOf = (id: string | number) => pinColor(filtered.find((store) => store.id === id));
     const previous = previousSelectedRef.current;
     if (previous != null && previous !== selectedId) {
-      markersRef.current.get(previous)?.setStyle(markerStyle(false));
+      markersRef.current.get(previous)?.setStyle(markerStyle(false, colorOf(previous)));
       halosRef.current.get(previous)?.setRadius(haloRadius(MAP_PIN_RADIUS));
     }
     if (selectedId != null) {
       const marker = markersRef.current.get(selectedId);
-      marker?.setStyle(markerStyle(true));
+      marker?.setStyle(markerStyle(true, colorOf(selectedId)));
       halosRef.current.get(selectedId)?.setRadius(haloRadius(MAP_PIN_RADIUS_SELECTED));
       marker?.bringToFront();
     }
     previousSelectedRef.current = selectedId;
-  }, [selectedId, markerVersion]);
+  }, [selectedId, markerVersion, filtered]);
 
   useEffect(() => {
     if (selectedId == null) return;
@@ -253,8 +282,7 @@ export function StoreMap({
     marker.setPopupContent(doorPopupHtml(store));
   }, [filtered, selectedId]);
 
-  const unpinned = total - geocoded.length;
-  const sourceLine = `HubSpot locations with a paid order${syncedAt ? ` · synced ${new Date(syncedAt).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}`;
+  const sourceLine = `HubSpot locations with a paid order, and stores supplied by their own chain${syncedAt ? ` · synced ${new Date(syncedAt).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}`;
 
   const fieldClass =
     "map-search w-full rounded-full border border-line bg-paper px-4 py-2 text-sm text-heading outline-none focus:border-sky";
@@ -291,21 +319,12 @@ export function StoreMap({
             <InfoTip text={filterHelp} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label>
-              <span className="sr-only">Customer type</span>
-              <select
-                value={customerType}
-                onChange={(event) => updateFilters({ customerType: event.target.value as RetailerMapFilters["customerType"] })}
-                className={`${fieldClass} w-auto`}
-              >
-                <option value="all">All customer types</option>
-                {CUSTOMER_TYPE_OPTIONS.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <MultiSelect
+              label="Customer type"
+              options={CUSTOMER_TYPE_OPTIONS.map(({ id, label }) => ({ id, label: `${label} (${typeCounts[id].toLocaleString()})` }))}
+              selected={customerTypes}
+              onChange={(next) => updateFilters({ customerTypes: cleanCustomerTypes(next) })}
+            />
             <label>
               <span className="sr-only">Industry Type</span>
               <select
@@ -333,7 +352,7 @@ export function StoreMap({
               <h2 className="font-display text-xl text-heading">Locations</h2>
               <p className="mt-0.5 text-xs text-muted">{sourceLine}</p>
               <p className="text-xs text-muted">
-                {filtered.length.toLocaleString()} of {geocoded.length.toLocaleString()} locations on the map
+                {filtered.length.toLocaleString()} of {pinned.toLocaleString()} locations on the map
                 {unpinned > 0 ? ` · ${unpinned.toLocaleString()} more have no map pin` : ""}
               </p>
             </div>
@@ -403,6 +422,24 @@ export function StoreMap({
         <section className="relative order-1 isolate z-0 h-[70vh] min-h-[520px] overflow-hidden rounded-2xl border border-line bg-paper lg:order-2">
           <div ref={mapElementRef} className="store-map h-full w-full" aria-label="Map of Leilo retail locations" />
           <MapBaseToggle value={baseMode} onChange={setBaseMode} />
+          {legend.length ? (
+            <ul
+              aria-label="Pin colors"
+              className="pointer-events-none absolute bottom-6 left-3 z-[500] space-y-1 rounded-xl border border-line bg-paper px-3 py-2 text-xs text-heading shadow"
+            >
+              {legend.map((item) => (
+                <li key={item.label} className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="h-3 w-3 shrink-0 rounded-full border-2"
+                    style={{ backgroundColor: item.color, borderColor: MAP_PIN_BORDER }}
+                  />
+                  {item.label}
+                  <span className="tabular-nums text-muted">{item.count.toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {filtered.length === 0 ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <p className="rounded-full bg-paper px-4 py-2 text-sm shadow">No locations match these filters.</p>

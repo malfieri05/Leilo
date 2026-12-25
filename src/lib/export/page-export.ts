@@ -22,6 +22,9 @@ import { loadTrackingOverview } from "@/lib/sources/tracking-overview";
 import { loadUnfiOverview, loadUnfiRest } from "@/lib/sources/unfi-overview";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { loadLocatorTable } from "@/lib/store-locations";
+import { filterByOrderActivity } from "@/lib/door-order-activity";
+import { filterRetailerDoors, parseRetailerMapFilters } from "@/lib/retailer-map-filters";
+import { storeLocatorActiveDays } from "@/lib/sources/locator/config";
 import { loadRetailerMap } from "@/lib/retailer-map-load";
 import { DIRECTORY_STATUS_LABELS } from "@/lib/directory/types";
 import type { ExportCell, ExportColumn, ExportPayload, ExportSheet } from "@/lib/export/types";
@@ -160,7 +163,7 @@ async function sheetsFor(
   if (pathname === "/lead-gen") return leadsSheets(input);
   if (pathname === "/promo-calendar") return promoSheets(input);
   if (pathname === "/finance") return financeSheets(input);
-  if (pathname === "/retailer-map") return retailerMapSheets();
+  if (pathname === "/retailer-map") return retailerMapSheets(input);
   if (pathname === "/dsd-map") return dsdMapSheets();
   if (pathname === "/customer-service") return ticketSheets(input);
   if (pathname === "/accounts/enrichment") return accountSheets(input);
@@ -577,9 +580,17 @@ async function dsdMapSheets() {
   };
 }
 
-async function retailerMapSheets() {
+/** The locations the map's filters select, with or without a pin. The search box is not in the URL, so it is not applied. */
+async function retailerMapSheets(input: Record<string, string>) {
   const report = await loadRetailerMap(todayIso());
   if (report.state !== "ready") return fail(report.state, report.state === "error" ? report.message : undefined);
+  const filters = parseRetailerMapFilters(input);
+  const doors = filterByOrderActivity(
+    filterRetailerDoors(report.doors, filters),
+    filters.ordered,
+    new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }),
+    storeLocatorActiveDays(),
+  );
   return {
     ok: true as const,
     sheets: [
@@ -595,8 +606,9 @@ async function retailerMapSheets() {
           col("lastShip", "Last order", "date"),
           col("revenue", "Revenue, last 12 months", "money"),
           col("pinned", "On the map"),
+          col("selfDistribution", "Self-distribution"),
         ],
-        report.doors.map((row) => ({
+        doors.map((row) => ({
           name: row.name,
           address: row.address,
           city: row.city,
@@ -606,6 +618,7 @@ async function retailerMapSheets() {
           lastShip: row.lastShip ?? null,
           revenue: row.commerce?.revenue ?? 0,
           pinned: Number.isFinite(row.lat) && Number.isFinite(row.lng) ? "Yes" : "No",
+          selfDistribution: row.selfDistribution ? "Yes" : "No",
         })),
       ),
     ],

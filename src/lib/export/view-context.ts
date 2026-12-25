@@ -1,6 +1,7 @@
 import { statusWords } from "@/lib/directory/distributor-list";
 import { parseDistributorFilters } from "@/lib/directory/params";
-import { DISTRIBUTOR_KIND_LABELS } from "@/lib/directory/types";
+import { DIRECTORY_STATUS_LABELS, DISTRIBUTOR_KIND_LABELS } from "@/lib/directory/types";
+import { parseRetailerMapFilters } from "@/lib/retailer-map-filters";
 import { parseReorderFilters } from "@/lib/reorder/model";
 import { GAP_TYPE_LABELS, parseGapFilters } from "@/lib/pod-gaps/model";
 import { parseNcFilters } from "@/lib/new-customers/model";
@@ -88,7 +89,14 @@ export function viewFilterSummary(pathname: string, search: string) {
     bits.push(`Year ${query.year}`, query.month === "all" ? "All months" : `Month ${query.month}`, `Channel ${query.channel}`);
     return bits.join(" · ");
   }
-  if (pathname === "/retailer-map") return "Retail doors";
+  if (pathname === "/retailer-map") {
+    const filters = parseRetailerMapFilters(input);
+    bits.push(filters.customerTypes.map((type) => DIRECTORY_STATUS_LABELS[type]).join(", ") || "No customer types");
+    if (filters.industry !== "all") bits.push(`Industry type ${filters.industry}`);
+    if (filters.region !== "all") bits.push(`State ${filters.region}`);
+    if (filters.ordered !== "all") bits.push(`Ordered in the last ${filters.ordered} days`);
+    return bits.join(" · ");
+  }
   if (pathname === "/dsd-map") return "DSD territories";
   if (pathname === "/chain-accounts") {
     bits.push(input.industry?.trim() ? `Industry ${input.industry}` : "All industries");

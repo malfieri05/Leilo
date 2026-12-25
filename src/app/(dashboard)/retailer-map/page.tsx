@@ -37,7 +37,7 @@ async function RetailerMapBody({ searchParams }: { searchParams: SearchParams })
       {map.state === "ready" ? (
         <StoreMap
           locations={map.doors}
-          total={map.total}
+          untyped={map.untyped}
           syncedAt={map.hubspotSyncedAt}
           orderActivityAsOf={orderActivityAsOf}
           locatorActiveDays={storeLocatorActiveDays()}

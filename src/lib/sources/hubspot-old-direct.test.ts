@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { oldDirectKind, oldDirectNote, planOldDirect, type SavedBOrder } from "@/lib/sources/hubspot-old-direct";
+import { findOldDuplicates, oldDirectKind, type DuplicateCandidate } from "@/lib/sources/hubspot-old-direct";
 import { classifyHubSpotOverviewOrder } from "@/lib/sources/hubspot-sales-segment";
 import { applySliceResult, laneFromLegacy, searchFiltersForState } from "@/lib/sources/hubspot-sync-cursor";
-import type { OrderDraft } from "@/lib/sources/types";
 
 const STORE = "florida-leilo.myshopify.com";
 const fl = {
@@ -68,46 +67,46 @@ describe("old Direct orders", () => {
   });
 });
 
-describe("old Direct double-count guard", () => {
-  const order = (change: Partial<OrderDraft> = {}) =>
-    ({ externalId: "1", accountExternalId: "77", revenue: 215.28, shipDate: "2023-09-06", lines: [], ...change }) as unknown as OrderDraft;
-  const b = (change: Partial<SavedBOrder> = {}): SavedBOrder => ({
-    name: "#B-3300", companyId: "77", revenue: 215.28, shipDate: "2023-09-06", ...change,
+describe("possible duplicate old orders", () => {
+  const order = (change: Partial<DuplicateCandidate> = {}): DuplicateCandidate => ({
+    externalId: "1", name: "A631199", companyId: "77", revenue: 215.28, shipDate: "2023-09-06", ...change,
   });
-  const none = new Set<string>();
-  const left = (orders: OrderDraft[], saved: SavedBOrder[]) => planOldDirect(orders, saved, none).leftOut.length;
+  const b = (change: Partial<DuplicateCandidate> = {}) => order({ externalId: "b1", name: "#B-3300", ...change });
+  const matched = (orders: DuplicateCandidate[], saved: DuplicateCandidate[] = []) =>
+    [...findOldDuplicates(orders, saved)].map(([id, match]) => `${id}=${match.name}`);
 
-  it("leaves out an order already saved as #B-", () => {
-    const plan = planOldDirect([order({ hubspotOrderName: "A631199" })], [b()], none);
-    assert.equal(plan.save.length, 0);
-    assert.match(oldDirectNote(plan.leftOut, plan.check), /Left out old Direct orders already saved as #B-: A631199 \(#B-3300\)/);
-    assert.equal(left([order()], [b({ revenue: 215, shipDate: "2023-09-09" })]), 1);
+  it("matches a #B- order of the same company, within $1 and 3 days", () => {
+    assert.deepEqual(matched([order()], [b()]), ["1=#B-3300"]);
+    assert.deepEqual(matched([order()], [b({ revenue: 215, shipDate: "2023-09-09" })]), ["1=#B-3300"]);
   });
 
-  it("keeps an order when the company, amount or date differs", () => {
-    assert.equal(left([order()], [b({ companyId: "78" })]), 0);
-    assert.equal(left([order()], [b({ revenue: 217 })]), 0);
-    assert.equal(left([order()], [b({ shipDate: "2023-09-10" })]), 0);
-    assert.equal(left([order({ accountExternalId: null })], [b()]), 0);
-    assert.equal(oldDirectNote([], []), "");
-  });
-
-  it("does not add an unpaid order", () => {
-    for (const revenue of [0, null, -5]) assert.equal(planOldDirect([order({ revenue })], [], none).save.length, 0);
-  });
-
-  it("always updates an order that is already saved, and reports a later match", () => {
-    const saved = new Set(["1"]);
-    const zero = planOldDirect([order({ revenue: 0 })], [b()], saved);
-    assert.deepEqual([zero.save.length, zero.check.length], [1, 0]);
-    const later = planOldDirect([order({ hubspotOrderName: "A631199" })], [b()], saved);
-    assert.deepEqual([later.save.length, later.leftOut.length, later.check.length], [1, 0, 1]);
-    assert.match(oldDirectNote(later.leftOut, later.check), /Possible double count.*A631199 \(#B-3300\)/);
+  it("does not match when the company, amount or date differs, or nothing was paid", () => {
+    assert.deepEqual(matched([order()], [b({ companyId: "78" })]), []);
+    assert.deepEqual(matched([order()], [b({ revenue: 217 })]), []);
+    assert.deepEqual(matched([order()], [b({ shipDate: "2023-09-10" })]), []);
+    assert.deepEqual(matched([order({ companyId: null })], [b({ companyId: null })]), []);
+    assert.deepEqual(matched([order({ revenue: 0 })], [b({ revenue: 0.5 })]), []);
   });
 
   it("lets one #B- order stand for one old order only", () => {
-    assert.equal(left([order(), order({ externalId: "2" })], [b()]), 1);
-    assert.equal(left([order(), order({ externalId: "2" })], [b(), b({ name: "#B-3301" })]), 2);
+    const two = [order(), order({ externalId: "2", name: "A631200", shipDate: "2023-09-07" })];
+    assert.deepEqual(matched(two, [b()]), ["1=#B-3300"]);
+    assert.deepEqual(matched(two, [b(), b({ externalId: "b2", name: "#B-3301" })]), ["1=#B-3300", "2=#B-3301"]);
+  });
+
+  it("does not flag the Kava Daddy pair: the same order twice on one day is a reorder", () => {
+    const kava = { companyId: "kava-daddy", revenue: 265.92, shipDate: "2022-07-27" };
+    const first = order({ externalId: "4247018438795", name: "#FL-1056", ...kava });
+    const second = order({ externalId: "4253236232331", name: "#FL-1061", ...kava });
+    assert.deepEqual(matched([first, second], [b({ name: "#B-1064", companyId: "kava-daddy", revenue: 199.44, shipDate: "2022-08-05" })]), []);
+  });
+
+  it("does not flag two old orders on different days, which are ordinary reorders", () => {
+    const miami = { companyId: "miami-kava", revenue: 398.88 };
+    assert.deepEqual(
+      matched([order({ name: "#FL-1035", shipDate: "2022-07-27", ...miami }), order({ externalId: "2", name: "#FL-1032", shipDate: "2022-07-29", ...miami })]),
+      [],
+    );
   });
 });
 

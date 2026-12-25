@@ -71,6 +71,8 @@ export const schemaStatements = [
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS lng double precision`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS geocode_query text`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chain_name text`,
+  // HubSpot "Self-Distribution" is Yes (src/lib/sources/self-distribution.ts).
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS self_distribution boolean NOT NULL DEFAULT false`,
   `ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_parent_account_fk`,
   `ALTER TABLE accounts ADD CONSTRAINT accounts_parent_account_fk FOREIGN KEY (parent_account_id) REFERENCES accounts (id) ON DELETE SET NULL`,
   `CREATE INDEX IF NOT EXISTS accounts_parent_idx ON accounts (organization_id, parent_account_id)`,
@@ -759,6 +761,21 @@ export const schemaStatements = [
     canceled boolean NOT NULL DEFAULT false,
     lines jsonb NOT NULL DEFAULT '{}'::jsonb,
     PRIMARY KEY (organization_id, hubspot_object_id, seen_at)
+  )`,
+  // Old #FL- and Airgoods-numbered Direct orders that look like a sale ARK already has. The order itself is saved in
+  // orders at $0 with no lines, so no total counts it; its real amount and lines are kept here. choice is null until a
+  // person picks Keep (the order counts) or Exclude (it stays at $0). See src/lib/sources/old-order-duplicates.ts.
+  `CREATE TABLE IF NOT EXISTS old_order_duplicates (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    external_id text NOT NULL,
+    match_external_id text NOT NULL,
+    revenue numeric(14, 2) NOT NULL,
+    lines jsonb NOT NULL DEFAULT '[]',
+    choice text CHECK (choice IN ('keep', 'exclude')),
+    chosen_by text,
+    chosen_at timestamptz,
+    flagged_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, external_id)
   )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
