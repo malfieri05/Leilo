@@ -31,6 +31,8 @@ export const NEW_CUSTOMER_EXPORT_COLUMNS: ExportColumn[] = [
   { key: "secondDate", header: "Second order", kind: "date" },
   { key: "ordersSince", header: "Orders since", kind: "number" },
   { key: "revenueSince", header: "Revenue since", kind: "money" },
+  { key: "runRate", header: "Avg monthly revenue", kind: "money" },
+  { key: "tooEarly", header: "Too early (under 60 days)", kind: "text" },
   { key: "lastDate", header: "Most recent order", kind: "date" },
 ];
 
@@ -52,6 +54,8 @@ export function newCustomerExportRow(row: NewCustomerRow) {
     secondDate: row.secondDate,
     ordersSince: row.ordersSince,
     revenueSince: row.revenueSince,
+    runRate: row.runRate?.monthly ?? null,
+    tooEarly: row.runRate?.tooEarly ? "Yes" : "No",
     lastDate: row.lastDate,
   };
 }

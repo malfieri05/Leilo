@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { RunRateValue } from "@/components/run-rate";
 import { useCallback, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { CHANNEL_COLORS } from "@/components/analytics";
 import { SortHeader } from "@/components/directory/directory-table";
@@ -55,6 +56,7 @@ const NEW_COLUMNS: Column[] = [
   { id: "reordered", label: "Reordered?", sort: "reordered", tip: NC_TIPS.reorderedColumn },
   { id: "ordersSince", label: "Orders since", sort: "ordersSince", right: true, tip: NC_TIPS.since },
   { id: "revenueSince", label: "Revenue since", sort: "revenueSince", right: true, tip: NC_TIPS.since },
+  { id: "runRate", label: "Avg monthly revenue", sort: "runRate", right: true, tip: NC_TIPS.runRate },
   { id: "lastDate", label: "Most recent order", sort: "lastDate" },
 ];
 
@@ -397,6 +399,7 @@ function NewRow({
       </Td>
       <Td right>{formatCount(row.ordersSince)}</Td>
       <Td right>{formatMoney(row.revenueSince)}</Td>
+      <Td right><RunRateValue monthly={row.runRate?.monthly} tooEarly={row.runRate?.tooEarly} /></Td>
       <Td nowrap>{formatDay(row.lastDate)}</Td>
     </tr>
   );

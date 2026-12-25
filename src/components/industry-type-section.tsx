@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { IndustryMonthlyRow } from "@/lib/sources/sales-overview-shape";
 import { IndustryDrillCell } from "@/components/industry-drill-cell";
 import { industryChartSlices } from "@/components/industry-chart-slices";
 import { IndustryChartSwitch } from "@/components/industry-chart-switch";
@@ -96,7 +97,7 @@ export function IndustryTypeSection({
 export function IndustryMonthlyTable({
   rows,
 }: {
-  rows: { type: string; locations: number; monthly: number; aov: number }[];
+  rows: IndustryMonthlyRow[];
 }) {
   if (rows.length === 0) return <p className="text-sm text-muted">No retailer revenue in this period.</p>;
 
@@ -107,7 +108,7 @@ export function IndustryMonthlyTable({
           <tr>
             <th className="pb-2">Type</th>
             <th className="pb-2">Locations</th>
-            <th className="pb-2">Per month</th>
+            <th className="pb-2">Avg monthly revenue</th>
             <th className="pb-2">AOV</th>
           </tr>
         </thead>
@@ -116,7 +117,10 @@ export function IndustryMonthlyTable({
             <tr key={row.type}>
               <td className="font-medium text-heading">{row.type}</td>
               <td className="tabular">{row.locations.toLocaleString()}</td>
-              <td className="tabular">{money(row.monthly)}</td>
+              <td className="tabular">
+                {row.monthly == null ? <span className="text-muted">—</span> : money(row.monthly)}
+                {row.tooEarly ? <span className="mt-0.5 block text-xs text-muted">{row.tooEarly.toLocaleString()} too early</span> : null}
+              </td>
               <td className="tabular">{money(row.aov)}</td>
             </tr>
           ))}

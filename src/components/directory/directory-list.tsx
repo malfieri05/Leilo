@@ -21,6 +21,7 @@ import {
 import { formatChange, formatCount, formatDay, formatMoney, formatPct, podDetail } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { Panel } from "@/components/panel";
+import { RunRateValue } from "@/components/run-rate";
 import { ListCsv } from "@/components/table-csv";
 import { DSD_PARTNER_CONFIG } from "@/config/dsd-partners";
 import { NO_INDUSTRY, columnLabel, columnsFor, type DirectoryColumn } from "@/lib/directory/columns";
@@ -288,6 +289,8 @@ function headerTip(id: string, level: DirectoryLevel) {
       return DIRECTORY_TIPS.skusCarried;
     case "change":
       return DIRECTORY_TIPS.vsLastYear;
+    case "runRate":
+      return level === "accounts" ? DIRECTORY_TIPS.accountRunRate : DIRECTORY_TIPS.locationRunRate;
     case "industry":
       return DIRECTORY_TIPS.industryType;
     default:
@@ -358,6 +361,12 @@ function Cell({
       return <Td nowrap>{formatDay(row.lastOrder)}</Td>;
     case "revenue":
       return <Td right>{formatMoney(row.periodRevenue)}</Td>;
+    case "runRate":
+      return (
+        <Td right>
+          <RunRateValue monthly={row.runRate?.monthly} tooEarly={row.runRate?.tooEarly} />
+        </Td>
+      );
     case "change":
       return <Td right>{formatChange(row.changePct)}</Td>;
     case "skus": {

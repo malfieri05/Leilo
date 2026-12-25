@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Panel } from "@/components/panel";
+import { RunRateValue } from "@/components/run-rate";
 import { ScrollRegion } from "@/components/scroll-region";
 import { SlideToggle } from "@/components/slide-toggle";
 import { formatMoney } from "@/lib/format/money";
@@ -90,7 +91,7 @@ export function AccountLocationLeaders({
                   <br />
                   revenue
                 </th>
-                {active === "account" ? <th className="pb-2">Avg revenue / location</th> : null}
+                {active === "account" ? <th className="pb-2">Avg monthly revenue / location</th> : null}
                 {showDetail ? (
                   <>
                     <th className="pb-2">Can PODs</th>
@@ -129,7 +130,12 @@ export function AccountLocationLeaders({
                     {row.mainChannel ? <span className="ml-1 inline-block text-xs text-muted">{row.mainChannel}</span> : null}
                   </td>
                   {active === "account" ? (
-                    <td className="py-3 tabular text-ink">{averageRevenue(row.revenue, row.locationCount)}</td>
+                    <td className="py-3 tabular text-ink">
+                      <RunRateValue monthly={row.runRate?.monthly} tooEarly={row.runRate?.tooEarly} />
+                      {row.runRate?.tooEarlyCount && !row.runRate.tooEarly ? (
+                        <span className="mt-0.5 block text-xs text-muted">{row.runRate.tooEarlyCount.toLocaleString()} too early</span>
+                      ) : null}
+                    </td>
                   ) : null}
                   {showDetail ? (
                     <>
@@ -154,11 +160,6 @@ export function AccountLocationLeaders({
       )}
     </Panel>
   );
-}
-
-function averageRevenue(revenue: number, locations: number) {
-  if (locations <= 0) return "—";
-  return formatMoney(revenue / locations);
 }
 
 function place(city: string | null, state: string | null) {

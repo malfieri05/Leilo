@@ -89,10 +89,10 @@ export async function queryReps(sql: Sql, organizationId: string, period: RepSco
        SELECT
          (SELECT json_agg(json_build_array(x.id, x.name, x.state, x.account_id, x.account_name, x.has_parent_account, x.owner,
                    x.status, x.first_order, x.last_order, x.period_revenue, x.prior_revenue, x.keys, x.lifetime_revenue, x.skus,
-                   x.cans_unreported)) FROM loc_rows x) AS locations,
+                   x.cans_unreported, x.rr_monthly, x.rr_too_early)) FROM loc_rows x) AS locations,
          (SELECT json_agg(json_build_array(x.id, x.name, x.owner, x.status, x.total_locations, x.last_order,
                    (lt.last_contact AT TIME ZONE 'America/Los_Angeles')::date, x.period_revenue, x.prior_revenue, x.keys, x.skus,
-                   x.cans_unreported))
+                   x.cans_unreported, x.rr_monthly, x.rr_too_early))
           FROM acct_rows x LEFT JOIN last_touch lt ON lt.root_id = x.id) AS accounts`,
       base.params,
     ),
@@ -140,6 +140,8 @@ export async function queryReps(sql: Sql, organizationId: string, period: RepSco
       lifetime: num(v[13]),
       canPods: num(v[14]),
       cansUnreported: v[15] === true,
+      runRate: v[16] == null ? null : num(v[16]),
+      runRateTooEarly: v[17] === true,
     })),
     accounts: list(book.accounts).map((v) => ({
       id: str(v[0]),
@@ -154,6 +156,8 @@ export async function queryReps(sql: Sql, organizationId: string, period: RepSco
       buys: buysThroughFromKeys(v[9]),
       canPods: num(v[10]),
       cansUnreported: v[11] === true,
+      runRate: v[12] == null ? null : num(v[12]),
+      runRateTooEarly: v[13] === true,
     })),
     pods: asRows(podRows).map((row) => ({
       owner: blank(row.owner),

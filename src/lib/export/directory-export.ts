@@ -64,6 +64,7 @@ export async function directorySheets(
     add("penetration", [col("penetration", "Penetration %", "percent")]);
     add("lastOrder", [col("lastOrder", "Last order", "date")]);
     add("revenue", [col("revenue", revenueLabel(scope), "money")]);
+    add("runRate", [col("runRate", "Avg monthly revenue", "money"), col("runRateAnnual", "Annual (× 12)", "money"), col("tooEarly", "Too early")]);
     add("change", [col("change", "vs last year", "percent")]);
     add("skus", [
       col("skus", "Can PODs", "number"),
@@ -84,6 +85,7 @@ export async function directorySheets(
     add("state", [col("state", "State")]);
     add("lastOrder", [col("lastOrder", "Last order", "date")]);
     add("revenue", [col("revenue", revenueLabel(scope), "money")]);
+    add("runRate", [col("runRate", "Avg monthly revenue", "money"), col("runRateAnnual", "Annual (× 12)", "money"), col("tooEarly", "Too early")]);
     add("change", [col("change", "vs last year", "percent")]);
     add("skus", [
       col("skus", "Can PODs", "number"),
@@ -106,6 +108,9 @@ export async function directorySheets(
       lastOrder: row.lastOrder,
       revenue: row.periodRevenue,
       change: row.changePct == null ? null : row.changePct / 100,
+      runRate: row.runRate?.monthly ?? null,
+      runRateAnnual: row.runRate?.annual ?? null,
+      tooEarly: row.runRate?.tooEarly ? "Yes" : null,
       skus: row.skusCarried,
       cansUnreported: row.skusCarried === 0 && row.cansUnreported ? "Yes" : null,
       mixPods: row.mixPods,

@@ -38,6 +38,10 @@ export type ReorderRow = {
   lastOrder: string;
   lastAmount: number;
   averageOrder: number;
+  /** The location's average monthly revenue (src/lib/run-rate.ts): what a month without it costs. */
+  revenueAtRisk: number | null;
+  /** Under 60 days since the first paid order: shown, not averaged. */
+  runRateTooEarly: boolean;
 };
 
 export type ReorderSnapshot = {
@@ -93,6 +97,7 @@ export const REORDER_SORTS = [
   "lastOrder",
   "lastAmount",
   "average",
+  "atRisk",
 ] as const;
 export type ReorderSort = (typeof REORDER_SORTS)[number];
 
@@ -154,7 +159,7 @@ export function naturalDir(sort: ReorderSort): "asc" | "desc" {
   return TEXT_SORTS.includes(sort) ? "asc" : "desc";
 }
 
-export type ReorderSummary = { locations: number; atStake: number };
+export type ReorderSummary = { locations: number; atRisk: number };
 
 export type ReorderView = {
   /** Overdue rows after every filter, sorted, not paged. */
@@ -168,7 +173,7 @@ export type ReorderView = {
 };
 
 export function summarizeReorder(rows: readonly ReorderRow[]): ReorderSummary {
-  return { locations: rows.length, atStake: rows.reduce((sum, row) => sum + row.averageOrder, 0) };
+  return { locations: rows.length, atRisk: rows.reduce((sum, row) => sum + (row.revenueAtRisk ?? 0), 0) };
 }
 
 /** Everything the Reorder Radar tab shows, from the saved snapshot. */
@@ -228,6 +233,7 @@ const SORT_VALUE: Record<ReorderSort, (row: ReorderRow) => string | number | nul
   lastOrder: (row) => row.lastOrder,
   lastAmount: (row) => row.lastAmount,
   average: (row) => row.averageOrder,
+  atRisk: (row) => row.revenueAtRisk,
 };
 
 /** Blanks last, then name and id so the order never changes between visits. */

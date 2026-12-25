@@ -1,6 +1,8 @@
 import { dataGeneration } from "@/lib/data-generation";
 import { cacheLife, cacheTag } from "next/cache";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError } from "@/lib/db";
+import type { ParentRunRate } from "@/lib/run-rate";
+import { queryParentRunRates } from "@/lib/run-rate-load";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { fillRate } from "@/lib/sources/kehe-model";
@@ -17,8 +19,9 @@ export type ChainAccountCard = {
   revenuePrior90d: number;
   firstOrderDate: string | null;
   locationCount: number;
-  /** Total revenue ÷ months since first order ÷ location count. */
+  /** Average of the chain's locations' monthly run rates (src/lib/run-rate.ts); a self-distribution chain's own. */
   avgMonthlyRevPerLocation: number | null;
+  runRate: ParentRunRate | null;
   customerType: string | null;
   industryType: string;
   fillRatePrior30d: number | null;
@@ -69,7 +72,7 @@ async function cachedChainAccountsFor(generation: number, today: string): Promis
   const prior90From = addDays(today, -90);
   const fillFrom = addDays(today, -30);
 
-  const [revenueRows, fillRows] = await Promise.all([
+  const [revenueRows, fillRows, runRates] = await Promise.all([
     sql.query(
         `WITH ${accountRootsCte()},
          parents AS (
@@ -165,6 +168,7 @@ async function cachedChainAccountsFor(generation: number, today: string): Promis
          GROUP BY ${accountRootSql("a")}`,
         [organizationId, fillFrom, today],
       ).then(asRows),
+    queryParentRunRates(sql, organizationId, "nationwide", today),
   ]);
 
   const fillByParent = new Map(
@@ -181,6 +185,7 @@ async function cachedChainAccountsFor(generation: number, today: string): Promis
     const revenueAllTime = num(row.revenue_all_time);
     const firstOrderDate = text(row.first_order_date) || null;
     const locationCount = Math.max(0, Math.round(num(row.location_count)));
+    const runRate = runRates.get(text(row.account_id)) ?? null;
     return {
       accountId: text(row.account_id),
       hubspotExternalId: text(row.external_id) || null,
@@ -191,7 +196,8 @@ async function cachedChainAccountsFor(generation: number, today: string): Promis
       revenuePrior90d: num(row.revenue_prior_90d),
       firstOrderDate,
       locationCount,
-      avgMonthlyRevPerLocation: avgMonthlyRevPerLocation(revenueAllTime, firstOrderDate, today, locationCount),
+      avgMonthlyRevPerLocation: runRate?.monthly ?? null,
+      runRate,
       customerType: text(row.customer_type) || null,
       industryType: text(row.industry_type) || "Needs a type",
       fillRatePrior30d: fillByParent.get(text(row.account_id)) ?? null,
@@ -200,30 +206,6 @@ async function cachedChainAccountsFor(generation: number, today: string): Promis
   });
 
   return { state: "ready", chains, today, ytdFrom };
-}
-
-/** Total revenue ÷ months since first order ÷ locations. */
-function avgMonthlyRevPerLocation(
-  revenueAllTime: number,
-  firstOrderDate: string | null,
-  today: string,
-  locationCount: number,
-) {
-  if (revenueAllTime <= 0 || locationCount <= 0 || !firstOrderDate) return null;
-  const months = monthsSinceInclusive(firstOrderDate, today);
-  if (months == null || months <= 0) return null;
-  return revenueAllTime / months / locationCount;
-}
-
-function monthsSinceInclusive(fromIso: string, toIso: string) {
-  const from = fromIso.slice(0, 10).split("-").map(Number);
-  const to = toIso.slice(0, 10).split("-").map(Number);
-  if (from.length < 2 || to.length < 2 || from.some((n) => !Number.isFinite(n)) || to.some((n) => !Number.isFinite(n))) {
-    return null;
-  }
-  const [fy, fm] = from;
-  const [ty, tm] = to;
-  return Math.max(1, (ty - fy) * 12 + (tm - fm) + 1);
 }
 
 function addDays(iso: string, days: number) {

@@ -35,7 +35,7 @@ import { driveFileUrl } from "@/lib/sources/google/drive-list";
 import { keheStockDriveFolderLink } from "@/lib/sources/kehe/stock-drive-connection";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
-import { leaderTotals, withShares } from "@/lib/sources/leader-shares";
+import { leaderTotals, withLeaderRunRates, withShares } from "@/lib/sources/leader-shares";
 
 export type KeheName = { id: string; name: string };
 
@@ -258,7 +258,7 @@ async function cachedKeheSalesRestFor(generation: number, region: RegionKey, per
     })),
     pods: await podsLoad,
     topRetailers: withShares(topRetailers.locations, "kehe", await totalsLoad),
-    accountLeaders: withShares(topRetailers.accounts, "kehe", await totalsLoad),
+    accountLeaders: await withLeaderRunRates(sql, organizationId, region, "kehe", period, today, withShares(topRetailers.accounts, "kehe", await totalsLoad)),
     families: cuts.families,
     industry,
     revenueTrend,

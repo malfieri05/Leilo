@@ -1,4 +1,5 @@
 import { dataGeneration } from "@/lib/data-generation";
+import { queryLocationRunRates } from "@/lib/run-rate-load";
 import { cacheLife, cacheTag } from "next/cache";
 import { NEW_CUSTOMER_EXCLUDED_INDUSTRIES } from "@/config/new-customers";
 import { POD_TYPES, PRODUCT_PODS } from "@/config/sku-pods";
@@ -114,7 +115,7 @@ export async function queryNewCustomers(sql: Sql, organizationId: string, today:
       [organizationId, today],
     ),
   );
-  const [latest, accountFirsts] = await Promise.all([
+  const [latest, accountFirsts, runRates] = await Promise.all([
     sql.query(
       `WITH ${hubspotIndustryCte()}, ${ncPaidOrdersSql()}
        SELECT channel, MAX(ship_date)::text AS day FROM paid GROUP BY 1`,
@@ -132,7 +133,9 @@ export async function queryNewCustomers(sql: Sql, organizationId: string, today:
        HAVING MAX(first_day) > $2::date - ${NC_LOOKBACK_DAYS}`,
       [organizationId, today],
     ),
+    queryLocationRunRates(sql, organizationId, "nationwide", today),
   ]);
+  const rates = new Map(runRates.map((rate) => [rate.locationId, { monthly: rate.monthly, tooEarly: rate.tooEarly }]));
   const locations: NcLocation[] = rows.map((row) => {
     const state = blank(row.state);
     const place = accountCityState(blank(row.address), blank(row.region) ?? state);
@@ -147,6 +150,7 @@ export async function queryNewCustomers(sql: Sql, organizationId: string, today:
       owner: blank(row.owner),
       industry: blank(row.industry),
       visits: (row.visits as unknown[][]).map(visitFrom),
+      runRate: rates.get(str(row.loc_id)) ?? null,
     };
   });
   const loaded = new Map(asRows(latest).map((row) => [str(row.channel) as NcChannel, dateOnly(row.day)]));

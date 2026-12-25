@@ -1,4 +1,5 @@
 import { podCountColumnsSql, podCountCteSql } from "@/lib/sources/channel-pods";
+import type { LeaderRunRate } from "@/lib/sources/leader-shares";
 import { companyLocationHref, rollupHref } from "@/lib/directory/links";
 import type { Sql } from "@/lib/db";
 import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
@@ -55,6 +56,8 @@ export type TopAccountRow = {
   postalCode: string | null;
   /** The company id for a location row, or the roll-up key for an account row. */
   key?: string;
+  /** Account rows: the average of the locations' monthly revenue in this channel. See leaderRunRates. */
+  runRate?: LeaderRunRate | null;
   /** Share of all-channel Leaders revenue (fraction), and of the channel's. See src/lib/sources/leader-shares.ts. */
   shareOfTotal?: number | null;
   shareOfChannel?: number | null;

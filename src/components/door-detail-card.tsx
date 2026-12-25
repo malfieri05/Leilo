@@ -72,13 +72,25 @@ export function doorPopupHtml(store: StoreLocation, now = new Date()) {
   </div>`;
 }
 
+/** Average monthly revenue, above the 12-month total. */
+function runRateBlock(store: StoreLocation) {
+  const rate = store.runRate;
+  if (!rate) return "";
+  const meta = [store.selfDistribution ? "Chain’s ÷ its stores" : "All channels", rate.tooEarly ? "Too early: under 60 days" : ""]
+    .filter(Boolean)
+    .join(" · ");
+  return `<p class="door-commerce-heading">Avg monthly revenue</p>
+    <p class="door-commerce-total">${escapeHtml(formatMoney(rate.monthly))}</p>
+    <p class="door-commerce-meta">${escapeHtml(meta)}</p>`;
+}
+
 function commerceColumn(store: StoreLocation) {
   const commerce = store.commerce;
   if (!commerce || (commerce.revenue <= 0 && commerce.skus.length === 0)) {
     const empty = store.selfDistribution
       ? "No orders of its own in the last 12 months. This chain supplies its own stores."
       : "No paid orders in the last 12 months.";
-    return `<p class="door-commerce-empty">${empty}</p>`;
+    return `${runRateBlock(store)}<p class="door-commerce-empty">${empty}</p>`;
   }
   const skuRows = commerce.skus
     .map(
@@ -86,7 +98,7 @@ function commerceColumn(store: StoreLocation) {
         `<div class="door-sku-row"><span class="door-sku-label">${escapeHtml(row.sku)}</span><span class="door-sku-rev">${escapeHtml(formatMoney(row.revenue))}</span></div>`,
     )
     .join("");
-  return `<p class="door-commerce-heading">Revenue</p>
+  return `${runRateBlock(store)}<p class="door-commerce-heading${store.runRate ? " door-commerce-heading--skus" : ""}">Revenue</p>
     <p class="door-commerce-total">${escapeHtml(formatMoney(commerce.revenue))}</p>
     <p class="door-commerce-meta">${escapeHtml(commerce.periodLabel)} · HubSpot orders</p>
     <p class="door-commerce-heading door-commerce-heading--skus">Top SKUs</p>

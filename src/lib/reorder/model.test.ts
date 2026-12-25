@@ -29,6 +29,8 @@ const row = (id: string, patch: Partial<ReorderRow> = {}): ReorderRow => ({
   lastOrder: "2026-11-21",
   lastAmount: 90,
   averageOrder: 100,
+  revenueAtRisk: 100,
+  runRateTooEarly: false,
   ...patch,
 });
 
@@ -64,21 +66,27 @@ describe("typical gap", () => {
 
 describe("Reorder Radar view", () => {
   const rows = [
-    row("1", { times: 3, averageOrder: 100 }),
-    row("2", { channel: "KEHE", times: 5, daysSince: 200, gapDays: 40, averageOrder: 50, owner: null, state: "FL" }),
-    row("3", { channel: "DSD", partner: "lad", times: 2, averageOrder: 25, accountId: "account-1" }),
+    row("1", { times: 3, averageOrder: 100, revenueAtRisk: 100 }),
+    row("2", { channel: "KEHE", times: 5, daysSince: 200, gapDays: 40, averageOrder: 50, revenueAtRisk: 50, owner: null, state: "FL" }),
+    row("3", { channel: "DSD", partner: "lad", times: 2, averageOrder: 25, revenueAtRisk: 25, accountId: "account-1" }),
     row("4", { daysSince: 5 }),
   ];
   const view = (input: Record<string, string>) => reorderView({ rows }, parseReorderFilters(input));
 
   it("lists only overdue locations, most overdue first", () => {
     assert.deepEqual(view({ age: "all" }).rows.map((item) => item.id), ["2", "1", "3"]);
-    assert.deepEqual(view({ age: "all" }).total, { locations: 3, atStake: 175 });
+    assert.deepEqual(view({ age: "all" }).total, { locations: 3, atRisk: 175 });
+  });
+
+  it("sorts by revenue at risk, with locations that have none last", () => {
+    const blank = [...rows, row("5", { revenueAtRisk: null })];
+    const sorted = reorderView({ rows: blank }, parseReorderFilters({ age: "all", sort: "atRisk" })).rows;
+    assert.deepEqual(sorted.map((item) => item.id), ["1", "2", "3", "5"]);
   });
 
   it("leaves out past customers unless asked, and always counts both", () => {
     assert.deepEqual(view({}).rows.map((item) => item.id), ["1", "3"]);
-    assert.deepEqual(view({}).total, { locations: 2, atStake: 125 });
+    assert.deepEqual(view({}).total, { locations: 2, atRisk: 125 });
     for (const age of ["", "recent", "past", "all"]) assert.deepEqual(view({ age }).counts, { current: 2, past: 1 });
     assert.deepEqual(view({ channel: "kehe" }).counts, { current: 0, past: 1 });
   });
@@ -86,7 +94,7 @@ describe("Reorder Radar view", () => {
   it("splits the total by channel, and keeps every channel when one is picked", () => {
     const all = view({ age: "all" });
     assert.equal(all.byChannel.reduce((sum, item) => sum + item.summary.locations, 0), all.total.locations);
-    assert.equal(all.byChannel.reduce((sum, item) => sum + item.summary.atStake, 0), all.total.atStake);
+    assert.equal(all.byChannel.reduce((sum, item) => sum + item.summary.atRisk, 0), all.total.atRisk);
     const kehe = view({ channel: "kehe", age: "all" });
     assert.equal(kehe.total.locations, 1);
     assert.deepEqual(kehe.byChannel, all.byChannel);

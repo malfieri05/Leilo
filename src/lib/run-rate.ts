@@ -162,13 +162,56 @@ export function tooEarlySql(first: string, asOfSlot: string) {
 
 /** A run rate read back from SQL columns (`rr_first`, `rr_window`, `rr_to_date`). */
 export function runRateFromRow(row: Record<string, unknown>, asOf: string, prefix = "rr"): RunRate | null {
-  const first = row[`${prefix}_first`];
   return locationRunRate({
-    firstOrder: first instanceof Date ? iso(first) : typeof first === "string" ? first : null,
+    firstOrder: dateText(row[`${prefix}_first`]),
     asOf,
     revenueWindow: Number(row[`${prefix}_window`] ?? 0) || 0,
     revenueToDate: Number(row[`${prefix}_to_date`] ?? 0) || 0,
   });
+}
+
+/** A location's run rate from `runRateCtes` columns (`rr_as_of`, `rr_first`, `rr_window`, `rr_to_date`, `rr_share`). */
+export function locationRunRateFromRow(row: Record<string, unknown>): (RunRate & { selfDistribution: boolean; share: number }) | null {
+  const asOf = dateText(row.rr_as_of);
+  if (!asOf) return null;
+  const share = Math.max(1, Number(row.rr_share ?? 1) || 1);
+  const rate = selfDistributionStoreRate(runRateFromRow(row, asOf), share);
+  return rate ? { ...rate, selfDistribution: row.rr_self === true, share } : null;
+}
+
+/**
+ * A parent's run rate. A self-distribution chain has its own run rate (`chain`); any other parent has the average of its
+ * locations, with how many counted and how many were too early.
+ */
+export type ParentRunRate = {
+  monthly: number | null;
+  annual: number | null;
+  /** No location counts yet, and the figure is the average of too-early locations. */
+  tooEarly: boolean;
+  counted: number;
+  tooEarlyCount: number;
+  /** Self-distribution chain: the chain's own run rate, shared across its stores. */
+  chain: RunRate | null;
+};
+
+export function parentRunRateFromRow(row: Record<string, unknown>): ParentRunRate {
+  const asOf = dateText(row.rr_as_of);
+  const chain = row.rr_self === true && asOf ? runRateFromRow(row, asOf) : null;
+  const value = row.rr_monthly;
+  const monthly = chain ? chain.monthly : value == null ? null : Number(value);
+  return {
+    monthly: monthly != null && Number.isFinite(monthly) ? monthly : null,
+    annual: monthly != null && Number.isFinite(monthly) ? monthly * 12 : null,
+    tooEarly: chain ? chain.tooEarly : row.rr_too_early === true,
+    counted: Number(row.rr_counted ?? 0) || 0,
+    tooEarlyCount: Number(row.rr_too_early_count ?? 0) || 0,
+    chain,
+  };
+}
+
+function dateText(value: unknown) {
+  if (value instanceof Date) return iso(value);
+  return typeof value === "string" && value ? value.slice(0, 10) : null;
 }
 
 function iso(date: Date) {

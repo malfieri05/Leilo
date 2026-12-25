@@ -30,7 +30,7 @@ import {
   type TopAccountRow,
 } from "@/lib/sources/channel-trends";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
-import { leaderTotals, withShares } from "@/lib/sources/leader-shares";
+import { leaderTotals, withLeaderRunRates, withShares } from "@/lib/sources/leader-shares";
 
 export type DirectOverview =
   | { state: "no-database" }
@@ -202,7 +202,7 @@ async function cachedDirectRestFor(generation: number, region: RegionKey, period
     accountsTrend,
     industryTrend,
     topAccounts: withShares(leaders, "direct", await totalsLoad),
-    accountLeaders: withShares(accountLeaders, "direct", await totalsLoad),
+    accountLeaders: await withLeaderRunRates(sql, organizationId, region, "direct", period, today, withShares(accountLeaders, "direct", await totalsLoad)),
     customerTypes,
   };
 }

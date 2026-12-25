@@ -160,9 +160,9 @@ function ChainCard({ chain }: { chain: ChainAccountCard }) {
         />
         <Metric label="Prior 90 days revenue" value={formatMoney(chain.revenuePrior90d)} detail="Last 90 days" />
         <Metric
-          label="Avg monthly rev/location"
-          value={chain.avgMonthlyRevPerLocation == null ? "—" : formatMoney(chain.avgMonthlyRevPerLocation)}
-          detail="Total rev ÷ months since first order ÷ locations"
+          label="Avg monthly revenue"
+          value={chain.avgMonthlyRevPerLocation == null ? "—" : `${formatMoney(chain.avgMonthlyRevPerLocation)}${chain.runRate?.tooEarly ? " (too early)" : ""}`}
+          detail={chainRunRateDetail(chain)}
         />
         <Metric
           label="Customer type"
@@ -198,6 +198,15 @@ function Metric({
       <p className="mt-0.5 text-xs text-muted">{detail}</p>
     </div>
   );
+}
+
+/** Average of the locations' run rates, or a self-distribution chain's own (src/lib/run-rate.ts). */
+function chainRunRateDetail(chain: ChainAccountCard) {
+  const rate = chain.runRate;
+  if (!rate || rate.monthly == null) return "No location with revenue in the last 12 full months";
+  if (rate.chain) return `${formatMoney(rate.monthly * 12)} a year · self-distribution chain, all its revenue`;
+  const early = rate.tooEarlyCount ? ` · ${rate.tooEarlyCount} too early, not counted` : "";
+  return `${formatMoney(rate.monthly * 12)} a year · average of ${rate.counted} ${rate.counted === 1 ? "location" : "locations"}${early}`;
 }
 
 function formatDay(iso: string | null) {

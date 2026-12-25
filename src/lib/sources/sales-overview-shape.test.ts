@@ -49,18 +49,20 @@ describe("sales overview industry mix", () => {
     assert.equal(rows[1]?.blankNames[0]?.name, "Native Grocery");
   });
 
-  it("averages monthly revenue per location and drops distributors", () => {
+  it("averages monthly revenue per location, keeps all-too-early types last and drops distributors", () => {
     const rows = industryMonthlyPerLocation([
-      { industry: "Liquor Store", locations: 10, monthly: 300, aov: 120 },
+      { industry: "Liquor Store", locations: 10, monthly: 300, too_early: 1, aov: 120 },
       { industry: "Mainline Distributor", locations: 2, monthly: 9000, aov: 4000 },
       { industry: "", locations: 3, monthly: 50, aov: 25 },
-      { industry: "Cafe/Coffee Shop", locations: 4, monthly: 0, aov: 10 },
+      { industry: "Cafe/Coffee Shop", locations: 4, monthly: null, too_early: 4, aov: 10 },
+      { industry: "Gym", locations: 0, monthly: null, aov: 0 },
     ]);
     assert.deepEqual(
-      rows.map((row) => [row.type, row.monthly, row.aov]),
+      rows.map((row) => [row.type, row.monthly, row.tooEarly, row.aov]),
       [
-        ["Liquor Store", 300, 120],
-        ["Needs a type", 50, 25],
+        ["Liquor Store", 300, 1, 120],
+        ["Needs a type", 50, 0, 25],
+        ["Cafe/Coffee Shop", null, 4, 10],
       ],
     );
   });

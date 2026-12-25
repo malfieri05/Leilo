@@ -33,7 +33,7 @@ export const OVERVIEW_RETAILERS_TIP =
   "Distinct retailer locations or parent accounts with a Direct or KEHE, DSD, or UNFI sales-through order in each bucket. The period total counts each location or account once for the whole period, so it can be lower than the sum of the buckets.";
 
 export const OVERVIEW_MONTHLY_LOCATION_TIP =
-  "For each industry type, locations with revenue above $0 in this period. Per month averages each location's period revenue divided by the months it ordered. AOV is period revenue divided by order count.";
+  "For each industry type, locations with revenue above $0 in this period. Avg monthly revenue averages those locations' monthly revenue across every retailer channel, as of the period's end: the last 12 full months ÷ 12, or, for a location under a year as a customer, its revenue ÷ months since its first order. Locations under 60 days are left out and counted as too early. AOV is period revenue divided by order count.";
 
 export const OVERVIEW_CUSTOMER_TYPE_TREND_TIP =
   "Month-end counts using the Location snapshot rules. Key, Mature, New, and At Risk come from paid order count and recency. Total customer locations is those four combined. Past customer locations use the current HubSpot Type, counted once the location has ordered. Every count is LOCATIONS: HubSpot companies an order is attached to.";
@@ -69,10 +69,10 @@ export const DIRECT_RETAILERS_TIP =
   "Distinct Direct store companies or parent accounts with a Direct order in each bucket. Distributor industries and KEHE, UNFI, and DSD partner companies are excluded. The period total counts each one once for the whole period.";
 
 export const OVERVIEW_LEADERS_TIP =
-  "Store revenue across Direct, KEHE, DSD and UNFI in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of all four channels' revenue. % of channel revenue uses the row's main channel, the one where it spent the most (shown beside the number): its revenue in that channel divided by all revenue in that channel. On All time, the list and both shares cover the last 35 months.";
+  "Store revenue across Direct, KEHE, DSD and UNFI in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average monthly revenue per location is the average of the account's locations' monthly revenue across all four channels, as of the period's end: the last 12 full months ÷ 12, or, for a location under a year in the channel, its revenue ÷ months since its first order there. Locations under 60 days are left out and counted as too early. % of total revenue is the row's share of all four channels' revenue. % of channel revenue uses the row's main channel, the one where it spent the most (shown beside the number): its revenue in that channel divided by all revenue in that channel. On All time, the list and both shares cover the last 35 months.";
 
 export const DIRECT_LEADERS_TIP =
-  "Direct revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all Direct revenue in the period and region. On All time, the list and both shares cover the last 35 months.";
+  "Direct revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average monthly revenue per location is the average of the account's locations' monthly revenue in this channel, as of the period's end: the last 12 full months ÷ 12, or, for a location under a year in the channel, its revenue ÷ months since its first order there. Locations under 60 days are left out and counted as too early. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all Direct revenue in the period and region. On All time, the list and both shares cover the last 35 months.";
 
 export const DIRECT_SKU_TIP =
   "Direct line-item revenue by product in this period. Product names use the master SKU list when the code matches.";
@@ -112,7 +112,7 @@ export const KEHE_RETAILERS_TIP =
   "Distinct KEHE through store companies or parent accounts in each bucket. Distributor industries and partner companies are excluded. The period total counts each one once for the whole period.";
 
 export const KEHE_LEADERS_TIP =
-  "KEHE #K- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all KEHE revenue in the period and region. On All time, every date counts.";
+  "KEHE #K- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average monthly revenue per location is the average of the account's locations' monthly revenue in this channel, as of the period's end: the last 12 full months ÷ 12, or, for a location under a year in the channel, its revenue ÷ months since its first order there. Locations under 60 days are left out and counted as too early. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all KEHE revenue in the period and region. On All time, every date counts.";
 
 export const KEHE_SKU_TIP =
   "KEHE #K- line-item revenue by SKU in this period.";
@@ -148,7 +148,7 @@ export const DSD_RETAILERS_TIP =
   "Distinct DSD through store companies or parent accounts in each bucket. The period total counts each one once for the whole period.";
 
 export const DSD_LEADERS_TIP =
-  "DSD through revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all DSD revenue in the period and region. With one partner picked, the channel is still every DSD partner. On All time, the list and both shares cover the last 35 months.";
+  "DSD through revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average monthly revenue per location is the average of the account's locations' monthly revenue in this channel, as of the period's end: the last 12 full months ÷ 12, or, for a location under a year in the channel, its revenue ÷ months since its first order there. Locations under 60 days are left out and counted as too early. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all DSD revenue in the period and region. With one partner picked, the channel is still every DSD partner. On All time, the list and both shares cover the last 35 months.";
 
 export const DSD_SALES_TO_TREND_TIP =
   "Sales to DSD partners by ship date in this period. These are HubSpot invoices to Regional, Independent, or Smoke Shop Cash and Carry/Distributor companies. Each month stacks those partner invoices. Hover a month to see which distributors ordered and how much. A distributor filter keeps only that partner.";
@@ -178,7 +178,7 @@ export const UNFI_SALES_TO_TREND_TIP =
   "Sales to UNFI by ship date in this period. These are HubSpot #B- invoices to companies whose name contains UNFI. Each month stacks those invoices by the ship-to DC. Hover a month to see which DCs were invoiced and how much.";
 
 export const UNFI_LEADERS_TIP =
-  "UNFI #U- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average revenue per location is period revenue divided by the location count. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all UNFI revenue in the period and region. On All time, the list and both shares cover the last 35 months.";
+  "UNFI #U- revenue in this period, highest first. Locations are each store. Accounts roll stores up to the HubSpot parent. On Accounts, average monthly revenue per location is the average of the account's locations' monthly revenue in this channel, as of the period's end: the last 12 full months ÷ 12, or, for a location under a year in the channel, its revenue ÷ months since its first order there. Locations under 60 days are left out and counted as too early. % of total revenue is the row's share of revenue across Direct, KEHE, DSD and UNFI in the same period and region. % of channel revenue is its share of all UNFI revenue in the period and region. On All time, the list and both shares cover the last 35 months.";
 
 export const UNFI_LOCATIONS_TIP =
   "Distinct retailer companies with a UNFI #U- order in this period.";

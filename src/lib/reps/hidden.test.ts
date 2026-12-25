@@ -11,9 +11,9 @@ const CHAIN = "00000000-0000-4000-8000-0000000000cc";
 const ORG = "00000000-0000-4000-8000-0000000000ee";
 
 const location = (id: string, accountId: string): RepLocation =>
-  ({ id, name: id, accountId, accountName: accountId, hasParent: id !== accountId, owner: "Ann", status: "at-risk", firstOrder: "2026-01-05", lastOrder: "2026-08-01", revenue: 10, prior: 0, state: "CA", lifetime: 10, buys: { channels: ["Direct"], dsdPartners: [] }, canPods: 0, cansUnreported: false });
+  ({ id, name: id, accountId, accountName: accountId, hasParent: id !== accountId, owner: "Ann", status: "at-risk", firstOrder: "2026-01-05", lastOrder: "2026-08-01", revenue: 10, prior: 0, state: "CA", lifetime: 10, buys: { channels: ["Direct"], dsdPartners: [] }, canPods: 0, cansUnreported: false, runRate: null, runRateTooEarly: false });
 const account = (id: string, locations: number): RepAccount =>
-  ({ id, name: id, owner: "Ann", status: "at-risk", locations, lastOrder: "2026-08-01", lastContact: null, revenue: 10, prior: 0, buys: { channels: ["Direct"], dsdPartners: [] }, canPods: 0, cansUnreported: false });
+  ({ id, name: id, owner: "Ann", status: "at-risk", locations, lastOrder: "2026-08-01", lastContact: null, revenue: 10, prior: 0, buys: { channels: ["Direct"], dsdPartners: [] }, canPods: 0, cansUnreported: false, runRate: null, runRateTooEarly: false });
 const snapshot: RepSnapshot = {
   today: "2026-12-21",
   asOf: "2026-12-21",

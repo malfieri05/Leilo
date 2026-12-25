@@ -50,6 +50,7 @@ export const ACCOUNT_COLUMNS: readonly DirectoryColumn[] = [
   { id: "penetration", label: "Penetration %", sort: "penetration", right: true },
   { id: "lastOrder", label: "Last order", sort: "lastOrder" },
   { id: "revenue", label: "Revenue", sort: "revenue", right: true },
+  { id: "runRate", label: "Avg monthly revenue", sort: "runRate", right: true, since: 3 },
   { id: "change", label: "vs last year", sort: "change", right: true },
   { id: "skus", label: "Can PODs", sort: "skus", right: true },
   { id: "mixPods", label: "Kava powder PODs", sort: "mixPods", right: true },
@@ -67,6 +68,7 @@ export const LOCATION_COLUMNS: readonly DirectoryColumn[] = [
   { id: "state", label: "State", sort: "state" },
   { id: "lastOrder", label: "Last order", sort: "lastOrder" },
   { id: "revenue", label: "Revenue", sort: "revenue", right: true },
+  { id: "runRate", label: "Avg monthly revenue", sort: "runRate", right: true, since: 3 },
   { id: "change", label: "vs last year", sort: "change", right: true },
   { id: "skus", label: "Can PODs", sort: "skus", right: true },
   { id: "mixPods", label: "Kava powder PODs", sort: "mixPods", right: true },
@@ -130,7 +132,7 @@ export function prefsCookieName(table: DirectoryTable) {
 }
 
 /** Raise this and set `since` on a new default column, so people with a saved column list still see it once. */
-export const COLUMNS_VERSION = 2;
+export const COLUMNS_VERSION = 3;
 
 export type DirectoryPrefs = {
   /** COLUMNS_VERSION when `cols` was saved. */

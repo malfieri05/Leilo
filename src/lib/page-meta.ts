@@ -42,7 +42,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/chain-accounts",
     title: "Chain Accounts",
     description:
-      "HubSpot parent companies with total and YTD revenue, prior-90-day revenue, average monthly revenue per location, customer type, child locations, prior-30-day KEHE fill rate, and YTD vs prior year.",
+      "HubSpot parent companies with total and YTD revenue, prior-90-day revenue, average monthly revenue (the average of the locations' run rates), customer type, child locations, prior-30-day KEHE fill rate, and YTD vs prior year.",
   },
   {
     href: "/lead-gen",

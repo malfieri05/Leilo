@@ -22,6 +22,8 @@ export type StoreLocation = {
   industryType?: string | null;
   /** Store of a self-distribution chain: customer type and last order are the chain's. */
   selfDistribution?: boolean;
+  /** Retailer Map: average monthly revenue (src/lib/run-rate.ts). A self-distribution store's is the chain's ÷ its stores. */
+  runRate?: { monthly: number; tooEarly: boolean } | null;
 };
 
 export type StoreLocationBundle = {

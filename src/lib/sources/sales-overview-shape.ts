@@ -150,19 +150,23 @@ export function mergeIndustry(
   return retail.sort((a, b) => b.revenue - a.revenue || a.type.localeCompare(b.type));
 }
 
-/** Mean of each location's revenue divided by the months that location ordered. */
-export function industryMonthlyPerLocation(
-  rows: SqlRow[],
-): { type: string; locations: number; monthly: number; aov: number }[] {
+export type IndustryMonthlyRow = { type: string; locations: number; monthly: number | null; tooEarly: number; aov: number };
+
+/**
+ * Per industry: locations that ordered in the period and the average of their monthly run rates (src/lib/run-rate.ts).
+ * `monthly` is null when every location is under 60 days or had no revenue in the window; those rows sort last.
+ */
+export function industryMonthlyPerLocation(rows: SqlRow[]): IndustryMonthlyRow[] {
   return rows
     .map((row) => ({
       type: text(row.industry) || "Needs a type",
       locations: num(row.locations),
-      monthly: num(row.monthly),
+      monthly: row.monthly == null ? null : num(row.monthly),
+      tooEarly: num(row.too_early),
       aov: num(row.aov),
     }))
-    .filter((row) => row.monthly > 0 && row.locations > 0 && !isDirectDistributorIndustry(row.type))
-    .sort((a, b) => b.monthly - a.monthly || a.type.localeCompare(b.type));
+    .filter((row) => row.locations > 0 && !isDirectDistributorIndustry(row.type))
+    .sort((a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.type.localeCompare(b.type));
 }
 
 export function accountName(row: SqlRow): AccountName {

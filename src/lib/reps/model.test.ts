@@ -32,6 +32,8 @@ const location = (id: string, owner: string | null, patch: Partial<RepLocation> 
   lifetime: 500,
   canPods: 2,
   cansUnreported: false,
+  runRate: null,
+  runRateTooEarly: false,
   ...patch,
 });
 const account = (id: string, owner: string | null, lastContact: string | null): RepAccount => ({
@@ -47,6 +49,8 @@ const account = (id: string, owner: string | null, lastContact: string | null): 
   buys: { channels: ["Direct"], dsdPartners: [] },
   canPods: 2,
   cansUnreported: false,
+  runRate: null,
+  runRateTooEarly: false,
 });
 const snapshot: RepSnapshot = {
   today: "2026-12-21",
