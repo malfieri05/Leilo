@@ -1,8 +1,9 @@
 /**
  * Loads the store data behind Find New Leads (Lead Gen page) from free public downloads. By hand only: no schedule.
  *
- *   npm run leads:refresh -- --release 2026-12-16.0 [--work <folder>] [--build-only | --yes]
+ *   npm run leads:refresh -- --release 2026-12-16.0 [--work <folder>] [--yes --host <start of the database host>] [--force]
  *
+ * --host must name the database to write to, and --force allows a load much smaller than the last one.
  * Without --yes it stops after building and says which database it would write to. Files already in the work folder are
  * not downloaded again. Writes only the lead_* tables of the database in .env.local. See docs/lead-finder.md.
  */
@@ -26,7 +27,7 @@ const args = process.argv.slice(2);
 const option = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
 const release = option("--release");
 if (!release || !/^\d{4}-\d{2}-\d{2}\.\d+$/.test(release)) {
-  console.error("Usage: npm run leads:refresh -- --release <Overture release, such as 2026-12-16.0> [--work <folder>] [--yes]");
+  console.error("Usage: npm run leads:refresh -- --release <Overture release, such as 2026-12-16.0> [--work <folder>] [--yes --host <database host>]");
   console.error("Releases: https://docs.overturemaps.org/release/latest/");
   process.exit(1);
 }
@@ -221,14 +222,24 @@ writeFileSync(file("built.json"), JSON.stringify({ release, places: out.length, 
 
 const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set.");
+/** The database's own name in its address, with or without the pooler. */
+const endpointOf = (address: string) => new URL(address).host.split(".")[0].replace(/-pooler$/, "");
+if (process.env.DATABASE_URL && endpointOf(process.env.DATABASE_URL) !== endpointOf(url)) {
+  throw new Error("DATABASE_URL and DATABASE_URL_UNPOOLED point to different databases. Set both to the one to load.");
+}
 if (!args.includes("--yes")) {
-  say(`Built, not saved. Add --yes to replace the lead_* store tables in ${new URL(url).host}.`);
+  say(`Built, not saved. Add --yes --host ${endpointOf(url)} to replace the lead_* store tables in ${new URL(url).host}.`);
   process.exit(0);
 }
 if (/ep-floral-band/.test(url)) throw new Error("That is the old database. Never write to it.");
+if (option("--host") !== endpointOf(url)) throw new Error(`This would write to ${endpointOf(url)}. Add --host ${endpointOf(url)} if that is right. Nothing was changed.`);
 const sql = neon(url);
 say(`Saving to ${new URL(url).host}`);
 for (const statement of leadFinderSchemaStatements.filter((text) => !text.includes("lead_reports"))) await sql.query(statement);
+const [last] = await sql.query("SELECT row_count FROM lead_sources WHERE key = 'places'");
+if (last && out.length < Number(last.row_count) * 0.8 && !args.includes("--force")) {
+  throw new Error(`Only ${out.length} listings, against ${last.row_count} in the last load. Nothing was changed. Add --force if that is right.`);
+}
 const columns = Object.keys(out[0]);
 // Loaded beside the live table and swapped in one step, so a failed load changes nothing.
 await sql.query("DROP TABLE IF EXISTS lead_places_next");

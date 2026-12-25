@@ -113,6 +113,9 @@ async function fetchZipped(url: string) {
 /** Fewer than this and the file is treated as broken, so a bad download never empties a state. */
 const FEWEST = 500;
 
+/** A file with less than this share of the saved licenses is treated as cut short. */
+const KEEP_SHARE = 0.7;
+
 /** Downloads one state's file and replaces its licenses in one step. The old ones stay if anything fails. */
 export async function refreshLicenses(sql: Sql, state: LicenseState, by: string, today: string): Promise<number> {
   const seen = new Set<string>();
@@ -123,6 +126,10 @@ export async function refreshLicenses(sql: Sql, state: LicenseState, by: string,
     return true;
   });
   if (rows.length < FEWEST) throw new Error(`${LICENSE_FILES[state].agency}'s file had only ${rows.length} active licenses, so the saved ones were kept.`);
+  const [before] = await sql`SELECT row_count FROM lead_sources WHERE key = ${`license-${state}`}`;
+  if (before && rows.length < Number(before.row_count) * KEEP_SHARE) {
+    throw new Error(`${LICENSE_FILES[state].agency}'s file had ${rows.length} active licenses, far fewer than the ${before.row_count} saved, so the saved ones were kept.`);
+  }
   await sql.transaction([
     sql`DELETE FROM lead_licenses WHERE state = ${state}`,
     sql`INSERT INTO lead_licenses (state, number, address_key, name, type, expires)
