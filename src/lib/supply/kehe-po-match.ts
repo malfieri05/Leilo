@@ -6,6 +6,7 @@ import {
   KEHE_PO_SEED_WINDOW_DAYS,
 } from "@/config/kehe-po";
 import { isPoCancelled, kehePoDc, type KehePo } from "@/lib/supply/kehe-po";
+import { receiptKey, type IntervalReceipt } from "@/lib/supply/dc-movement";
 
 const DAY_MS = 86_400_000;
 /** Open lines tried together when matching a drop; more than this falls back to oldest-first. */
@@ -316,6 +317,45 @@ function subsets<T>(items: T[]): T[][] {
   const out: T[][] = [];
   for (let mask = 0; mask < 1 << items.length; mask += 1) out.push(items.filter((_, index) => mask & (1 << index)));
   return out;
+}
+
+type HistoryPoint = {
+  rowKind: "sku" | "subtotal";
+  dcCode: string;
+  upc: string;
+  keheTimestamp: string;
+  reportDate: string;
+  qtyOnHand: number | null;
+  qtyOnPo: number | null;
+};
+
+/** Every DC × SKU series in the stock history matched to the POs, keyed "DC|UPC". */
+export function matchAll(history: HistoryPoint[], pos: KehePo[]): Map<string, DcSkuPoMatch> {
+  const segments = poSegments(pos);
+  const series = new Map<string, HistoryPoint[]>();
+  for (const row of history) {
+    if (row.rowKind !== "sku") continue;
+    const key = `${row.dcCode}|${row.upc}`;
+    series.set(key, [...(series.get(key) ?? []), row]);
+  }
+  const matches = new Map<string, DcSkuPoMatch>();
+  for (const [key, rows] of series) {
+    const sorted = [...rows].sort((a, b) => a.keheTimestamp.localeCompare(b.keheTimestamp));
+    const points = sorted.map((row) => ({ stamp: row.keheTimestamp, date: row.reportDate, onHand: row.qtyOnHand, onPo: row.qtyOnPo }));
+    matches.set(key, matchDcSku(sorted[0]!.dcCode, sorted[0]!.upc, points, segments));
+  }
+  return matches;
+}
+
+/** Per interval of a match: whether the POs explained the On PO change, and the units delivered. */
+export function receiptsOf(match: DcSkuPoMatch | undefined): Map<string, IntervalReceipt> | undefined {
+  if (!match) return undefined;
+  return new Map(
+    match.intervals.map((interval) => [
+      receiptKey(interval.from, interval.to),
+      { explained: interval.explained, delivered: interval.delivered.reduce((sum, receipt) => sum + receipt.units, 0) },
+    ]),
+  );
 }
 
 /** A delivery: the PO, the DC, and how many days after the PO date the stock report showed it. */

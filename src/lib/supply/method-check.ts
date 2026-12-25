@@ -4,6 +4,7 @@ import {
   type MovementInterval,
 } from "@/lib/supply/dc-movement";
 import type { DcSkuRow, HistoryRow } from "@/lib/supply/dc-supply";
+import { receiptsOf, type DcSkuPoMatch } from "@/lib/supply/kehe-po-match";
 
 /**
  * The network method check: ARK's estimated units out across every KEHE DC against KEHE units shipped to stores (from
@@ -57,7 +58,7 @@ export function dailyUnitsOut(intervals: MovementInterval[], weeklyFill: number 
 }
 
 /** Daily units out per DC × SKU row, from every pair of consecutive reports listing it. */
-function rowDailyUnits(history: HistoryRow[], latestStamp: string) {
+function rowDailyUnits(history: HistoryRow[], latestStamp: string, matches?: ReadonlyMap<string, DcSkuPoMatch>) {
   const series = new Map<string, HistoryRow[]>();
   for (const row of history) {
     if (row.rowKind !== "sku") continue;
@@ -68,7 +69,7 @@ function rowDailyUnits(history: HistoryRow[], latestStamp: string) {
   }
   return [...series.values()].map((points) => {
     const sorted = [...points].sort((a, b) => a.keheTimestamp.localeCompare(b.keheTimestamp));
-    const intervals = movementIntervals(sorted);
+    const intervals = movementIntervals(sorted, receiptsOf(matches?.get(`${sorted[0]!.dcCode}|${sorted[0]!.upc}`)));
     return { upc: sorted[0]!.upc, byDay: dailyUnitsOut(intervals, weeklyMovement(intervals, latestStamp).weekly) };
   });
 }
@@ -94,7 +95,12 @@ function addDays(day: string, days: number) {
  * (Sunday 00:00 after the first report through Saturday before the last). Only UPCs in the stock reports count on
  * either side. Nothing here feeds back into the estimate.
  */
-export function methodCheck(history: HistoryRow[], shippedRows: ShippedWeek[], rows: DcSkuRow[]): MethodCheck {
+export function methodCheck(
+  history: HistoryRow[],
+  shippedRows: ShippedWeek[],
+  rows: DcSkuRow[],
+  matches?: ReadonlyMap<string, DcSkuPoMatch>,
+): MethodCheck {
   // KEHE weeks end on Saturday. Every ship date so far is one, but a stray mid-week date would make two overlapping
   // windows, so each is moved to the Saturday that ends its week.
   const shipped = shippedRows.map((row) => ({ ...row, weekEnding: saturdayOf(row.weekEnding) }));
@@ -102,7 +108,7 @@ export function methodCheck(history: HistoryRow[], shippedRows: ShippedWeek[], r
   const firstStamp = stamps[0];
   const latestStamp = stamps.at(-1);
   if (!firstStamp || !latestStamp) return { weeks: [], bySku: [], ark: 0, actual: 0, salesThrough: latestWeek(shipped) };
-  const daily = rowDailyUnits(history, latestStamp);
+  const daily = rowDailyUnits(history, latestStamp, matches);
   const upcs = new Set(rows.map((row) => row.upc));
   const skuName = new Map(rows.map((row) => [row.upc, row.sku]));
   const firstDay = firstStamp.slice(0, 10);

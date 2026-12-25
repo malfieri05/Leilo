@@ -10,6 +10,7 @@ import { buildDcSupply, type DcSupplyReport, type HistoryRow } from "@/lib/suppl
 import { methodCheck, type MethodCheck, type ShippedWeek } from "@/lib/supply/method-check";
 import { KEHE_PO_SEED_WINDOW_DAYS } from "@/config/kehe-po";
 import { queryKehePos } from "@/lib/supply/kehe-po-load";
+import { matchAll } from "@/lib/supply/kehe-po-match";
 
 /** The DC × SKU report and the network method check. */
 export type DcSupplyData = DcSupplyReport & { methodCheck: MethodCheck };
@@ -81,8 +82,9 @@ export async function queryDcSupply(sql: Sql, organizationId: string): Promise<D
   const [shipped, pos] = from
     ? await Promise.all([shippedWeeks(sql, organizationId, from), queryKehePos(sql, organizationId, poSince(from))])
     : [[], []];
-  const report = buildDcSupply(history, { sourceFile: str(asRows(fileRows)[0]?.source_file_name) || null, pos });
-  return { ...report, methodCheck: methodCheck(history, shipped, report.rows) };
+  const matches = matchAll(history, pos);
+  const report = buildDcSupply(history, { sourceFile: str(asRows(fileRows)[0]?.source_file_name) || null, matches });
+  return { ...report, methodCheck: methodCheck(history, shipped, report.rows, matches) };
 }
 
 /**

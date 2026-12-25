@@ -12,6 +12,7 @@
  */
 
 import type { StockPoint } from "@/lib/supply/stock-labels";
+import { KEHE_PO_ROUNDING_UNITS as PO_ROUNDING_UNITS } from "@/config/kehe-po";
 
 export type { StockPoint } from "@/lib/supply/stock-labels";
 
@@ -50,6 +51,10 @@ export type MovementInterval = {
   status: IntervalStatus;
   /** On hand rose by more than any PO drop explains, so the receipt's size is unknown. */
   receiptUnknown?: boolean;
+  /** Units received are the KEHE PO deliveries matched in the interval. */
+  fromPos?: boolean;
+  /** The POs did not explain the interval, so the earlier logic was used, as an estimate. */
+  fallback?: boolean;
 };
 
 export type Movement = {
@@ -68,9 +73,41 @@ function stampMs(point: StockPoint) {
   return Date.parse(`${point.keheTimestamp}Z`);
 }
 
-/** Units out between each pair of consecutive reports that list the row (oldest first). */
-export function movementIntervals(points: StockPoint[]): MovementInterval[] {
-  return estimateUnknownReceipts(measuredIntervals(points));
+/** What the KEHE PO matching found for one interval: whether it explained the On PO change, and units delivered. */
+export type IntervalReceipt = { explained: boolean; delivered: number };
+
+/** Receipts keyed by the interval's report stamps. */
+export function receiptKey(from: string, to: string) {
+  return `${from}|${to}`;
+}
+
+/**
+ * Units out between each pair of consecutive reports that list the row (oldest first).
+ *
+ * With `receipts` from the KEHE PO matching, an interval whose On PO change HubSpot POs explain uses the matched
+ * deliveries as units received: units out = previous on hand + delivered − current on hand. The earlier logic (a
+ * receipt is the PO drop when on hand rose) is kept only for intervals the POs do not explain, and those count as
+ * estimated, never measured.
+ */
+export function movementIntervals(points: StockPoint[], receipts?: ReadonlyMap<string, IntervalReceipt>): MovementInterval[] {
+  const measured = measuredIntervals(points);
+  if (!receipts) return estimateUnknownReceipts(measured);
+  return estimateUnknownReceipts(
+    measured.map((interval, index) => fromPoReceipt(interval, points[index]!, points[index + 1]!, receipts.get(receiptKey(interval.from, interval.to)))),
+  );
+}
+
+/** An interval measured from the PO matching, or the earlier logic's result marked estimated. */
+function fromPoReceipt(interval: MovementInterval, previous: StockPoint, current: StockPoint, receipt: IntervalReceipt | undefined): MovementInterval {
+  if (receipt?.explained && interval.days > 0 && previous.qtyOnHand != null && current.qtyOnHand != null) {
+    const unitsOut = previous.qtyOnHand + receipt.delivered - current.qtyOnHand;
+    if (unitsOut >= -PO_ROUNDING_UNITS) {
+      return { ...interval, received: receipt.delivered, unitsOut: Math.max(0, unitsOut), status: "valid", receiptUnknown: false, fromPos: true };
+    }
+  }
+  // Not explained by the POs: the earlier logic, as an estimate.
+  if (interval.status === "valid") return { ...interval, status: "estimated", fallback: true };
+  return { ...interval, fallback: true };
 }
 
 /** Where on hand rose with no matching PO drop (or more than it), units out = rate of the nearest measured intervals. */

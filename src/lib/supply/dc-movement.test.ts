@@ -6,6 +6,7 @@ import {
   keheMayBeOff,
   movementIntervals,
   onHandLevel,
+  receiptKey,
   weeklyMovement,
   type StockPoint,
 } from "@/lib/supply/dc-movement";
@@ -153,5 +154,46 @@ describe("levels and KEHE may be off", () => {
     assert.equal(keheMayBeOff({ ...base, arkWeeksOnHand: 3, keheWeeksOnHand: 0 }), true);
     assert.equal(keheMayBeOff({ ...base, arkWeeksOnHand: "no-movement", keheWeeksOnHand: 5 }), true);
     assert.equal(keheMayBeOff({ ...base, onHand: 0, arkWeeksOnHand: 0, keheWeeksOnHand: 0 }), false);
+  });
+});
+
+describe("movement from matched KEHE PO deliveries", () => {
+  const receipts = (entries: [string, string, boolean, number][]) =>
+    new Map(entries.map(([from, to, explained, delivered]) => [receiptKey(`${from}T10:40:00`, `${to}T10:40:00`), { explained, delivered }]));
+
+  it("uses the delivered units as units received, even when On PO stayed flat", () => {
+    // On hand 108 -> 900 with On PO flat at 1728: a PO delivered (864) while another was booked.
+    const points = [point("2026-12-17", 108, 1728), point("2026-12-19", 900, 1728)];
+    const [interval] = movementIntervals(points, receipts([["2026-12-17", "2026-12-19", true, 864]]));
+    assert.equal(interval!.status, "valid");
+    assert.equal(interval!.received, 864);
+    assert.equal(interval!.unitsOut, 72);
+    assert.equal(interval!.fromPos, true);
+  });
+
+  it("counts a delivery hidden by a fall in on hand", () => {
+    const [interval] = movementIntervals([point("2026-12-09", 500, 576), point("2026-12-11", 450, 0)], receipts([["2026-12-09", "2026-12-11", true, 576]]));
+    assert.equal(interval!.unitsOut, 626);
+    assert.equal(interval!.status, "valid");
+  });
+
+  it("falls back to the earlier logic, as an estimate, where the POs do not explain the change", () => {
+    const points = [point("2026-12-03", 500, 0), point("2026-12-05", 440, 0), point("2026-12-07", 400, 300)];
+    const intervals = movementIntervals(points, receipts([["2026-12-03", "2026-12-05", true, 0], ["2026-12-05", "2026-12-07", false, 0]]));
+    assert.deepEqual(intervals.map((interval) => interval.status), ["valid", "estimated"]);
+    assert.equal(intervals[1]!.unitsOut, 40);
+    assert.equal(intervals[1]!.fallback, true);
+    const movement = weeklyMovement(intervals, "2026-12-07T10:40:00");
+    assert.equal(movement.validIntervals, 1);
+    assert.equal(movement.estimatedIntervals, 1);
+  });
+
+  it("does not trust a match that leaves units out negative", () => {
+    // Matched as explained with nothing delivered, but on hand rose: the earlier logic takes over.
+    const points = [point("2026-12-01", 60, 0), point("2026-12-03", 40, 0), point("2026-12-05", 300, 0)];
+    const intervals = movementIntervals(points, receipts([["2026-12-01", "2026-12-03", true, 0], ["2026-12-03", "2026-12-05", true, 0]]));
+    assert.equal(intervals[1]!.status, "estimated");
+    assert.equal(intervals[1]!.fallback, true);
+    assert.equal(intervals[1]!.unitsOut, 20);
   });
 });

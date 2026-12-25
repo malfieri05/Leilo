@@ -18,8 +18,7 @@ import {
   type NoMovementStreak,
   type StockPoint,
 } from "@/lib/supply/stock-labels";
-import type { KehePo } from "@/lib/supply/kehe-po";
-import { matchDcSku, poSegments, type DcSkuPoMatch } from "@/lib/supply/kehe-po-match";
+import { receiptsOf, type DcSkuPoMatch } from "@/lib/supply/kehe-po-match";
 import { buildKehePoReport, type KehePoReport } from "@/lib/supply/kehe-po-report";
 
 /** One saved row of kehe_stock_history. */
@@ -95,7 +94,7 @@ export type DcSupplyReport = {
 /** Every DC × SKU row in the newest report, with ARK's estimate and the labels. */
 export function buildDcSupply(
   history: HistoryRow[],
-  options: { missingDays?: string[]; sourceFile?: string | null; pos?: KehePo[] } = {},
+  options: { missingDays?: string[]; sourceFile?: string | null; matches?: ReadonlyMap<string, DcSkuPoMatch> } = {},
 ): DcSupplyReport {
   const stamps = [...new Set(history.map((row) => row.keheTimestamp))].sort();
   const dateOf = new Map(history.map((row) => [row.keheTimestamp, row.reportDate]));
@@ -115,7 +114,7 @@ export function buildDcSupply(
     po: null,
   };
   if (!latestStamp || !historyStart) return empty;
-  const segments = options.pos ? poSegments(options.pos) : null;
+  const poMatches = options.matches ?? null;
   const matches: DcSkuPoMatch[] = [];
   const dcNames = new Map<string, string>();
   const skuNames = new Map<string, string>();
@@ -138,11 +137,9 @@ export function buildDcSupply(
     const present = aligned.filter((point): point is HistoryRow => point != null);
     dcNames.set(latest.dcCode, stockDcLabel(latest.dcCode, latest.dcName));
     skuNames.set(latest.upc, shortStockSkuName(latest.description ?? latest.upc));
-    if (segments) {
-      const points = present.map((row) => ({ stamp: row.keheTimestamp, date: row.reportDate, onHand: row.qtyOnHand, onPo: row.qtyOnPo }));
-      matches.push(matchDcSku(latest.dcCode, latest.upc, points, segments));
-    }
-    const intervals = movementIntervals(present);
+    const match = poMatches?.get(`${latest.dcCode}|${latest.upc}`);
+    if (match) matches.push(match);
+    const intervals = movementIntervals(present, receiptsOf(match));
     const movement = weeklyMovement(intervals, latestStamp);
     totals.valid += movement.validIntervals;
     totals.estimated += movement.estimatedIntervals;
@@ -207,7 +204,7 @@ export function buildDcSupply(
     rows: rows.sort(compareRows),
     dcTotals,
     intervals: totals,
-    po: segments
+    po: poMatches
       ? buildKehePoReport(matches, (code) => dcNames.get(code) ?? code, (upc) => skuNames.get(upc) ?? upc)
       : null,
   };
