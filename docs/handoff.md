@@ -33,6 +33,26 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### KEHE POs as the delivery record for weeks of supply (Dec 24, 2026)
+KEHE POs are the `#B-` orders sold to KEHE in HubSpot (paid or cancelled, not samples or replacements). The HubSpot
+sync now also reads each PO's Notes (`hs_order_note`, which names the DC, such as "DC55") and Is Canceled into
+`kehe_po_details`, and logs every change to stage, cancellation or line quantities in `kehe_po_changes` (read only; the
+step is skipped near the sync's time limit and picked up next time). POs with no DC, or a line with no stock report
+UPC, are on Data issues as "KEHE PO entry". Config: `src/config/kehe-po.ts`.
+
+`src/lib/supply/kehe-po-match.ts` matches KEHE's Quantity On PO in each stock report to the PO lines per DC × SKU:
+which POs KEHE has booked (up to 4 days before the HubSpot date), which were delivered (a drop in On PO that adds up to
+open lines on POs Leilo has shipped), cancelled, partly received, or not explained. Weeks of supply now take units
+received from those matched deliveries; intervals the POs do not explain use the earlier logic and count as estimated.
+Stock Status shows "Open KEHE POs" (expected arrival from each DC's measured lead times, Late past 6 weeks), a "Next
+delivery expected" column with a "Runs out before PO arrives" flag, and "KEHE POs against the stock reports".
+
+Dec 3 to 23: On PO matched the open HubSpot POs in 853 of 934 DC × SKU reports (most misses are KEHE booking a PO a day
+or two off HubSpot's date; Dallas is the weakest at 65 of 88). 43 On PO drops: 42 matched a delivered PO, 0
+cancellations, 1 unexplained. The method check for the week ending Dec 12 went from −20.0% to +0.9% against units
+shipped to stores. HubSpot only shows a cancelled or reduced line as 0 now, so cancellations are known only from the
+change log, which started Dec 24.
+
 ### Old Direct orders in the HubSpot sync (Dec 24, 2026, agent 2)
 74 paid Direct orders were in HubSpot but never synced, because they are not named `#B-`: 54 `#FL-` orders from 2022
 ($26,441.12) and 20 Airgoods-numbered orders from 2023 ($7,557.60). The rule and the `#B-` double-count check are in
