@@ -22,6 +22,18 @@ Until Dec 20, 2026 this site shared Michael's `leilo` Neon project (`plain-grass
 
 The schema is in code (`src/lib/db/schema.ts`) and applied by `ensureSchema()` in `src/lib/db.ts` on the first request after a deploy. Bump `SCHEMA_STAMP` when you change it. Stamps are written only in production.
 
+### Goals tables
+
+- `goal_sections`, `goals`: what the Goals page shows. Archived and deleted rows stay, with a date.
+- `goal_placements`: which sections show a goal. One goal can be in several.
+- `goal_parents`: which goals add up to which, by set (channels, territories and so on).
+- `goal_entries`: typed-in numbers with date and person, such as EBITDA.
+- `goal_log`: every edit, with the values before and after. Undo reads it.
+- `goal_prefs`: each person's view and closed sections.
+- `goal_snapshots`: customer counts by territory, saved once a day when someone opens Goals. HubSpot Type has no history in ARK, so the Dec 31 count comes from here.
+
+`src/config/goals.ts` and `src/lib/goals/seed.ts` fill the tables once, when they are empty. After that the app is the only editor.
+
 ## Syncs and crons
 
 This site runs its own syncs. Cron jobs are in `vercel.json`:
