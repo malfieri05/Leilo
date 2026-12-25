@@ -124,3 +124,50 @@ Factors to consider, not tested: store size or number of employees, DSD delivery
 - **Florida DBPR**, Retail Alcoholic Beverage Licenses (`bd4006lic.csv`), downloaded Dec 25, 2026.
 - **2020 U.S. Religion Census** county files are free to download from usreligioncensus.org. Not used: they are only for display in Part 2.
 - No race or ethnicity data was collected or used.
+
+---
+
+# Second test: method, fixed before any result
+
+Written and committed before the Census or jobs data was joined to a single store. The learning stores, the performance score's three parts (50/30/20) and the Overture release are the same as in the first test. Neither the method nor the bar changes after this point.
+
+## New factors and sources
+
+| Factor | Source | Area |
+| --- | --- | --- |
+| Median household income; share aged 21-34, 35-44, 45-64, 65+; people per square mile | ACS 2020-2024 5-year summary files (B19013, B01001, B01003), land area from the 2024 Census boundary files | Block group; tract where the block group has no value |
+| Married share; single (never married) share, of people 15+ | ACS B12001 | Tract |
+| Jobs within 1 mile (daytime workers) | LEHD LODES8, all jobs, 2023 or the state's latest earlier year | Census blocks, by distance |
+
+A store gets the area its map position falls in. All files are free downloads that need no key. No table on race or ethnicity is downloaded.
+
+Each factor belongs to one group: income, marital, age, density, jobs, and the six business types from the first test. As before, only the strongest measure in each group can be kept.
+
+## Version 1 (reference only)
+
+The first test rerun with these factors added. Same stores, same splits, same rule for keeping a factor, same score. It decides nothing.
+
+## Version 2 (the one that decides)
+
+1. **Performance inside the state.** The three parts and the total are ranked among the store's own state. Top performers are the highest 20% of each state. States with at least 30 learning stores stand alone: California, Colorado, Florida and Alabama. All others are pooled by Census region (Northeast, Midwest, South, West), leaving out those four. Pooled stores help the model learn but are not used to judge it.
+2. **Factors against the state's norm.** Each value becomes a percentile among all open liquor stores Overture lists in that state (a random 1,500 where there are more). Pooled stores are compared with their own state too.
+3. **Stores without a map position.** If Overture lists a business at the same street number, street and ZIP code, its position is used. Stores still without one are ranked for performance but left out of learning and judging, because every lead has a position.
+4. **Keeping factors.** Top performers are compared with the rest only inside the same state or pool, and the results averaged by number of comparisons, with Florida counted double. A factor is kept if its AUC is at least 0.05 from 0.50 and it points the same way in at least 95% of 200 resamples by chain. The score is the weighted average of the kept percentiles, as before.
+5. **Held-out check.** Five parts, chain locations together, 20 new splits (new random seeds). Factors are chosen without the held-out part. Within each repeat, every store gets one held-out score. In each of the four states, take the highest-scored 20% and compare its share of top performers with the state's share. The four states combine as top performers found divided by top performers expected by chance.
+
+### Version 2 passes only if all three hold
+
+- **Accuracy:** the combined figure averages at least 1.5x over the 20 repeats.
+- **Beats density alone:** the same stores ranked by population density, highest first, are judged the same way. "Clearly beats" means at least 0.15x higher on average, and higher in at least 90% of 1,000 resamples by chain.
+- **Leads:** at least 18 of the top 20 Florida leads are real, open, licensed liquor stores and not customers.
+
+Florida is also reported alone, with its number of top performers.
+
+### Leads
+
+- Overture liquor and beer/wine/spirits stores, not closed, one per address.
+- **Florida:** an active package-store license (3PS family) at the same street number, street and ZIP code in the state file.
+- **Elsewhere:** Overture status "open" and confidence of at least 0.9, labeled "license not checked".
+- Matches with a HubSpot company are left out. Past Customers go to "Win back" and uncertain matches to a separate "Possible existing account" list.
+- At most 20% of a list from one county (4 of 20), unless the report is filtered to one county or city.
+- **Hand check:** each of the 20 needs an active license, independent evidence online that it is a liquor store in business, and no HubSpot company at its address or phone or under its name nearby. A lead that cannot be confirmed counts as a miss.
