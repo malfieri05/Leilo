@@ -5,8 +5,10 @@ import {
   countsInAverage,
   locationRunRate,
   runRateWindow,
+  runRateSql,
   runRateWindowLabel,
   selfDistributionStoreRate,
+  tooEarlySql,
 } from "@/lib/run-rate";
 
 const AS_OF = "2026-12-24";
@@ -16,6 +18,29 @@ describe("runRateWindow", () => {
     assert.deepEqual(runRateWindow(AS_OF), { from: "2025-12-01", to: "2026-11-30" });
     assert.deepEqual(runRateWindow("2026-03-01"), { from: "2025-03-01", to: "2026-02-28" });
     assert.deepEqual(runRateWindow("2024-03-31"), { from: "2023-03-01", to: "2024-02-29" });
+    assert.deepEqual(runRateWindow("2027-01-05"), { from: "2026-01-01", to: "2026-12-31" });
+  });
+});
+
+describe("too early boundary", () => {
+  it("59 days is too early, 60 days counts", () => {
+    const base = { asOf: AS_OF, revenueWindow: 0, revenueToDate: 300 };
+    assert.equal(locationRunRate({ ...base, firstOrder: "2026-10-26" })?.tooEarly, true); // 59 days
+    assert.equal(locationRunRate({ ...base, firstOrder: "2026-10-25" })?.tooEarly, false); // 60 days
+  });
+});
+
+describe("SQL twin", () => {
+  // Lists sort, page and average in SQL; it must make the same cuts as locationRunRate.
+  const sql = runRateSql({ first: "f", window: "w", toDate: "t" }, { asOf: "$9", from: "$8" });
+  it("established is a first order on or before the window start, ÷ 12", () => {
+    assert.match(sql, /WHEN f <= \$8::date THEN GREATEST\(w, 0\)::float8 \/ 12\b/);
+  });
+  it("newer is revenue to date ÷ max(1, days ÷ 30.44)", () => {
+    assert.match(sql, /GREATEST\(t, 0\)::float8 \/ GREATEST\(1, \(\$9::date - f\)::float8 \/ 30\.44\)/);
+  });
+  it("too early is under 60 days", () => {
+    assert.equal(tooEarlySql("f", "$9"), "(f IS NOT NULL AND ($9::date - f) < 60)");
   });
 });
 
