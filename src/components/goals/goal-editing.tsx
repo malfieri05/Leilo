@@ -61,9 +61,9 @@ export function InlineText({
       return setDraft(null);
     }
     const next = (draft ?? saved).trim();
-    if (next !== saved && (next || !required)) await onSave(next);
-    // The new value arrives with the refreshed page; after a failed save this shows the old one again.
-    setDraft(null);
+    // The new value arrives with the refreshed page. A failed save keeps the text, and so does typing on meanwhile.
+    if (next !== saved && (next || !required) && !(await onSave(next))) return;
+    setDraft((current) => (current === draft ? null : current));
   };
   const props = {
     value: draft ?? saved,
@@ -138,8 +138,8 @@ export function InlineNumber({
     }
     if (parsed.kind === "error") return setBad(true);
     setBad(false);
-    await onSave({ value: parsed.kind === "value" ? parsed.value : null, growth: parsed.kind === "growth" ? parsed.value : null });
-    setDraft(null);
+    if (!(await onSave({ value: parsed.kind === "value" ? parsed.value : null, growth: parsed.kind === "growth" ? parsed.value : null }))) return;
+    setDraft((current) => (current === draft ? null : current));
   };
   return (
     <span className={`block ${className}`}>
@@ -209,7 +209,8 @@ export function DragHandle({ label, onStart, onEnd, onStep }: { label: string; o
       className="flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted hover:text-heading active:cursor-grabbing"
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", label);
+        // Its own type, so a box it is dropped on does not take the name as text.
+        event.dataTransfer.setData("application/x-ark-goal", label);
         const row = event.currentTarget.closest<HTMLElement>("[data-drag-row]");
         if (row) event.dataTransfer.setDragImage(row, 8, 8);
         onStart();

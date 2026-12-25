@@ -70,7 +70,7 @@ export function GoalDetails({
   const { run, busy } = useGoalEditor();
   const save = (patch: Parameters<typeof saveGoalAction>[1]) => run(() => saveGoalAction(goal.id, patch));
   const number = goal.type === "auto" || goal.type === "manual";
-  const order = plan.placements.filter((row) => row.sectionId === sectionId).map((row) => row.goalId);
+  const order = plan.placements.filter((row) => row.sectionId === sectionId && !plan.goals.find((item) => item.id === row.goalId)?.archived).map((row) => row.goalId);
   const at = order.indexOf(goal.id);
   const move = (by: -1 | 1) => {
     const next = [...order];

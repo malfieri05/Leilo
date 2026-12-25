@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addGoalAction, orderGoalsAction, saveGoalAction } from "@/app/(dashboard)/goals/actions";
+import { addGoalAction, orderGoalsAction, saveGoalAction, saveQuarterAction } from "@/app/(dashboard)/goals/actions";
 import { DragHandle, InlineNumber, InlineText, useGoalEditor } from "@/components/goals/goal-editing";
 import { CheckButton, type Frame, type GoalItem } from "@/components/goals/goal-tables";
 import { movedBefore } from "@/lib/goals/edit";
@@ -9,7 +9,7 @@ import { exactGoalNumber, GOAL_TYPE_LABELS, GOAL_TYPES, type GoalSection } from 
 
 /** A section's goals in edit mode, in one list that can be reordered. Rows can be dragged in from another section. */
 export function GoalEditList({ section, items, frame }: { section: GoalSection; items: GoalItem[]; frame: Frame }) {
-  const { run, dragged, setDragged, openGoal } = useGoalEditor();
+  const { run, busy, dragged, setDragged, openGoal } = useGoalEditor();
   const [over, setOver] = useState<string | null>(null);
   const ids = items.map((item) => item.goal.id);
   const accepts = dragged?.kind === "goal";
@@ -27,7 +27,8 @@ export function GoalEditList({ section, items, frame }: { section: GoalSection; 
   const step = (id: string, by: -1 | 1) => {
     const at = ids.indexOf(id);
     const to = at + by;
-    if (to < 0 || to >= ids.length) return;
+    // While a move is saving, the list still shows the old order.
+    if (busy || to < 0 || to >= ids.length) return;
     const order = [...ids];
     [order[at], order[to]] = [order[to], order[at]];
     void run(() => orderGoalsAction(section.id, order, id, section.id));
@@ -137,11 +138,7 @@ export function QuarterInputs({ item: { goal } }: { item: GoalItem }) {
             unit={goal.unit}
             label={`Q${index + 1} target for ${goal.name}`}
             placeholder="–"
-            onSave={({ value }) => {
-              const next = (targets ?? [0, 0, 0, 0]).map((target, at) => (at === index ? (value ?? 0) : target));
-              // All blank or zero means the goal has no quarterly targets.
-              return run(() => saveGoalAction(goal.id, { quarterTargets: next.some((target) => target > 0) ? next : null }));
-            }}
+            onSave={({ value }) => run(() => saveQuarterAction(goal.id, index, value))}
           />
         </label>
       ))}

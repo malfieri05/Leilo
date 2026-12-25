@@ -91,6 +91,22 @@ export async function saveGoalAction(id: string, patch: GoalPatch): Promise<Goal
   });
 }
 
+/** One quarter's target, put into the four saved now, so two quick edits do not overwrite each other. */
+export async function saveQuarterAction(id: string, quarter: number, value: number | null): Promise<GoalActionResult> {
+  return change((plan) => {
+    const goal = goalIn(plan, id);
+    if (![0, 1, 2, 3].includes(quarter)) throw new EditError("That quarter cannot be saved.");
+    const next = [0, 1, 2, 3].map((index) => (index === quarter ? (value ?? 0) : (goal.quarterTargets?.[index] ?? 0)));
+    // All blank or zero means the goal has no quarterly targets.
+    const { set } = goalPatch({ quarterTargets: next.some((target) => target !== 0) ? next : null }, () => false);
+    return {
+      action: "goal",
+      summary: `${goal.name}: Q${quarter + 1} target ${exactGoalNumber(goal.quarterTargets?.[quarter] ?? 0, goal.unit)} → ${exactGoalNumber(value ?? 0, goal.unit)}`,
+      edits: [{ table: "goals", key: { id: goal.id }, set }],
+    };
+  });
+}
+
 function describe(goal: Goal, value: unknown, growth: unknown) {
   if (typeof value === "number") return exactGoalNumber(value, goal.unit);
   if (typeof growth === "number") return `${growth >= 0 ? "+" : ""}${Math.round(growth * 1000) / 10}% on the baseline`;
@@ -286,8 +302,9 @@ export async function removeEntryAction(id: string): Promise<GoalActionResult> {
   });
 }
 
-export async function undoGoalAction(): Promise<GoalActionResult> {
-  return asEditor(({ sql, organizationId, actor }) => undoLast(sql, organizationId, actor));
+/** `further` passes by changes someone has edited over since. The Undo on a message only ever undoes the last one. */
+export async function undoGoalAction(further = false): Promise<GoalActionResult> {
+  return asEditor(({ sql, organizationId, actor }) => undoLast(sql, organizationId, actor, further === true));
 }
 
 export async function goalLogAction(): Promise<{ ok: true; rows: GoalLogEntry[] } | { ok: false; message: string }> {

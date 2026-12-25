@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { cleanText, entryInput, goalPatch, makesLoop, movedBefore } from "@/lib/goals/edit";
-import { reverseChange, sameValue } from "@/lib/goals/store";
+import { changedSince, reverseChange, sameValue } from "@/lib/goals/store";
 
 const isMetric = (id: string) => id === "rev:all:all";
 
@@ -51,5 +51,16 @@ describe("undo", () => {
     assert.ok(sameValue("2027-01-01T00:00:00+00:00", "2027-01-01T00:00:00.000Z"));
     assert.ok(sameValue(null, undefined));
     assert.ok(!sameValue("", 0) && !sameValue(false, null) && !sameValue([1], [2]));
+  });
+});
+
+describe("changedSince", () => {
+  it("sees edits made over a change, but not edits to other fields", () => {
+    const change = { table: "goals" as const, key: { id: "1" }, before: { name: "Old" }, after: { name: "New" } };
+    assert.equal(changedSince(change, { id: "1", name: "New", notes: "later" }), false);
+    assert.equal(changedSince(change, { id: "1", name: "Newer" }), true);
+    assert.equal(changedSince(change, null), true);
+    assert.equal(changedSince({ ...change, after: null }, null), false);
+    assert.ok(!sameValue("5", "5.0"));
   });
 });
