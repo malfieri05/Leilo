@@ -173,7 +173,11 @@ export type ReorderView = {
 };
 
 export function summarizeReorder(rows: readonly ReorderRow[]): ReorderSummary {
-  return { locations: rows.length, atRisk: rows.reduce((sum, row) => sum + (row.revenueAtRisk ?? 0), 0) };
+  // Too-early rates (first order under 60 days ago) are shown on their rows but left out of the sum.
+  return {
+    locations: rows.length,
+    atRisk: rows.reduce((sum, row) => sum + (row.runRateTooEarly ? 0 : (row.revenueAtRisk ?? 0)), 0),
+  };
 }
 
 /** Everything the Reorder Radar tab shows, from the saved snapshot. */

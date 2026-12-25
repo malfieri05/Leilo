@@ -5,7 +5,7 @@ export const REORDER_TIP = `The typical gap is the middle number of days between
 export const REORDER_TIPS = {
   overdue: REORDER_TIP,
   atRisk:
-    "Revenue at risk adds up the average monthly revenue of every overdue location on the list: what a month without them costs. A location's average is its last 12 full months of paid revenue ÷ 12, or, under a year as a customer, its revenue ÷ months since the first order.",
+    "Revenue at risk adds up the average monthly revenue of every overdue location on the list: what a month without them costs. A location's average is its last 12 full months of paid revenue ÷ 12, or, under a year as a customer, its revenue ÷ months since the first order. Locations under 60 days (Too early) show their figure on the row but are not added in.",
   runRate:
     "The location's average monthly revenue, all channels. 12+ months as a customer: the last 12 full months ÷ 12. Newer: all its revenue ÷ months since the first order. Under 60 days it is marked Too early.",
   channel: "Each location counts in the channel of its last order, so the channels add up to the total.",

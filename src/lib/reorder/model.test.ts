@@ -84,6 +84,13 @@ describe("Reorder Radar view", () => {
     assert.deepEqual(sorted.map((item) => item.id), ["1", "2", "3", "5"]);
   });
 
+  it("shows a too-early rate on its row but leaves it out of Revenue at risk", () => {
+    const early = [...rows, row("6", { revenueAtRisk: 400, runRateTooEarly: true })];
+    const all = reorderView({ rows: early }, parseReorderFilters({ age: "all" }));
+    assert.equal(all.rows.find((item) => item.id === "6")?.revenueAtRisk, 400);
+    assert.deepEqual(all.total, { locations: 4, atRisk: 175 });
+  });
+
   it("leaves out past customers unless asked, and always counts both", () => {
     assert.deepEqual(view({}).rows.map((item) => item.id), ["1", "3"]);
     assert.deepEqual(view({}).total, { locations: 2, atRisk: 125 });
