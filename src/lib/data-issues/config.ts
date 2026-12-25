@@ -87,6 +87,7 @@ export const PROPERTY_OWNERS: Record<string, OwnerKey> = {
 
 export type IssueTypeKey =
   | "type_mismatch"
+  | "customer_type_mismatch"
   | "missing_industry_type"
   | "unclassified_orders"
   | "chain_name_only"
@@ -119,6 +120,15 @@ export const ISSUE_TYPES: IssueTypeConfig[] = [
     title: "Accounts whose HubSpot Type disagrees with their orders",
     explanation:
       "The status the app calculates from paid orders (best status among the account's locations) is different from the account's Type in HubSpot, or the account has paid orders but no usable Type.",
+    property: "type",
+    propertyLabel: "Type",
+    owner: PROPERTY_OWNERS.type,
+  },
+  {
+    key: "customer_type_mismatch",
+    title: "Customer type mismatch: HubSpot and paid orders disagree on whether a location is a customer",
+    explanation:
+      "The Retailer Map, Find Us and the customer counts use the HubSpot Type. This list checks it against paid orders, one location at a time: HubSpot says Key, Mature, New or At Risk Customer but ARK finds no paid order in the last 180 days, or ARK finds one but HubSpot says Past Customer, another type or nothing. Each row gives the likely reason. Distributors, chain parents that do not order, and self-distribution stores (supplied by their chain) are left out.",
     property: "type",
     propertyLabel: "Type",
     owner: PROPERTY_OWNERS.type,

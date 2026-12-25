@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { storedStatusKeySql } from "@/lib/directory/sql";
 import {
   CENSUS_BATCH_PAUSE_MS,
   CENSUS_BATCH_SIZE,
@@ -58,7 +59,9 @@ export async function geocodePendingLocations(
        LEFT JOIN location_geocodes g ON g.organization_id = a.organization_id AND g.account_id = a.id
       WHERE a.organization_id = $1
         AND (EXISTS (SELECT 1 FROM orders o WHERE o.organization_id = a.organization_id AND o.account_id = a.id)
-          OR a.id IN (SELECT t.id FROM tree t JOIN self_chain s ON s.root_id = t.root_id WHERE t.id <> t.root_id))`,
+          OR a.id IN (SELECT t.id FROM tree t JOIN self_chain s ON s.root_id = t.root_id WHERE t.id <> t.root_id)
+          -- On the Retailer Map by its HubSpot Type alone (retailer-map.ts), with or without orders.
+          OR ${storedStatusKeySql("a.customer_type")} IS NOT NULL)`,
     [organizationId],
   )) as LocationRow[];
 

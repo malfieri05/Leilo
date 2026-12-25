@@ -20,7 +20,11 @@ import { lineKeySql } from "@/lib/directory/sku-pods";
 import { KEHE_PO_ISSUE_DAYS } from "@/config/kehe-po";
 import { kehePoDc, kehePoProblems, poStageLabel } from "@/lib/supply/kehe-po";
 import { queryKehePos } from "@/lib/supply/kehe-po-load";
-import { buildCtes } from "@/lib/directory/sql";
+import { buildCtes, hubspotTypeSql, storedStatusKeySql } from "@/lib/directory/sql";
+import { distributorIndustryPredicate } from "@/lib/sources/direct-model";
+import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
+import { SELF_CHAIN_CTE } from "@/lib/sources/self-distribution";
+import { trackedTypeCase } from "@/lib/sources/channel-trends";
 import { hubspotCompanyRecordUrl, hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
 import { loadMetricRecords } from "@/lib/sources/metric-records";
 import { packJson, unpackJson, type Packed } from "@/lib/packed-json";
@@ -106,6 +110,105 @@ async function typeMismatch(sql: Sql, organizationId: string): Promise<IssueRow[
       Owner: str(row.owner) || null,
       "Last order": day(row.last_order),
       "Lifetime revenue": money(row.lifetime_revenue),
+    });
+  });
+}
+
+/** Days without a paid order after which ARK's orders no longer call a location a customer (trackedTypeCase). */
+const ACTIVE_DAYS = 180;
+
+/**
+ * Locations where the HubSpot Type and paid orders disagree on whether the store is a customer now. The map, Find Us
+ * and the customer counts use the HubSpot Type; this is the check. Reasons, first match wins:
+ * - HubSpot customer, no paid order in 180 days: last paid order over 180 days ago; orders on the company but only
+ *   $0 or credits; orders on the company but none are retailer sales; paid orders on another company in the same
+ *   chain; paid orders on another company at the same street number and street name in the same state (possibly the
+ *   same store); otherwise no linked paid orders.
+ * - Paid order in 180 days, HubSpot not a current customer: HubSpot says Past Customer, another Type, or is blank.
+ */
+async function customerTypeMismatch(sql: Sql, organizationId: string, today: string): Promise<IssueRow[]> {
+  const { scope } = parseDirectoryScope({ range: "all" }, new Date());
+  const ctes = buildCtes({ organizationId, scope: { ...scope, asOf: today, today }, rootId: null, locationId: null });
+  const asOf = ctes.asOfSlot;
+  const street = (alias: string) =>
+    `NULLIF(lower(substring(btrim(${alias}.address) FROM '^\\s*(\\d+\\s+[A-Za-z0-9]+)')), '')`;
+  const result = rowsOf(
+    await sql.query(
+      `${ctes.text},
+       ${SELF_CHAIN_CTE},
+       parents AS (SELECT DISTINCT root_id FROM tree WHERE id <> root_id),
+       co AS (
+         SELECT a.id, a.name, a.external_id, NULLIF(a.state_code, '') AS state, t.root_id, NULLIF(btrim(a.owner_name), '') AS owner,
+                ${hubspotTypeSql("h", "a")} AS hubspot_type,
+                ${storedStatusKeySql(hubspotTypeSql("h", "a"))} AS hubspot_key,
+                ${street("a")} AS street,
+                l.last_order, l.orders_to_date,
+                ${trackedTypeCase("l.orders_to_date", "l.last_order", asOf)} AS ark_type
+         FROM tree t
+         JOIN accounts a ON a.id = t.id
+         LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id
+         LEFT JOIN loc l ON l.loc_id = a.id
+         LEFT JOIN self_chain sc ON sc.root_id = t.root_id
+         LEFT JOIN parents pa ON pa.root_id = a.id
+         WHERE sc.root_id IS NULL
+           AND NOT (${distributorIndustryPredicate()})
+           ${excludeDistributorAccountSql("a")}
+           -- A chain parent that does not order is an account, not a location.
+           AND (l.loc_id IS NOT NULL OR pa.root_id IS NULL)
+       ),
+       flagged AS (
+         SELECT c.*,
+                CASE WHEN c.hubspot_key IN ('key', 'mature', 'new', 'at-risk') THEN 'hubspot' ELSE 'orders' END AS side
+         FROM co c
+         WHERE (c.hubspot_key IN ('key', 'mature', 'new', 'at-risk') AND c.ark_type IS NULL)
+            OR (c.ark_type IS NOT NULL AND c.hubspot_key IS DISTINCT FROM 'key' AND c.hubspot_key IS DISTINCT FROM 'mature'
+                AND c.hubspot_key IS DISTINCT FROM 'new' AND c.hubspot_key IS DISTINCT FROM 'at-risk')
+       )
+       SELECT f.id::text AS id, f.name, f.external_id AS hubspot_id, f.state, f.owner, f.side, f.hubspot_type, f.ark_type,
+              f.last_order::text AS last_order,
+              o.orders_any, o.orders_positive, o.last_any::text AS last_any,
+              (SELECT x.name FROM loc l2 JOIN accounts x ON x.id = l2.loc_id
+                WHERE l2.root_id = f.root_id AND l2.loc_id <> f.id AND (${asOf}::date - l2.last_order) < ${ACTIVE_DAYS}
+                ORDER BY l2.last_order DESC LIMIT 1) AS chain_other,
+              (SELECT x.name FROM loc l3 JOIN accounts x ON x.id = l3.loc_id
+                WHERE f.street IS NOT NULL AND ${street("x")} = f.street AND NULLIF(x.state_code, '') IS NOT DISTINCT FROM f.state
+                  AND l3.loc_id <> f.id AND (${asOf}::date - l3.last_order) < ${ACTIVE_DAYS}
+                ORDER BY l3.last_order DESC LIMIT 1) AS address_other
+       FROM flagged f
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::int AS orders_any,
+                (COUNT(*) FILTER (WHERE COALESCE(o.revenue, 0) > 0))::int AS orders_positive,
+                MAX(o.ship_date) AS last_any
+         FROM orders o WHERE o.organization_id = $1 AND o.account_id = f.id
+       ) o ON TRUE
+       ORDER BY f.side, f.last_order DESC NULLS LAST, f.name`,
+      ctes.params,
+    ),
+  );
+  return result.map((row) => {
+    const hubspotType = str(row.hubspot_type);
+    const ark = str(row.ark_type);
+    const last = day(row.last_order);
+    let reason: string;
+    if (str(row.side) === "hubspot") {
+      if (last) reason = `Last paid order ${last}, over ${ACTIVE_DAYS} days ago`;
+      else if (Number(row.orders_any) > 0 && Number(row.orders_positive) === 0) reason = "$0 orders or credits only";
+      else if (Number(row.orders_any) > 0) reason = "Its orders are not retailer sales (distributor or other orders)";
+      else if (row.chain_other) reason = `No orders of its own; paid orders sit on ${str(row.chain_other)} in the same chain`;
+      else if (row.address_other) reason = `No orders of its own; paid orders sit on ${str(row.address_other)} at the same street address (possibly the same store)`;
+      else reason = "No linked paid orders";
+    } else if (/^past customer$/i.test(hubspotType)) reason = `HubSpot says Past Customer, last paid order ${last}`;
+    else if (hubspotType) reason = `HubSpot Type is "${hubspotType}", last paid order ${last}`;
+    else reason = `HubSpot Type is blank, last paid order ${last}`;
+    const side = str(row.side) === "hubspot" ? "HubSpot says customer, no paid order in 180 days" : "Paid order in 180 days, HubSpot not a current customer";
+    return company(str(row.id), str(row.name), str(row.hubspot_id) || null, `${side}. ${reason}.`, {
+      Mismatch: side,
+      Reason: reason,
+      "HubSpot Type": hubspotType || null,
+      "Status from orders": ark || "Not a customer (no paid order in 180 days)",
+      "Last paid order": last,
+      State: str(row.state) || null,
+      Owner: str(row.owner) || null,
     });
   });
 }
@@ -375,6 +478,8 @@ async function loadRows(key: IssueTypeKey, sql: Sql, organizationId: string, tod
       return (await followUps()).overdueTasks;
     case "type_mismatch":
       return typeMismatch(sql, organizationId);
+    case "customer_type_mismatch":
+      return customerTypeMismatch(sql, organizationId, today);
     case "missing_industry_type":
       return missingIndustry(today);
     case "unclassified_orders":
