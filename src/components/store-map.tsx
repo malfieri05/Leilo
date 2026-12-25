@@ -82,7 +82,7 @@ export function StoreMap({
   initialFilters,
   initialQuery = "",
 }: {
-  /** HubSpot locations with a paid order in any channel, plus the stores of self-distribution chains, with one of the five customer types. With or without a pin. */
+  /** HubSpot stores with one of the five customer types (company Type), plus the stores of self-distribution chains. With or without a pin. */
   locations: StoreLocation[];
   /** Ordering locations with no customer type, which are not shown. */
   untyped: number;
@@ -282,7 +282,7 @@ export function StoreMap({
     marker.setPopupContent(doorPopupHtml(store));
   }, [filtered, selectedId]);
 
-  const sourceLine = `HubSpot locations with a paid order, and stores supplied by their own chain${syncedAt ? ` · synced ${new Date(syncedAt).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}`;
+  const sourceLine = `HubSpot stores by company Type, and stores supplied by their own chain${syncedAt ? ` · synced ${new Date(syncedAt).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}`;
 
   const fieldClass =
     "map-search w-full rounded-full border border-line bg-paper px-4 py-2 text-sm text-heading outline-none focus:border-sky";
