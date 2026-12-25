@@ -91,8 +91,8 @@ export function metricOption(metric: string, facts: Pick<GoalFacts, "year" | "di
     case "pods":
       return isPlace(a) ? option(`PODs, ${PLACE[a].toLowerCase()}`, "Customers and PODs", "count", "level", POD_INFO + PLACE_INFO[a]) : null;
     case "avg-rev":
-      if (a === "all") return option("Average revenue per location", "Customers and PODs", "usd", "level", "Paid store revenue in the last 12 months ÷ the locations that ordered in them, all channels. A new store counts in full from its first order, so many new stores pull this down. Distributors are left out.");
-      if (a === "established") return option("Average revenue per established location", "Customers and PODs", "usd", "level", "The same average for stores whose first order was at least 12 months ago and that ordered in the last 12 months. New stores do not affect it.");
+      if (a === "all") return option("Average revenue per location", "Customers and PODs", "usd", "level", "The average location's revenue for a year: each location's average monthly revenue × 12, averaged, all channels, the same figure as on the other pages. A location a year or more old counts its last 12 full months; a newer one its revenue ÷ months since its first order. Locations under 60 days, and those with no revenue in the last 12 full months, are left out. Distributors are left out.");
+      if (a === "established") return option("Average revenue per established location", "Customers and PODs", "usd", "level", "The same average for locations whose first paid order was 12 or more full months ago: their last 12 full months of revenue. New stores do not affect it.");
       return null;
     case "ret":
       if ((a !== "customers" && a !== "revenue") || !(RETENTION_CHANNELS as readonly string[]).includes(b)) return null;

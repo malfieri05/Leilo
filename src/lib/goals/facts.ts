@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { DAY_180_COHORT, DIRECT_REST, DIRECT_SOURCES, GOAL_RETAILERS, POD_WINDOW_DAYS } from "@/config/goals";
-import { dataGeneration } from "@/lib/data-generation";
+import { dataGeneration, withGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, leiloOrganizationId, type Sql } from "@/lib/db";
 import { asRows, blank, num, str } from "@/lib/directory/db-access";
 import { buildCtes, hubspotTypeSql, industrySql } from "@/lib/directory/sql";
@@ -82,7 +82,9 @@ async function cachedGoalFactsFor(generation: number, year: number, today: strin
   const sql = getSql();
   if (!sql) throw new Error("The database is not connected.");
   await ensureSchema();
-  return packJson(await queryGoalFacts(sql, await leiloOrganizationId(sql), year, today));
+  const organizationId = await leiloOrganizationId(sql);
+  // The shared helpers (average revenue per location, customer count) read the data version: pass this one down.
+  return packJson(await withGeneration(generation, () => queryGoalFacts(sql, organizationId, year, today)));
 }
 
 export async function queryGoalFacts(sql: Sql, organizationId: string, year: number, today: string): Promise<GoalFacts> {
