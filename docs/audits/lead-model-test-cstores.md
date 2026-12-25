@@ -70,3 +70,71 @@ How many current California C-stores (HubSpot Type not Past Customer, with a pai
 ## Sources
 
 Overture Maps Places 2026-12-16.0; ACS 2020-2024 5-year summary files; LEHD LODES8 2023; Census 2024 boundary files. All free, no key. No race or ethnicity data.
+
+---
+
+# Results
+
+Run once on Dec 25, 2026, after the method above was committed (`a502fb0`).
+
+## The score fails, so the page shows no score
+
+| Check | Bar | Result | |
+| --- | --- | --- | --- |
+| Accuracy | 1.5x on average | **1.05x** (0.48x to 1.35x; no repeat of 20 reached 1.5x) | **Fail** |
+| Beats population density | 0.15x higher, and ahead in 90% of resamples | 1.05x against 0.96x: 0.09x higher, ahead in 54% of resamples | **Fail** |
+
+1.0x is what picking at random gives. Allowing for chance, the true figure could be from 0.5x to 1.6x (90% range over resampled owner groups).
+
+269 stores were ranked and 54 are top performers. 248 with a map position were judged, 52 of them top performers.
+
+## Is it one brand, partner or metro area?
+
+No single group explains it. Leaving out any one of them never reaches 1.5x.
+
+| Left out | Stores judged | Accuracy | Density alone |
+| --- | ---: | ---: | ---: |
+| Stores with no known brand | 158 | 1.35x | 0.83x |
+| 7-Eleven | 203 | 0.95x | 1.04x |
+| Chevron | 220 | 1.17x | 0.91x |
+| LAD | 58 | 1.05x | 1.67x |
+| John Lenore | 203 | 0.98x | 0.89x |
+| Los Angeles and Orange counties | 90 | 0.99x | 1.59x |
+| San Diego | 199 | 1.19x | 0.93x |
+| Rest of the state | 223 | 1.15x | 1.07x |
+
+| Inside one group | Stores | Accuracy | Density alone |
+| --- | ---: | ---: | ---: |
+| LAD | 190 | 1.11x | 0.88x |
+| John Lenore | 45 | 1.07x | 1.43x |
+| Los Angeles and Orange counties | 158 | 1.00x | 0.83x |
+| San Diego | 49 | 0.98x | 1.11x |
+
+Ranking stores by DSD partner alone gives 1.22x, better than the model. That figure is not held out, so it flatters itself a little.
+
+## Which factors had signal
+
+Learned from all stores. AUC 0.50 means no difference.
+
+| Kept | AUC | Kept in how many of 100 held-out models |
+| --- | ---: | ---: |
+| Independent rather than a chain or franchise brand | 0.40 for chains | 83 |
+| Higher median income | 0.60 | 57 |
+| Share aged 35-44 | 0.58 | 53 |
+| Farther from another convenience store | 0.59 | 40 |
+| Yoga studios within 1 mile | 0.58 | 36 |
+
+- **The clearest one is chain or independent.** 28 of the 90 stores with no known brand are top performers (31%), against 24 of the 158 with a brand (15%).
+- **Gas station or not** made no difference (0.52). Neither did gyms, kava bars, density or jobs nearby.
+- None of these is strong enough to rank stores. They are leads for a person's judgment, not a score.
+
+## Coverage
+
+Of 162 current California C-stores:
+
+| Source list | Found |
+| --- | ---: |
+| C-stores under the definition above | 67 (41.4%) |
+| Any convenience store or gas station | **122 (75.3%)** |
+
+Most misses in the first row are gas stations listed only by brand, such as "Chevron" or "76". The report therefore has to include gas stations to pass the 70% line.
