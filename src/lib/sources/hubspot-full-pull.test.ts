@@ -25,7 +25,7 @@ const ORDERS = [
   order("1", "#FL-1056"),
   order("2", "#FL-1061"),
   order("3", "A930774", { hs_external_created_date: "2023-08-16T20:45:26Z", hs_tags: "airgoods,  stack", fulfilled_date: "2023-08-20" }),
-  order("4", "#B-1064", { hs_external_created_date: "2022-08-01T10:00:00Z", fulfilled_date: "2022-08-05" }),
+  order("4", "#B-1064", { hs_external_created_date: "2022-07-31T10:00:00Z", fulfilled_date: "2022-07-29" }),
   order("5", "#B-4015", { hs_external_created_date: "2023-09-01T10:00:00Z", hs_tags: "airgoods", fulfilled_date: "2023-09-05" }),
   // Found by the wide searches, and not old Direct orders.
   order("6", "#FL-9999", { hs_external_created_date: "2026-01-05T10:00:00Z" }),
@@ -95,7 +95,7 @@ describe("full pull and incremental sync", () => {
 
     const flags = (rows: typeof full) =>
       planHold({ drafts: rows, savedOld: [], savedB: [], flags: [] }).flags.map((flag) => [flag.externalId, flag.matchExternalId]);
-    assert.deepEqual(flags(full), [["shopify-2", "shopify-1"]]);
+    assert.deepEqual(flags(full), [["shopify-1", "shopify-4"]]);
     assert.deepEqual(flags(incremental), flags(full));
   });
 });

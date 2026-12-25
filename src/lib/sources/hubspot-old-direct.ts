@@ -73,10 +73,9 @@ export type DuplicateCandidate = {
 };
 
 /**
- * Old orders that look like a sale ARK already has, each with the order it matches:
- *
- * - a `#B-` order of the same company, within $1 and within 3 days. Each `#B-` order can match one old order only.
- * - or an earlier old order of the same company, within $1 and with the same date (`#FL-1061` and `#FL-1056`).
+ * Old orders that look like a sale ARK already has, each with the `#B-` order it matches: same company, within $1 and
+ * within 3 days. Each `#B-` order can match one old order only. Two old orders never match each other: a store that
+ * orders the same thing twice is reordering (`#FL-1056` and `#FL-1061`, Kava Daddy).
  *
  * The result does not depend on the order of the input. A match only flags: a person chooses what counts.
  */
@@ -88,18 +87,13 @@ export function findOldDuplicates(
 ): Map<string, DuplicateCandidate> {
   const matches = new Map<string, DuplicateCandidate>();
   const used = new Set<string>();
-  const earlier: DuplicateCandidate[] = [];
   const candidates = sorted(bOrders);
   for (const order of sorted(oldOrders)) {
-    const match = kept.has(order.externalId)
-      ? undefined
-      : candidates.find((other) => !used.has(other.externalId) && isSameSale(order, other, SAME_DATE_DAYS)) ??
-      earlier.find((other) => isSameSale(order, other, 0));
-    if (match) {
-      matches.set(order.externalId, match);
-      used.add(match.externalId);
-    }
-    earlier.push(order);
+    if (kept.has(order.externalId)) continue;
+    const match = candidates.find((other) => !used.has(other.externalId) && isSameSale(order, other));
+    if (!match) continue;
+    matches.set(order.externalId, match);
+    used.add(match.externalId);
   }
   return matches;
 }
@@ -109,9 +103,9 @@ function sorted(orders: readonly DuplicateCandidate[]) {
   return [...orders].sort((a, b) => (key(a) < key(b) ? -1 : 1));
 }
 
-function isSameSale(order: DuplicateCandidate, other: DuplicateCandidate, days: number) {
+function isSameSale(order: DuplicateCandidate, other: DuplicateCandidate) {
   if (!order.companyId || order.companyId !== other.companyId) return false;
   if (!(order.revenue > 0) || !(other.revenue > 0) || !order.shipDate || !other.shipDate) return false;
   if (Math.abs(order.revenue - other.revenue) > SAME_AMOUNT) return false;
-  return Math.abs(Date.parse(order.shipDate) - Date.parse(other.shipDate)) / 86_400_000 <= days;
+  return Math.abs(Date.parse(order.shipDate) - Date.parse(other.shipDate)) / 86_400_000 <= SAME_DATE_DAYS;
 }

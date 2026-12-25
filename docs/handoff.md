@@ -35,7 +35,7 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ### Old-order duplicates, Retailer Map customer types (Dec 24, 2026, agent 2)
 - **Possible duplicate old orders** are saved and flagged instead of dropped, at $0 until an admin picks Keep. New table
-  `old_order_duplicates`. One order is flagged today: `#FL-1061` against `#FL-1056` (Kava Daddy, $265.92 each). Rules:
+  `old_order_duplicates`. None is flagged today. Rules:
   `docs/hubspot-overview-segmentation.md`. The unused full HubSpot pull now builds its orders with the same code.
 - **Retailer Map** has a customer type menu with five types. Key, At risk, New and Mature are on when it opens; Past is
   off and has its own orange pin. Counts, legend and export follow the filters (`type=`, `industry=`, `region=`,

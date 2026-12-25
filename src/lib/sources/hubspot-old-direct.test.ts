@@ -94,12 +94,11 @@ describe("possible duplicate old orders", () => {
     assert.deepEqual(matched(two, [b(), b({ externalId: "b2", name: "#B-3301" })]), ["1=#B-3300", "2=#B-3301"]);
   });
 
-  it("flags the later order of the Kava Daddy pair, whichever is read first", () => {
+  it("does not flag the Kava Daddy pair: the same order twice on one day is a reorder", () => {
     const kava = { companyId: "kava-daddy", revenue: 265.92, shipDate: "2022-07-27" };
     const first = order({ externalId: "4247018438795", name: "#FL-1056", ...kava });
     const second = order({ externalId: "4253236232331", name: "#FL-1061", ...kava });
-    assert.deepEqual(matched([first, second]), ["4253236232331=#FL-1056"]);
-    assert.deepEqual(matched([second, first]), ["4253236232331=#FL-1056"]);
+    assert.deepEqual(matched([first, second], [b({ name: "#B-1064", companyId: "kava-daddy", revenue: 199.44, shipDate: "2022-08-05" })]), []);
   });
 
   it("does not flag two old orders on different days, which are ordinary reorders", () => {
