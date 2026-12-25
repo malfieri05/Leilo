@@ -1,5 +1,6 @@
 import type { Sql } from "@/lib/db";
-import { storedStatusKeySql } from "@/lib/directory/sql";
+import { hubspotTypeSql, storedStatusKeySql } from "@/lib/directory/sql";
+import { hubspotIndustryCte } from "@/lib/sources/direct-model";
 import {
   CENSUS_BATCH_PAUSE_MS,
   CENSUS_BATCH_SIZE,
@@ -50,6 +51,7 @@ export async function geocodePendingLocations(
 
   const rows = (await sql.query(
     `WITH ${accountRootsCte()},
+     ${hubspotIndustryCte()},
      tree AS (
        SELECT a.id, ${accountRootSql("a")} AS root_id FROM accounts a WHERE a.organization_id = $1 AND a.source = 'hubspot'
      ),
@@ -57,11 +59,12 @@ export async function geocodePendingLocations(
      SELECT a.id::text AS id, a.address, a.region, a.postal_code, g.address_hash AS known_hash
        FROM accounts a
        LEFT JOIN location_geocodes g ON g.organization_id = a.organization_id AND g.account_id = a.id
+       LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id
       WHERE a.organization_id = $1
         AND (EXISTS (SELECT 1 FROM orders o WHERE o.organization_id = a.organization_id AND o.account_id = a.id)
           OR a.id IN (SELECT t.id FROM tree t JOIN self_chain s ON s.root_id = t.root_id WHERE t.id <> t.root_id)
           -- On the Retailer Map by its HubSpot Type alone (retailer-map.ts), with or without orders.
-          OR ${storedStatusKeySql("a.customer_type")} IS NOT NULL)`,
+          OR ${storedStatusKeySql(hubspotTypeSql("h", "a"))} IS NOT NULL)`,
     [organizationId],
   )) as LocationRow[];
 
