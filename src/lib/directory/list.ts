@@ -37,6 +37,9 @@ export function getLocations(input: Input): Promise<Loaded<ListPage<LocationRow>
 
 const STATUS_ORDER = `CASE status WHEN 'key' THEN 1 WHEN 'mature' THEN 2 WHEN 'new' THEN 3 WHEN 'at-risk' THEN 4 WHEN 'past' THEN 5 END`;
 
+/** Too-early run rates (under 60 days) sort after the counted ones either way, like a blank. */
+const RUN_RATE_SORT = "CASE WHEN rr_too_early THEN NULL ELSE rr_monthly END";
+
 const SORTS: Record<DirectoryLevel, Record<string, string>> = {
   accounts: {
     name: "lower(name)",
@@ -46,7 +49,7 @@ const SORTS: Record<DirectoryLevel, Record<string, string>> = {
     penetration: "penetration",
     lastOrder: "last_order",
     revenue: "period_revenue",
-    runRate: "rr_monthly",
+    runRate: RUN_RATE_SORT,
     change: "change_pct",
     skus: "skus",
     mixPods: "mix_pods",
@@ -61,7 +64,7 @@ const SORTS: Record<DirectoryLevel, Record<string, string>> = {
     state: "state",
     lastOrder: "last_order",
     revenue: "period_revenue",
-    runRate: "rr_monthly",
+    runRate: RUN_RATE_SORT,
     change: "change_pct",
     skus: "skus",
     mixPods: "mix_pods",
