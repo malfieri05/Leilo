@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { saveGoalPrefsAction } from "@/app/(dashboard)/goals/actions";
 import { CardChecks, Checklist, KpiTiles, NumberTable, type Frame, type GoalItem } from "@/components/goals/goal-tables";
+import { QuartersTable } from "@/components/goals/quarters-table";
 import { ChannelRetention, DirectRetention, QuarterlyRetention, RetentionPace } from "@/components/goals/retention-panels";
 import { PageHead } from "@/components/page-head";
 import { SlideToggle } from "@/components/slide-toggle";
@@ -92,12 +93,14 @@ function Section({ section, board }: { section: GoalSection; board: Board }) {
     );
   }
   const cards = [...(own.length || !children.length || section.layout !== "auto" ? [section] : []), ...children];
-  const lists = cards.filter((card) => card.layout === "auto" && itemsIn(card, board).every(isCheck)).length;
-  // Checklists read well in narrow columns; number tables need more room, and the retention tables the most.
-  const column = cards.some((card) => card.layout !== "auto") ? 40 : lists * 2 >= cards.length ? 28 : 30;
+  // Three columns on a 27" screen, two on a laptop. The retention tables need the most room.
+  const width = `clamp(${cards.some((card) => card.layout !== "auto") ? 38 : 31}rem, 26vw, 44rem)`;
+  // No more columns than the tallest card fills, so a long card beside short ones leaves no empty column.
+  const heights = cards.map((card) => cardHeight(card, board));
+  const columns = Math.min(cards.length, Math.round(heights.reduce((sum, height) => sum + height, 0) / Math.max(...heights)));
   const checks = [section, ...children].flatMap((card) => itemsIn(card, board)).filter((item) => item.goal.type === "checkbox");
   return (
-    <section className="min-w-0 max-w-full" style={{ flex: open ? `${cards.length} 1 ${cards.length * column}rem` : "1 1 100%" }}>
+    <section className="min-w-0 max-w-full" style={{ flex: open ? `${columns} 1 calc(${columns} * ${width})` : "1 1 100%" }}>
       <div className="mb-1.5 flex items-center gap-2 border-b border-line pb-1">
         <Collapse title={section.title} open={open} onClick={() => board.toggle(section.id)} heading="h2" />
         {checks.length ? (
@@ -107,7 +110,7 @@ function Section({ section, board }: { section: GoalSection; board: Board }) {
         ) : null}
       </div>
       {open ? (
-        <div className="gap-3" style={{ columns: `${column}rem ${cards.length}` }}>
+        <div className="gap-3" style={{ columns: `${width} ${columns}` }}>
           {cards.map((card) => (
             <Card key={card.id} section={card} titled={card.id !== section.id} board={board} />
           ))}
@@ -115,6 +118,12 @@ function Section({ section, board }: { section: GoalSection; board: Board }) {
       ) : null}
     </section>
   );
+}
+
+/** About how tall a card is, in rows. */
+function cardHeight(section: GoalSection, board: Board) {
+  const rows = itemsIn(section, board).reduce((sum, item) => sum + (isCheck(item) ? 1 : 1.2) + (item.goal.notes ? 0.6 : 0), 0);
+  return 2 + Math.max(1, rows) + (section.layout === "auto" ? 0 : 5);
 }
 
 function Collapse({ title, open, onClick, heading: Heading }: { title: string; open: boolean; onClick: () => void; heading: "h2" | "h3" }) {
@@ -132,7 +141,9 @@ function Collapse({ title, open, onClick, heading: Heading }: { title: string; o
 
 function Card({ section, titled, board }: { section: GoalSection; titled: boolean; board: Board }) {
   const items = itemsIn(section, board);
-  const numbers = items.filter((item) => !isCheck(item));
+  // A quarterly targets card draws its goals itself; one without targets still shows as a normal row.
+  const quarterly = section.layout === "quarters" ? items.filter((item) => item.goal.quarterTargets && item.result.quarters) : [];
+  const numbers = items.filter((item) => !isCheck(item) && !quarterly.includes(item));
   const checks = items.filter(isCheck);
   const open = !titled || board.isOpen(section.id);
   return (
@@ -149,11 +160,12 @@ function Card({ section, titled, board }: { section: GoalSection; titled: boolea
       {open ? (
         <>
           <Layout section={section} board={board} />
+          {quarterly.length ? <QuartersTable items={quarterly} frame={board.frame} /> : null}
           {numbers.length ? <NumberTable items={numbers} frame={board.frame} /> : null}
           {numbers.length && checks.length ? <div className="border-t border-line" /> : null}
           {checks.length ? <Checklist items={checks} tags={board.view === "overall"} /> : null}
           {!items.length && section.layout === "auto" ? <p className="text-xs text-muted">No goals here yet.</p> : null}
-          <CardChecks checks={checksFor(items, board)} />
+          <CardChecks checks={quarterly.length ? [] : checksFor(items, board)} />
         </>
       ) : null}
     </div>

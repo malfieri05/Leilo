@@ -8,8 +8,8 @@ export type GoalItem = { goal: Goal; result: GoalResult };
 export type Frame = { year: number; started: boolean };
 
 /** Under this card width a row becomes two lines: the name, then its numbers with their own labels. */
-const CELL = "@max-md:block @max-md:!border-0 @max-md:!p-0 @max-md:text-left";
-const LABEL = "hidden text-[10px] text-muted @max-md:block";
+const CELL = "@max-[33rem]:block @max-[33rem]:!border-0 @max-[33rem]:!p-0 @max-[33rem]:text-left";
+const LABEL = "hidden text-[10px] text-muted @max-[33rem]:block";
 
 export function KpiTiles({ items, frame }: { items: GoalItem[]; frame: Frame }) {
   return (
@@ -63,7 +63,7 @@ export function NumberTable({ items, frame }: { items: GoalItem[]; frame: Frame 
   const open = items.some((item) => item.goal.type === "auto" && !item.result.baselineFinal);
   return (
     <table className="goal-table data-table w-full text-sm">
-      <thead className="@max-md:sr-only">
+      <thead className="@max-[33rem]:sr-only">
         <tr>
           <th scope="col">Goal</th>
           <th scope="col" className="num">
@@ -78,8 +78,8 @@ export function NumberTable({ items, frame }: { items: GoalItem[]; frame: Frame 
       </thead>
       <tbody>
         {items.map(({ goal, result }) => (
-          <tr key={goal.id} className="@max-md:grid @max-md:grid-cols-4 @max-md:gap-x-3 @max-md:gap-y-1 @max-md:border-t @max-md:border-line @max-md:py-2 @max-md:first:border-0">
-            <td className={`${CELL} w-full min-w-36 @max-md:col-span-3 @max-md:w-auto`}>
+          <tr key={goal.id} className="@max-[33rem]:grid @max-[33rem]:grid-cols-4 @max-[33rem]:gap-x-3 @max-[33rem]:gap-y-1 @max-[33rem]:border-t @max-[33rem]:border-line @max-[33rem]:py-2 @max-[33rem]:first:border-0">
+            <td className={`${CELL} w-full min-w-36 @max-[33rem]:col-span-3 @max-[33rem]:w-auto`}>
               <span className="flex items-center gap-1.5">
                 <span className="font-semibold text-heading">{goal.name}</span>
                 <SumCheckMark checks={result.checks} />
@@ -87,25 +87,25 @@ export function NumberTable({ items, frame }: { items: GoalItem[]; frame: Frame 
               </span>
               <GoalNote goal={goal} />
             </td>
-            <td className={`${CELL} num @max-md:order-1`}>
+            <td className={`${CELL} num @max-[33rem]:order-1`}>
               <span className={LABEL}>{last}</span>
               <Amount value={result.baseline} unit={goal.unit} />
             </td>
-            <td className={`${CELL} num @max-md:order-1`}>
+            <td className={`${CELL} num @max-[33rem]:order-1`}>
               <span className={LABEL}>Goal</span>
               <Amount value={result.goal} unit={goal.unit} className="font-semibold text-heading" />
               <Growth value={result.goalGrowth} title={`Goal against ${last}`} />
             </td>
-            <td className={`${CELL} num @max-md:order-1`}>
+            <td className={`${CELL} num @max-[33rem]:order-1`}>
               <span className={LABEL}>Now</span>
               <Amount value={result.now} unit={goal.unit} />
               <Growth value={result.growth} title={`Against the same dates of ${last}`} />
               {result.through ? <span className="block text-[10px] text-muted">to {shortDate(result.through)}</span> : null}
             </td>
-            <td className={`${CELL} min-w-24 !align-middle @max-md:order-1 @max-md:w-auto @max-md:self-end`}>
+            <td className={`${CELL} min-w-24 !align-middle @max-[33rem]:order-1 @max-[33rem]:w-auto @max-[33rem]:self-end`}>
               <ProgressBar result={result} unit={goal.unit} />
             </td>
-            <td className={`${CELL} num !pr-0 @max-md:justify-self-end`}>
+            <td className={`${CELL} num !pr-0 @max-[33rem]:justify-self-end`}>
               <PaceChip result={result} unit={goal.unit} />
             </td>
           </tr>
@@ -131,9 +131,9 @@ export function GoalNote({ goal }: { goal: Goal }) {
 
 export function Checklist({ items, tags }: { items: GoalItem[]; tags: boolean }) {
   return (
-    <ul className="goal-list">
+    <ul className="goal-list gap-x-6 @min-[36rem]:columns-2">
       {items.map(({ goal, result }) => (
-        <li key={goal.id} className="flex items-start gap-2 border-t border-line py-1.5 text-sm first:border-t-0">
+        <li key={goal.id} className="flex break-inside-avoid items-start gap-2 border-t border-line py-1.5 text-sm first:border-t-0">
           {goal.type === "checkbox" ? <DoneBox done={goal.done} /> : <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sky" aria-hidden />}
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-1.5">
