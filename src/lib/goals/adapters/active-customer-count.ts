@@ -1,5 +1,5 @@
 import { SNAPSHOT_MAX_AGE_DAYS } from "@/config/goals";
-import { activeCustomerCount } from "@/lib/customer-count";
+import { activeCustomerCounts } from "@/lib/customer-count";
 import type { Sql } from "@/lib/db";
 import { asRows, num, str } from "@/lib/directory/db-access";
 import type { Territory } from "@/lib/goals/model";
@@ -46,10 +46,9 @@ function counts(rows: Record<string, unknown>[]): CustomerCounts {
 }
 
 async function fromType(today: string): Promise<CustomerCounts> {
-  const [all, southeast, california] = await Promise.all(
-    (["nationwide", "southeast", "california"] as const).map((territory) => activeCustomerCount({ territory, asOf: today })),
-  );
-  if (!all || !southeast || !california) throw new Error("The database is not connected.");
+  const counts = await activeCustomerCounts({ asOf: today });
+  if (!counts) throw new Error("The database is not connected.");
+  const { nationwide: all, southeast, california } = counts;
   return {
     all: all.locations,
     southeast: southeast.locations,
@@ -91,7 +90,11 @@ async function fromOrders(sql: Sql, organizationId: string, asOf: string) {
   );
 }
 
-/** Saves today's count, once a day at most, so Dec 31 can still be read in 2027. Called after the page is sent. */
+/**
+ * Saves the day's count so an earlier day can still be read later. A later save the same day updates it, except on
+ * Dec 31: the count the next year is measured from stays as first saved. Called after the Goals page is sent and by
+ * the post-sync warm-up on Dec 31 (Chicago time).
+ */
 export async function saveCustomerSnapshot(sql: Sql, organizationId: string, day: string, values: CustomerCounts) {
   await sql`
     INSERT INTO goal_snapshots (organization_id, metric, day, value)
@@ -99,6 +102,6 @@ export async function saveCustomerSnapshot(sql: Sql, organizationId: string, day
     FROM (VALUES ('customers:nationwide', ${values.nationwide}::numeric), ('customers:southeast', ${values.southeast}::numeric),
                  ('customers:california', ${values.california}::numeric)) AS v(metric, value)
     ON CONFLICT (organization_id, metric, day) DO UPDATE SET value = EXCLUDED.value, saved_at = now()
-    WHERE goal_snapshots.value <> EXCLUDED.value
+    WHERE goal_snapshots.value <> EXCLUDED.value AND to_char(goal_snapshots.day, 'MM-DD') <> '12-31'
   `;
 }
