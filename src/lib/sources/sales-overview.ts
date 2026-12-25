@@ -1,5 +1,6 @@
 import { dataGeneration, withGeneration } from "@/lib/data-generation";
-import { runRateInputsSql, runRateSql, runRateWindow, tooEarlySql } from "@/lib/run-rate";
+import { runRateWindow } from "@/lib/run-rate";
+import { runRateCtes, selfPaidSql } from "@/lib/run-rate-sql";
 import { loadChannelPods, podCountColumnsSql, podCountCteSql, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -35,7 +36,7 @@ import {
   type RetentionBreakout,
   type RetentionChannel,
 } from "@/lib/sources/cohort-retention";
-import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql, accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import {
   HUBSPOT_ORDER_SOURCE,
   hubspotOverviewChannelSql,
@@ -902,9 +903,16 @@ async function industryMonthlyAverages(sql: Sql, organizationId: string, query: 
   const asOf = period.to && period.to < today ? period.to : today;
   const window = runRateWindow(asOf);
   const slots = { asOf: bind(params, asOf), from: bind(params, window.from), to: bind(params, window.to) };
+  const self = selfPaidSql(query.region, params);
+  // Run rates come from the shared runRateCtes, so a self-distribution store is the chain's rate ÷ its active stores,
+  // as on the location pages.
   return rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
+       ${accountRootsCte()},
+       tree AS (
+         SELECT a.id, ${accountRootSql("a")} AS root_id FROM accounts a WHERE a.organization_id = $1 AND a.source = 'hubspot'
+       ),
        loc AS (
          SELECT COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), '') AS industry,
                 a.id,
@@ -918,22 +926,19 @@ async function industryMonthlyAverages(sql: Sql, organizationId: string, query: 
            ${scope}
          GROUP BY 1, a.id
        ),
-       rr_in AS (
-         SELECT o.account_id AS id, ${runRateInputsSql("o", slots)}
+       paid AS (
+         SELECT o.account_id AS loc_id, COALESCE(t.root_id, o.account_id) AS root_id, o.ship_date, o.revenue
          FROM orders o
          JOIN accounts a ON a.id = o.account_id
+         LEFT JOIN tree t ON t.id = o.account_id
          WHERE o.organization_id = $1
            AND o.account_id IN (SELECT id FROM loc WHERE revenue > 0 AND months > 0)
            AND o.ship_date IS NOT NULL
            AND o.ship_date <= ${slots.asOf}::date
            ${ever}
-         GROUP BY 1
        ),
-       rr AS (
-         SELECT id, ${runRateSql({ first: "rr_first", window: "rr_window", toDate: "rr_to_date" }, slots)} AS monthly,
-                ${tooEarlySql("rr_first", slots.asOf)} AS early
-         FROM rr_in
-       )
+       ${runRateCtes(slots, self)},
+       rr AS (SELECT loc_id AS id, rr_monthly AS monthly, rr_too_early AS early FROM rr_loc)
        SELECT l.industry,
               COUNT(*)::int AS locations,
               AVG(r.monthly) FILTER (WHERE NOT r.early AND r.monthly > 0) AS monthly,
