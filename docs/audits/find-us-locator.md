@@ -78,7 +78,7 @@ HubSpot Type of the 231: Prospect 127, blank 47, Key 21, Customer 19, Past Distr
 | Address only | 40 |
 | Both | 24 |
 
-Most name changes are wording. About 350 are Sprouts, for example "Sprouts (Mesa) #43" and "Sprouts Farmers Market #43 – Mesa, AZ". Differences in capitals, punctuation, abbreviations and suite numbers are not counted, and those rows keep the sheet's text.
+Most name changes are wording. About 350 are Sprouts, for example "Sprouts (Mesa) #43" and "Sprouts Farmers Market #43 – Mesa, AZ". Differences in capitals, punctuation and common abbreviations are not counted, and those rows keep the sheet's text. Most suite differences are left out too, but a few still show as address changes ("Street D124" and "Street, D124").
 
 23 rows have the right address but a very different name. Seven are Wild Side stores that HubSpot calls Purple Haze. Either the store changed or HubSpot uses a company name. Check these by hand:
 
@@ -159,7 +159,7 @@ It never clears or rewrites the tab, so hours, phones and IDs stay.
 **Access it needs.**
 
 - Change the sheet's sharing for `leilo-ark-sheets@leilo-ark-system.iam.gserviceaccount.com` from Viewer to Editor.
-- The Google permission to write to Sheets, used in one file only, with a test that fails if any other file uses it. The HubSpot write token is guarded the same way.
+- The Google permission to write to Sheets. ARK's code already has it for the old "Publish to sheet" button. Once that is gone, use it in one file only, with a test that fails if any other file does. The HubSpot write token is guarded the same way.
 - New ARK tables for approvals, "keep" choices, website names and the saved copies.
 
 **How often.** Compare once a day after a sync, and show the number waiting on the page. Approve once a week. Nothing should reach the sheet without a click.

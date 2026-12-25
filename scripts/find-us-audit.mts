@@ -11,7 +11,8 @@ import fs from "node:fs";
 import { neon } from "@neondatabase/serverless";
 import { isListedOnLocator, LOCATOR_LISTED_TYPES } from "@/config/store-locator";
 import type { DirectoryStatus } from "@/lib/directory/types";
-import { loadRetailerMap } from "@/lib/retailer-map-load";
+import type { Sql } from "@/lib/db";
+import { queryRetailerMap } from "@/lib/retailer-map";
 import { GOOGLE_SCOPE, googleAccessToken, readServiceAccount } from "@/lib/sources/google/service-account";
 import { hubspotCompanyRecordUrl } from "@/lib/hubspot-record-url";
 import { hubspotObjectsUrl } from "@/lib/sources/hubspot-api";
@@ -46,15 +47,16 @@ const NOT_A_STORE = new Set(["Manufacturer", "Sub-Distributor", "Distributor", "
 
 async function readInput(): Promise<Input> {
   if (process.argv.includes("--saved")) return JSON.parse(fs.readFileSync(INPUT, "utf8")) as Input;
-  const sql = neon(process.env.DATABASE_URL!);
+  const sql = neon(process.env.DATABASE_URL!) as unknown as Sql;
+  // Queried directly: the page loaders bring the database tables up to date first, which is a write.
+  const [organization] = await sql`SELECT id::text FROM organizations WHERE name = 'Leilo' LIMIT 1`;
   const [sheet, map, accounts] = await Promise.all([
     readSheet(),
-    loadRetailerMap(todayIso()),
+    queryRetailerMap(sql, String(organization.id), todayIso()),
     sql`SELECT a.id::text, a.external_id, a.name, g.matched_address FROM accounts a
         LEFT JOIN location_geocodes g ON g.organization_id = a.organization_id AND g.account_id = a.id AND g.status = 'matched'
         WHERE a.source = 'hubspot'` as unknown as Promise<Account[]>,
   ]);
-  if (map.state !== "ready") throw new Error(`The Retailer Map did not load (${map.state}).`);
   const listed = map.doors.filter((door) => isListedOnLocator(door.customerType));
   const input: Input = {
     sheet,

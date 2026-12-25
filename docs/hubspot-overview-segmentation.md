@@ -34,7 +34,7 @@ A new old order of $0 is not saved. After an order is saved, every change in Hub
 - a paid `#B-` order within $1 and 3 days (each `#B-` order can match one old order), or
 - an earlier old order within $1 on the same date. `#FL-1061` matches `#FL-1056` this way (Kava Daddy, $265.92, July 27, 2022).
 
-A flagged order is saved in `orders` at $0 with no lines, like a cancelled order, so no total counts it. Its real amount and lines are in `old_order_duplicates`. An admin picks Keep (the order counts) or Exclude (it stays at $0), and a sync never changes that choice. The sync message names the orders still waiting. Code: `src/lib/sources/old-order-duplicates.ts`, called by `persistBundle` on every HubSpot save.
+A flagged order is saved in `orders` at $0 with no lines, like a cancelled order, so no total counts it. Its real amount and lines are in `old_order_duplicates`. An admin picks Keep (the order counts) or Exclude (it stays at $0), and a sync never changes that choice. If an order is excluded and the order it matched is later cancelled, it comes back as one to check, because neither counts then. The sync message names the orders that need a choice or a second look. Code: `src/lib/sources/old-order-duplicates.ts`, called by `persistBundle` on every HubSpot save.
 
 Headline revenue, SKU mix, and channel trends sum Direct and sales TO only. Sales through is HubSpot `#K-` / `#DSD-` / `#U-` on the channel tabs and the through side of the distributor panel. Shopify, the KEHE sales sheet, and DSD Drive reports are not used for those KPIs.
 
