@@ -145,3 +145,62 @@ describe("KEHE PO report", () => {
     assert.equal(report.checks[0]!.lead?.typicalDays, 15);
   });
 });
+
+describe("open KEHE POs", () => {
+  async function build(pos: KehePo[], series: PoPoint[]) {
+    const { openKehePos } = await import("@/lib/supply/kehe-po-report");
+    const match = run(pos, series);
+    return openKehePos({
+      matches: [match],
+      outside: [],
+      pos,
+      leads: [],
+      dcLabel: () => "Douglasville, GA-55",
+      skuLabel: () => "Pina Colada",
+    });
+  }
+
+  it("lists booked and not-yet-booked POs with the 3 to 6 week window, leaving out delivered ones", async () => {
+    const pos = [
+      po("#B-1", "2026-11-20", 576),
+      po("#B-2", "2026-11-28", 288, { shippedOn: null }),
+      po("#B-3", "2026-12-08", 864, { shippedOn: null }),
+    ];
+    const { openPos, byRow } = await build(pos, points(["2026-12-01", 100, 864], ["2026-12-05", 600, 288]));
+    assert.deepEqual(openPos.map((open) => [open.poName, open.booked, open.expected.from, open.expected.to]), [
+      ["#B-2", true, "2026-12-19", "2027-01-09"],
+      ["#B-3", false, "2026-12-29", "2027-01-19"],
+    ]);
+    assert.equal(byRow.get(`55|${UPC}`)![0]!.poName, "#B-2");
+  });
+
+  it("shows what is left of a partly received PO", async () => {
+    const { openPos } = await build([po("#B-1", "2026-11-20", 576)], points(["2026-12-01", 0, 576], ["2026-12-03", 200, 288]));
+    assert.equal(openPos[0]!.partlyReceived, true);
+    assert.deepEqual(openPos[0]!.lines.map((line) => [line.units, line.ordered]), [[288, 576]]);
+  });
+
+  it("leaves out cancelled POs", async () => {
+    const { openPos } = await build([po("#B-1", "2026-11-20", 0, { stage: CANCELLED, firstUnits: 576 })], points(["2026-12-01", 0, 0], ["2026-12-03", 0, 0]));
+    assert.equal(openPos.length, 0);
+  });
+});
+
+describe("withToday", () => {
+  it("marks POs open more than 6 weeks Late and rows that run out before the next PO arrives", async () => {
+    const { withToday } = await import("@/lib/supply/dc-supply");
+    const next = { poId: "1", poName: "#B-1", units: 576, from: "2027-01-10", to: "2027-01-31", measured: false };
+    const row = { arkWeeksOnHand: 1, nextDelivery: next, openPos: [next], flags: [] as string[], runsOutBeforeDelivery: null };
+    const later = { ...row, arkWeeksOnHand: 5 };
+    const none = { ...row, nextDelivery: null, openPos: [] };
+    const openPo = (poDate: string) => ({ poId: poDate, poName: poDate, poDate, daysOpen: null, late: false });
+    const report = {
+      rows: [row, later, none],
+      po: { openPos: [openPo("2026-11-10"), openPo("2026-11-20")] },
+    } as unknown as Parameters<typeof withToday>[0];
+    const live = withToday(report, "2026-12-24");
+    assert.deepEqual(live.rows.map((value) => value.runsOutBeforeDelivery), [true, false, null]);
+    assert.deepEqual(live.rows[0]!.flags, ["runs-out"]);
+    assert.deepEqual(live.po!.openPos.map((open) => [open.daysOpen, open.late]), [[44, true], [34, false]]);
+  });
+});

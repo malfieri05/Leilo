@@ -16,13 +16,14 @@ type SortKey =
   | "weekly"
   | "arkWeeksOnHand"
   | "arkWeeksOnPo"
+  | "nextDelivery"
   | "keheWeeksOnHand"
   | "keheWeeksOnPo"
   | "difference"
   | "confidence"
   | "estimated";
 
-const FLAG_ORDER: DcFlag[] = ["discontinuation", "no-movement-30", "no-movement", "data-error", "kehe-off"];
+const FLAG_ORDER: DcFlag[] = ["runs-out", "discontinuation", "no-movement-30", "no-movement", "data-error", "kehe-off"];
 
 const COLUMNS: { key: SortKey; label: string; tip: string; numeric?: boolean }[] = [
   { key: "dc", label: "DC", tip: DC_SUPPLY_TIPS.dc },
@@ -33,6 +34,7 @@ const COLUMNS: { key: SortKey; label: string; tip: string; numeric?: boolean }[]
   { key: "weekly", label: "ARK weekly movement", tip: DC_SUPPLY_TIPS.weekly, numeric: true },
   { key: "arkWeeksOnHand", label: "ARK wks on hand", tip: DC_SUPPLY_TIPS.arkWeeksOnHand, numeric: true },
   { key: "arkWeeksOnPo", label: "ARK wks on PO", tip: DC_SUPPLY_TIPS.arkWeeksOnPo, numeric: true },
+  { key: "nextDelivery", label: "Next delivery expected", tip: DC_SUPPLY_TIPS.nextDelivery },
   { key: "keheWeeksOnHand", label: "KEHE wks on hand", tip: DC_SUPPLY_TIPS.keheWeeksOnHand, numeric: true },
   { key: "keheWeeksOnPo", label: "KEHE wks on PO", tip: DC_SUPPLY_TIPS.keheWeeksOnPo, numeric: true },
   { key: "difference", label: "Difference", tip: DC_SUPPLY_TIPS.difference, numeric: true },
@@ -81,7 +83,7 @@ export function DcSupplyTable({ rows, historyStart }: { rows: DcSkuRow[]; histor
         </span>
       </div>
       <div className="overflow-x-auto">
-        <table className="data-table w-full min-w-[1180px] text-left text-sm">
+        <table className="data-table w-full min-w-[1320px] text-left text-sm">
           <thead>
             <tr>
               {COLUMNS.map((column) => (
@@ -130,6 +132,21 @@ export function DcSupplyTable({ rows, historyStart }: { rows: DcSkuRow[]; histor
                   <span className={`badge tabular-nums ${levelBadge(row.level)}`}>{formatDcWeeks(row.arkWeeksOnHand)}</span>
                 </td>
                 <td className="text-right tabular-nums">{formatDcWeeks(row.arkWeeksOnPo)}</td>
+                <td className="whitespace-nowrap">
+                  {row.nextDelivery ? (
+                    <>
+                      <span className={`block ${row.runsOutBeforeDelivery ? "font-semibold text-hibiscus" : "text-heading"}`}>
+                        {formatWindow(row.nextDelivery.from, row.nextDelivery.to)}
+                      </span>
+                      <span className="block text-xs text-muted">
+                        {row.nextDelivery.poName} · {Math.round(row.nextDelivery.units).toLocaleString("en-US")} units
+                        {row.openPos.length > 1 ? ` · +${row.openPos.length - 1} more` : ""}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-muted">None on order</span>
+                  )}
+                </td>
                 <td className="text-right tabular-nums">{row.keheWeeksOnHand == null ? "Ignored" : formatDcWeeks(row.keheWeeksOnHand)}</td>
                 <td className="text-right tabular-nums">{row.keheWeeksOnPo == null ? "Ignored" : formatDcWeeks(row.keheWeeksOnPo)}</td>
                 <td className="text-right tabular-nums">{formatDifference(row.difference)}</td>
@@ -204,13 +221,16 @@ function flagText(row: DcSkuRow, value: DcFlag) {
 function flagTitle(row: DcSkuRow, value: DcFlag, historyStart: string | null) {
   if (value === "data-error") return "Weeks on Hand equals Quantity On Hand: KEHE copied the quantity, so KEHE's weeks are ignored.";
   if (value === "kehe-off") return "ARK and KEHE weeks on hand differ by more than 30%, with High or Medium confidence.";
+  if (value === "runs-out" && row.nextDelivery) {
+    return `ARK weeks on hand (${formatDcWeeks(row.arkWeeksOnHand)}) end before ${row.nextDelivery.poName} is expected (${formatWindow(row.nextDelivery.from, row.nextDelivery.to)}).`;
+  }
   if (!row.streak) return DC_FLAG_LABELS[value];
   const start = row.streak.atLeast && historyStart ? ` History starts ${formatShortDay(historyStart)}, so it may be longer.` : "";
   return `No movement for ${row.streak.days} days, since ${formatShortDay(row.streak.since)}.${start}`;
 }
 
 function flagBadge(value: DcFlag) {
-  if (value === "discontinuation") return "badge-bad";
+  if (value === "discontinuation" || value === "runs-out") return "badge-bad";
   if (value === "data-error" || value === "no-movement-30") return "badge-warning";
   return "badge-neutral";
 }
@@ -219,6 +239,11 @@ function levelBadge(level: DcSkuRow["level"]) {
   if (level === "red") return "badge-bad";
   if (level === "amber") return "badge-warning";
   return "badge-neutral";
+}
+
+/** "Jan 6 to Jan 20", or one day. */
+export function formatWindow(from: string, to: string) {
+  return from === to ? formatShortDay(from) : `${formatShortDay(from)} to ${formatShortDay(to)}`;
 }
 
 function formatDifference(value: number | null) {
@@ -242,6 +267,8 @@ function compare(a: DcSkuRow, b: DcSkuRow, key: SortKey) {
       return compareStockSkus(a.sku, b.sku);
     case "estimated":
       return a.estimatedIntervals - b.estimatedIntervals;
+    case "nextDelivery":
+      return (a.nextDelivery?.from ?? "9999").localeCompare(b.nextDelivery?.from ?? "9999");
     case "confidence":
       return CONFIDENCE_RANK[a.confidence] - CONFIDENCE_RANK[b.confidence];
     case "weekly":

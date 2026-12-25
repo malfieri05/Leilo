@@ -6,7 +6,8 @@ import { lineKeySql } from "@/lib/directory/sku-pods";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { expectedReportThrough, missingReportDays } from "@/lib/sources/kehe/stock-history";
-import { buildDcSupply, type DcSupplyReport, type HistoryRow } from "@/lib/supply/dc-supply";
+import { buildDcSupply, withToday, type DcSupplyReport, type HistoryRow } from "@/lib/supply/dc-supply";
+import { todayIso } from "@/lib/sources/sales-overview-model";
 import { methodCheck, type MethodCheck, type ShippedWeek } from "@/lib/supply/method-check";
 import { KEHE_PO_SEED_WINDOW_DAYS } from "@/config/kehe-po";
 import { queryKehePos } from "@/lib/supply/kehe-po-load";
@@ -28,7 +29,8 @@ export async function loadDcSupply(now = new Date()): Promise<DcSupplyResult> {
   if (!hasDatabase() || !getSql()) return { state: "no-database" };
   try {
     const data = await dataGeneration().then((generation) => cachedDcSupplyFor(generation));
-    return { state: "ready", data: { ...data, missingDays: missingReportDays(data.reportDates, expectedReportThrough(now)) } };
+    const live = withToday(data, todayIso(now));
+    return { state: "ready", data: { ...live, missingDays: missingReportDays(data.reportDates, expectedReportThrough(now)) } };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
@@ -83,7 +85,7 @@ export async function queryDcSupply(sql: Sql, organizationId: string): Promise<D
     ? await Promise.all([shippedWeeks(sql, organizationId, from), queryKehePos(sql, organizationId, poSince(from))])
     : [[], []];
   const matches = matchAll(history, pos);
-  const report = buildDcSupply(history, { sourceFile: str(asRows(fileRows)[0]?.source_file_name) || null, matches });
+  const report = buildDcSupply(history, { sourceFile: str(asRows(fileRows)[0]?.source_file_name) || null, matches, pos });
   return { ...report, methodCheck: methodCheck(history, shipped, report.rows, matches) };
 }
 

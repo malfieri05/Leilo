@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { compareStockSkus } from "@/lib/kehe-stock-labels";
 import { AMBER_UP_TO_WEEKS, RED_UNDER_WEEKS } from "@/lib/supply/dc-movement";
 import { dcBars, type DcBar, type DcSkuRow, type DcSupplyReport } from "@/lib/supply/dc-supply";
-import { formatDcWeeks } from "@/lib/supply/dc-supply-format";
+import { formatDcWeeks, formatShortDay as shortDay } from "@/lib/supply/dc-supply-format";
 
 // Checked with the dataviz palette validator: light #0369a1 / #38bdf8 on white, dark #1b6ca3 / #3aa2d8 on #121a2c.
 const ON_HAND = "bg-[#0369a1] dark:bg-[#1b6ca3]";
@@ -98,12 +98,13 @@ function SkuBreakdown({ rows, axisMax, ticks }: { rows: DcSkuRow[]; axisMax: num
           arkWeeksOnPo: row.arkWeeksOnPo,
           keheTotalWeeks: row.keheWeeksOnHand == null ? null : row.keheWeeksOnHand + (row.keheWeeksOnPo ?? 0),
           level: row.level,
+          openPos: row.openPos.map((po) => ({ ...po, sku: row.sku })),
         };
         return (
           <div
             key={row.upc}
             className={`${ROW} py-0.5 sm:grid-cols-[9.5rem_minmax(0,1fr)_8.5rem]`}
-            title={barTitle(`${row.dcLabel} · ${row.sku}`, bar)}
+            title={barTitle(`${row.dcLabel} · ${row.sku}`, bar, false)}
           >
             <span className="truncate text-[11px] text-muted">{row.sku}</span>
             <BarValue bar={bar} />
@@ -234,7 +235,22 @@ function levelText(level: DcBar["level"]) {
   return "text-muted";
 }
 
-function barTitle(label: string, bar: DcBar) {
+/** One entry per PO: its units (per SKU on a DC bar) and expected arrival window. */
+function openPoText(openPos: NonNullable<DcBar["openPos"]>, showSku: boolean) {
+  const byPo = new Map<string, typeof openPos>();
+  for (const po of openPos) byPo.set(po.poName, [...(byPo.get(po.poName) ?? []), po]);
+  return [...byPo.entries()]
+    .map(([name, lines]) => {
+      const units = showSku
+        ? lines.map((line) => `${line.sku} ${Math.round(line.units).toLocaleString("en-US")}`).join(", ")
+        : `${Math.round(lines[0]!.units).toLocaleString("en-US")} units`;
+      return `${name} (${units}), expected ${shortDay(lines[0]!.from)} to ${shortDay(lines[0]!.to)}`;
+    })
+    .join("; ");
+}
+
+function barTitle(label: string, bar: DcBar, showSku = true) {
   const kehe = bar.keheTotalWeeks == null ? "no KEHE weeks (KEHE data error or no subtotal)" : `KEHE total ${formatDcWeeks(bar.keheTotalWeeks)}`;
-  return `${label}: ${bar.onHand.toLocaleString("en-US")} on hand, ${bar.onPo.toLocaleString("en-US")} on PO, ARK ${Math.round(bar.weekly * 10) / 10} units a week. ARK weeks on hand ${formatDcWeeks(bar.arkWeeksOnHand)}, on PO ${formatDcWeeks(bar.arkWeeksOnPo)}; ${kehe}.`;
+  const open = bar.openPos?.length ? ` Open HubSpot POs: ${openPoText(bar.openPos, showSku)}.` : " No open HubSpot POs.";
+  return `${label}: ${bar.onHand.toLocaleString("en-US")} on hand, ${bar.onPo.toLocaleString("en-US")} on PO, ARK ${Math.round(bar.weekly * 10) / 10} units a week. ARK weeks on hand ${formatDcWeeks(bar.arkWeeksOnHand)}, on PO ${formatDcWeeks(bar.arkWeeksOnPo)}; ${kehe}.${open}`;
 }

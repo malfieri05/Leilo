@@ -18,8 +18,11 @@ import {
   type NoMovementStreak,
   type StockPoint,
 } from "@/lib/supply/stock-labels";
-import { receiptsOf, type DcSkuPoMatch } from "@/lib/supply/kehe-po-match";
-import { buildKehePoReport, type KehePoReport } from "@/lib/supply/kehe-po-report";
+import { KEHE_PO_LEAD_DAYS } from "@/config/kehe-po";
+import { keheDcName } from "@/lib/sources/kehe/dc";
+import type { KehePo } from "@/lib/supply/kehe-po";
+import { daysBetween, poSegments, receiptsOf, type DcSkuPoMatch } from "@/lib/supply/kehe-po-match";
+import { buildKehePoReport, openKehePos, type KehePoReport, type RowOpenPo } from "@/lib/supply/kehe-po-report";
 
 /** One saved row of kehe_stock_history. */
 export type HistoryRow = StockPoint & {
@@ -31,7 +34,7 @@ export type HistoryRow = StockPoint & {
   qtyOnSalesOrder: number | null;
 };
 
-export type DcFlag = "no-movement" | "no-movement-30" | "discontinuation" | "data-error" | "kehe-off";
+export type DcFlag = "no-movement" | "no-movement-30" | "discontinuation" | "data-error" | "kehe-off" | "runs-out";
 
 export const DC_FLAG_LABELS: Record<DcFlag, string> = {
   "no-movement": "No movement",
@@ -39,6 +42,7 @@ export const DC_FLAG_LABELS: Record<DcFlag, string> = {
   discontinuation: "At risk of KEHE discontinuation",
   "data-error": "KEHE data error",
   "kehe-off": "KEHE may be off",
+  "runs-out": "Runs out before PO arrives",
 };
 
 export type DcSkuRow = {
@@ -67,6 +71,12 @@ export type DcSkuRow = {
   streakText: string | null;
   flags: DcFlag[];
   level: SupplyLevel;
+  /** Open HubSpot KEHE PO lines for the DC × SKU, earliest expected arrival first. */
+  openPos: RowOpenPo[];
+  /** The earliest expected arrival among them, or null with none on order. */
+  nextDelivery: RowOpenPo | null;
+  /** Set from today after the cache: ARK weeks on hand end before the earliest expected arrival. Null with nothing on order or no estimate. */
+  runsOutBeforeDelivery: boolean | null;
 };
 
 export type DcTotal = {
@@ -94,7 +104,7 @@ export type DcSupplyReport = {
 /** Every DC × SKU row in the newest report, with ARK's estimate and the labels. */
 export function buildDcSupply(
   history: HistoryRow[],
-  options: { missingDays?: string[]; sourceFile?: string | null; matches?: ReadonlyMap<string, DcSkuPoMatch> } = {},
+  options: { missingDays?: string[]; sourceFile?: string | null; matches?: ReadonlyMap<string, DcSkuPoMatch>; pos?: KehePo[] } = {},
 ): DcSupplyReport {
   const stamps = [...new Set(history.map((row) => row.keheTimestamp))].sort();
   const dateOf = new Map(history.map((row) => [row.keheTimestamp, row.reportDate]));
@@ -128,18 +138,36 @@ export function buildDcSupply(
     series.set(key, byStamp);
   }
 
+  for (const [key, byStamp] of series) {
+    const latest = byStamp.get(latestStamp);
+    if (!latest) continue;
+    dcNames.set(latest.dcCode, stockDcLabel(latest.dcCode, latest.dcName));
+    skuNames.set(latest.upc, shortStockSkuName(latest.description ?? latest.upc));
+    const match = poMatches?.get(key);
+    if (match) matches.push(match);
+  }
+  const dcLabelOf = (code: string) => dcNames.get(code) ?? stockDcLabel(code, keheDcName(code));
+  const po = poMatches ? buildKehePoReport(matches, dcLabelOf, (upc) => skuNames.get(upc) ?? upc) : null;
+  const open = po
+    ? openKehePos({
+        matches,
+        outside: poSegments(options.pos ?? []).filter((segment) => !poMatches!.has(`${segment.dcCode}|${segment.upc}`)),
+        pos: options.pos ?? [],
+        leads: po.leads,
+        dcLabel: dcLabelOf,
+        skuLabel: (upc) => skuNames.get(upc) ?? null,
+      })
+    : null;
+  if (po && open) po.openPos = open.openPos;
+
   const rows: DcSkuRow[] = [];
   const totals = { valid: 0, estimated: 0, skippedNegative: 0, skippedUnexplained: 0 };
-  for (const byStamp of series.values()) {
+  for (const [key, byStamp] of series) {
     const latest = byStamp.get(latestStamp);
     if (!latest) continue;
     const aligned = stamps.map((stamp) => byStamp.get(stamp) ?? null);
     const present = aligned.filter((point): point is HistoryRow => point != null);
-    dcNames.set(latest.dcCode, stockDcLabel(latest.dcCode, latest.dcName));
-    skuNames.set(latest.upc, shortStockSkuName(latest.description ?? latest.upc));
-    const match = poMatches?.get(`${latest.dcCode}|${latest.upc}`);
-    if (match) matches.push(match);
-    const intervals = movementIntervals(present, receiptsOf(match));
+    const intervals = movementIntervals(present, receiptsOf(poMatches?.get(key)));
     const movement = weeklyMovement(intervals, latestStamp);
     totals.valid += movement.validIntervals;
     totals.estimated += movement.estimatedIntervals;
@@ -187,6 +215,9 @@ export function buildDcSupply(
       streakText: streak ? streakLabel(streak) : null,
       flags,
       level: onHandLevel(arkOnHand),
+      openPos: open?.byRow.get(key) ?? [],
+      nextDelivery: open?.byRow.get(key)?.[0] ?? null,
+      runsOutBeforeDelivery: null,
     });
   }
 
@@ -204,10 +235,36 @@ export function buildDcSupply(
     rows: rows.sort(compareRows),
     dcTotals,
     intervals: totals,
-    po: poMatches
-      ? buildKehePoReport(matches, (code) => dcNames.get(code) ?? code, (upc) => skuNames.get(upc) ?? upc)
-      : null,
+    po,
   };
+}
+
+/**
+ * What depends on today, set after the cache: days each open PO has been open and Late past 6 weeks, and whether a
+ * row's ARK weeks on hand end before its earliest expected PO arrival ("Runs out before PO arrives").
+ */
+export function withToday<T extends DcSupplyReport>(report: T, today: string): T {
+  const rows = report.rows.map((row) => {
+    const runs = runsOutBefore(row, today);
+    return { ...row, runsOutBeforeDelivery: runs, flags: runs ? [...row.flags, "runs-out" as const] : row.flags };
+  });
+  const po = report.po
+    ? {
+        ...report.po,
+        openPos: report.po.openPos.map((open) => {
+          const daysOpen = Math.max(0, daysBetween(open.poDate, today));
+          return { ...open, daysOpen, late: daysOpen > KEHE_PO_LEAD_DAYS.max };
+        }),
+      }
+    : null;
+  return { ...report, rows, po };
+}
+
+function runsOutBefore(row: DcSkuRow, today: string) {
+  if (!row.nextDelivery || row.arkWeeksOnHand == null) return null;
+  if (row.arkWeeksOnHand === "no-movement") return false;
+  const weeksUntil = Math.max(0, daysBetween(today, row.nextDelivery.from)) / 7;
+  return row.arkWeeksOnHand < weeksUntil;
 }
 
 /** Lowest ARK weeks on hand first; rows with no movement or no estimate after, by DC and SKU. */
@@ -228,6 +285,8 @@ export type DcBar = {
   arkWeeksOnPo: number | "no-movement" | null;
   keheTotalWeeks: number | null;
   level: SupplyLevel;
+  /** Open HubSpot KEHE PO lines behind the bar, earliest expected first. */
+  openPos?: (RowOpenPo & { sku: string })[];
 };
 
 /**
@@ -275,6 +334,9 @@ export function dcBars(report: Pick<DcSupplyReport, "rows" | "dcTotals">, upc: s
         arkWeeksOnPo: arkOnPo,
         keheTotalWeeks,
         level: onHandLevel(arkOnHand),
+        openPos: rows
+          .flatMap((row) => row.openPos.map((open) => ({ ...open, sku: row.sku })))
+          .sort((a, b) => a.from.localeCompare(b.from) || a.poName.localeCompare(b.poName)),
       };
     })
     .sort((a, b) => a.dcLabel.localeCompare(b.dcLabel));

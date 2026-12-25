@@ -1,4 +1,14 @@
-import { roundingFor, deliveriesOf, leadTimes, type DcLeadTime, type DcSkuPoMatch, type PoDelivery } from "@/lib/supply/kehe-po-match";
+import { poStageLabel, type KehePo } from "@/lib/supply/kehe-po";
+import {
+  deliveriesOf,
+  expectedArrival,
+  leadTimes,
+  roundingFor,
+  type DcLeadTime,
+  type DcSkuPoMatch,
+  type PoDelivery,
+  type PoSegment,
+} from "@/lib/supply/kehe-po-match";
 
 export type PoEventKind = "delivered" | "cancelled" | "unexplained-drop" | "unexplained-rise";
 
@@ -37,6 +47,7 @@ export type KehePoReport = {
   events: PoEvent[];
   deliveries: LabeledDelivery[];
   leads: DcLeadTime[];
+  openPos: OpenPo[];
   totals: { reports: number; matching: number; delivered: number; cancelled: number; unexplainedDrops: number; unexplainedRises: number };
 };
 
@@ -108,6 +119,7 @@ export function buildKehePoReport(
     events,
     deliveries,
     leads,
+    openPos: [],
     totals: {
       reports: checks.reduce((total, check) => total + check.reports, 0),
       matching: checks.reduce((total, check) => total + check.matching, 0),
@@ -125,4 +137,94 @@ function sum(receipts: { units: number }[]) {
 
 function names(receipts: { segment: { poName: string } }[]) {
   return [...new Set(receipts.map((receipt) => receipt.segment.poName))];
+}
+
+export type OpenPoLine = { upc: string; sku: string; units: number; ordered: number };
+
+/** A KEHE PO not yet fully received or cancelled. */
+export type OpenPo = {
+  poId: string;
+  poName: string;
+  dcCode: string;
+  dcLabel: string;
+  poDate: string;
+  shippedOn: string | null;
+  /** HubSpot's stage. */
+  stage: string;
+  lines: OpenPoLine[];
+  expected: { from: string; to: string; measured: boolean };
+  /** KEHE's On PO shows the PO. */
+  booked: boolean;
+  partlyReceived: boolean;
+  /** From today, set after the cache: days since the PO date, and Late past 6 weeks. */
+  daysOpen: number | null;
+  late: boolean;
+};
+
+/** One open PO line on a DC × SKU row. */
+export type RowOpenPo = { poId: string; poName: string; units: number; from: string; to: string; measured: boolean };
+
+/**
+ * Open PO lines: active lines still open or not yet booked after the newest report, from the matched DC × SKU rows, plus
+ * lines for a DC × SKU the stock report does not list yet. Grouped per PO, and per DC × SKU row (earliest first).
+ */
+export function openKehePos(input: {
+  matches: DcSkuPoMatch[];
+  outside: PoSegment[];
+  pos: KehePo[];
+  leads: DcLeadTime[];
+  dcLabel: (code: string) => string;
+  skuLabel: (upc: string) => string | null;
+}): { openPos: OpenPo[]; byRow: Map<string, RowOpenPo[]> } {
+  const poById = new Map(input.pos.map((po) => [po.objectId, po]));
+  const leadByDc = new Map(input.leads.map((lead) => [lead.dcCode, lead]));
+  const lines: { segment: PoSegment; remaining: number; booked: boolean }[] = [];
+  for (const match of input.matches) {
+    for (const state of match.segments) {
+      if (state.segment.kind !== "active" || (state.status !== "open" && state.status !== "pending")) continue;
+      if (state.remaining <= roundingFor(state.segment.units)) continue;
+      lines.push({ segment: state.segment, remaining: state.remaining, booked: state.status === "open" });
+    }
+  }
+  for (const segment of input.outside) {
+    if (segment.kind === "active") lines.push({ segment, remaining: segment.units, booked: false });
+  }
+  const byPo = new Map<string, OpenPo>();
+  const byRow = new Map<string, RowOpenPo[]>();
+  for (const { segment, remaining, booked } of lines) {
+    const po = poById.get(segment.poId);
+    const expected = expectedArrival(segment.poDate, leadByDc.get(segment.dcCode));
+    const sku =
+      input.skuLabel(segment.upc) ?? po?.lines.find((line) => line.upc === segment.upc)?.masterSku ?? segment.upc;
+    let open = byPo.get(segment.poId);
+    if (!open) {
+      open = {
+        poId: segment.poId,
+        poName: segment.poName,
+        dcCode: segment.dcCode,
+        dcLabel: input.dcLabel(segment.dcCode),
+        poDate: segment.poDate,
+        shippedOn: segment.shippedOn,
+        stage: po ? poStageLabel(po) : "Unknown stage",
+        lines: [],
+        expected,
+        booked: false,
+        partlyReceived: false,
+        daysOpen: null,
+        late: false,
+      };
+      byPo.set(segment.poId, open);
+    }
+    open.lines.push({ upc: segment.upc, sku, units: remaining, ordered: segment.units });
+    open.booked ||= booked;
+    open.partlyReceived ||= remaining < segment.units - roundingFor(segment.units);
+    const key = `${segment.dcCode}|${segment.upc}`;
+    byRow.set(key, [
+      ...(byRow.get(key) ?? []),
+      { poId: segment.poId, poName: segment.poName, units: remaining, from: expected.from, to: expected.to, measured: expected.measured },
+    ]);
+  }
+  for (const list of byRow.values()) list.sort((a, b) => a.from.localeCompare(b.from) || a.poName.localeCompare(b.poName));
+  const openPos = [...byPo.values()].sort((a, b) => a.poDate.localeCompare(b.poDate) || a.poName.localeCompare(b.poName));
+  return { openPos, byRow };
 }
