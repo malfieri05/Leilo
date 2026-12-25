@@ -51,7 +51,7 @@ export function GoalEditList({ section, items, frame }: { section: GoalSection; 
       }}
     >
       {items.some((item) => isNumber(item)) ? (
-        <div className="flex gap-2 pl-6 pr-7 text-[10px] font-semibold uppercase text-muted" aria-hidden>
+        <div className="flex gap-2 pl-6 pr-7 text-[10px] @max-[30rem]:hidden font-semibold uppercase text-muted" aria-hidden>
           <span className="min-w-0 flex-1">Goal and notes</span>
           <span className="w-[6.75rem] text-right">{frame.year - 1}</span>
           <span className="w-[6.75rem] text-right">{frame.year} goal</span>
@@ -67,7 +67,7 @@ export function GoalEditList({ section, items, frame }: { section: GoalSection; 
               className={`border-t py-1.5 first:border-t-0 ${accepts && over === goal.id ? "border-t-2 !border-sky first:!border-t-2" : "border-line"} ${dragged?.kind === "goal" && dragged.id === goal.id ? "opacity-40" : ""}`}
               onDragEnter={() => accepts && setOver(goal.id)}
             >
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2 @max-[30rem]:flex-wrap">
                 <DragHandle label={goal.name} onStart={() => setDragged({ kind: "goal", id: goal.id, from: section.id })} onEnd={() => setDragged(null)} onStep={(by) => step(goal.id, by)} />
                 {goal.type === "checkbox" ? <CheckButton goal={goal} /> : null}
                 <div className="min-w-0 flex-1 space-y-1">
@@ -78,17 +78,19 @@ export function GoalEditList({ section, items, frame }: { section: GoalSection; 
                   ) : null}
                 </div>
                 {number ? (
-                  <>
+                  <div className="flex shrink-0 gap-2 @max-[30rem]:order-last @max-[30rem]:basis-full @max-[30rem]:pl-6 @max-[30rem]:pr-7">
+                    <span className="hidden self-center text-[10px] font-semibold text-muted @max-[30rem]:block">{frame.year - 1}</span>
                     <InlineNumber
-                      className="w-[6.75rem] shrink-0"
+                      className="w-[6.75rem] @max-[30rem]:min-w-0 @max-[30rem]:flex-1"
                       value={goal.baseline}
                       unit={goal.unit}
                       label={`${frame.year - 1} baseline of ${goal.name}`}
                       placeholder={exactRounded(result.baseline, goal.unit) || "None"}
                       onSave={({ value }) => run(() => saveGoalAction(goal.id, { baseline: value }))}
                     />
+                    <span className="hidden self-center text-[10px] font-semibold text-muted @max-[30rem]:block">Goal</span>
                     <InlineNumber
-                      className="w-[6.75rem] shrink-0"
+                      className="w-[6.75rem] @max-[30rem]:min-w-0 @max-[30rem]:flex-1"
                       value={goal.goalValue}
                       growth={goal.goalGrowth}
                       unit={goal.unit}
@@ -97,7 +99,7 @@ export function GoalEditList({ section, items, frame }: { section: GoalSection; 
                       placeholder="None"
                       onSave={({ value, growth }) => run(() => saveGoalAction(goal.id, { goalValue: value, goalGrowth: growth }))}
                     />
-                  </>
+                  </div>
                 ) : null}
                 <button type="button" className="flex h-6 w-5 shrink-0 items-center justify-center text-base leading-none text-muted hover:text-heading" aria-label={`All settings for ${goal.name}`} title="All settings" onClick={() => openGoal(goal.id, section.id)}>
                   ⋯
@@ -134,7 +136,7 @@ export function QuarterInputs({ item: { goal } }: { item: GoalItem }) {
             value={targets?.[index] ?? null}
             unit={goal.unit}
             label={`Q${index + 1} target for ${goal.name}`}
-            placeholder="None"
+            placeholder="–"
             onSave={({ value }) => {
               const next = (targets ?? [0, 0, 0, 0]).map((target, at) => (at === index ? (value ?? 0) : target));
               // All blank or zero means the goal has no quarterly targets.

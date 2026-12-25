@@ -15,7 +15,7 @@ const LABEL = "hidden text-[10px] text-muted @max-[33rem]:block";
 
 export function KpiTiles({ items, frame }: { items: GoalItem[]; frame: Frame }) {
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 13rem), 1fr))" }}>
+    <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr))" }}>
       {items.map((item) => (
         <KpiTile key={item.goal.id} {...item} frame={frame} />
       ))}
@@ -30,7 +30,7 @@ function KpiTile({ goal, result, frame }: GoalItem & { frame: Frame }) {
   return (
     <div className="tile min-w-0 !px-4 !py-3">
       <div className="flex items-center gap-1.5">
-        <p className="tile-label min-w-0 flex-1 truncate !tracking-[0.08em]" title={goal.name}>
+        <p className="tile-label min-w-0 flex-1 !leading-tight !tracking-[0.04em]">
           {goal.name}
         </p>
         <HistoryButton goal={goal} />
@@ -106,7 +106,7 @@ export function NumberTable({ items, frame }: { items: GoalItem[]; frame: Frame 
               <Growth value={result.growth} title={`Against the same dates of ${last}`} />
               {result.through ? <span className="block text-[10px] text-muted">to {shortDate(result.through)}</span> : null}
             </td>
-            <td className={`${CELL} min-w-24 !align-middle @max-[33rem]:order-1 @max-[33rem]:w-auto @max-[33rem]:self-end`}>
+            <td className={`${CELL} min-w-24 !align-middle @max-[33rem]:min-w-0 @max-[33rem]:order-1 @max-[33rem]:w-auto @max-[33rem]:self-end`}>
               <ProgressBar result={result} unit={goal.unit} />
             </td>
             <td className={`${CELL} num !pr-0 @max-[33rem]:justify-self-end`}>
@@ -180,7 +180,7 @@ function HistoryButton({ goal }: { goal: Goal }) {
   if (goal.type !== "manual") return null;
   return (
     <button type="button" className="shrink-0 text-xs font-semibold text-link hover:underline" onClick={() => openHistory(goal.id)}>
-      {canEdit ? "Add / history" : "History"}
+      {canEdit ? "Entries" : "History"}
     </button>
   );
 }

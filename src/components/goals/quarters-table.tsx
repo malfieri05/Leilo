@@ -11,7 +11,7 @@ export function QuartersTable({ items, frame }: { items: GoalItem[]; frame: Fram
   if (!rows.length) return null;
   const off = rows.flatMap(({ goal, result }) => result.checks.filter((check) => check.label === "Quarterly targets" && check.status !== "match").map((check) => ({ goal, check })));
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="goal-table data-table w-full text-sm">
         <thead>
           <tr>

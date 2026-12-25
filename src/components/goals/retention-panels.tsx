@@ -35,7 +35,7 @@ export function QuarterlyRetention({ report }: { report: RetentionReport }) {
   const { year, quarters, quarterAverage, quarterSamePoint } = report;
   const at = (of: number, quarter: number) => quarters.find((item) => item.year === of && item.quarter === quarter);
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="goal-table data-table w-full text-sm">
         <thead>
           <tr>
@@ -159,7 +159,7 @@ export function RetentionPace({ report, today }: { report: RetentionReport; toda
 export function ChannelRetention({ report }: { report: RetentionReport }) {
   const { year, last, current, samePoint } = report;
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="goal-table data-table w-full text-sm">
         <thead>
           <tr>
@@ -194,6 +194,7 @@ export function ChannelRetention({ report }: { report: RetentionReport }) {
 
 export function DirectRetention({ report }: { report: RetentionReport }) {
   return (
+    <div className="relative overflow-x-auto">
     <table className="goal-table data-table w-full text-sm">
       <thead>
         <tr>
@@ -203,7 +204,7 @@ export function DirectRetention({ report }: { report: RetentionReport }) {
               <InfoTip text="Stores that ordered Direct one year and Direct again the next. Direct orders are the only channel with full history back to 2022." title="Direct-only trend" ariaLabel="How the Direct-only trend is calculated" />
             </span>
           </th>
-          <th scope="col">Customer retention</th>
+          <th scope="col">Customer<wbr /> retention</th>
           <Head>Locations kept</Head>
           <Head>Revenue</Head>
         </tr>
@@ -217,7 +218,7 @@ export function DirectRetention({ report }: { report: RetentionReport }) {
             </td>
             <td className="!align-middle">
               <span className="flex items-center gap-2">
-                <span className="h-1.5 min-w-10 flex-1 rounded-full bg-cream" aria-hidden>
+                <span className="h-1.5 min-w-10 flex-1 @max-[26rem]:hidden rounded-full bg-cream" aria-hidden>
                   <span className="block h-full rounded-full bg-[var(--channel-direct)]" style={{ width: `${Math.min(1, pair.customers.rate ?? 0) * 100}%` }} />
                 </span>
                 <span className="w-12 text-right tabular-nums">{pct(pair.customers.rate)}</span>
@@ -229,5 +230,6 @@ export function DirectRetention({ report }: { report: RetentionReport }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
