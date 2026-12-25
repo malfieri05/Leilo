@@ -32,6 +32,8 @@ This site runs its own syncs. Cron jobs are in `vercel.json`:
 
 After each HubSpot sync slice, KEHE POs (#B- orders to KEHE) that are new or were saved again get their Notes and Is Canceled read from HubSpot (read only) into `kehe_po_details`, and any change to a PO's stage or line quantities adds a row to `kehe_po_changes`, so a cancelled or reduced line keeps the quantity KEHE had on order.
 
+Each HubSpot sync also reads which companies have Self-Distribution set to Yes (read only) into `accounts.self_distribution`. Old Direct orders (#FL- and Airgoods numbers) that look like a sale ARK already has are saved at $0 and listed in `old_order_duplicates` with their real amount and lines, until an admin picks Keep or Exclude on Data issues.
+
 Each cron route needs `CRON_SECRET`. Turn them on or off in the Vercel project under Observability, Schedules, Cron Jobs.
 
 KEHE and DSD sales come from HubSpot orders. The old KEHE and DSD spreadsheet imports are not used and were not copied.
