@@ -263,11 +263,13 @@ export function readMetric(metric: string, facts: GoalFacts, claims: DsdClaims):
     case "dsd-rest":
       return revenue((row) => row.channel === "DSD" && row.territory === a && !claims.companies.has(row.company ?? "") && !claims.states.has(row.state ?? ""));
     case "customers": {
-      const reading = level(facts, (levels) => levels.customers[a as Territory | "all"]);
+      const counted = level(facts, (levels) => levels.customers[a as Territory | "all"]);
+      // A year-ago count worked out from orders uses other rules than today's HubSpot count, so no growth is shown.
+      const reading = facts.yearAgo?.customersFrom === "orders" ? { ...counted, lastSame: null } : counted;
       const from = facts.baseline.customersFrom;
       const savedOn = facts.baseline.customersSavedOn;
       if (savedOn && savedOn !== facts.baseline.day) return { ...reading, note: `No count was saved for ${facts.baseline.day}. The baseline is the last one before it, from ${savedOn}.` };
-      return from === "orders" ? { ...reading, note: "No count was saved for Dec 31, so the baseline is worked out from orders. It runs about 2% below HubSpot." } : reading;
+      return from === "orders" ? { ...reading, note: "No count was saved for Dec 31, so the baseline is worked out from orders by ARK's own type rules, not from HubSpot Type." } : reading;
     }
     case "pods":
       return level(facts, (levels) => levels.pods[a as Territory | "all"]);
