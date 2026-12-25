@@ -1,5 +1,7 @@
 # Lead model test: liquor stores, Florida
 
+> **Update, Dec 25, 2026:** a second test added the Census and jobs data and judged stores inside their own states. It failed (1.20x against 1.5x), so the report was not built. See [Second test: results](#second-test-results). The first test follows as it was written.
+
 Run Dec 25, 2026 on ARK's data through Dec 24. No app code, tables or HubSpot records were changed. All counts are **locations**.
 
 ## Result
@@ -171,3 +173,109 @@ Florida is also reported alone, with its number of top performers.
 - Matches with a HubSpot company are left out. Past Customers go to "Win back" and uncertain matches to a separate "Possible existing account" list.
 - At most 20% of a list from one county (4 of 20), unless the report is filtered to one county or city.
 - **Hand check:** each of the 20 needs an active license, independent evidence online that it is a liquor store in business, and no HubSpot company at its address or phone or under its name nearby. A lead that cannot be confirmed counts as a miss.
+
+---
+
+# Second test: results
+
+Run Dec 25, 2026, after the method above was committed (`95adef9`). Each version was run once.
+
+## Result: Version 2 fails, so Part 2 was not built
+
+| Version 2 check | Bar | Result | |
+| --- | --- | --- | --- |
+| Accuracy inside states | 1.5x on average | **1.20x** (1.01x to 1.46x; no repeat of 20 reached 1.5x) | **Fail** |
+| Clearly beats population density | 0.15x higher, and ahead in 90% of resamples | 1.20x against 1.03x: 0.17x higher, but ahead in only 80% of resamples | **Fail** |
+| Florida leads | 18 of 20 | **19 of 20** | **Pass** |
+
+Allowing for chance, the true accuracy could be anywhere from about 0.9x to 1.6x (90% range over resampled chains).
+
+**Version 1 (reference):** 1.45x, against 1.44x without the Census and jobs data. The new data added almost nothing.
+
+## By state
+
+| State | Stores judged | Top performers | Model | Density alone |
+| --- | ---: | ---: | ---: | ---: |
+| California | 303 | 62 | 1.51x | 1.29x |
+| Florida | 75 | 15 | **0.67x** | 0.33x |
+| Colorado | 64 | 15 | 0.67x | 0.67x |
+| Alabama | 32 | 7 | 0.77x | 1.00x |
+
+**Florida:** the model's 15 highest-scored stores held 2 of the 15 top performers. Chance alone would give 3. With so few stores, one more or less moves the result by 0.33x, so Florida cannot be judged with confidence either way.
+
+**California** alone reached 1.51x, but it was not the bar, and density alone gets 1.29x there.
+
+## Which factors had signal
+
+Kept by the model learned from all stores. AUC 0.50 means no difference; below 0.50 means top performers have less of it.
+
+| Factor | All | CA | CO | FL | AL |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Yoga studios within 1 mile | 0.64 | 0.66 | 0.49 | 0.56 | 0.51 |
+| Gyms within 1 mile | 0.62 | 0.65 | 0.54 | 0.41 | 0.63 |
+| Married share (lower is better) | 0.41 | 0.39 | 0.48 | 0.52 | 0.49 |
+| Jobs within 1 mile | 0.59 | 0.60 | 0.59 | 0.43 | 0.71 |
+| Share aged 35-44 | 0.58 | 0.60 | 0.44 | 0.46 | 0.54 |
+| Distance to a grocery store (closer is better) | 0.45 | 0.44 | 0.37 | 0.52 | 0.57 |
+
+- **Real signal, mostly in California:** yoga studios, gyms and married share. No kept factor points clearly the same way in all four states.
+- **Weak:** jobs nearby, which helps in three states and not in Florida.
+- **No reliable signal:** income, population density, ages 45-64 and 65+, kava bars, smoke shops and other liquor stores.
+- **Florida looks different:** its top performers are in less dense areas (about 2,060 people per square mile, against 3,190 for the rest) with fewer gyms nearby. With 15 stores this is a hint, not a finding.
+
+## Could more data fix it?
+
+These checks were run after the result, to explain it. They did not change it.
+
+- **More of the same data: probably not.** Learning from a third, two thirds and all of the stores gave 1.13x, 1.19x and 1.14x. Even judged on the same stores it learned from, the model reached only 1.30x.
+- **More neighborhood factors: unlikely.** Income, age, marital status, density and jobs together moved Version 1 by 0.01x.
+- **More Florida customers:** they would show whether Florida really differs, but would not by themselves make the model work. About 150 Florida stores (30 top performers) would be a sensible point to test again.
+- **Data about the store itself is the best untested idea:** size, whether it already sells kava, CBD or hemp drinks, and how often a distributor's rep visits. All but 27 of these states' 531 learning stores buy mainly through DSD, so distributor and rep effort may matter more than the neighborhood.
+
+## Data used
+
+| | |
+| --- | --- |
+| Learning stores | 630, as before. By state: CA 320, CO 94, FL 79, AL 38; pooled: Midwest 30, Northeast 28, West 22, South 19 |
+| With a map position | 559 (36 of the 107 missing were filled from Overture) |
+| Jobs data | 2023 for every state |
+| Income taken from the tract | 31 stores |
+
+Counts of jobs leave out the far side of a state line where that state has no learning stores.
+
+## The 20 sample Florida leads
+
+2,506 Overture stores became **782 leads**: 1,487 had no active package-store license at the address, 144 were repeats, 42 were already in HubSpot, 20 were Past Customers and 31 were possible existing accounts.
+
+Every license below is active and runs to March or September 2027. None of the 20 matches a HubSpot company by address or phone, or by name in the same ZIP code. "In business" rests on online listings; nobody called the stores.
+
+| # | Store | Address | County | Score | License | Evidence |
+| ---: | --- | --- | --- | ---: | --- | --- |
+| 1 | Bayside Liquor Store | 184 NE 3rd Ave, Miami, 33132 | Miami-Dade | 97 | BEV2302953 | Uber Eats store at the address, as Xtra Liquors & Wine |
+| 2 | A5 Liquors | 1040 S Miami Ave, Miami, 33130 | Miami-Dade | 95 | BEV2300896 | Own website, Yelp, DoorDash |
+| 3 | Chandi Liquors | 14 SW 8th St, Miami, 33130 | Miami-Dade | 95 | BEV2326672 | Uber Eats store at the address |
+| 4 | LiquoredUp | 227 13th St, Miami Beach, 33139 | Miami-Dade | 94 | BEV2306432 | Yelp page updated Aug 2026 |
+| 5 | The Liquor Library & Wine Market | 131 N Orange Ave Ste 102, Orlando, 32801 | Orange | 92 | BEV5812448 | Own website, directories |
+| 6 | Winn-Dixie Liquor | 223 Wheelhouse Lane, Lake Mary, 32746 | Seminole | 87 | BEV6901073 | DoorDash and Postmates stores at the address |
+| 7 | CR Liquor | 2119 Hollywood Blvd Ste d, Hollywood, 33020 | Broward | 86 | BEV1601192 | Yelp page updated Jul 2026; its website has lapsed |
+| 8 | ABC Fine Wine & Spirits | 3355 N Federal Hwy, Oakland Park, 33306 | Broward | 85 | BEV1600160 | Review page with hours |
+| 9 | Liquor 2000 | 3801 W Lake Mary Blvd, Lake Mary, 32746 | Seminole | 83 | BEV6902688 | Yelp page updated Aug 2026, as Legacy Liquor |
+| 10 | E & M Wines & Spirits | 1101 N Tamarind Ave, West Palm Beach, 33401 | Palm Beach | 82 | BEV6000504 | Directories only |
+| 11 | Mal's Liquors | 1543 Main St, Sarasota, 34236 | Sarasota | 81 | BEV6800171 | MapQuest, open since 1965 |
+| 12 | Liquors 4 U | 1547 E Commercial Blvd, Fort Lauderdale, 33334 | Broward | 81 | BEV1608940 | Own website, Postmates |
+| 13 | DTC Liquors | 40 SW 2nd St, Gainesville, 32601 | Alachua | 81 | BEV1103162 | State food inspection, Dec 2025 |
+| 14 | Sunshine Liquor Clearwater | 800 Chestnut St, Clearwater, 33756 | Pinellas | 80 | BEV6200585 | Directory with 122 reviews |
+| 15 | Safeway | 503 E Altamonte Dr, Altamonte Springs, 32701 | Seminole | 80 | BEV6900030 | **Miss.** Safeway left in 2018; it is now a Publix with a liquor store |
+| 16 | Winn-Dixie Liquor | 1519 East Hallandale Beach Blvd, Hallandale, 33009 | Broward | 80 | BEV1607443 | Several store listings |
+| 17 | Total Wine & More | 1720 N Dale Mabry Hwy, Tampa, 33607 | Hillsborough | 79 | BEV3908279 | Company store page |
+| 18 | Aloha liquor store | 930 E University Ave, Gainesville, 32601 | Alachua | 79 | BEV1100214 | Uber Eats store at the address |
+| 19 | Florida Avenue Liquors | 3001 N Florida Ave, Tampa, 33603 | Hillsborough | 79 | BEV3910999 | Postmates store at the address |
+| 20 | Bern's Fine Wines & Spirits | 1209 S Howard Ave, Tampa, 33606 | Hillsborough | 78 | BEV3900121 | MapQuest open; 2026 event there |
+
+Five of the 20 belong to chains (two Winn-Dixie, ABC, Publix, Total Wine), where a rep cannot sell to one store alone.
+
+The license rule is what fixed the list: 13 of 20 had no license in the first test. **The 782 can be used as a clean list of licensed prospects, but the score should not be used to rank them.**
+
+## Sources added
+
+U.S. Census Bureau: ACS 2020-2024 5-year summary files, 2024 cartographic boundary files, LEHD LODES8. All free, no key, no sign-up. This product uses Census Bureau data but is not endorsed or certified by the Census Bureau.
