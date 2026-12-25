@@ -95,7 +95,7 @@ export function evaluateGoals(plan: GoalPlan, facts: GoalFacts): Record<string, 
     if (result.goal == null) continue;
     const groups = new Map<string, (number | null)[]>();
     for (const link of plan.parents) {
-      if (link.parentId !== goal.id || !live.some((child) => child.id === link.goalId)) continue;
+      if (link.parentId !== goal.id || !live.some((child) => child.id === link.goalId && child.unit === goal.unit)) continue;
       groups.set(link.grouping, [...(groups.get(link.grouping) ?? []), results[link.goalId].goal]);
     }
     result.checks = [...groups].map(([label, children]) => sumCheck(label, children, result.goal!, goal.unit));

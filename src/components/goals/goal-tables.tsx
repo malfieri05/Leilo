@@ -1,5 +1,7 @@
 "use client";
 
+import { saveGoalAction } from "@/app/(dashboard)/goals/actions";
+import { useGoalEditor } from "@/components/goals/goal-editing";
 import { Amount, GoalInfo, PaceChip, ProgressBar, SumCheckLine, SumCheckMark, TerritoryChip, shortDate } from "@/components/goals/goal-parts";
 import type { GoalResult } from "@/lib/goals/evaluate";
 import { formatGrowth, type Goal } from "@/lib/goals/model";
@@ -31,6 +33,7 @@ function KpiTile({ goal, result, frame }: GoalItem & { frame: Frame }) {
         <p className="tile-label min-w-0 flex-1 truncate !tracking-[0.08em]" title={goal.name}>
           {goal.name}
         </p>
+        <HistoryButton goal={goal} />
         <SumCheckMark checks={result.checks} />
         <GoalInfo goal={goal} result={result} />
       </div>
@@ -84,6 +87,7 @@ export function NumberTable({ items, frame }: { items: GoalItem[]; frame: Frame 
                 <span className="font-semibold text-heading">{goal.name}</span>
                 <SumCheckMark checks={result.checks} />
                 <GoalInfo goal={goal} result={result} />
+                <HistoryButton goal={goal} />
               </span>
               <GoalNote goal={goal} />
             </td>
@@ -134,7 +138,7 @@ export function Checklist({ items, tags }: { items: GoalItem[]; tags: boolean })
     <ul className="goal-list gap-x-6 @min-[36rem]:columns-2">
       {items.map(({ goal, result }) => (
         <li key={goal.id} className="flex break-inside-avoid items-start gap-2 border-t border-line py-1.5 text-sm first:border-t-0">
-          {goal.type === "checkbox" ? <DoneBox done={goal.done} /> : <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sky" aria-hidden />}
+          {goal.type === "checkbox" ? <CheckButton goal={goal} /> : <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sky" aria-hidden />}
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-1.5">
               <span className={`font-semibold ${goal.done ? "text-muted" : "text-heading"}`}>{goal.name}</span>
@@ -148,6 +152,36 @@ export function Checklist({ items, tags }: { items: GoalItem[]; tags: boolean })
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The box itself. Editors can tick it at any time, in or out of edit mode. */
+export function CheckButton({ goal }: { goal: Goal }) {
+  const { canEdit, busy, run } = useGoalEditor();
+  if (!canEdit) return <DoneBox done={goal.done} />;
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={goal.done}
+      aria-label={goal.name}
+      disabled={busy}
+      className="shrink-0 rounded hover:ring-2 hover:ring-sky/40"
+      onClick={() => void run(() => saveGoalAction(goal.id, { done: !goal.done }))}
+    >
+      <DoneBox done={goal.done} />
+    </button>
+  );
+}
+
+/** Opens a manual goal's typed-in numbers. */
+function HistoryButton({ goal }: { goal: Goal }) {
+  const { openHistory, canEdit } = useGoalEditor();
+  if (goal.type !== "manual") return null;
+  return (
+    <button type="button" className="shrink-0 text-xs font-semibold text-link hover:underline" onClick={() => openHistory(goal.id)}>
+      {canEdit ? "Add / history" : "History"}
+    </button>
   );
 }
 

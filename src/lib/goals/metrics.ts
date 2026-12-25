@@ -130,7 +130,7 @@ export function metricOption(metric: string, facts: Pick<GoalFacts, "year" | "di
 }
 
 /** Every metric an admin can pick. */
-export function metricOptions(facts: Pick<GoalFacts, "year" | "distributors" | "revenue">): MetricOption[] {
+export function metricOptions(facts: Pick<GoalFacts, "year" | "distributors">): MetricOption[] {
   const places = ["all", ...TERRITORIES];
   const ids = [
     ...Object.keys(CHANNEL_NAMES).flatMap((channel) => places.map((place) => `rev:${channel}:${place}`)),

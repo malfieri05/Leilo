@@ -181,10 +181,11 @@ export function reverseChange(change: Change, now: string): { after: Row | null;
 
 /** Puts back this person's last change. Pressing it again goes one further back. */
 export async function undoLast(sql: Sql, organizationId: string, actor: string): Promise<{ ok: boolean; message: string }> {
+  // `log_id`, because sorting a text column called id would put 9 after 10.
   const [entry] = await sql`
-    SELECT id::text, summary, changes FROM goal_log
+    SELECT id::text AS log_id, summary, changes FROM goal_log
     WHERE organization_id = ${organizationId} AND actor = ${actor} AND undone_at IS NULL AND action <> 'undo'
-    ORDER BY id DESC LIMIT 1
+    ORDER BY goal_log.id DESC LIMIT 1
   `;
   if (!entry) return { ok: false, message: "There is nothing of yours to undo." };
   const changes = entry.changes as Change[];
@@ -200,7 +201,7 @@ export async function undoLast(sql: Sql, organizationId: string, actor: string):
   const back = [...changes].reverse().map((change) => ({ change, ...reverseChange(change, now) }));
   await sql.transaction([
     ...back.map(({ change, after, adding }) => changeQuery(sql, { table: change.table, key: change.key, after, adding })),
-    sql`UPDATE goal_log SET undone_at = now() WHERE id = ${String(entry.id)}`,
+    sql`UPDATE goal_log SET undone_at = now() WHERE id = ${String(entry.log_id)}`,
     sql`INSERT INTO goal_log (organization_id, actor, action, summary) VALUES (${organizationId}, ${actor}, 'undo', ${`Undid: ${entry.summary}`})`,
   ]);
   return { ok: true, message: `Undid: ${entry.summary}` };
@@ -208,11 +209,11 @@ export async function undoLast(sql: Sql, organizationId: string, actor: string):
 
 export async function readGoalLog(sql: Sql, organizationId: string, limit = 100): Promise<GoalLogEntry[]> {
   const rows = await sql`
-    SELECT id::text, at, actor, action, summary, undone_at IS NOT NULL AS undone
-    FROM goal_log WHERE organization_id = ${organizationId} ORDER BY id DESC LIMIT ${limit}
+    SELECT id::text AS log_id, at, actor, action, summary, undone_at IS NOT NULL AS undone
+    FROM goal_log WHERE organization_id = ${organizationId} ORDER BY goal_log.id DESC LIMIT ${limit}
   `;
   return rows.map((row) => ({
-    id: String(row.id),
+    id: String(row.log_id),
     at: iso(row.at),
     actor: String(row.actor),
     action: String(row.action),

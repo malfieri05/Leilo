@@ -8,9 +8,11 @@ import { GOAL_YEAR } from "@/config/goals";
 import { normalizedEmail } from "@/lib/auth/invited";
 import { getSessionUser } from "@/lib/auth/server";
 import { ensureSchema, getSql, leiloOrganizationId, publicError } from "@/lib/db";
+import { mayEditGoals } from "@/lib/goals/access";
 import { saveCustomerSnapshot } from "@/lib/goals/adapters/active-customer-count";
 import { evaluateGoals } from "@/lib/goals/evaluate";
 import { countsToSave, loadGoalFacts } from "@/lib/goals/facts";
+import { metricOptions } from "@/lib/goals/metrics";
 import { isGoalView } from "@/lib/goals/model";
 import { readGoalPlan, readGoalPrefs } from "@/lib/goals/store";
 import { todayIso } from "@/lib/sources/sales-overview-model";
@@ -52,7 +54,7 @@ async function loadGoals(previewDay: string) {
   try {
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
-    const user = await getSessionUser();
+    const [user, editor] = await Promise.all([getSessionUser(), mayEditGoals()]);
     const [plan, prefs, facts] = await Promise.all([
       readGoalPlan(sql, organizationId),
       user ? readGoalPrefs(sql, normalizedEmail(user.email)) : null,
@@ -69,6 +71,10 @@ async function loadGoals(previewDay: string) {
       plan,
       results: evaluateGoals(plan, facts),
       retention: facts.retention,
+      choices:
+        "error" in editor
+          ? null
+          : { metrics: metricOptions(facts).map(({ id, label, group }) => ({ id, label, group })), distributors: facts.distributors },
     };
   } catch (error) {
     return { message: publicError(error) };
