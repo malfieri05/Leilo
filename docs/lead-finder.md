@@ -2,7 +2,7 @@
 
 The panel at the top of Lead Gen (`/lead-gen`). It lists open stores that are not in HubSpot, by Industry Type and state. It runs only when someone clicks **Run report**, and any signed-in person can run it. All counts are **locations**.
 
-There is no score. Three tests failed to predict good stores well enough, the last on California C-stores (`docs/audits/lead-model-test-cstores.md`). Area numbers are shown as facts.
+There is no score. Three tests failed to predict good stores well enough, the last on California C-stores (`docs/audits/lead-model-test-cstores.md`). Hand-check results: `docs/audits/lead-finder-hand-check.md`. Area numbers are shown as facts.
 
 ## Where things are
 
