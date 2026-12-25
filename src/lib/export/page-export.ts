@@ -91,6 +91,8 @@ function accountRows(rows: TopAccountRow[]) {
     shareOfTotal: row.shareOfTotal ?? null,
     shareOfChannel: row.shareOfChannel ?? null,
     mainChannel: row.mainChannel ?? null,
+    runRate: row.runRate?.monthly ?? null,
+    runRateTooEarly: row.runRate ? row.runRate.tooEarlyCount : null,
   }));
 }
 
@@ -126,6 +128,8 @@ const ACCOUNT_COLS = [
   col("shareOfTotal", "% of total revenue", "percent"),
   col("shareOfChannel", "% of channel revenue", "percent"),
   col("mainChannel", "Main channel"),
+  col("runRate", "Avg monthly revenue / location", "money"),
+  col("runRateTooEarly", "Locations too early (under 60 days)", "number"),
 ];
 
 export async function loadPageExport(pathname: string, search: string): Promise<ExportPayload> {

@@ -67,6 +67,7 @@ function locationSheet(name: string, rows: RepLocation[], period: string, asOf: 
       { key: "days", header: "Days since last order", kind: "number" },
       { key: "revenue", header: `${period} revenue`, kind: "money" },
       { key: "runRate", header: "Avg monthly revenue", kind: "money" },
+      { key: "tooEarly", header: "Too early (under 60 days)", kind: "text" },
       { key: "lifetime", header: "Lifetime revenue", kind: "money" },
     ],
     rows: rows.map((row) => ({
@@ -82,6 +83,7 @@ function locationSheet(name: string, rows: RepLocation[], period: string, asOf: 
       days: row.lastOrder ? daysBetween(row.lastOrder, asOf) : null,
       revenue: row.revenue,
       runRate: row.runRate,
+      tooEarly: row.runRateTooEarly ? "Yes" : null,
     })),
   };
 }
@@ -100,6 +102,7 @@ function contactSheet(rows: RepAccount[], period: string, today: string): Export
       { key: "lastOrder", header: "Last order", kind: "date" },
       { key: "revenue", header: `${period} revenue`, kind: "money" },
       { key: "runRate", header: "Avg monthly revenue", kind: "money" },
+      { key: "tooEarly", header: "Too early (under 60 days)", kind: "text" },
     ],
     rows: rows.map((row) => ({
       name: row.name,
@@ -112,6 +115,7 @@ function contactSheet(rows: RepAccount[], period: string, today: string): Export
       lastOrder: row.lastOrder,
       revenue: row.revenue,
       runRate: row.runRate,
+      tooEarly: row.runRateTooEarly ? "Yes" : null,
     })),
   };
 }
