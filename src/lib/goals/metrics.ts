@@ -45,7 +45,7 @@ const CHANNEL_INFO: Record<ChannelId, string> = {
   unfi: "What UNFI bought from Leilo, from HubSpot, by ship date. The territory is the state of the warehouse.",
 };
 const CUSTOMER_INFO =
-  "Locations whose HubSpot Type is Key Customer, Mature Customer, New Customer or At Risk, by the state of the company. Past customers, prospects and distributors are not counted. HubSpot keeps no history of Type, so ARK saves the count each day and the baseline is the one saved for Dec 31.";
+  "Locations whose HubSpot Type is Key Customer, Mature Customer, New Customer or At Risk, by the state of the company. Past customers, prospects, and distributors and sub-distributors (by Industry Type) are not counted. HubSpot keeps no history of Type, so ARK saves the count each day and the baseline is the one saved for Dec 31.";
 const POD_INFO = `Points of distribution: one location carrying one can flavor or one kava powder flavor, plus locations that bought extract, plus locations that bought flakes. Counted from paid store orders in the last ${POD_WINDOW_DAYS} days, by the state of the store. The baseline is the same count as of Dec 31.`;
 
 const RETENTION_INFO = {
@@ -91,7 +91,7 @@ export function metricOption(metric: string, facts: Pick<GoalFacts, "year" | "di
     case "pods":
       return isPlace(a) ? option(`PODs, ${PLACE[a].toLowerCase()}`, "Customers and PODs", "count", "level", POD_INFO + PLACE_INFO[a]) : null;
     case "avg-rev":
-      if (a === "all") return option("Average revenue per location", "Customers and PODs", "usd", "level", "The average location's revenue for a year: each location's average monthly revenue × 12, averaged, all channels, the same figure as on the other pages. A location a year or more old counts its last 12 full months; a newer one its revenue ÷ months since its first order. Locations under 60 days, and those with no revenue in the last 12 full months, are left out. Distributors are left out.");
+      if (a === "all") return option("Average revenue per location", "Customers and PODs", "usd", "level", "The average location's revenue for a year: each location's average monthly revenue × 12, averaged, all channels, the same figure as on the other pages. A location a year or more old counts its last 12 full months; a newer one its revenue ÷ months since its first order. Locations under 60 days, and those with no revenue in the last 12 full months, are left out. Distributors and sub-distributors (by Industry Type) are left out; their sales still count in revenue.");
       if (a === "established") return option("Average revenue per established location", "Customers and PODs", "usd", "level", "The same average for locations whose first paid order was 12 or more full months ago: their last 12 full months of revenue. New stores do not affect it.");
       return null;
     case "ret":

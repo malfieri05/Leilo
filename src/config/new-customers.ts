@@ -1,3 +1,5 @@
+import { DISTRIBUTOR_INDUSTRY_TYPES } from "@/config/distributor-industries";
+
 /** New Customers page settings. Change them here, not in the code. */
 
 /** The windows the page can show, in days. The first one is the default. */
@@ -11,13 +13,8 @@ export const NEW_CUSTOMER_BADGE_DAYS = 90;
 export const NEW_CUSTOMER_TREND_WEEKS = 13;
 
 /**
- * Industry Types left out of the page everywhere: distributors and sub-distributors are not customers here.
- * Compared without case. Companies named or listed as distributors elsewhere in the app are left out too.
+ * Industry Types left out of the page everywhere: distributors and sub-distributors are not customers here. The list
+ * is the shared one in `distributor-industries.ts`. Companies named or listed as distributors elsewhere in the app are
+ * left out too.
  */
-export const NEW_CUSTOMER_EXCLUDED_INDUSTRIES = [
-  "Independent Distributor",
-  "Mainline Distributor",
-  "Regional Distributor",
-  "Smoke Shop Cash and Carry/Distributor",
-  "Sub-Distributor",
-] as const;
+export const NEW_CUSTOMER_EXCLUDED_INDUSTRIES = DISTRIBUTOR_INDUSTRY_TYPES;

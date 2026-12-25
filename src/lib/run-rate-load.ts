@@ -1,10 +1,13 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { distributorIndustrySql } from "@/config/distributor-industries";
 import { dataGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, type Sql } from "@/lib/db";
+import { industrySql } from "@/lib/directory/sql";
 import { averageRunRate, parentRunRateFromRow, runRateWindow, type ParentRunRate, type RunRateAverage } from "@/lib/run-rate";
 import { runRateCtes, selfPaidSql } from "@/lib/run-rate-sql";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
+import { hubspotIndustryCte } from "@/lib/sources/direct-model";
 import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { overviewLandedSql } from "@/lib/sources/landed-state";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
@@ -56,16 +59,24 @@ export type LocationRunRateRow = {
   /** For a store of a self-distribution chain, the chain's active locations (its rate is the chain's ÷ this); else 1. */
   share: number;
   selfDistribution: boolean;
+  /**
+   * A distributor or sub-distributor Industry Type (`distributor-industries.ts`): the location's own, or for a store of a
+   * self-distribution chain with none of its own, the chain parent's. Left out of every average (`averagedLocations`).
+   */
+  distributor: boolean;
 };
 
 /**
  * The locations an average counts. Only stores with orders have a row, so a self-distribution chain is replaced by
  * one row per active store, each at the chain's run rate ÷ active stores, however many of them the orders sit on.
+ * Distributors and sub-distributors (by Industry Type) are not customers: their sales still count in revenue totals,
+ * but they are not locations in an average.
  */
 export function averagedLocations(rows: readonly LocationRunRateRow[]): LocationRunRateRow[] {
   const out: LocationRunRateRow[] = [];
   const chains = new Map<string, LocationRunRateRow>();
   for (const row of rows) {
+    if (row.distributor) continue;
     if (!row.selfDistribution) out.push(row);
     else if (!chains.has(row.rootId)) chains.set(row.rootId, row);
   }
@@ -78,7 +89,14 @@ export function averagedLocations(rows: readonly LocationRunRateRow[]): Location
 /** Every location's run rate in a territory as of a day. */
 export async function queryLocationRunRates(sql: Sql, organizationId: string, territory: RegionKey, asOf: string): Promise<LocationRunRateRow[]> {
   const rows = await runRateQuery(sql, organizationId, territory, asOf, (asOfSlot) =>
-    `SELECT loc_id::text AS loc_id, root_id::text AS root_id, rr_first::text AS rr_first, rr_monthly, rr_too_early, rr_share, rr_self, ${asOfSlot}::text AS rr_as_of FROM rr_loc`);
+    `SELECT x.loc_id::text AS loc_id, x.root_id::text AS root_id, x.rr_first::text AS rr_first, x.rr_monthly, x.rr_too_early, x.rr_share,
+            x.rr_self, ${asOfSlot}::text AS rr_as_of,
+            ${distributorIndustrySql(`CASE WHEN x.rr_self THEN COALESCE(${industrySql("h", "a")}, ${industrySql("hr", "r")}) ELSE ${industrySql("h", "a")} END`)} AS rr_distributor
+     FROM rr_loc x
+     JOIN accounts a ON a.id = x.loc_id
+     LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id
+     LEFT JOIN accounts r ON r.id = x.root_id
+     LEFT JOIN hubspot_industry hr ON hr.lookup_key = 'id:' || r.external_id`);
   return rows.map((row) => ({
     locationId: String(row.loc_id),
     rootId: String(row.root_id),
@@ -87,6 +105,7 @@ export async function queryLocationRunRates(sql: Sql, organizationId: string, te
     tooEarly: row.rr_too_early === true,
     share: Number(row.rr_share ?? 1) || 1,
     selfDistribution: row.rr_self === true,
+    distributor: row.rr_distributor === true,
   }));
 }
 
@@ -135,7 +154,7 @@ async function runRateQuery(
   const slots = { asOf: bind(asOf), from: bind(window.from), to: bind(window.to) };
   const region = overviewLandedSql(territory, params);
   const self = selfPaidSql(territory, params);
-  const text = `WITH ${accountRootsCte()},
+  const text = `WITH ${accountRootsCte()}, ${hubspotIndustryCte()},
   tree AS (
     SELECT a.id, ${accountRootSql("a")} AS root_id FROM accounts a WHERE a.organization_id = $1 AND a.source = 'hubspot'
   ),

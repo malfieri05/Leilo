@@ -1,3 +1,4 @@
+import { isDistributorIndustry } from "@/config/distributor-industries";
 import { LOCATOR_LISTED_TYPES } from "@/config/store-locator";
 import { dataGeneration } from "@/lib/data-generation";
 import { getSql, hasDatabase } from "@/lib/db";
@@ -8,7 +9,8 @@ import { regionStates, type RegionKey } from "@/lib/sources/sales-overview-model
 /**
  * Active customers, counted in LOCATIONS: the Retailer Map's doors (retailer-map.ts) whose HubSpot Type is Key, Mature,
  * New or At Risk Customer, the same rule as the Find Us list (store-locator.ts). Self-distribution stores count, with
- * their parent's Type when their own is blank; distributors and chain parents that do not order do not.
+ * their parent's Type when their own is blank; distributors and chain parents that do not order do not. Companies with a
+ * distributor or sub-distributor Industry Type (`distributor-industries.ts`) are left out whatever their HubSpot Type.
  *
  * The HubSpot Type is today's: HubSpot keeps no history here, so `asOf` only sets the as-of day for the rest of the
  * map's data. The territory is the company's state. For the Goals page. Counted from the Retailer Map's shared result
@@ -41,7 +43,7 @@ export async function activeCustomerCounts({ asOf }: { asOf: string }): Promise<
 
 /** Pure: the count from a list of doors. */
 export function countActive(
-  doors: readonly { customerType?: DirectoryStatus | null; region: string }[],
+  doors: readonly { customerType?: DirectoryStatus | null; region: string; industryType?: string | null }[],
   territory: RegionKey,
   asOf: string,
 ): ActiveCustomerCount {
@@ -50,6 +52,7 @@ export function countActive(
   for (const door of doors) {
     const type = door.customerType;
     if (!type || !LOCATOR_LISTED_TYPES.includes(type) || type === "past") continue;
+    if (isDistributorIndustry(door.industryType)) continue;
     if (states && !states.includes(door.region)) continue;
     byType[type as keyof typeof byType] += 1;
   }

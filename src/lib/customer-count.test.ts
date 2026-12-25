@@ -22,4 +22,18 @@ describe("active customer count", () => {
     assert.equal(countActive(doors, "california", "2026-12-25").locations, 2);
     assert.equal(countActive(doors, "southeast", "2026-12-25").locations, 2);
   });
+
+  it("leaves out distributors and sub-distributors by Industry Type, whatever their HubSpot Type", () => {
+    const withDistributors = [
+      ...doors,
+      { customerType: "mature" as const, region: "CA", industryType: "Sub-Distributor" },
+      { customerType: "new" as const, region: "CA", industryType: "regional distributor" },
+      { customerType: "key" as const, region: "FL", industryType: "Smoke Shop Cash and Carry/Distributor" },
+      { customerType: "key" as const, region: "CA", industryType: "Smoke Shop" },
+    ];
+    const all = countActive(withDistributors, "nationwide", "2026-12-25");
+    assert.equal(all.locations, 5);
+    assert.deepEqual(all.byType, { key: 2, mature: 1, new: 1, "at-risk": 1 });
+    assert.equal(countActive(withDistributors, "california", "2026-12-25").locations, 3);
+  });
 });

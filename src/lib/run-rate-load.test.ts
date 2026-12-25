@@ -11,6 +11,7 @@ const row = (patch: Partial<LocationRunRateRow>): LocationRunRateRow => ({
   tooEarly: false,
   share: 1,
   selfDistribution: false,
+  distributor: false,
   ...patch,
 });
 
@@ -26,5 +27,23 @@ describe("locations an average counts", () => {
     assert.equal(rows.length, 19);
     const average = averageRunRate(rows);
     assert.equal(Math.round(average.monthly ?? 0), Math.round((9 * 1000 + 10 * 2000) / 19));
+  });
+
+  it("leaves distributors and sub-distributors out of the average", () => {
+    const stores = [row({ locationId: "a", rootId: "a", monthly: 100 }), row({ locationId: "b", rootId: "b", monthly: 200 })];
+    const subDistributor = row({ locationId: "d", rootId: "d", monthly: 900, distributor: true });
+    const rows = averagedLocations([...stores, subDistributor]);
+    assert.deepEqual(rows.map((item) => item.locationId), ["a", "b"]);
+    assert.equal(averageRunRate(rows).monthly, 150);
+  });
+
+  it("still counts a self-distribution chain when one of its rows is a distributor", () => {
+    const chain = [
+      row({ locationId: "c1", rootId: "c", monthly: 300, share: 3, selfDistribution: true, distributor: true }),
+      row({ locationId: "c2", rootId: "c", monthly: 300, share: 3, selfDistribution: true }),
+    ];
+    const rows = averagedLocations(chain);
+    assert.equal(rows.length, 3);
+    assert.ok(rows.every((item) => item.locationId === "c2"));
   });
 });

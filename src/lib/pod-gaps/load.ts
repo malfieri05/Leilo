@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { NEW_CUSTOMER_EXCLUDED_INDUSTRIES } from "@/config/new-customers";
+import { isDistributorIndustry } from "@/config/distributor-industries";
 import { ACTIVE_STATUS, CAN_PRODUCT_TYPE, POD_TYPES, PRODUCT_PODS } from "@/config/sku-pods";
 import { dataGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
@@ -32,14 +32,11 @@ export type GapResult =
   | { state: "ready"; data: GapSnapshot };
 
 /**
- * Distributors and sub-distributors are not retail locations: left out of POD Gaps by Industry Type, using the
- * Industry Type list New Customers uses (New Customers also leaves out DSD partners by company ID).
+ * Distributors and sub-distributors are not retail locations: left out of POD Gaps by Industry Type, using the shared
+ * list in `distributor-industries.ts` (New Customers also leaves out DSD partners by company ID).
  */
-const EXCLUDED_INDUSTRIES = new Set(NEW_CUSTOMER_EXCLUDED_INDUSTRIES.map((value) => value.toLowerCase()));
-
-/** True for a distributor Industry Type, which POD Gaps leaves out. */
 export function isGapExcludedIndustry(industry: string | null | undefined) {
-  return EXCLUDED_INDUSTRIES.has((industry ?? "").trim().toLowerCase());
+  return isDistributorIndustry(industry);
 }
 
 /**

@@ -1,10 +1,13 @@
+import { distributorIndustrySql } from "@/config/distributor-industries";
 import { SNAPSHOT_MAX_AGE_DAYS } from "@/config/goals";
 import { activeCustomerCounts } from "@/lib/customer-count";
 import type { Sql } from "@/lib/db";
 import { asRows, num, str } from "@/lib/directory/db-access";
+import { industrySql } from "@/lib/directory/sql";
 import type { Territory } from "@/lib/goals/model";
 import { territorySql } from "@/lib/goals/territory";
 import { trackedTypeCase } from "@/lib/sources/channel-trends";
+import { hubspotIndustryCte } from "@/lib/sources/direct-model";
 import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { companyStateSql } from "@/lib/sources/landed-state";
 import { addDays } from "@/lib/sources/sales-overview-model";
@@ -15,12 +18,13 @@ import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
  *
  * Today: the shared `activeCustomerCount()` (customer-count.ts), the same count as the Retailer Map and Find Us: stores
  * whose HubSpot Type is Key, Mature, New or At Risk, self-distribution stores with their parent's Type when blank,
- * distributors and chain parents that do not order left out. The goals' "nationwide" is every state outside the
+ * distributors and chain parents that do not order left out, and so are companies with a distributor or sub-distributor
+ * Industry Type (`distributor-industries.ts`). The goals' "nationwide" is every state outside the
  * Southeast and California, so the three add up to the whole country.
  *
  * HubSpot keeps no history of Type, so an earlier day uses the count saved then (`goal_snapshots`, up to two weeks
  * older; the Dec 31 count that 2027 is measured from is saved by the post-sync warm-up). With none saved, it is worked
- * out from paid orders by ARK's own type rules.
+ * out from paid orders by ARK's own type rules, with the same Industry Type rule.
  */
 export type CustomerCounts = Record<Territory | "all", number>;
 export type CustomerCountSource = "hubspot" | "saved" | "orders";
@@ -75,11 +79,14 @@ async function fromOrders(sql: Sql, organizationId: string, asOf: string) {
   return counts(
     asRows(
       await sql.query(
-        `WITH loc AS (
+        `WITH ${hubspotIndustryCte()},
+         loc AS (
            SELECT a.id, ${companyStateSql("a")} AS state, COUNT(*)::int AS orders, MAX(o.ship_date) AS last_order
            FROM orders o
            JOIN accounts a ON a.id = o.account_id
+           LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id
            WHERE o.organization_id = $1 AND o.ship_date <= $2::date AND ${hubspotRetailerPaidSql("o")} ${excludeDistributorAccountSql("a")}
+             AND NOT ${distributorIndustrySql(industrySql("h", "a"))}
            GROUP BY 1, 2
          )
          SELECT ${territorySql("state")} AS territory, COUNT(*)::int AS count
