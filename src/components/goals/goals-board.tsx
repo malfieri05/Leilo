@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   addSectionAction,
@@ -23,7 +24,7 @@ import { SlideToggle } from "@/components/slide-toggle";
 import { TableCsv } from "@/components/table-csv";
 import type { GoalResult } from "@/lib/goals/evaluate";
 import { movedBefore } from "@/lib/goals/edit";
-import { GOAL_VIEWS, GOAL_VIEW_LABELS, type GoalPlan, type GoalSection, type GoalView } from "@/lib/goals/model";
+import { isGoalView, GOAL_VIEWS, GOAL_VIEW_LABELS, type GoalPlan, type GoalSection, type GoalView } from "@/lib/goals/model";
 import type { RetentionReport } from "@/lib/goals/retention";
 
 export type GoalsData = {
@@ -43,7 +44,10 @@ export type GoalsData = {
 type Board = GoalsData & { frame: Frame; isOpen: (id: string) => boolean; toggle: (id: string) => void };
 
 export function GoalsBoard(props: GoalsData) {
-  const [view, setView] = useState(props.view);
+  // The address wins, so a bookmark to another view works from here too.
+  const asked = useSearchParams().get("view");
+  const [chosen, setView] = useState(props.view);
+  const view = isGoalView(asked) ? asked : chosen;
   const [closed, setClosed] = useState(() => new Set(props.closed));
   const saving = useRef(0);
   const canEdit = props.choices != null;
@@ -70,7 +74,7 @@ export function GoalsBoard(props: GoalsData) {
           if (!result.ok || result.message !== "No change.") {
             setToast({
               message: result.message,
-              ...(result.ok && undoable ? { actionLabel: "Undo", onAction: () => void run(undoGoalAction, false) } : {}),
+              ...(result.ok && undoable ? { actionLabel: "Undo", onAction: () => void run(() => undoGoalAction(), false) } : {}),
             });
           }
           resolve(result.ok);
@@ -80,7 +84,7 @@ export function GoalsBoard(props: GoalsData) {
       canEdit,
       editing: canEdit && mode === "edit",
       run: (action: () => Promise<GoalActionResult>) => run(action),
-      undo: () => run(undoGoalAction, false),
+      undo: () => run(() => undoGoalAction(true), false),
       openGoal: (goalId: string, sectionId: string | null) => setDetails({ goalId, sectionId }),
       openHistory: setHistoryOf,
     };
@@ -270,7 +274,7 @@ function Card({ section, titled, board }: { section: GoalSection; titled: boolea
   }
   return (
     <div data-csv className="ark-surface ark-surface-flat @container mb-3 break-inside-avoid px-4 py-3">
-      {titled || section.note ? (
+      {titled || section.note || numbers.length ? (
         <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${open ? "mb-2" : ""}`}>
           {titled ? <Collapse title={section.title} open={open} onClick={() => board.toggle(section.id)} heading="h3" /> : null}
           {section.note ? <span className="badge badge-warning !py-0 text-[11px]">{section.note}</span> : null}
@@ -329,13 +333,13 @@ function checksFor(items: GoalItem[], board: Board) {
 
 /** A section's name, note and controls in edit mode. Sections are dragged among their own siblings. */
 function EditHeading({ section, board }: { section: GoalSection; board: Board }) {
-  const { run, dragged, setDragged } = useGoalEditor();
+  const { run, busy, dragged, setDragged } = useGoalEditor();
   const [over, setOver] = useState(false);
   const siblings = board.plan.sections.filter((item) => item.view === section.view && item.parentId === section.parentId && !item.archived).map((item) => item.id);
   const accepts = dragged?.kind === "section" && dragged.parentId === section.parentId && dragged.id !== section.id;
   const step = (by: -1 | 1) => {
     const at = siblings.indexOf(section.id);
-    if (at + by < 0 || at + by >= siblings.length) return;
+    if (busy || at + by < 0 || at + by >= siblings.length) return;
     const order = [...siblings];
     [order[at], order[at + by]] = [order[at + by], order[at]];
     void run(() => orderSectionsAction(order, section.id));
@@ -367,6 +371,12 @@ function EditHeading({ section, board }: { section: GoalSection; board: Board })
       <DragHandle label={`the ${section.title} section`} onStart={() => setDragged({ kind: "section", id: section.id, parentId: section.parentId })} onEnd={() => setDragged(null)} onStep={step} />
       <InlineText value={section.title} label={`Name of the ${section.title} section`} required className={`!w-auto min-w-32 flex-1 font-display font-semibold ${section.parentId ? "" : "!text-base"}`} onSave={(title) => run(() => saveSectionAction(section.id, { title }))} />
       <InlineText value={section.note} label={`Note on the ${section.title} section`} placeholder="Section note" className="!w-auto min-w-28 flex-1 !text-xs" onSave={(note) => run(() => saveSectionAction(section.id, { note }))} />
+      {/* Dragging does not work on a touch screen. */}
+      {([-1, 1] as const).map((by) => (
+        <button key={by} type="button" className="hidden text-xs font-semibold text-muted hover:text-heading pointer-coarse:inline" aria-label={`Move the ${section.title} section ${by < 0 ? "up" : "down"}`} onClick={() => step(by)}>
+          {by < 0 ? "Up" : "Down"}
+        </button>
+      ))}
       <button type="button" className="text-xs font-semibold text-muted hover:text-heading" onClick={() => void run(() => shelveSectionAction(section.id, "archived"))}>
         Archive
       </button>

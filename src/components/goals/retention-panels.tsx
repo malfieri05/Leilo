@@ -40,7 +40,7 @@ export function QuarterlyRetention({ report }: { report: RetentionReport }) {
         <thead>
           <tr>
             <th scope="col">Quarter</th>
-            <Head info={QUARTER_CUSTOMER_INFO} title="Quarterly customer retention">Customers {year - 1}</Head>
+            <Head info={QUARTER_CUSTOMER_INFO} title="Quarterly customer retention">Locations kept {year - 1}</Head>
             <Head>{year}</Head>
             <Head>vs {year - 1}</Head>
             <Head>vs avg</Head>
@@ -101,18 +101,19 @@ export function RetentionPace({ report, today }: { report: RetentionReport; toda
     { name: String(year), values: pace.current, color: CURRENT_PERIOD_LINE },
     { name: String(year - 1), values: pace.last, color: "var(--muted)" },
   ].filter((item) => item.values.some((value) => value != null));
+  const running = Number(today.slice(5, 7)) - 1;
   const latest = pace.last.findLastIndex((value) => value != null);
   return (
     <div>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
         {current && samePoint ? (
           <span className="text-sm text-ink">
-            <strong className="text-heading">{pct(current.all.customers.rate)}</strong> of {year - 1} stores have reordered as of {shortDate(today)}, against{" "}
-            <strong className="text-heading">{pct(samePoint.all.customers.rate)}</strong> on that date in {year - 1}.
+            <strong className="text-heading">{pct(current.all.customers.rate)}</strong> of {year - 1} locations have reordered as of {shortDate(today)}, against{" "}
+            <strong className="text-heading">{pct(samePoint.all.customers.rate)}</strong> at the same point of {year - 1}.
           </span>
         ) : (
           <span>
-            The {year} line starts Jan 1. {year - 1} so far: <strong className="text-heading">{pct(pace.last[latest])}</strong> of {year - 2} stores.
+            The {year} line starts Jan 1. {year - 1} so far: <strong className="text-heading">{pct(pace.last[latest])}</strong> of {year - 2} locations.
           </span>
         )}
         <InfoTip text={RETENTION_PACE_INFO} title="Pace of last year's stores" ariaLabel="How pace is calculated" />
@@ -125,7 +126,7 @@ export function RetentionPace({ report, today }: { report: RetentionReport; toda
             {hover != null ? <strong className="tabular-nums text-heading">{pct(item.values[hover])}</strong> : null}
           </span>
         ))}
-        {hover != null ? <span className="text-muted">by the end of {MONTHS[hover]}</span> : null}
+        {hover != null ? <span className="text-muted">{hover === running ? "so far in" : "by the end of"} {MONTHS[hover]}</span> : null}
       </p>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-1 w-full" role="img" aria-label={series.map((item) => `${item.name}: ${item.values.map((value, index) => `${MONTHS[index]} ${pct(value)}`).join(", ")}`).join(". ")} onMouseLeave={() => setHover(null)}>
         {[0, 0.5, 1].map((value) => (
@@ -165,7 +166,7 @@ export function ChannelRetention({ report }: { report: RetentionReport }) {
           <tr>
             <th scope="col">Channel</th>
             <Head title="retention by channel" info={`Stores that bought in the channel one year and in the same channel the next. A store that moved to another channel is not kept here, but is kept in "All channels".`}>
-              Customers {year - 2}→{year - 1}
+              Locations kept {year - 2}→{year - 1}
             </Head>
             <Head>{year - 1}→{year}</Head>
             <Head>Same date</Head>

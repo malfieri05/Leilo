@@ -2,6 +2,7 @@
 
 import { saveGoalAction } from "@/app/(dashboard)/goals/actions";
 import { useGoalEditor } from "@/components/goals/goal-editing";
+import { countsLocations } from "@/lib/goals/metrics";
 import { Amount, GoalInfo, PaceChip, ProgressBar, SumCheckLine, SumCheckMark, TerritoryChip, shortDate } from "@/components/goals/goal-parts";
 import type { GoalResult } from "@/lib/goals/evaluate";
 import { formatGrowth, type Goal } from "@/lib/goals/model";
@@ -32,6 +33,7 @@ function KpiTile({ goal, result, frame }: GoalItem & { frame: Frame }) {
       <div className="flex items-center gap-1.5">
         <p className="tile-label min-w-0 flex-1 !leading-tight !tracking-[0.04em]">
           {goal.name}
+          {countsLocations(goal.metric) ? <span className="font-medium normal-case tracking-normal"> (locations)</span> : null}
         </p>
         <HistoryButton goal={goal} />
         <SumCheckMark checks={result.checks} />
@@ -84,7 +86,10 @@ export function NumberTable({ items, frame }: { items: GoalItem[]; frame: Frame 
           <tr key={goal.id} className="@max-[33rem]:grid @max-[33rem]:grid-cols-4 @max-[33rem]:gap-x-3 @max-[33rem]:gap-y-1 @max-[33rem]:border-t @max-[33rem]:border-line @max-[33rem]:py-2 @max-[33rem]:first:border-0">
             <td className={`${CELL} w-full min-w-36 @max-[33rem]:col-span-3 @max-[33rem]:w-auto`}>
               <span className="flex items-center gap-1.5">
-                <span className="font-semibold text-heading">{goal.name}</span>
+                <span className="font-semibold text-heading">
+                  {goal.name}
+                  {countsLocations(goal.metric) ? <span className="text-xs font-normal text-muted"> (locations)</span> : null}
+                </span>
                 <SumCheckMark checks={result.checks} />
                 <GoalInfo goal={goal} result={result} />
                 <HistoryButton goal={goal} />

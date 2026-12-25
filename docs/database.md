@@ -32,7 +32,7 @@ The schema is in code (`src/lib/db/schema.ts`) and applied by `ensureSchema()` i
 - `goal_prefs`: each person's view and closed sections.
 - `goal_snapshots`: customer counts by territory, saved once a day when someone opens Goals. HubSpot Type has no history in ARK, so the Dec 31 count comes from here.
 
-`src/config/goals.ts` and `src/lib/goals/seed.ts` fill the tables once, when they are empty. After that the app is the only editor.
+`src/config/goals.ts` and `src/lib/goals/seed.ts` add the first rows. A row already there is never changed or added back, so after that edits are made on the page.
 
 ## Syncs and crons
 
