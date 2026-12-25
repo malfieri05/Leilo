@@ -233,3 +233,14 @@ describe("KEHE PO matching edge cases", () => {
     assert.equal(match.segments.find((state) => state.segment.poName === "#B-1")!.status, "pending");
   });
 });
+
+describe("runs out before PO arrives, stock already out", () => {
+  it("flags a row with nothing on hand even when the PO window has started", async () => {
+    const { withToday } = await import("@/lib/supply/dc-supply");
+    const next = { poId: "1", poName: "#B-1", units: 288, from: "2026-12-10", to: "2026-12-30", measured: false };
+    const row = { onHand: 0, arkWeeksOnHand: 0, nextDelivery: next, openPos: [next], flags: [] as string[], runsOutBeforeDelivery: null };
+    const stocked = { ...row, onHand: 500, arkWeeksOnHand: 3 };
+    const report = { rows: [row, stocked], po: null } as unknown as Parameters<typeof withToday>[0];
+    assert.deepEqual(withToday(report, "2026-12-24").rows.map((value) => value.runsOutBeforeDelivery), [true, false]);
+  });
+});

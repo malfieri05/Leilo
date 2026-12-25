@@ -1,3 +1,4 @@
+import { KEHE_PO_LEAD_DAYS } from "@/config/kehe-po";
 import { Panel } from "@/components/panel";
 import { TableCsv } from "@/components/table-csv";
 import { hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
@@ -13,6 +14,8 @@ export function KeheOpenPosFor({ result }: { result: DcSupplyResult }) {
 }
 
 const number = (value: number) => Math.round(value).toLocaleString("en-US");
+const LATE_WEEKS = KEHE_PO_LEAD_DAYS.max / 7;
+const DEFAULT_WINDOW = `${KEHE_PO_LEAD_DAYS.min / 7} to ${LATE_WEEKS} weeks`;
 
 export function KeheOpenPos({ openPos }: { openPos: OpenPo[] }) {
   const late = openPos.filter((po) => po.late).length;
@@ -25,7 +28,7 @@ export function KeheOpenPos({ openPos }: { openPos: OpenPo[] }) {
           {number(units)} units
           {late ? (
             <>
-              ; <span className="font-semibold text-hibiscus">{late} late</span> (open more than 6 weeks)
+              ; <span className="font-semibold text-hibiscus">{late} late</span> (open more than {LATE_WEEKS} weeks)
             </>
           ) : null}
           .
@@ -84,7 +87,7 @@ function OpenPoRow({ po }: { po: OpenPo }) {
       <td className="whitespace-nowrap align-top">{formatShortDay(po.poDate)}</td>
       <td className="whitespace-nowrap align-top">
         {formatShortDay(po.expected.from)} to {formatShortDay(po.expected.to)}
-        <span className="block text-xs text-muted">{po.expected.measured ? "DC's measured lead time" : "3 to 6 weeks"}</span>
+        <span className="block text-xs text-muted">{po.expected.measured ? "DC's measured lead time" : DEFAULT_WINDOW}</span>
       </td>
       <td className="text-right align-top tabular-nums">{po.daysOpen ?? "—"}</td>
       <td className="align-top">

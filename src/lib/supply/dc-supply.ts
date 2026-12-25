@@ -18,7 +18,7 @@ import {
   type NoMovementStreak,
   type StockPoint,
 } from "@/lib/supply/stock-labels";
-import { KEHE_PO_LEAD_DAYS } from "@/config/kehe-po";
+import { KEHE_PO_DELIVERED_STAGE, KEHE_PO_LEAD_DAYS } from "@/config/kehe-po";
 import { keheDcName } from "@/lib/sources/kehe/dc";
 import type { KehePo } from "@/lib/supply/kehe-po";
 import { daysBetween, poSegments, receiptsOf, type DcSkuPoMatch } from "@/lib/supply/kehe-po-match";
@@ -150,8 +150,9 @@ export function buildDcSupply(
   const po = poMatches ? buildKehePoReport(matches, dcLabelOf, (upc) => skuNames.get(upc) ?? upc) : null;
   const open = po
     ? openKehePos({
-        matches,
-        outside: poSegments(options.pos ?? []).filter((segment) => !poMatches!.has(`${segment.dcCode}|${segment.upc}`)),
+        // Every matched DC × SKU, including ones the newest report no longer lists.
+        matches: [...poMatches!.values()],
+        outside: recentOutside(options.pos ?? [], poMatches!, reportDates.at(-1)!),
         pos: options.pos ?? [],
         leads: po.leads,
         dcLabel: dcLabelOf,
@@ -260,8 +261,22 @@ export function withToday<T extends DcSupplyReport>(report: T, today: string): T
   return { ...report, rows, po };
 }
 
+/**
+ * PO lines for a DC × SKU the stock reports never list, so no On PO says whether they arrived: only ones that may still
+ * be on the way (not yet shipped, or dated within 6 weeks of the newest report), never one HubSpot marks Delivered.
+ */
+function recentOutside(pos: KehePo[], matched: ReadonlyMap<string, DcSkuPoMatch>, latestDate: string) {
+  const since = new Date(`${latestDate}T00:00:00Z`);
+  since.setUTCDate(since.getUTCDate() - KEHE_PO_LEAD_DAYS.max);
+  const cutoff = since.toISOString().slice(0, 10);
+  const recent = pos.filter((po) => po.stage !== KEHE_PO_DELIVERED_STAGE && (po.shippedOn == null || po.poDate >= cutoff));
+  return poSegments(recent).filter((segment) => !matched.has(`${segment.dcCode}|${segment.upc}`));
+}
+
 function runsOutBefore(row: DcSkuRow, today: string) {
   if (!row.nextDelivery || row.arkWeeksOnHand == null) return null;
+  // Already out, and the PO has not arrived.
+  if (row.onHand <= 0) return true;
   if (row.arkWeeksOnHand === "no-movement") return false;
   const weeksUntil = Math.max(0, daysBetween(today, row.nextDelivery.from)) / 7;
   return row.arkWeeksOnHand < weeksUntil;

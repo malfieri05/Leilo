@@ -12,6 +12,9 @@ export const KEHE_PO_STAGES: Record<string, string> = {
   "3c85a297-e9ce-400b-b42e-9f16853d69d6": "Cancelled",
 };
 
+/** The stage HubSpot gives an order the customer has received. */
+export const KEHE_PO_DELIVERED_STAGE = "3725360f-519b-4b18-a593-494d60a29c9f";
+
 /** Stages that mean the PO was cancelled (HubSpot's Is Canceled also counts). */
 export const KEHE_PO_CANCELLED_STAGES = new Set(["3c85a297-e9ce-400b-b42e-9f16853d69d6"]);
 

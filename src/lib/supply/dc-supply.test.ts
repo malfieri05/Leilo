@@ -58,3 +58,35 @@ describe("DC weeks of supply", () => {
     assert.equal(bar.onHand, 928);
   });
 });
+
+describe("open KEHE POs in the DC report", () => {
+  const SHIPPED = "aa99e8d0-c1d5-4071-b915-d240bbb1aed9";
+  const DELIVERED = "3725360f-519b-4b18-a593-494d60a29c9f";
+  const po = (name: string, poDate: string, upc: string, overrides: Record<string, unknown> = {}) => ({
+    objectId: name,
+    name,
+    poDate,
+    stage: SHIPPED,
+    canceled: false,
+    shippedOn: poDate,
+    note: "DC19",
+    shipCity: null,
+    shipState: null,
+    lines: [{ lineName: name, masterSku: "X", upc, units: 288, firstUnits: 288, mapping: "upc" as const }],
+    ...overrides,
+  });
+
+  it("lists PO lines for a SKU the reports never list only while they may still be on the way", async () => {
+    const { matchAll } = await import("@/lib/supply/kehe-po-match");
+    const rows = history();
+    const pos = [
+      po("#B-old", "2026-09-01", "111111111111"),
+      po("#B-recent", "2026-12-10", "111111111111"),
+      po("#B-unshipped", "2026-09-02", "111111111111", { shippedOn: null }),
+      po("#B-delivered", "2026-12-11", "111111111111", { stage: DELIVERED }),
+    ];
+    const report = buildDcSupply(rows, { matches: matchAll(rows, pos), pos });
+    assert.deepEqual(report.po!.openPos.map((open) => open.poName).sort(), ["#B-recent", "#B-unshipped"]);
+    assert.ok(report.po!.openPos.every((open) => !open.booked));
+  });
+});
