@@ -27,7 +27,14 @@ Two closed sets of old Shopify orders count exactly like `#B-`. The rule is `old
 | Order total | Above $0 | Above $0 |
 | Orders found Dec 24, 2026 | 54 | 20 |
 
-An old order is left out when the same company already has a `#B-` order within $1 and 3 days. The sync message names any it leaves out. On Dec 24, 2026 there were none. The $0 and `#B-` checks apply only when an order is first saved. After that, changes in HubSpot always reach ARK, and a later match is named in the sync message as a possible double count the next time the old order changes in HubSpot.
+A new old order of $0 is not saved. After an order is saved, every change in HubSpot reaches ARK.
+
+**Possible duplicates.** An old order is flagged when the same company has:
+
+- a paid `#B-` order within $1 and 3 days (each `#B-` order can match one old order), or
+- an earlier old order within $1 on the same date. `#FL-1061` matches `#FL-1056` this way (Kava Daddy, $265.92, July 27, 2022).
+
+A flagged order is saved in `orders` at $0 with no lines, like a cancelled order, so no total counts it. Its real amount and lines are in `old_order_duplicates`. An admin picks Keep (the order counts) or Exclude (it stays at $0), and a sync never changes that choice. The sync message names the orders still waiting. Code: `src/lib/sources/old-order-duplicates.ts`, called by `persistBundle` on every HubSpot save.
 
 Headline revenue, SKU mix, and channel trends sum Direct and sales TO only. Sales through is HubSpot `#K-` / `#DSD-` / `#U-` on the channel tabs and the through side of the distributor panel. Shopify, the KEHE sales sheet, and DSD Drive reports are not used for those KPIs.
 

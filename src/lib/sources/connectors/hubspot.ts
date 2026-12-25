@@ -830,6 +830,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
         return { id, name: profile.name, industryType: profile.industryType };
       })
       .filter((row): row is HubSpotLinkedCompany => Boolean(row));
+    const oldDirect = oldDirectKind(properties) != null;
     const orderKey = properties.kehe_order_key || properties.dsd_order_key || null;
     const companyId = retailerCompanyId(linked, orderKey, fromContacts.get(order.id), (id) => companyById.get(id)?.name);
     const profile = companyId ? companyById.get(companyId) : undefined;
@@ -839,7 +840,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       companyIndustryType: profile?.industryType ?? null,
       sourceStore: properties.hs_source_store,
       tags: properties.hs_tags,
-      oldDirect: oldDirectKind(properties) != null,
+      oldDirect,
     });
     if (classified.segment === "ignore") continue;
     const partnerName = hubspotThroughPartner(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction);
@@ -865,6 +866,7 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
       ...orderFillFields(properties),
       hubspotObjectId: order.id,
       hubspotOrderName: blankToNull(orderName),
+      oldDirect,
       lines: amounts.lines,
     });
   }

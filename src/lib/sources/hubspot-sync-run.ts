@@ -9,10 +9,10 @@ import {
   type HubSpotLane,
   type HubSpotSyncState,
 } from "@/lib/sources/hubspot-sync-cursor";
-import { oldDirectNote, planOldDirect, type OldDirectMatch, type SavedBOrder } from "@/lib/sources/hubspot-old-direct";
 import { runHubSpotLanes } from "@/lib/sources/hubspot-sync-lanes";
+import { waitingOldDuplicatesNote } from "@/lib/sources/old-order-duplicates";
 import { emptyPull, persistBundle, refreshDerivedTables } from "@/lib/sources/persist";
-import type { OrderDraft, SyncResult } from "@/lib/sources/types";
+import type { SyncResult } from "@/lib/sources/types";
 
 const CONTACT_PAGE = 300;
 const GEOCODE_MS = 30_000;
@@ -20,80 +20,20 @@ const GEOCODE_MS = 30_000;
 export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, syncRunId: string): Promise<SyncResult> {
   const token = hubspotAccessToken();
   if (!token) return { ok: false, message: "HUBSPOT_ACCESS_TOKEN is empty." };
-  const leftOut: OldDirectMatch[] = [];
-  const check: OldDirectMatch[] = [];
   const result = await runHubSpotLanes({
     load: (lane) => loadLane(sql, organizationId, lane),
     fetch: async (state, deadline) => {
       const companyIds = state.stream === "contacts" ? await contactCompanyPage(sql, organizationId, state) : [];
       return fetchHubSpotStreamPage(token, state, deadline, companyIds, companyIds.length < CONTACT_PAGE);
     },
-    save: async (page, state) => {
-      const plan = state.lane === "old_direct" && page.orders.length ? await oldDirectPlan(sql, organizationId, page.orders) : null;
-      const orders = plan?.save ?? page.orders;
-      const bundle = { ...emptyPull(""), ...page, orders, skipRaw: true, deferDerived: true };
-      await persistBundle(sql, { organizationId, source: "hubspot", partner: "", syncRunId, bundle });
-      if (!plan) return;
-      leftOut.push(...plan.leftOut);
-      check.push(...plan.check);
-      await clearArrivals(sql, organizationId, plan.save);
+    save: (page) => {
+      const bundle = { ...emptyPull(""), ...page, skipRaw: true, deferDerived: true };
+      return persistBundle(sql, { organizationId, source: "hubspot", partner: "", syncRunId, bundle });
     },
     saveState: (state) => saveLane(sql, organizationId, state),
     derive: () => refreshDerivedTables(sql, organizationId, GEOCODE_MS),
   });
-  return { ok: true, message: `${result.message}${oldDirectNote(leftOut, check)}`, continue: result.continue };
-}
-
-async function oldDirectPlan(sql: Sql, organizationId: string, orders: readonly OrderDraft[]) {
-  const ids = orders.map((order) => order.externalId);
-  const [bOrders, saved] = await Promise.all([
-    savedBOrders(sql, organizationId, orders),
-    sql`
-      SELECT external_id FROM orders
-      WHERE organization_id = ${organizationId} AND source = 'hubspot' AND external_id = ANY(${ids})
-    `,
-  ]);
-  return planOldDirect(orders, bOrders, new Set(saved.map((row) => String(row.external_id))));
-}
-
-/**
- * Saving a new order notes when it arrived, and an arrival after a "Remove from my list" brings the location back.
- * An order from 2022 or 2023 is not news, so it counts as old, like every order saved before arrivals were kept.
- * Runs for every old order read, so a sync cut off after the save is put right by the next one.
- */
-async function clearArrivals(sql: Sql, organizationId: string, orders: readonly OrderDraft[]) {
-  if (!orders.length) return;
-  await sql`
-    DELETE FROM order_arrivals
-    WHERE order_id IN (
-      SELECT id FROM orders
-      WHERE organization_id = ${organizationId} AND source = 'hubspot'
-        AND external_id = ANY(${orders.map((order) => order.externalId)})
-    )
-  `;
-}
-
-/** Paid `#B-` orders of the same companies, to catch an old order that was entered again under a `#B-` name. */
-async function savedBOrders(sql: Sql, organizationId: string, orders: readonly OrderDraft[]): Promise<SavedBOrder[]> {
-  const companyIds = [...new Set(orders.flatMap((order) => order.accountExternalId ?? []))];
-  const rows = await sql`
-    SELECT o.hubspot_order_name AS name, a.external_id AS company_id, o.revenue, o.ship_date::text AS ship_date
-    FROM orders o
-    JOIN accounts a ON a.id = o.account_id
-    WHERE o.organization_id = ${organizationId}
-      AND o.source = 'hubspot'
-      AND o.hubspot_order_name ~* '^#?B-'
-      AND o.revenue > 0
-      AND o.ship_date IS NOT NULL
-      AND a.external_id = ANY(${companyIds})
-    ORDER BY o.ship_date, o.id
-  `;
-  return rows.map((row) => ({
-    name: String(row.name),
-    companyId: String(row.company_id),
-    revenue: Number(row.revenue),
-    shipDate: String(row.ship_date),
-  }));
+  return { ok: true, message: `${result.message}${await waitingOldDuplicatesNote(sql, organizationId)}`, continue: result.continue };
 }
 
 async function loadLane(sql: Sql, organizationId: string, lane: HubSpotLane): Promise<HubSpotSyncState> {

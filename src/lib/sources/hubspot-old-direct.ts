@@ -1,5 +1,4 @@
 import { normalizeHubSpotOrderName } from "@/lib/sources/hubspot-sales-segment";
-import type { OrderDraft } from "@/lib/sources/types";
 
 /**
  * Two closed sets of Direct orders that have no `#B-` name in HubSpot:
@@ -9,7 +8,8 @@ import type { OrderDraft } from "@/lib/sources/types";
  *   since then are named `#B-`.
  *
  * Every part of a rule has to match, so a new order can never fall in. The other `#B-` rules then apply unchanged:
- * dates, company, channel, and cancelled or refunded orders counting $0. `planOldDirect` leaves out $0 orders.
+ * dates, company, channel, and cancelled or refunded orders counting $0. A new $0 order is not saved
+ * (old-order-duplicates.ts).
  */
 const WHOLESALE_STORE = "florida-leilo.myshopify.com";
 
@@ -46,55 +46,55 @@ function within(ms: number, range: { from: string; before: string }) {
   return ms >= Date.parse(range.from) && ms < Date.parse(range.before);
 }
 
-/** A `#B-` order already in ARK, to compare an old order with. */
-export type SavedBOrder = { name: string; companyId: string; revenue: number; shipDate: string };
-
 const SAME_AMOUNT = 1;
 const SAME_DATE_DAYS = 3;
 
-export type OldDirectMatch = { order: OrderDraft; match: SavedBOrder };
+/** An order as the duplicate check sees it. `revenue` is the real amount, also while the order is held at $0. */
+export type DuplicateCandidate = {
+  externalId: string;
+  name: string;
+  companyId: string | null;
+  revenue: number;
+  shipDate: string | null;
+};
 
 /**
- * Which old orders to save. A new one needs to be paid, and is left out when it is already in ARK as a `#B-` order:
- * same company, within $1 and within 3 days. Each `#B-` order can account for one old order only.
- * One that is already saved always goes through, so a later change in HubSpot (even to $0) reaches ARK. If it now
- * matches a `#B-` order it is reported, not removed.
+ * Old orders that look like a sale ARK already has, each with the order it matches:
+ *
+ * - a `#B-` order of the same company, within $1 and within 3 days. Each `#B-` order can match one old order only.
+ * - or an earlier old order of the same company, within $1 and with the same date (`#FL-1061` and `#FL-1056`).
+ *
+ * The result does not depend on the order of the input. A match only flags: a person chooses what counts.
  */
-export function planOldDirect(
-  orders: readonly OrderDraft[],
-  bOrders: readonly SavedBOrder[],
-  savedIds: ReadonlySet<string>,
-) {
-  const save: OrderDraft[] = [];
-  const leftOut: OldDirectMatch[] = [];
-  const check: OldDirectMatch[] = [];
-  const used = new Set<SavedBOrder>();
-  for (const order of orders) {
-    const saved = savedIds.has(order.externalId);
-    if (!saved && !(Number(order.revenue) > 0)) continue;
-    const match = bOrders.find((other) => !used.has(other) && isSameSale(order, other));
-    if (match) used.add(match);
-    if (match) (saved ? check : leftOut).push({ order, match });
-    if (match && !saved) continue;
-    save.push(order);
+export function findOldDuplicates(
+  oldOrders: readonly DuplicateCandidate[],
+  bOrders: readonly DuplicateCandidate[],
+): Map<string, DuplicateCandidate> {
+  const matches = new Map<string, DuplicateCandidate>();
+  const used = new Set<string>();
+  const earlier: DuplicateCandidate[] = [];
+  const candidates = sorted(bOrders);
+  for (const order of sorted(oldOrders)) {
+    const match =
+      candidates.find((other) => !used.has(other.externalId) && isSameSale(order, other, SAME_DATE_DAYS)) ??
+      earlier.find((other) => isSameSale(order, other, 0));
+    if (match) {
+      matches.set(order.externalId, match);
+      used.add(match.externalId);
+    }
+    earlier.push(order);
   }
-  return { save, leftOut, check };
+  return matches;
 }
 
-/** Added to the sync message. Empty when nothing matched. */
-export function oldDirectNote(leftOut: readonly OldDirectMatch[], check: readonly OldDirectMatch[]) {
-  const names = (rows: readonly OldDirectMatch[]) =>
-    rows.map(({ order, match }) => `${order.hubspotOrderName} (${match.name})`).join(", ");
-  const parts: string[] = [];
-  if (leftOut.length) parts.push(`Left out old Direct orders already saved as #B-: ${names(leftOut)}.`);
-  if (check.length) parts.push(`Possible double count, already saved, check in HubSpot: ${names(check)}.`);
-  return parts.length ? ` ${parts.join(" ")}` : "";
+function sorted(orders: readonly DuplicateCandidate[]) {
+  const key = (order: DuplicateCandidate) => `${order.shipDate ?? ""} ${order.name} ${order.externalId}`;
+  return [...orders].sort((a, b) => (key(a) < key(b) ? -1 : 1));
 }
 
-function isSameSale(order: OrderDraft, other: SavedBOrder) {
-  if (!order.accountExternalId || order.accountExternalId !== other.companyId) return false;
-  if (!order.revenue || !order.shipDate) return false;
+function isSameSale(order: DuplicateCandidate, other: DuplicateCandidate, days: number) {
+  if (!order.companyId || order.companyId !== other.companyId) return false;
+  if (!(order.revenue > 0) || !(other.revenue > 0) || !order.shipDate || !other.shipDate) return false;
   if (Math.abs(order.revenue - other.revenue) > SAME_AMOUNT) return false;
-  const days = Math.abs(Date.parse(order.shipDate) - Date.parse(other.shipDate)) / 86_400_000;
-  return days <= SAME_DATE_DAYS;
+  return Math.abs(Date.parse(order.shipDate) - Date.parse(other.shipDate)) / 86_400_000 <= days;
 }

@@ -4,6 +4,7 @@ import { resolveHubSpotAccountParents } from "@/lib/sources/account-hierarchy";
 import { rebuildReadModels } from "@/lib/sources/rebuild-read-models";
 import { geocodePendingLocations } from "@/lib/geocode/run";
 import { chunk } from "@/lib/sources/fields";
+import { holdOldDuplicates } from "@/lib/sources/old-order-duplicates";
 import type {
   AccountDraft,
   ArkBrainSnapshotDraft,
@@ -53,7 +54,7 @@ export async function persistBundle(
   },
 ) {
   const accounts = dedupe(input.bundle.accounts, (account) => account.externalId);
-  const orders = dedupe(input.bundle.orders, (order) => order.externalId);
+  let orders = dedupe(input.bundle.orders, (order) => order.externalId);
   const shipments = dedupe(input.bundle.shipments, (shipment) => shipment.externalId);
   const accountIds = await upsertAccounts(sql, input.organizationId, input.source, accounts);
   if (
@@ -62,6 +63,8 @@ export async function persistBundle(
   ) {
     await resolveHubSpotAccountParents(sql, input.organizationId);
   }
+  // Every HubSpot sync saves through here, so old orders that look like duplicates are held the same way in all of them.
+  if (input.source === "hubspot") orders = await holdOldDuplicates(sql, input.organizationId, orders);
   const orderIds = await upsertOrders(
     sql,
     input.organizationId,
@@ -321,7 +324,9 @@ async function upsertOrders(
       params,
     )) as { id: string; external_id: string; inserted: boolean }[];
     for (const row of rows) ids.set(row.external_id, row.id);
-    await stampArrivals(sql, rows);
+    // An order from 2022 or 2023 is not news: it must not bring back a location someone removed from their list.
+    const old = new Set(group.filter((order) => order.oldDirect).map((order) => order.externalId));
+    await stampArrivals(sql, rows.filter((row) => !old.has(row.external_id)));
   }
   await stampDsdPartners(sql, orders, ids);
   return ids;

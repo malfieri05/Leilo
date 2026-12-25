@@ -739,6 +739,21 @@ export const schemaStatements = [
     seen_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (organization_id, source_file_id, modified_time)
   )`,
+  // Old #FL- and Airgoods-numbered Direct orders that look like a sale ARK already has. The order itself is saved in
+  // orders at $0 with no lines, so no total counts it; its real amount and lines are kept here. choice is null until a
+  // person picks Keep (the order counts) or Exclude (it stays at $0). See src/lib/sources/old-order-duplicates.ts.
+  `CREATE TABLE IF NOT EXISTS old_order_duplicates (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    external_id text NOT NULL,
+    match_external_id text NOT NULL,
+    revenue numeric(14, 2) NOT NULL,
+    lines jsonb NOT NULL DEFAULT '[]',
+    choice text CHECK (choice IN ('keep', 'exclude')),
+    chosen_by text,
+    chosen_at timestamptz,
+    flagged_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, external_id)
+  )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()
