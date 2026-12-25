@@ -93,3 +93,33 @@ describe("KEHE PO lines and status", () => {
     assert.equal(poStageLabel(po({ canceled: true })), "Cancelled");
   });
 });
+
+describe("queryKehePos", () => {
+  it("adds up lines with the same name before comparing them with the change log", async () => {
+    const { queryKehePos } = await import("@/lib/supply/kehe-po-load");
+    const line = {
+      id: "1",
+      name: "#B-1",
+      po_date: "2026-12-01",
+      stage: SHIPPED,
+      shipped_on: null,
+      ship_city: null,
+      ship_state_code: null,
+      note: "DC55",
+      canceled: false,
+      line_name: "Single Can | Pina Colada",
+      quantity: 288,
+      master_sku: "Pina Colada – Single Can",
+      line_type: "Product",
+      format: "Single Can",
+      upc: "850031385009",
+    };
+    const sql = {
+      query: async (text: string) => (text.includes("kehe_po_changes") ? [{ id: "1", lines: { "Single Can | Pina Colada": 576 } }] : [line, line]),
+    } as unknown as Parameters<typeof queryKehePos>[0];
+    const [found] = await queryKehePos(sql, "org", "2026-11-01");
+    assert.equal(found!.lines.length, 1);
+    assert.equal(found!.lines[0]!.units, 576);
+    assert.equal(found!.lines[0]!.firstUnits, 576);
+  });
+});

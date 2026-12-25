@@ -11,6 +11,8 @@ import { receiptKey, type IntervalReceipt } from "@/lib/supply/dc-movement";
 const DAY_MS = 86_400_000;
 /** Open lines tried together when matching a drop; more than this falls back to oldest-first. */
 const MAX_SUBSET_LINES = 12;
+/** Pending lines tried as any subset when booking; more than this and only the oldest-first runs are tried. */
+const MAX_BOOKING_SUBSET_LINES = 6;
 
 /**
  * Part of one PO's line for a DC × SKU. A line still on order is "active": when KEHE's On PO drops by it, it was
@@ -104,7 +106,7 @@ function compareSegments(a: PoSegment, b: PoSegment) {
   return a.poDate.localeCompare(b.poDate) || a.poName.localeCompare(b.poName) || a.kind.localeCompare(b.kind);
 }
 
-type Option = { take: number; receive: { state: SegmentState; units: number; partial: boolean }[]; score: number[] };
+type Option = { book: SegmentState[]; receive: { state: SegmentState; units: number; partial: boolean }[]; score: number[] };
 
 /**
  * Matches one DC × SKU's KEHE On PO over the stock reports to its HubSpot PO lines.
@@ -148,8 +150,14 @@ export function matchDcSku(dcCode: string, upc: string, points: PoPoint[], segme
 function seedOpen(states: SegmentState[], first: PoPoint) {
   const target = first.onPo ?? 0;
   // POs dated by the report first; ones dated a few days after it only when those cannot add up to On PO.
-  const dated = seedChoice(states, first, target, first.date);
-  const chosen = dated ?? seedChoice(states, first, target, addDays(first.date, KEHE_PO_BOOKING_LEAD_DAYS));
+  // Lines still active in HubSpot before cancelled ones: a cancelled part is on order only if KEHE has not caught up.
+  const lag = addDays(first.date, KEHE_PO_BOOKING_LEAD_DAYS);
+  const active = states.filter((state) => state.segment.kind === "active");
+  const chosen =
+    seedChoice(active, first, target, first.date) ??
+    seedChoice(states, first, target, first.date) ??
+    seedChoice(active, first, target, lag) ??
+    seedChoice(states, first, target, lag);
   const matchedExactly = chosen != null;
   const picked = new Set(chosen ?? closestSeed(states, first, target));
   for (const state of states) {
@@ -209,7 +217,15 @@ function matchInterval(
   const curPo = current.onPo ?? 0;
   const bookBy = addDays(current.date, KEHE_PO_BOOKING_LEAD_DAYS);
   const pending = states.filter((state) => state.status === "pending" && state.segment.poDate <= bookBy);
-  const due = pending.filter((state) => state.segment.poDate <= current.date).length;
+  // KEHE may book any of the pending lines, not only the oldest: a PO cancelled before KEHE booked it never shows up.
+  const bookings = pending.length <= MAX_BOOKING_SUBSET_LINES ? subsets(pending) : pending.map((_, index) => pending.slice(0, index)).concat([pending]);
+  // How far a booking is from "every active line dated by the report": lines missed, lines booked early or cancelled.
+  const bookingCost = (book: SegmentState[]) => {
+    const inBook = new Set(book);
+    const missed = pending.filter((state) => !inBook.has(state) && state.segment.kind === "active" && state.segment.poDate <= current.date).length;
+    const odd = book.filter((state) => state.segment.kind === "cancelled" || state.segment.poDate > current.date).length;
+    return [missed, odd, book.reduce((sum, state) => sum + pending.indexOf(state), 0)];
+  };
   // Lines KEHE has on order that can leave it now: a cancelled part any time, an active one once Leilo has shipped it.
   const open = states.filter(
     (state) =>
@@ -222,17 +238,18 @@ function matchInterval(
   const rose = !known || current.onHand! > previous.onHand!;
 
   let best: Option | null = null;
-  const consider = (take: number, receive: Option["receive"], partial: boolean) => {
+  const consider = (book: SegmentState[], receive: Option["receive"], partial: boolean) => {
     const delivered = receive.reduce((sum, item) => sum + (item.state.segment.kind === "active" ? item.units : 0), 0);
     const indexSum = receive.reduce((sum, item) => sum + open.indexOf(item.state), 0);
-    const score = [outOk(delivered) ? 0 : 1, delivered > 0 && !rose ? 1 : 0, partial ? 1 : 0, take >= due ? 0 : 1, Math.abs(take - due), indexSum, receive.length];
-    if (!best || compareScores(score, best.score) < 0) best = { take, receive, score };
+    const [missed, odd, bookIndex] = bookingCost(book);
+    const score = [outOk(delivered) ? 0 : 1, delivered > 0 && !rose ? 1 : 0, partial ? 1 : 0, missed!, odd!, bookIndex!, indexSum, receive.length];
+    if (!best || compareScores(score, best.score) < 0) best = { book, receive, score };
   };
-  for (let take = 0; take <= pending.length; take += 1) {
-    const added = sumRemaining(pending.slice(0, take));
+  for (const book of bookings) {
+    const added = sumRemaining(book);
     const drop = prevPo + added - curPo;
     if (Math.abs(drop) <= roundingFor(drop)) {
-      consider(take, [], false);
+      consider(book, [], false);
       continue;
     }
     if (drop < 0) continue;
@@ -241,7 +258,7 @@ function matchInterval(
     for (const subset of pool) {
       if (!subset.length || Math.abs(sumRemaining(subset) - drop) > roundingFor(drop)) continue;
       exact = true;
-      consider(take, subset.map((state) => ({ state, units: state.remaining, partial: false })), false);
+      consider(book, subset.map((state) => ({ state, units: state.remaining, partial: false })), false);
     }
     if (exact) continue;
     // Oldest open lines in full, then part of the next one: a partial receipt (never of a cancelled part).
@@ -258,23 +275,22 @@ function matchInterval(
       } else break;
     }
     // The weakest explanation, so only where on hand rose.
-    if (rose && receive.length && left <= roundingFor(drop)) consider(take, receive, true);
+    if (rose && receive.length && left <= roundingFor(drop)) consider(book, receive, true);
   }
 
   const base = { from: previous.stamp, to: current.stamp, fromDate: previous.date, toDate: current.date, poDrop: prevPo - curPo };
   const chosen = best as Option | null;
   if (!chosen) {
     // Nothing fits: book the lines that leave the smallest unexplained change (closest to the dated ones on a tie).
-    let take = due;
-    let smallest = Number.POSITIVE_INFINITY;
-    for (let count = 0; count <= pending.length; count += 1) {
-      const left = Math.abs(prevPo + sumRemaining(pending.slice(0, count)) - curPo);
-      if (left < smallest || (left === smallest && Math.abs(count - due) < Math.abs(take - due))) {
-        smallest = left;
-        take = count;
+    let added: SegmentState[] = [];
+    let bestScore: number[] | null = null;
+    for (const book of bookings) {
+      const score = [Math.abs(prevPo + sumRemaining(book) - curPo), ...bookingCost(book)];
+      if (!bestScore || compareScores(score, bestScore) < 0) {
+        bestScore = score;
+        added = book;
       }
     }
-    const added = pending.slice(0, take);
     for (const state of added) state.status = "open";
     return {
       ...base,
@@ -285,7 +301,7 @@ function matchInterval(
       explained: false,
     };
   }
-  const added = pending.slice(0, chosen.take);
+  const added = chosen.book;
   for (const state of added) state.status = "open";
   const delivered: PoReceipt[] = [];
   const cancelled: PoReceipt[] = [];

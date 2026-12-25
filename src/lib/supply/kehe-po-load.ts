@@ -57,6 +57,10 @@ export async function queryKehePos(sql: Sql, organizationId: string, since: stri
   for (const row of asRows(changeRows)) firstSeen.set(str(row.id), (row.lines ?? {}) as Record<string, unknown>);
 
   const byId = new Map<string, KehePo>();
+  const byLine = new Map<
+    string,
+    { id: string; lineName: string; masterSku: string | null; lineType: string; upc: string | null; quantity: number; perUnit: number }
+  >();
   for (const row of asRows(lineRows)) {
     const id = str(row.id);
     let po = byId.get(id);
@@ -77,19 +81,26 @@ export async function queryKehePos(sql: Sql, organizationId: string, since: stri
     }
     const lineName = str(row.line_name);
     if (!lineName) continue;
-    const perUnit = str(row.format) === "4-Pack" ? 4 : 1;
-    const first = firstSeen.get(id)?.[lineName];
-    po.lines.push(
-      kehePoLine({
-        lineName,
-        masterSku: str(row.master_sku) || null,
-        lineType: str(row.line_type),
-        upc: str(row.upc) || null,
-        quantity: num(row.quantity),
-        firstQuantity: first == null ? null : num(first),
-        perUnit,
-      }),
-    );
+    // The change log sums quantities by line name, so lines with the same name are added up here too.
+    const key = `${id}|${lineName}`;
+    const same = byLine.get(key);
+    if (same) {
+      same.quantity += num(row.quantity);
+      continue;
+    }
+    byLine.set(key, {
+      id,
+      lineName,
+      masterSku: str(row.master_sku) || null,
+      lineType: str(row.line_type),
+      upc: str(row.upc) || null,
+      quantity: num(row.quantity),
+      perUnit: str(row.format) === "4-Pack" ? 4 : 1,
+    });
+  }
+  for (const { id, ...line } of byLine.values()) {
+    const first = firstSeen.get(id)?.[line.lineName];
+    byId.get(id)!.lines.push(kehePoLine({ ...line, firstQuantity: first == null ? null : num(first) }));
   }
   return [...byId.values()];
 }

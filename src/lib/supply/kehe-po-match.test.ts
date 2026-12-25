@@ -204,3 +204,32 @@ describe("withToday", () => {
     assert.deepEqual(live.po!.openPos.map((open) => [open.daysOpen, open.late]), [[44, true], [34, false]]);
   });
 });
+
+describe("KEHE PO matching edge cases", () => {
+  it("seeds an active PO over a cancelled one of the same size", () => {
+    const match = run(
+      [po("#B-1", "2026-11-10", 576), po("#B-2", "2026-11-20", 0, { stage: CANCELLED, firstUnits: 576 })],
+      points(["2026-12-01", 100, 576], ["2026-12-03", 640, 0]),
+    );
+    assert.deepEqual(match.intervals[0]!.delivered.map((receipt) => receipt.segment.poName), ["#B-1"]);
+    assert.equal(match.intervals[0]!.cancelled.length, 0);
+  });
+
+  it("books a later PO when an earlier one was cancelled before KEHE booked it", () => {
+    const match = run(
+      [po("#B-1", "2026-12-02", 0, { stage: CANCELLED, firstUnits: 100, shippedOn: null }), po("#B-2", "2026-12-04", 200, { shippedOn: null })],
+      points(["2026-12-01", 50, 0], ["2026-12-05", 40, 200]),
+    );
+    assert.equal(match.intervals[0]!.explained, true);
+    assert.deepEqual(match.intervals[0]!.added.map((segment) => segment.poName), ["#B-2"]);
+  });
+
+  it("books the PO KEHE booked when two share a date", () => {
+    const match = run(
+      [po("#B-1", "2026-12-04", 200, { shippedOn: null }), po("#B-2", "2026-12-04", 300, { shippedOn: null })],
+      points(["2026-12-01", 50, 0], ["2026-12-05", 40, 300]),
+    );
+    assert.deepEqual(match.intervals[0]!.added.map((segment) => segment.poName), ["#B-2"]);
+    assert.equal(match.segments.find((state) => state.segment.poName === "#B-1")!.status, "pending");
+  });
+});
