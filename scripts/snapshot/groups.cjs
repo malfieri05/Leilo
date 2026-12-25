@@ -214,6 +214,15 @@ const GROUPS = {
     const P = lib("directory/params");
     const D = lib("directory");
     const today = M.todayIso();
+    // Goals inputs: average monthly revenue per location and active customers (HubSpot Type), per territory.
+    const RR = lib("run-rate-load");
+    const CC = lib("customer-count");
+    for (const territory of ["nationwide", "california", "southeast"]) {
+      add("goals inputs " + territory, async () => ({
+        avg: await RR.avgRevenuePerLocation({ territory, asOf: today }),
+        active: await CC.activeCustomerCount({ territory, asOf: today }),
+      }));
+    }
     add("radar", async () => {
       const r = await L.loadReorderSnapshot(today);
       if (r.state !== "ready") return r;
