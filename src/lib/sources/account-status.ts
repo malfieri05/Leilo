@@ -68,7 +68,10 @@ export const HEALTH_HIDDEN_TYPES = [
   "Past Distributor",
 ] as const;
 
-/** Industry Type slots for HubSpot companies with Type = Active Distributor. */
+/**
+ * Industry Type slots for HubSpot companies with Type = Active Distributor. Not the same list as
+ * `src/config/distributor-industries.ts`, which decides who is a customer; keep them apart.
+ */
 export const ACTIVE_DISTRIBUTOR_INDUSTRIES = [
   "Regional Distributor",
   "Smoke Shop Cash and Carry/Distributor",

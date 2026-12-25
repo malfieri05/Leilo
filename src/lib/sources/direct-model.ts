@@ -1,7 +1,11 @@
 import { hubspotOverviewChannelSql } from "@/lib/sources/hubspot-sales-segment";
 import type { RegionKey } from "@/lib/sources/sales-overview-model";
 
-/** HubSpot company Industry Types that are distributors, not Direct retailers. */
+/**
+ * HubSpot company Industry Types that are distributors, not Direct retailers. Not the same list as
+ * `src/config/distributor-industries.ts` (it has no Sub-Distributor): this one decides Direct revenue, so merging the
+ * two would move revenue totals.
+ */
 export const DIRECT_DISTRIBUTOR_INDUSTRIES = [
   "Independent Distributor",
   "Mainline Distributor",

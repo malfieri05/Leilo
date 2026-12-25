@@ -37,13 +37,16 @@ describe("locations an average counts", () => {
     assert.equal(averageRunRate(rows).monthly, 150);
   });
 
-  it("still counts a self-distribution chain when one of its rows is a distributor", () => {
-    const chain = [
+  it("still counts a self-distribution chain, once per active store, even when its orders sit on a distributor", () => {
+    const mixed = [
       row({ locationId: "c1", rootId: "c", monthly: 300, share: 3, selfDistribution: true, distributor: true }),
       row({ locationId: "c2", rootId: "c", monthly: 300, share: 3, selfDistribution: true }),
     ];
-    const rows = averagedLocations(chain);
-    assert.equal(rows.length, 3);
-    assert.ok(rows.every((item) => item.locationId === "c2"));
+    assert.equal(averagedLocations(mixed).length, 3);
+    // Only the parent orders, and the parent has a distributor Industry Type: the chain's stores still count.
+    const parentOnly = [row({ locationId: "p", rootId: "p", monthly: 400, share: 4, selfDistribution: true, distributor: true })];
+    const rows = averagedLocations(parentOnly);
+    assert.equal(rows.length, 4);
+    assert.equal(averageRunRate(rows).monthly, 400);
   });
 });

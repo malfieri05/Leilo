@@ -60,8 +60,8 @@ export type LocationRunRateRow = {
   share: number;
   selfDistribution: boolean;
   /**
-   * A distributor or sub-distributor Industry Type (`distributor-industries.ts`): the location's own, or for a store of a
-   * self-distribution chain with none of its own, the chain parent's. Left out of every average (`averagedLocations`).
+   * The location's own Industry Type is a distributor or sub-distributor type (`distributor-industries.ts`), the same
+   * rule the customer count applies to Retailer Map doors. Left out of every average (`averagedLocations`).
    */
   distributor: boolean;
 };
@@ -70,15 +70,18 @@ export type LocationRunRateRow = {
  * The locations an average counts. Only stores with orders have a row, so a self-distribution chain is replaced by
  * one row per active store, each at the chain's run rate ÷ active stores, however many of them the orders sit on.
  * Distributors and sub-distributors (by Industry Type) are not customers: their sales still count in revenue totals,
- * but they are not locations in an average.
+ * but they are not locations in an average. A self-distribution chain's rows stand for its stores, which the customer
+ * count judges one by one, so a chain stays in even when the company its orders sit on has a distributor type.
  */
 export function averagedLocations(rows: readonly LocationRunRateRow[]): LocationRunRateRow[] {
   const out: LocationRunRateRow[] = [];
   const chains = new Map<string, LocationRunRateRow>();
   for (const row of rows) {
-    if (row.distributor) continue;
-    if (!row.selfDistribution) out.push(row);
-    else if (!chains.has(row.rootId)) chains.set(row.rootId, row);
+    if (row.selfDistribution) {
+      if (!chains.has(row.rootId)) chains.set(row.rootId, row);
+    } else if (!row.distributor) {
+      out.push(row);
+    }
   }
   for (const row of chains.values()) {
     for (let i = 0; i < Math.max(1, row.share); i += 1) out.push(row);
@@ -91,12 +94,10 @@ export async function queryLocationRunRates(sql: Sql, organizationId: string, te
   const rows = await runRateQuery(sql, organizationId, territory, asOf, (asOfSlot) =>
     `SELECT x.loc_id::text AS loc_id, x.root_id::text AS root_id, x.rr_first::text AS rr_first, x.rr_monthly, x.rr_too_early, x.rr_share,
             x.rr_self, ${asOfSlot}::text AS rr_as_of,
-            ${distributorIndustrySql(`CASE WHEN x.rr_self THEN COALESCE(${industrySql("h", "a")}, ${industrySql("hr", "r")}) ELSE ${industrySql("h", "a")} END`)} AS rr_distributor
+            ${distributorIndustrySql(industrySql("h", "a"))} AS rr_distributor
      FROM rr_loc x
      JOIN accounts a ON a.id = x.loc_id
-     LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id
-     LEFT JOIN accounts r ON r.id = x.root_id
-     LEFT JOIN hubspot_industry hr ON hr.lookup_key = 'id:' || r.external_id`);
+     LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id`);
   return rows.map((row) => ({
     locationId: String(row.loc_id),
     rootId: String(row.root_id),
