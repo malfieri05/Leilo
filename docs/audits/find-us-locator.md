@@ -3,8 +3,9 @@
 Checked Dec 24, 2026. The sheet, HubSpot and the database were only read. Nothing was written to the sheet.
 
 - **Sheet:** "Leilo locations (synced with Leilo.com)", tab `CURRENT`, last edited Dec 10, 2026. ARK's service account can view it but not edit it.
-- **Should be listed:** exactly what the Retailer Map shows when it opens. That is every HubSpot location with a paid order whose ARK customer type is Key, At risk, New or Mature (`src/config/store-locator.ts`).
-- **Files:** [`find-us-changes.csv`](find-us-changes.csv) has every add, remove and change with its reason and HubSpot link. [`find-us-proposed.csv`](find-us-proposed.csv) is the full proposed list in the sheet's own columns.
+- **Should be listed:** exactly what the Retailer Map shows when it opens. That is every HubSpot location with a paid order whose ARK customer type is Key, At risk, New or Mature (`src/config/store-locator.ts`), and every store of a self-distribution chain.
+- **Weston's rules (Dec 24, 2026):** a store already on the sheet keeps the sheet's name. New stores use HubSpot's name. A row that is not in HubSpot is never removed, only marked for review. Customers in HubSpot stay listed even without a paid order. Phones stay blank on new rows.
+- **Files:** [`find-us-changes.csv`](find-us-changes.csv) has every line with its reason and HubSpot link. [`find-us-proposed.csv`](find-us-proposed.csv) is the full proposed list in the sheet's own columns. [`find-us-legal-names.csv`](find-us-legal-names.csv) lists the names to fix in HubSpot.
 
 ## Counts
 
@@ -13,78 +14,85 @@ All counts are locations.
 | | Locations |
 | --- | --- |
 | On the sheet now | 2,200 |
-| Should be listed | 2,527 |
-| Already on the sheet, stay | 820 |
-| of those, name or address to change | 612 |
-| **ADD** | **1,707** |
-| **REMOVE** | **1,380** |
+| Should be listed | 2,567 |
+| Already on the sheet, stay | 848 |
+| of those, address to **CHANGE** | 65 |
+| **ADD** | **1,719** |
+| **REMOVE** | **698** |
+| **REVIEW** by hand, stay until then | **664** |
+| **KEEP**, customer in HubSpot without a paid order | **15** |
+| Proposed list | 3,221 |
 
-Of the 2,527, 373 have no map pin in ARK because their address could not be placed. They still belong on the list.
+The 664 to review include 25 of the 848. The other 639 and the 15 are extra rows that stay on the sheet, which is why the proposed list is longer than 2,567.
 
-## Read this before removing anything
+Of the 2,567, 378 have no map pin in ARK because their address could not be placed. They still belong on the list.
 
-1. **582 of the rows to remove are not in HubSpot at all**, and many belong to chains. HubSpot may only have the chain, or the stores may buy from a distributor that sends no store list. Someone who knows these accounts should look first:
+## Self-distribution chains
 
-   | Chain | Rows not in HubSpot |
-   | --- | --- |
-   | Cloud 9 Smoke & Vape | 50 |
-   | Shag | 13 |
-   | Savi Provisions | 10 |
-   | Smoker's Destiny | 9 |
-   | Hookah Hookup | 8 |
-   | Sprouts | 7 |
-   | Wild Side Smoke Shop | 7 |
-   | Erewhon | 6 |
-   | Pimo Liquors | 5 |
+Leilo ships to one store and that store supplies the others, so the others have no orders. HubSpot marks them with **Self-Distribution**. Seven chains have it. The rule adds 39 locations and turns one Past location active (Island Vibes Orlando).
 
-2. **42 rows are customers in HubSpot but have no paid order in ARK.** Their HubSpot Type is Key, Customer, At Risk or New. Most are branches of Smokers Haven (New Hampshire) and Ra Shop (Louisiana), where the chain probably orders through one location. The rule removes them. They may well sell Leilo.
-3. **HubSpot names are not written for shoppers.** Some would look wrong on the website: "Falcon Wings llc", "Terra Convenience (BMB Oil, INC)", "7-11 #38062 (York) Ave 54".
+| Chain | Locations listed | Added by the rule | Orders are on | Customer type |
+| --- | --- | --- | --- | --- |
+| Ra Shop | 14 | 13 | #5 Baton Rouge (Nicholson) | Mature |
+| Smokers Haven | 13 | 12 | Laconia (979 Union Ave) | Key |
+| Sonder Unlimited (Roots & Leaves, Colorado Mountain Kava) | 9 | 7 | Mile High Kava, Colorado Mountain Kava | Key |
+| Island Kava | 3 | 2 | Lindenhurst | Key |
+| Northland Vapor | 3 | 2 | South Fargo (25th St S) | Key |
+| Acadia Canna & Kratom | 3 | 2 | Rochester | Mature |
+| Island Vibes | 3 | 1 | Island Vibes Franchise inc | Mature |
 
-## ADD: 1,707
+For Island Vibes only the franchise company is marked in HubSpot, not its stores. Its Orlando store last ordered in July 2024. HubSpot also has the Cape Coral store as the parent of the franchise company, so Cape Coral is treated as the parent record and is not listed.
+
+## ADD: 1,719
 
 | Customer type | Locations |
 | --- | --- |
-| Mature | 686 |
+| Mature | 688 |
 | New | 372 |
 | At risk | 344 |
-| Key | 305 |
+| Key | 315 |
 
-Most are in CA (558), NY (145), CO (143), FL (139) and TX (105).
+Most are in CA (558), CO (148), NY (146), FL (140) and TX (105).
 
 Check these before they go on the site. Each has a note in the changes file.
 
 - 79 have no street in HubSpot, so a shopper could not find them.
+- 6 have a delivery note in their HubSpot address, such as "Please deliver between 12-7pm". It would show on the website.
 - 11 have an Industry Type that is probably not a store: Manufacturer, Sub-Distributor, Online Retailer, Supplement or Partner.
 - 3 are outside the United States (British Virgin Islands, Cayman Islands).
 
-## REMOVE: 1,380
+## REMOVE: 698
+
+Only rows matched to a HubSpot company whose type is not listed.
 
 | Reason | Rows |
 | --- | --- |
-| Not found in HubSpot | 582 |
-| Past customer | 510 |
-| In HubSpot, but no paid order in ARK, so no customer type | 231 |
-| Second row for a store that is already matched | 57 |
+| Past customer | 509 |
+| No paid order in ARK, HubSpot Type Prospect | 127 |
+| No paid order in ARK, HubSpot Type blank | 47 |
+| No paid order in ARK, HubSpot Type Past Distributor | 6 |
+| No paid order in ARK, HubSpot Type Active Distributor | 5 |
+| No paid order in ARK, HubSpot Type Past Customer | 3 |
+| No paid order in ARK, HubSpot Type Partner | 1 |
 
-HubSpot Type of the 231: Prospect 127, blank 47, Key 21, Customer 19, Past Distributor 6, Active Distributor 5, Past Customer 3, and one each of At Risk, New and Partner.
+## REVIEW: 664
 
-"Not found" means no HubSpot company matched by street, by ZIP and house number, or by name in the same city. A store that moved and changed its name would also land here.
+These stay on the sheet until someone looks.
 
-## CHANGE: 612
-
-| What differs | Rows |
+| Reason | Rows |
 | --- | --- |
-| Name only | 548 |
-| Address only | 40 |
-| Both | 24 |
+| Not in HubSpot – review | 582 |
+| Second row for a store that is already matched | 57 |
+| Same address, very different name | 25 |
 
-Most name changes are wording. About 350 are Sprouts, for example "Sprouts (Mesa) #43" and "Sprouts Farmers Market #43 – Mesa, AZ". Differences in capitals, punctuation and common abbreviations are not counted, and those rows keep the sheet's text. Most suite differences are left out too, but a few still show as address changes ("Street D124" and "Street, D124").
+"Not in HubSpot" means no HubSpot company matched by street, by ZIP and house number, or by name in the same city. A store that moved and changed its name would also land here. Many belong to chains: Cloud 9 Smoke & Vape (50 rows), Shag (13), Savi Provisions (10), Smoker's Destiny (9), Hookah Hookup (8), Sprouts (7), Wild Side Smoke Shop (7), Erewhon (6), Pimo Liquors (5).
 
-23 rows have the right address but a very different name. Seven are Wild Side stores that HubSpot calls Purple Haze. Either the store changed or HubSpot uses a company name. Check these by hand:
+The 25 with a different name keep the sheet's name. Seven are Wild Side stores that HubSpot calls Purple Haze. Either the store changed or HubSpot uses a company name.
 
 | Sheet row | Name on the sheet | Name in HubSpot | Address on the sheet |
 | --- | --- | --- | --- |
 | 21 | SIP N'NIP MARKET | SQUARE K LLC/DBA SIPN'NIP MARKET | 27792 Aliso Creek RD ste B100, Aliso Viejo, CA, 92656 |
+| 32 | Elevate Island | Roots & Leaves – The Vibery | 6200 Smith Bay Road Suite 3, Red Hook, St. Thomas, 00802 |
 | 113 | Gourmet A'Fare | Lincoln Market Greenpoint | 1133 Manhattan Ave, Brooklyn, NY, 11222 |
 | 184 | 7-Eleven - Los Angeles_106 | 7-11 #38062 (York) Ave 54 | 5326 York Blvd, Los Angeles, CA 90042 |
 | 252 | Wild Side Smoke Shop | Purple Haze Smoke Shop - Los Angeles, CA (11279 Santa Monica Blvd) | 11279 Santa Monica Blvd Los Angeles CA 90025 |
@@ -103,10 +111,23 @@ Most name changes are wording. About 350 are Sprouts, for example "Sprouts (Mesa
 | 1486 | Earth Fare | Sprouts Farmers Market #549 – Concord, NC | 8885 Christenbury Pkwy, Concord, NC 28027 |
 | 1626 | Wild Side Smoke Shop | Purple Haze Smoke Shop - Northridge, CA | 8678 Lindley Ave. Northridge CA 91325 |
 | 1637 | Wild Side Smoke Shop | Purple Haze Smoke Shop - Studio City, CA | 4358 Laurel Canyon Blvd Studio City CA 91604 |
+| 1640 | North Land Vapor | Northland Vapor – Fargo (45th St S) | 4265 45th St S, Fargo, MN, 58104 |
 | 1734 | Wild Side Smoke Shop | Purple Haze Smoke Shop - Los Angeles, CA (3101 Overland Ave) | 3101 Overland Ave Unit C Los Angeles CA 90025 |
 | 1873 | Bob's Market - National | Bob's Food Mart & Liquors | 10000 National Blvd, Los Angeles, CA 90034 |
 | 1901 | Wild Side Smoke Shop | Smoke Zone Smoke Shop - Manhattan, KS | 708 N. Manhattan Ave Manhattan KS 66502 |
 | 2079 | Orangily | SPARKLING HAMILTON COUNTY LLC (D.B.A. Loren's Alcohol-Free Beverages) | 5790 East Main Street, Carmel, Indiana 46033 |
+
+## KEEP: 15
+
+Customers in HubSpot (Type Key, Customer, At Risk or New) with no paid order in ARK. They stay listed. The changes file names them.
+
+## CHANGE: 65
+
+Only the address changes. The sheet's name stays, also on the 600 rows where HubSpot words it differently. Differences in capitals, punctuation and common abbreviations are not counted. Most suite differences are left out too, but a few still show ("Street D124" and "Street, D124").
+
+## Names to fix in HubSpot: 71
+
+71 listed locations have a HubSpot name that looks like a legal name (LLC, Inc, Corp, Ltd, DBA). On 50 of them it would show on the website, because the row is new.
 
 ## Columns
 
@@ -116,7 +137,7 @@ Most name changes are wording. About 350 are Sprouts, for example "Sprouts (Mesa
 | 2 | `Title` | 2,200 | Company name |
 | 3 | `Address` | 2,200 (8 hold only commas) | Street address, Street address 2, City, State, Postal code, as "street, city, ST 12345" |
 | 4 | `Website` | 1,231 | Website URL, else Company domain name. New rows only |
-| 5 | `Phone` | 556 | Phone number. **Left blank on new rows**: 1,364 have one, but some may be an owner's own phone |
+| 5 | `Phone` | 556 | Phone number. **Left blank on new rows**: 1,370 have one, but some may be an owner's own phone |
 | 6 | `Categories` | 1,315 | Industry Type, turned into the words the sheet already uses (Kava Bars becomes Kava Bar). New rows only. Blank when nothing fits |
 | 7 | `Email` | 3 | Not filled |
 | 8 | `Description` | 1 | Not filled |
@@ -124,7 +145,7 @@ Most name changes are wording. About 350 are Sprouts, for example "Sprouts (Mesa
 | 16 | `Priority` | 2,199 (all FALSE) | FALSE on new rows |
 | 17, 18 | `Custom Button Text`, `Custom Button URL` | 0 | Not filled |
 
-On a row that stays, only Title and Address change. Its website, phone, category and hours are kept.
+On a row that stays, only Address changes. Its name, website, phone, category and hours are kept.
 
 ## How stores were matched
 
@@ -141,17 +162,17 @@ To run it again (reads only):
 npx tsx --env-file=.env.local -r ./scripts/snapshot/hook.cjs scripts/find-us-audit.mts
 ```
 
-Five addresses appear twice in the proposed list because HubSpot has two companies there: 18875 Kirkcolm Ln (Porter Ranch, CA), 4976 Newport Ave (San Diego, CA), 130 W Main St (Denison, TX), 42 Cross Creek Ln (Leavenworth, WA) and 415 E Menomonee St (Milwaukee, WI).
+Ten addresses appear twice in the proposed list, half of them because a second row on the sheet stays until someone reviews it. The other five are two HubSpot companies at one address: 18875 Kirkcolm Ln (Porter Ranch, CA), 4976 Newport Ave (San Diego, CA), 130 W Main St (Denison, TX), 42 Cross Creek Ln (Leavenworth, WA) and 415 E Menomonee St (Milwaukee, WI).
 
 ## Plan: an admin page that updates the sheet (not built)
 
-**What an admin sees.** A "Find Us" page under Admin with three lists, Add, Remove and Change, each with counts, reasons and HubSpot links. Every line has a checkbox. Lines that need a person (not in HubSpot, very different name, no street, not a store) start unchecked. A "Keep on the site" choice takes a store out of the Remove list for good, and a "Website name" field lets a store use a different name than HubSpot's.
+**What an admin sees.** A "Find Us" page under Admin with three lists, Add, Remove and Change, each with counts, reasons and HubSpot links. Every line has a checkbox. Lines that need a person (not in HubSpot, very different name, no street, not a store) start unchecked. A "Keep on the site" choice takes a store out of the Remove list for good, and the sheet's name is kept, and a "Website name" field sets the name of a new store when HubSpot's is a legal name.
 
 **What Approve does.**
 
 1. Reads the sheet again and stops if a row in the approval has changed since the page loaded.
 2. Saves a full copy of the tab in ARK, so an update can be undone.
-3. Edits the same tab of the same file, so the link never changes. It changes only the Title and Address cells that were approved, deletes approved rows by their `id` from the bottom up, and adds new rows at the end.
+3. Edits the same tab of the same file, so the link never changes. It changes only the Address cells that were approved, deletes approved rows by their `id` from the bottom up, and adds new rows at the end.
 4. Reads the sheet back, checks the result, and records who approved what.
 
 It never clears or rewrites the tab, so hours, phones and IDs stay.
@@ -166,6 +187,6 @@ It never clears or rewrites the tab, so hours, phones and IDs stay.
 
 **First steps.**
 
-1. Settle the chains and the 42 customers above. Otherwise the first approval takes stores off the site that may sell Leilo.
+1. Look at the 664 rows to review, chains first, and fix the 50 legal names that would show on new rows.
 2. Try one new row with a blank `id` and see whether the locator fills it in. That decides how new rows are added.
 3. Turn off the old "Publish to sheet" button on the Store list page. It uses another rule (a paid order in the last 180 days) and other columns, and its tab, "Find Us export", is not in the sheet.

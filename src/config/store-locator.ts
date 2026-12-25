@@ -6,6 +6,9 @@ import type { DirectoryStatus } from "@/lib/directory/types";
  */
 export const LOCATOR_LISTED_TYPES: readonly DirectoryStatus[] = ["key", "at-risk", "new", "mature"];
 
+/** HubSpot Type of a store that stays on Find Us while ARK has no paid order for it (Weston, Dec 24, 2026). */
+export const LOCATOR_KEPT_HUBSPOT_TYPES: readonly string[] = ["Key Customer", "CUSTOMER", "Mature Customer", "New Customer", "At Risk Customer"];
+
 export function isListedOnLocator(type: DirectoryStatus | null | undefined) {
   return type != null && LOCATOR_LISTED_TYPES.includes(type);
 }

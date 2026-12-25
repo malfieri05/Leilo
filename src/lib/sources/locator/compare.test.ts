@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { compareLocator, nameCloseness, splitAddress, streetKey, type LocatorCompany } from "@/lib/sources/locator/compare";
+import { compareLocator, nameCloseness, splitAddress, streetKey, type LocatorCompany, looksLikeLegalName } from "@/lib/sources/locator/compare";
 
 const row = (index: number, title: string, address: string) => ({ index, title, address });
 const company = (id: string, name: string, street: string, city = "Austin", state = "TX", zip = "78757", listed = true): LocatorCompany => ({
@@ -91,5 +91,14 @@ describe("Find Us matching", () => {
   it("does not guess between two stores with the same name in one city", () => {
     const companies = [company("a", "Raceway", "1 First St"), company("b", "Raceway", "2 Second St")];
     assert.deepEqual(pairs([row(0, "Raceway", "Austin, TX")], companies), []);
+  });
+});
+
+describe("names that look like legal names", () => {
+  it("finds LLC, Inc, Corp, Ltd and DBA as words of their own", () => {
+    for (const name of ["Falcon Wings llc", "Terra Convenience (BMB Oil, INC)", "H&M Market Corp", "Manna Grocery & Deli LLC.", "SQUARE K LLC/DBA SIPN'NIP MARKET", "Hamilton (D.B.A. Loren's)"]) {
+      assert.equal(looksLikeLegalName(name), true, name);
+    }
+    for (const name of ["Zinc Cafe", "Lincoln Market", "Kava Corporate Lounge", "Allcorp's Deli", "Ra Shop – Slidell"]) assert.equal(looksLikeLegalName(name), false, name);
   });
 });

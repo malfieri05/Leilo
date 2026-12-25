@@ -25,6 +25,11 @@ export type LocatorCompany = {
   /** On the Retailer Map's default set. */
   listed: boolean;
 };
+/** "Falcon Wings llc", "BMB Oil, INC": a company's legal name, not what the sign on the store says. */
+export function looksLikeLegalName(name: string) {
+  return /\b(l\.?\s?l\.?\s?c|l\.?l\.?p|inc|incorporated|corp|corporation|ltd|d\.?\/?b\.?\/?a)\b/i.test(name);
+}
+
 export type MatchKind = "street" | "near street" | "name and city";
 export type LocatorMatch<C extends LocatorCompany = LocatorCompany> = {
   row: SheetRow;
