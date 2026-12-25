@@ -66,6 +66,9 @@ function shared<T extends Shared>(checked: boolean) {
   };
 }
 
+/** In the file only: the table already says which state the report is for. */
+export const FILE_COLUMNS: LeadColumn<Lead>[] = [column("state", "State", (row) => row.state), column("zip", "ZIP", (row) => row.zip)];
+
 export function storeColumns(checked: boolean): LeadColumn<Lead>[] {
   const c = shared<Lead>(checked);
   return [
@@ -89,7 +92,7 @@ export function areaColumns(checked: boolean): LeadColumn<Lead>[] {
     number("age35", "Age 35–44", (row) => row.age35, percent),
     number("age45", "Age 45–64", (row) => row.age45, percent),
     number("age65", "Age 65+", (row) => row.age65, percent),
-    number("married", "Married", (row) => row.married, percent, "People 15 and over who are married, not separated, in the store's Census tract."),
+    number("married", "Married", (row) => row.married, percent, "People 15 and over who are now married, including separated, in the store's Census tract."),
     number("single", "Never married", (row) => row.single, percent, "People 15 and over who have never married, in the store's Census tract."),
     number("jobs", "Jobs in 1 mi", (row) => row.jobs, count, "Jobs located within 1 mile, whoever lives there."),
     number("gym", "Gym", (row) => row.gym, milesText),
@@ -136,8 +139,11 @@ export function sortRows<T>(rows: readonly T[], columns: readonly LeadColumn<T>[
     .map((item) => item.row);
 }
 
+/** Names and addresses come from a public source, so nothing in them may run as a spreadsheet formula. */
+const plain = (value: string) => (/^[+-]/.test(value) && !/^[+-][\d.,]+%?$/.test(value) ? `'${value}` : value);
+
 /** Every column of a list, whichever ones are on screen. */
 export function csvRows<T>(rows: readonly T[], columns: readonly LeadColumn<T>[]): string[][] {
   const unique = columns.filter((item, at) => columns.findIndex((other) => other.key === item.key) === at);
-  return [unique.map((item) => item.label), ...rows.map((row) => unique.map((item) => item.text(row)))];
+  return [unique.map((item) => item.label), ...rows.map((row) => unique.map((item) => plain(item.text(row))))];
 }

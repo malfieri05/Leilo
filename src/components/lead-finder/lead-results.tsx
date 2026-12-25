@@ -5,9 +5,9 @@ import { InfoTip } from "@/components/info-tip";
 import { LeadTable } from "@/components/lead-finder/lead-table";
 import { SlideToggle } from "@/components/slide-toggle";
 import { saveCsv } from "@/components/table-csv";
-import { COVERAGE_WARNING, LEAD_TYPE_NOTES } from "@/config/lead-finder";
+import { COVERAGE_WARNING, LEAD_TYPE_NOTES, STATE_WARNING_CUSTOMERS } from "@/config/lead-finder";
 import { matrixCsv } from "@/lib/export/table-csv";
-import { areaColumns, csvRows, possibleColumns, sortRows, storeColumns, winBackColumns, type LeadColumn, type Sort } from "@/lib/lead-finder/columns";
+import { areaColumns, csvRows, FILE_COLUMNS, possibleColumns, sortRows, storeColumns, winBackColumns, type LeadColumn, type Sort } from "@/lib/lead-finder/columns";
 import { describeFilters } from "@/lib/lead-finder/filters";
 import { RELIGION_GROUPS, type ReligionKey } from "@/lib/lead-finder/religion";
 import type { Coverage, LeadReport } from "@/lib/lead-finder/report";
@@ -34,8 +34,8 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
   const title = list === "leads" ? "New leads" : list === "possible" ? "Possible existing accounts" : "Win back";
   const download = () => {
     const rows =
-      list === "leads" ? csvRows(sortRows(report.leads, [...store, ...area], sort), [...store, ...area])
-      : list === "possible" ? csvRows(sortRows(report.possible, possible, sort), [...possible, ...area])
+      list === "leads" ? csvRows(sortRows(report.leads, [...store, ...area], sort), [...store, ...FILE_COLUMNS, ...area])
+      : list === "possible" ? csvRows(sortRows(report.possible, possible, sort), [...possible, ...FILE_COLUMNS, ...area])
       : csvRows(sortRows(report.winBack, winBack, sort), winBack);
     saveCsv(`${title} ${filters.type} ${filters.state}`, matrixCsv([rows]));
   };
@@ -45,7 +45,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
       <div>
         <h4 className="font-display text-xl text-heading">{describeFilters(filters)}</h4>
         <p className="text-xs text-muted [overflow-wrap:anywhere]">
-          Run {new Date(saved.ranAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} by {saved.ranBy}. Kept as it was on that day.
+          Run {new Date(saved.ranAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York", timeZoneName: "short" })} by {saved.ranBy}. Kept as it was on that day.
         </p>
       </div>
       <CoverageNote coverage={report.coverage} type={filters.type} state={filters.state} />
@@ -61,6 +61,8 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
         . {n(counts.leads)} new leads are left, counted as LOCATIONS.
         {counts.leads > report.leads.length ? ` Showing the ${n(report.leads.length)} nearest to a customer. Add a county or city to see the rest.` : ""}
         {checked ? "" : " Licenses are not checked for this state and type."}
+        {report.unchecked ? ` ${n(report.unchecked)} HubSpot ${report.unchecked === 1 ? "company" : "companies"} in ${filters.state} ${report.unchecked === 1 ? "has" : "have"} no address, so a lead could be one of them.` : ""}
+        {report.partnerGaps?.length ? ` The area of ${report.partnerGaps.join(", ")} is only partly on the map, so some stores may show no DSD partner.` : ""}
       </p>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -107,7 +109,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
         </>
       ) : (
         <>
-          <p className="text-sm text-muted">Past Customers of this Industry Type here, and any Past Customer matched to a listing. They are not counted as new leads.</p>
+          <p className="text-sm text-muted">Past Customers of this Industry Type here, and any Past Customer matched to a listing. They are not counted as new leads. Area and chain filters do not apply to stores the store data does not list.</p>
           <Rows rows={report.winBack} columns={winBack} sort={sort} onSort={setSort} label={title} wide empty="No Past Customers fit these filters." />
         </>
       )}
@@ -125,19 +127,20 @@ function Rows<T extends LeadReport["leads"][number] | LeadReport["winBack"][numb
 }
 
 function CoverageNote({ coverage, type, state }: { coverage: Coverage; type: LeadReport["filters"]["type"]; state: string }) {
-  const { found, customers, stateFound, stateCustomers } = coverage;
+  const { found, customers, stateFound, stateCustomers, stateLicensed } = coverage;
   if (!customers) return <p className="text-sm text-muted">We have no current {type} customers to check the store data against.</p>;
   const share = found / customers;
-  const low = share < COVERAGE_WARNING || (stateCustomers >= 20 && stateFound / stateCustomers < COVERAGE_WARNING);
+  const low = share < COVERAGE_WARNING || (stateCustomers >= STATE_WARNING_CUSTOMERS && stateFound / stateCustomers < COVERAGE_WARNING);
   return (
     <div className={`rounded-2xl border px-4 py-3 text-sm ${low ? "border-[color:var(--badge-warning-text)] bg-[color:var(--badge-warning-bg)] text-[color:var(--badge-warning-text)]" : "border-line text-muted"}`}>
       <span>
         {low ? <strong className="font-semibold">Many stores may be missing. </strong> : null}
         The store data has {Math.round(share * 100)}% of our current {type} customers ({n(found)} of {n(customers)} LOCATIONS)
-        {stateCustomers ? `, and ${Math.round((100 * stateFound) / stateCustomers)}% of those in ${state} (${n(stateFound)} of ${n(stateCustomers)})` : `. We have none in ${state}`}.{" "}
+        {stateCustomers ? `, and ${Math.round((100 * stateFound) / stateCustomers)}% of those in ${state} (${n(stateFound)} of ${n(stateCustomers)})` : `. We have none in ${state}`}.
+        {stateLicensed != null && stateFound ? ` The license check confirms ${n(stateLicensed)} of those ${n(stateFound)}.` : ""}{" "}
       </span>
       <InfoTip
-        text={`Current customers with this Industry Type on the Retailer Map, matched by name and address to open listings of the type. Warns under ${COVERAGE_WARNING * 100}%. This type covers: ${LEAD_TYPE_NOTES[type]}`}
+        text={`Current customers with this Industry Type on the Retailer Map, matched by name and address to listings of the type. Warns under ${COVERAGE_WARNING * 100}%. This type covers: ${LEAD_TYPE_NOTES[type]}`}
         title="How this is counted"
         ariaLabel="How coverage is counted"
       />
@@ -147,7 +150,7 @@ function CoverageNote({ coverage, type, state }: { coverage: Coverage; type: Lea
 
 function ReligionTable({ report }: { report: LeadReport }) {
   const counties = report.counties.filter((county) => county.religion);
-  if (!counties.length) return null;
+  if (!counties.length) return report.filters.state === "CT" && report.counties.length ? <p className="text-xs text-muted">Religion figures are not available for Connecticut, which has changed its counties since 2020.</p> : null;
   const columns: { key: ReligionKey; label: string }[] = [...RELIGION_GROUPS, { key: "other", label: "All other" }, { key: "total", label: "All groups" }];
   return (
     <details className="rounded-2xl border border-line px-4 py-3">

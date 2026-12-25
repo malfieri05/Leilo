@@ -8,9 +8,11 @@ import { isChain, kindsMask, leadTypesOf, typeBit } from "@/lib/lead-finder/clas
 import { csvRows, sortRows, storeColumns, webLink } from "@/lib/lead-finder/columns";
 import { parseCsv } from "@/lib/lead-finder/csv";
 import { areaFiltersFor, describeFilters, readFilters } from "@/lib/lead-finder/filters";
+import { LicenseBook } from "@/lib/lead-finder/license-book";
 import { firstZippedFile, isoDay } from "@/lib/lead-finder/licenses";
-import { addressKey, compareStores } from "@/lib/lead-finder/match";
+import { addressKey, compareStores, streetParts } from "@/lib/lead-finder/match";
 import { religionShares } from "@/lib/lead-finder/religion";
+import { fitReport, scaled } from "@/lib/lead-finder/run";
 import { buildReport, measureCoverage, partnersAt, type CompanyRow, type DoorRow, type PlaceRow } from "@/lib/lead-finder/report";
 
 const typesOf = (name: string, category: string, alike = 1) => {
@@ -177,4 +179,70 @@ test("no score or best-lead wording, since no score passed testing", () => {
     const text = readFileSync(join(folder, name), "utf8");
     assert.doesNotMatch(text, /best lead|top lead|tested score|hot lead/i, name);
   }
+});
+
+test("one road written many ways is one street", () => {
+  const street = (address: string) => streetParts(address)?.street;
+  for (const same of [
+    ["4909 S US Hwy 1", "4909 S US-1", "4909 Highway 1", "4909 South U.S. 1", "4909 US 1"],
+    ["10819 FM 2222", "10819 FM2222", "10819 Ranch Road 2222", "10819 RM-2222"],
+    ["500 State Road 7", "500 SR 7", "500 N State Rd 7"],
+    ["12 First Ave", "12 1st Ave"], ["12 120th St", "12 120 Street"], ["9 Mount Vernon Ave", "9 Mt. Vernon Ave"],
+  ]) assert.equal(new Set(same.map(street)).size, 1, same.join(" / "));
+  assert.notEqual(street("12 State St"), street("12 Main St"));
+  assert.notEqual(street("12 US Hwy 1"), street("12 US Hwy 19"));
+  assert.equal(street("5 Road Runner Way"), "rd");
+});
+
+test("a license is found when the address is written differently, but only under the same name", () => {
+  const row = (key: string, name: string) => ({ key, name, number: name, type: "Package store", expires: null });
+  const book = new LicenseBook([row("1162|main|32708", "WINTER SPRINGS LIQUORS"), row("2214|bijou|80918", "CHEERS LIQUOR MART"), row("50|oak|33602", "PALM LIQUORS")]);
+  const find = (name: string, address: string, zip: string) => book.find({ name, address, zip })?.name ?? null;
+  assert.equal(find("Winter Springs Liquors", "1164 Main St", "32708"), "WINTER SPRINGS LIQUORS");
+  assert.equal(find("Cheers Liquor Mart", "2214 Bijou St", "80909"), "CHEERS LIQUOR MART");
+  assert.equal(find("Anything At All", "50 Oak St", "33602"), "PALM LIQUORS");
+  assert.equal(find("Reef Liquors", "1164 Main St", "32708"), null);
+  assert.equal(find("Reef Liquors", "50 Elm St", "33602"), null);
+  assert.equal(find("Palm Liquors", "50 Oak St", "32708"), null);
+});
+
+test("a customer with no map position is still found by its street address", () => {
+  const bare = { lat: null, lng: null };
+  const result = report({
+    places: [place("a", "Arco", "10 Oak St"), place("b", "Harbor Smoke Shop", "20 Pine St"), place("c", "Third Vapes", "30 Elm St")],
+    companies: [
+      company("c1", "Arco AM PM - Oak", "10 Oak Street", "Key Customer", { ...bare, zip: null }),
+      company("c2", "Harbor Smoke", "20 Pine St", "Past Customer", { ...bare, zip: "33699", city: null }),
+      company("c3", "No Address", "", "Prospect", { ...bare, zip: null, address: null, inState: true }),
+    ],
+  });
+  assert.deepEqual(result.leads.map((lead) => lead.id), ["c"]);
+  assert.deepEqual(result.possible.map((lead) => lead.id), ["b"]);
+  assert.equal(result.unchecked, 1);
+});
+
+test("a Past Customer is placed in its county even when no listing there fits the filters", () => {
+  const input = {
+    companies: [company("p", "Old Friend", "1 Far Rd", "Past Customer", { lat: 28.5, lng: -82.46 })], doors: [door("p", "Old Friend", { past: true })],
+    countyPoints: [{ lat: 27.95, lng: -82.46, countyFips: "12057" }, { lat: 28.5, lng: -82.45, countyFips: "12101" }],
+  };
+  assert.equal(report({ ...input, filters: { type: "Smoke/Head Shop", state: "FL", county: "12057" } }).winBack.length, 0);
+  assert.equal(report({ ...input, filters: { type: "Smoke/Head Shop", state: "FL", county: "12101" } }).winBack.length, 1);
+});
+
+test("filter values fit the database columns", () => {
+  assert.deepEqual([scaled(1.1, 100), scaled(0.29, 100), scaled(12.34, 10), scaled(400, 100), scaled(55000.5, 1), scaled(10_000_000, 1)], [110, 29, 123, 32767, 55001, 10_000_000]);
+});
+
+test("a report too large to send loses its farthest leads only", () => {
+  const full = report({ places: Array.from({ length: 50 }, (_, at) => place(String(at), `Store ${at}`, `${at + 1} Oak St`, { lat: 27 + at / 10 })) });
+  const small = fitReport(full, 9000);
+  assert.ok(small.leads.length > 0 && small.leads.length < 50 && Buffer.byteLength(JSON.stringify(small)) <= 9000);
+  assert.deepEqual(small.leads, full.leads.slice(0, small.leads.length));
+  assert.equal(small.counts.leads, 50);
+});
+
+test("a store name cannot run as a spreadsheet formula", () => {
+  const row = { ...place("a", "-2+3+cmd|' /C calc'!A0", "1 A St"), county: null, license: null, partners: [], customer: null };
+  assert.ok(csvRows([row], storeColumns(false))[1][0].startsWith("'-2"));
 });

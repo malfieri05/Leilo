@@ -1,10 +1,11 @@
-import { GROCERY_TYPES, MAX_SAVED_REPORTS } from "@/config/lead-finder";
+import { GROCERY_TYPES, MAX_REPORT_BYTES, MAX_SAVED_REPORTS } from "@/config/lead-finder";
 import { ensureSchema, getSql, leiloOrganizationId, type Sql } from "@/lib/db";
 import { companyLocationHref } from "@/lib/directory/links";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
 import { typeBit } from "@/lib/lead-finder/classify";
 import { AREA_FILTERS, type LeadFilters } from "@/lib/lead-finder/filters";
 import { cellsAround } from "@/lib/lead-finder/match";
+import { LicenseBook } from "@/lib/lead-finder/license-book";
 import type { Religion } from "@/lib/lead-finder/religion";
 import {
   buildReport, countyKey, licenseNeeded, measureCoverage,
@@ -34,6 +35,9 @@ function toPlace(row: Row): PlaceRow {
   };
 }
 
+/** A filter value in the column's units: a whole number the column's type can hold. */
+export const scaled = (value: number, scale: number) => Math.min(Math.round(value * scale), scale === 1 ? 2_000_000_000 : 32_767);
+
 async function readPlaces(sql: Sql, filters: LeadFilters) {
   const values: unknown[] = [filters.state, typeBit(filters.type)];
   const where = ["state = $1", "(kinds & $2) <> 0"];
@@ -48,7 +52,7 @@ async function readPlaces(sql: Sql, filters: LeadFilters) {
     const value = filters[key];
     if (value == null || (key === "groceryMax" && GROCERY_TYPES.includes(filters.type))) continue;
     // Column names come from AREA_FILTERS, never from the browser. A store with no figure is left out.
-    add(`${column} ${side === "min" ? ">=" : "<="} ?`, value * scale);
+    add(`${column} ${side === "min" ? ">=" : "<="} ?`, scaled(value, scale));
   }
   return (await sql.query(`SELECT ${PLACE_COLUMNS} FROM lead_places WHERE ${where.join(" AND ")} ORDER BY id`, values)).map(toPlace);
 }
@@ -77,15 +81,17 @@ async function readDoors(): Promise<DoorRow[]> {
   }));
 }
 
+/** Throws when the map cannot be read, so a report never says "no partner" by mistake. */
 export async function readPartnerAreas(): Promise<PartnerArea[]> {
   const map = await loadDsdTerritoryMap();
-  if (map.state !== "ready") return [];
+  if (map.state !== "ready") throw new Error("The DSD partner areas could not be read. Try again in a minute.");
   return map.partners
     .filter((partner) => partner.states.length || partner.counties.length || partner.metros.length)
     .map((partner) => ({
-      id: partner.id, name: partner.name, states: partner.states,
+      id: partner.accountId ?? partner.id, name: partner.name, states: partner.states,
       counties: partner.counties.map((county) => countyKey(county.state, county.name)),
       metros: partner.metros.flatMap((metro) => (metro.lat != null && metro.lng != null ? [{ lat: metro.lat, lng: metro.lng }] : [])),
+      unplaced: partner.metros.some((metro) => metro.lat == null || metro.lng == null),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -102,16 +108,18 @@ export async function runLeadReport(filters: LeadFilters): Promise<LeadReport> {
   await ensureSchema();
   const organizationId = await leiloOrganizationId(sql);
   const wantsLicense = licenseNeeded(filters.type, filters.state);
-  const [places, companyRows, doors, partners, licenseRows, countyRows, sources] = await Promise.all([
+  const [places, companyRows, doors, partners, licenseRows, countyRows, sources, pointRows] = await Promise.all([
     readPlaces(sql, filters),
     // Every HubSpot company in the state, customer or not. One with no state is kept, in case its ZIP code matches.
-    sql`SELECT id::text AS id, name, address, postal_code, customer_type, lat, lng FROM accounts
+    sql`SELECT id::text AS id, name, address, postal_code, customer_type, lat, lng, state_code FROM accounts
         WHERE organization_id = ${organizationId} AND source = 'hubspot' AND (state_code = ${filters.state} OR state_code IS NULL OR state_code = '')`,
     readDoors(),
     readPartnerAreas(),
     wantsLicense ? sql`SELECT number, address_key, name, type, expires::text AS expires FROM lead_licenses WHERE state = ${filters.state} AND (expires IS NULL OR expires >= ${todayIso()}::date)` : [],
     sql`SELECT fips, name, religion FROM lead_counties WHERE state = ${filters.state} ORDER BY name`,
     readSources(sql),
+    // One listing per small square and county, to tell which county a Past Customer is in.
+    sql`SELECT DISTINCT ON (cell, county) county, lat, lng FROM lead_places WHERE state = ${filters.state} AND county IS NOT NULL ORDER BY cell, county`,
   ]);
   if (!sources.some((source) => source.key === "places")) throw new Error("The store data has not been loaded yet. An admin has to load it first.");
   if (wantsLicense && !licenseRows.length) throw new Error(`The ${filters.state} license file has not been loaded, so liquor store leads there cannot be checked. An admin can refresh it.`);
@@ -124,18 +132,29 @@ export async function runLeadReport(filters: LeadFilters): Promise<LeadReport> {
       id: String(row.id), name: String(row.name), address, city: cityFromAccountAddress(address), zip: text(row.postal_code), type: text(row.customer_type),
       // The Retailer Map fills a missing pin with its own address match.
       lat: number(row.lat) ?? pin?.lat ?? null, lng: number(row.lng) ?? pin?.lng ?? null, href: companyLocationHref(String(row.id)) ?? "",
+      inState: row.state_code === filters.state,
     };
   });
+  const licenses = licenseRows.map((row) => ({ key: String(row.address_key), number: String(row.number), type: String(row.type), name: text(row.name) ?? "", expires: text(row.expires) }));
   const customers = doors.filter((door) => !door.past && door.industry === filters.type);
   const zipRows = customers.length ? await sql`SELECT id::text AS id, postal_code FROM accounts WHERE id = ANY(${customers.map((door) => door.id)}::uuid[])` : [];
   const zips = new Map(zipRows.map((row) => [String(row.id), text(row.postal_code)]));
-  const coverage = measureCoverage(customers, zips, await readCoverageListings(sql, filters.type, customers, zips), filters.state);
+  const coverage = measureCoverage(customers, zips, await readCoverageListings(sql, filters.type, customers, zips), filters.state, wantsLicense ? new LicenseBook(licenses) : undefined);
 
-  return buildReport({
-    filters, places, companies, doors, partners, coverage, sources,
-    licenses: licenseRows.map((row) => ({ key: String(row.address_key), number: String(row.number), type: String(row.type), name: text(row.name) ?? "", expires: text(row.expires) })),
+  return fitReport(buildReport({
+    filters, places, companies, doors, partners, coverage, sources, licenses,
+    countyPoints: pointRows.map((row) => ({ lat: Number(row.lat), lng: Number(row.lng), countyFips: text(row.county) })),
     counties: countyRows.map((row) => ({ fips: String(row.fips), name: String(row.name), religion: (row.religion as Religion | null) ?? null })),
-  });
+  }));
+}
+
+/** Drops the farthest leads until the report fits in one response. The page says how many of the total it shows. */
+export function fitReport(report: LeadReport, most = MAX_REPORT_BYTES): LeadReport {
+  let fitted = report;
+  while (fitted.leads.length && Buffer.byteLength(JSON.stringify(fitted)) > most) {
+    fitted = { ...fitted, leads: fitted.leads.slice(0, Math.floor(fitted.leads.length * 0.9)) };
+  }
+  return fitted;
 }
 
 /* ---------- Saved reports ---------- */

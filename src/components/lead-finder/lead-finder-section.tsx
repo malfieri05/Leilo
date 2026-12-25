@@ -25,6 +25,6 @@ export async function LeadFinderSection() {
 
 async function load(sql: NonNullable<ReturnType<typeof getSql>>) {
   await ensureSchema();
-  const [partners, saved, sources] = await Promise.all([readPartnerAreas(), listLeadReports(sql), readSources(sql)]);
+  const [partners, saved, sources] = await Promise.all([readPartnerAreas().catch(() => []), listLeadReports(sql), readSources(sql)]);
   return { partners: partners.map(({ id, name }) => ({ id, name })), saved, sources };
 }

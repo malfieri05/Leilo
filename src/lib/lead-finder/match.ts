@@ -58,13 +58,20 @@ export class PointGrid<T extends Point> {
 
 const STREET_WORDS: Record<string, string> = {
   street: "st", avenue: "ave", av: "ave", road: "rd", boulevard: "blvd", drive: "dr", highway: "hwy", lane: "ln",
-  parkway: "pkwy", north: "n", south: "s", east: "e", west: "w", northeast: "ne", northwest: "nw", southeast: "se", southwest: "sw",
+  parkway: "pkwy", mount: "mt", saint: "st", fort: "ft", first: "1st", second: "2nd", third: "3rd", fourth: "4th", fifth: "5th", sixth: "6th", seventh: "7th", eighth: "8th", ninth: "9th", tenth: "10th", north: "n", south: "s", east: "e", west: "w", northeast: "ne", northwest: "nw", southeast: "se", southwest: "sw",
 };
 const DIRECTION = /^(n|s|e|w|ne|nw|se|sw)$/;
 
+/** Numbered roads go by many names: US-1, US Hwy 1, Highway 1, State Road 7, SR 7, FM812, I-35. */
+const NUMBERED_ROAD =
+  /\b(?:u\s?s|state|st|county|co|farm to market|ranch to market|ranch|interstate|old)?[\s-]*(?:highway|hwy|road|rd|route|rte|rt|sr|cr|fm|rm|us|i)[\s.#-]*(?:hwy|highway|rte|route|rd|road|no)?[\s.#-]*(\d{1,4})\b(?!\s*(?:st|nd|rd|th)\b)/i;
+
 /** House number and first word of the street, or null without a number. "27-02 Astoria" is number 2702. */
 export function streetParts(address: string | null | undefined): { number: string; street: string } | null {
-  const words = (address ?? "")
+  const whole = (address ?? "").split(",")[0].trim();
+  const road = /^\d+\S*\s+(.*)$/.exec(whole)?.[1] ?? "";
+  const numbered = NUMBERED_ROAD.exec(road.replace(/\./g, "").replace(/^(?:north|south|east|west|[nsew])\s+/i, ""));
+  const words = (numbered?.index === 0 ? `${/^\S+/.exec(whole)?.[0]} road${numbered[1]}` : whole)
     .toLowerCase()
     .replace(/^(\d+)-(\d+)\b/, "$1$2")
     .replace(/[^a-z0-9 ]/g, " ")
@@ -73,7 +80,8 @@ export function streetParts(address: string | null | undefined): { number: strin
     .map((word) => STREET_WORDS[word] ?? word);
   const number = /^\d+/.exec(words[0] ?? "")?.[0];
   const street = words.slice(1).find((word) => !DIRECTION.test(word));
-  return number && street ? { number, street } : null;
+  // 120th Street is sometimes written 120 Street.
+  return number && street ? { number, street: street.replace(/^(\d+)(?:st|nd|rd|th)$/, "$1") } : null;
 }
 
 export function zip5(value: string | null | undefined) {
@@ -164,7 +172,15 @@ export function compareStores(company: Comparable, listing: Comparable, miles: n
     }
   }
   if (sameAddress) return shared || like >= 0.5 ? "match" : "maybe";
-  if (miles == null) return sameZip && like >= 0.6 ? "maybe" : null;
+  if (miles == null) {
+    // No position and no matching ZIP code: the street address with the same city or the same name is worth a look.
+    const sameCity = Boolean(company.city) && company.city?.toLowerCase() === listing.city?.toLowerCase();
+    if (a != null && b != null && a.number === b.number && a.street === b.street) {
+      if (sameCity) return shared || like >= 0.5 ? "match" : "maybe";
+      if (shared || like >= 0.6) return "maybe";
+    }
+    return (sameZip || (sameCity && like >= 0.8)) && like >= 0.6 ? "maybe" : null;
+  }
   if (miles <= 0.062 && shared) return "match";
   if (miles <= 0.25 && like >= 0.6) return "match";
   if (miles <= 0.02 || (miles <= 1 && like >= 0.6)) return "maybe";

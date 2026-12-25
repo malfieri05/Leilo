@@ -1,11 +1,10 @@
 import { LICENSE_STATES, MAX_LEADS, type LeadType } from "@/config/lead-finder";
 import type { LeadFilters } from "@/lib/lead-finder/filters";
-import { addressKey, compareStores, milesBetween, PointGrid, sameAddress, zip5, type Point } from "@/lib/lead-finder/match";
+import { LicenseBook, type LicenseInfo } from "@/lib/lead-finder/license-book";
+import { addressKey, compareStores, milesBetween, PointGrid, sameAddress, streetParts, zip5, type Point } from "@/lib/lead-finder/match";
 import type { Religion } from "@/lib/lead-finder/religion";
 
 /** The report itself, worked out from rows already read. No database access, so it can be tested alone. */
-
-export type LicenseInfo = { number: string; type: string; name: string; expires: string | null };
 
 export type AreaFacts = {
   income: number | null;
@@ -66,7 +65,8 @@ export type WinBack = {
   listed: boolean;
 };
 
-export type Coverage = { found: number; customers: number; stateFound: number; stateCustomers: number };
+/** stateLicensed: how many of the state's found customers the license check also confirms. Only where licenses are checked. */
+export type Coverage = { found: number; customers: number; stateFound: number; stateCustomers: number; stateLicensed?: number };
 
 export type SourceNote = { key: string; date: string; loadedAt: string };
 
@@ -82,12 +82,16 @@ export type LeadReport = {
   licenseChecked: boolean;
   counties: { name: string; leads: number; religion: Religion | null }[];
   sources: SourceNote[];
+  /** HubSpot companies in the state with no address or map position, so no listing can be matched to them. */
+  unchecked?: number;
+  /** Partners with a city that has no map position, so their area is only partly known. */
+  partnerGaps?: string[];
 };
 
 export type PlaceRow = Omit<Lead, "license" | "customer" | "partners" | "maybe" | "county"> & { countyFips: string | null };
-export type CompanyRow = { id: string; name: string; address: string | null; city: string | null; zip: string | null; type: string | null; lat: number | null; lng: number | null; href: string };
+export type CompanyRow = { id: string; name: string; address: string | null; city: string | null; zip: string | null; type: string | null; lat: number | null; lng: number | null; href: string; inState?: boolean };
 export type DoorRow = { id: string; name: string; address: string; city: string; region: string; lat: number | null; lng: number | null; href: string | null; past: boolean; industry: string | null; lastOrder: string | null };
-export type PartnerArea = { id: string; name: string; states: string[]; counties: string[]; metros: Point[] };
+export type PartnerArea = { id: string; name: string; states: string[]; counties: string[]; metros: Point[]; unplaced?: boolean };
 
 export const isPast = (type: string | null) => /past customer/i.test(type ?? "");
 
@@ -125,12 +129,13 @@ export function buildReport(input: {
   counties: { fips: string; name: string; religion: Religion | null }[];
   coverage: Coverage;
   sources: SourceNote[];
+  /** Every listing's county by position, whatever the filters, to place Past Customers. Defaults to `places`. */
+  countyPoints?: (Point & { countyFips: string | null })[];
 }): LeadReport {
   const { filters, partners } = input;
   const needsLicense = licenseNeeded(filters.type, filters.state);
   const countyNames = new Map(input.counties.map((county) => [county.fips, county.name]));
-  const licenses = new Map<string, LicenseInfo>();
-  for (const { key, ...license } of input.licenses) if (!licenses.has(key)) licenses.set(key, license);
+  const licenses = new LicenseBook(input.licenses);
 
   const current = located(input.doors.filter((door) => !door.past));
   const customerGrid = new PointGrid(current, 0.25);
@@ -147,9 +152,19 @@ export function buildReport(input: {
 
   const companyGrid = new PointGrid(located(input.companies), 0.05);
   const byZip = new Map<string, CompanyRow[]>();
+  const byStreet = new Map<string, CompanyRow[]>();
+  const street = (address: string | null) => {
+    const parts = streetParts(address);
+    return parts ? `${parts.number}|${parts.street}` : null;
+  };
+  let unchecked = 0;
   for (const company of input.companies) {
-    const zip = company.lat == null ? zip5(company.zip) : null;
+    if (company.lat != null) continue;
+    const zip = zip5(company.zip);
+    const key = street(company.address);
     if (zip) byZip.set(zip, [...(byZip.get(zip) ?? []), company]);
+    if (key) byStreet.set(key, [...(byStreet.get(key) ?? []), company]);
+    if (!zip && !key && company.inState) unchecked += 1;
   }
 
   const counts = { listings: 0, noLicense: 0, repeats: 0, inHubSpot: 0, pastCustomers: 0, leads: 0 };
@@ -157,6 +172,7 @@ export function buildReport(input: {
   const possible: Lead[] = [];
   const matchedPast = new Map<string, { place: PlaceRow; license: LicenseInfo | null }>();
   const taken = new Map<string, PlaceRow[]>();
+  const usedLicenses = new Set<string>();
 
   for (const place of input.places) {
     const customer = nearestCustomer(place);
@@ -165,12 +181,15 @@ export function buildReport(input: {
     if (!allows(customer, covering)) continue;
     counts.listings += 1;
     const key = addressKey(place.address, place.zip);
-    const license = needsLicense && key ? (licenses.get(key) ?? null) : null;
+    const license = needsLicense ? licenses.find(place) : null;
     if (needsLicense && !license) {
       counts.noLicense += 1;
       continue;
     }
-    if (isRepeat(taken, place, key, filters.type)) {
+    // One license is one store, however many times it is listed.
+    const usedLicense = license != null && usedLicenses.has(license.number);
+    if (license) usedLicenses.add(license.number);
+    if (usedLicense || isRepeat(taken, place, key, filters.type)) {
       counts.repeats += 1;
       continue;
     }
@@ -179,7 +198,7 @@ export function buildReport(input: {
     const listing = { names, address: place.address, city: place.city, zip: place.zip };
     const near: { miles: number | null; item: CompanyRow }[] = [
       ...companyGrid.within(place, 1),
-      ...(byZip.get(zip5(place.zip) ?? "") ?? []).map((item) => ({ miles: null, item })),
+      ...[...new Set([...(byZip.get(zip5(place.zip) ?? "") ?? []), ...(byStreet.get(street(place.address) ?? "") ?? [])])].map((item) => ({ miles: null, item })),
     ].sort((a, b) => (a.miles ?? 9) - (b.miles ?? 9));
     const matches: CompanyRow[] = [];
     let maybe: CompanyRow | null = null;
@@ -211,13 +230,13 @@ export function buildReport(input: {
   counts.leads = leads.length;
 
   /* Win back: this area's Past Customers of the type, and any past customer matched to a listing of the type. */
-  const placeGrid = new PointGrid(input.places, 0.1);
+  const placeGrid = new PointGrid(input.countyPoints ?? input.places, 0.1);
   const doorsById = new Map(input.doors.map((door) => [door.id, door]));
   const winBack: WinBack[] = [];
   const add = (company: CompanyRow, match: { place: PlaceRow; license: LicenseInfo | null } | null) => {
     const door = doorsById.get(company.id);
     const at = company.lat != null && company.lng != null ? { lat: company.lat, lng: company.lng } : match ? { lat: match.place.lat, lng: match.place.lng } : null;
-    const fips = match?.place.countyFips ?? (at ? placeGrid.nearest(at, 5)?.item.countyFips : null) ?? null;
+    const fips = match?.place.countyFips ?? (at ? placeGrid.nearest(at, 15)?.item.countyFips : null) ?? null;
     if (filters.county && fips !== filters.county) return;
     if (filters.city && !match && company.city?.toLowerCase() !== filters.city.toLowerCase()) return;
     const customer = at ? nearestCustomer(at) : null;
@@ -238,7 +257,7 @@ export function buildReport(input: {
       lng: at?.lng ?? null,
       customer,
       partners: covering.map((partner) => partner.name),
-      license: match?.license ?? (needsLicense ? (licenses.get(addressKey(company.address, company.zip) ?? "") ?? null) : null),
+      license: match?.license ?? (needsLicense ? licenses.find(company) : null),
       listed: match != null,
     });
   };
@@ -266,6 +285,8 @@ export function buildReport(input: {
       religion: input.counties.find((county) => county.name === name)?.religion ?? null,
     })),
     sources: input.sources,
+    unchecked,
+    partnerGaps: partners.filter((partner) => partner.unplaced).map((partner) => partner.name),
   };
 }
 
@@ -305,14 +326,14 @@ function customersNear(doors: readonly (DoorRow & Point)[], stores: readonly Poi
 }
 
 /** Current customers of a type that the listings contain. */
-export function measureCoverage(customers: readonly DoorRow[], zips: ReadonlyMap<string, string | null>, listings: readonly Pick<PlaceRow, "name" | "address" | "city" | "zip" | "lat" | "lng">[], state: string): Coverage {
+export function measureCoverage(customers: readonly DoorRow[], zips: ReadonlyMap<string, string | null>, listings: readonly Pick<PlaceRow, "name" | "address" | "city" | "zip" | "lat" | "lng">[], state: string, licenses?: LicenseBook): Coverage {
   const grid = new PointGrid(listings, 0.02);
   const byZip = new Map<string, Pick<PlaceRow, "name" | "address" | "city" | "zip" | "lat" | "lng">[]>();
   for (const listing of listings) {
     const zip = zip5(listing.zip);
     if (zip) byZip.set(zip, [...(byZip.get(zip) ?? []), listing]);
   }
-  const coverage: Coverage = { found: 0, customers: 0, stateFound: 0, stateCustomers: 0 };
+  const coverage: Coverage = { found: 0, customers: 0, stateFound: 0, stateCustomers: 0, ...(licenses ? { stateLicensed: 0 } : {}) };
   for (const door of customers) {
     const zip = zips.get(door.id) ?? null;
     const at = door.lat != null && door.lng != null ? { lat: door.lat, lng: door.lng } : null;
@@ -320,15 +341,16 @@ export function measureCoverage(customers: readonly DoorRow[], zips: ReadonlyMap
       ? grid.within(at, 0.5)
       : (byZip.get(zip5(zip) ?? "") ?? []).map((item) => ({ miles: null, item }));
     // The type is already the same, so the same street address is enough.
-    const found = near.some(({ miles, item }) => {
+    const found = near.filter(({ miles, item }) => {
       const same = compareStores({ names: [door.name], address: door.address, city: door.city, zip }, { names: [item.name], address: item.address, city: item.city, zip: item.zip }, miles);
       return same === "match" || (same === "maybe" && sameAddress({ address: door.address, zip }, item));
     });
     coverage.customers += 1;
-    if (found) coverage.found += 1;
+    if (found.length) coverage.found += 1;
     if (door.region === state) {
       coverage.stateCustomers += 1;
-      if (found) coverage.stateFound += 1;
+      if (found.length) coverage.stateFound += 1;
+      if (licenses && found.some(({ item }) => licenses.find(item))) coverage.stateLicensed = (coverage.stateLicensed ?? 0) + 1;
     }
   }
   return coverage;

@@ -51,5 +51,11 @@ export type LicenseState = (typeof LICENSE_STATES)[number];
 /** Most stores in one report. Past this the nearest ones to a customer are kept and the page says so. */
 export const MAX_LEADS = 5000;
 
+/** Largest report sent to the browser. Vercel refuses responses over 4.5 MB. */
+export const MAX_REPORT_BYTES = 4_100_000;
+
+/** Below this many customers in a state, its own share is shown but does not set off the warning. */
+export const STATE_WARNING_CUSTOMERS = 10;
+
 /** Saved reports kept for everyone. The oldest is removed when a new one is saved. */
 export const MAX_SAVED_REPORTS = 100;
