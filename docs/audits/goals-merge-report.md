@@ -131,7 +131,7 @@ the territory subtraction counts nothing twice, and there is no divide-by-zero o
 Because of the customer growth fix, "vs last year" for customer counts stays blank through 2027: daily counts are only
 saved from now on. Pace against the goal is not affected.
 
-## Proposed Direct split (for approval with the push)
+## Direct split (approved by Weston, Dec 25, 2026)
 
 The workbook's sources add to $1,986K against the $1.95M goal. 2026: Airgoods $239K, RepRally $75K, Wholesale and other $1,315K.
 
@@ -142,24 +142,32 @@ The workbook's sources add to $1,986K against the $1.95M goal. 2026: Airgoods $2
 | Wholesale site and other Direct | $1,578K | $1,550K | +18% |
 | Total | $1,986K | $1,950K | +20% |
 
-Recommendation: this split. It cuts each source by the same 1.8% and keeps the workbook's mix. The other option is to
-take all $36K from Wholesale ($1,542K, +17%). I update the seed before the push, whichever you choose.
+Weston approved this split. It cuts each source by the same 1.8% and keeps the workbook's mix: $305K + $95K +
+$1,550K = $1,950K exactly. The seed and its test now use it (the test checks the sources add up to $1,950,000).
 
-## The four smaller open decisions
+## The four smaller decisions (Weston's answers, Dec 25, 2026)
 
 5. **Blank goals.** Product types and the items marked TBD have no number. The page shows them with no goal and no pace.
-   Recommendation: launch as is and type them in on the page when the numbers are set.
+   Decided: launch as is; the numbers get typed in on the page later.
 6. **New partners show Behind before launch.** Tennessee, North Carolina and the other new partners have a yearly goal
    but no sales until their launch month, so they read Behind from Jan 1. Recommendation: give each one quarterly
-   targets with $0 before its launch quarter (Edit, goal settings), so pace starts at launch.
-7. **AM Spirits is not in HubSpot.** Its row counts Sandstroms only. Recommendation: add AM Spirits as a company in
-   HubSpot, then add its company ID to the row's metric on the page.
-8. **Editing is admin-only.** Recommendation: keep it that way for launch, since an edit changes everyone's page and
-   undo is per person.
+   targets with $0 before its launch quarter (Edit, goal settings), so pace starts at launch. None of them had any
+   2026 sales in the synced orders. Suggested launch quarters, waiting for Weston's approval:
+
+   | Partner | 2027 goal | Suggested launch quarter | Why |
+   | --- | --- | --- | --- |
+   | Tennessee (Empire TN or new partner) | $50K | Q1 | Plan: launch in February |
+   | North Carolina partner | $30K | Q3 | Plan: launch in June, so Q2 would hold only a few weeks of sales |
+   | AM Spirits / Sandstrom | $30K | Q2 | No date in the plan; a guess |
+   | Noelke (WI) | $20K | Q2 | No date in the plan; a guess |
+
+   South Carolina (launch in August) and the San Francisco / NorCal partner have no goal, so they never read Behind.
+7. **AM Spirits is not in HubSpot.** Its row counts Sandstroms only. Decided: Weston adds AM Spirits in HubSpot;
+   then its company ID goes into the row's metric on the page.
+8. **Editing is admin-only.** Decided: it stays admin-only.
 
 ## Other things to know
 
-- **`.env.local` still points at the test branch.** Since the merge, any local run against production creates the
-  goals tables and inserts the seed before the push. I put it back to production right after the push. The backup is
-  `.env.production-db-backup.local`.
+- **`.env.local` stays on the test branch** (`agent1-goals`), at Weston's request. `CLAUDE.md` says how to refresh it
+  from production. The production lines are kept in `.env.production-db-backup.local`.
 - **Agent 2:** its folder, branch, dev server and Neon branch were not touched.

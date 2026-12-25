@@ -12,7 +12,8 @@
 
 The Neon connection sets `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, the `PG*` and `POSTGRES_*` variables, `NEON_PROJECT_ID` and `NEON_AUTH_BASE_URL` in Vercel. Do not add these by hand. `NEON_AUTH_COOKIE_SECRET` and `CRON_SECRET` are added by hand (Production only).
 
-`.env.local` points at the same database. The `.neon` file in the repo root points at an unrelated project, so pass `--project-id quiet-wildflower-64243221` to `neonctl`.
+`.env.local` in the main folder points at the test branch `agent1-goals`, not at this database (see "The main
+folder's local database is a test branch" in `CLAUDE.md`). The `.neon` file in the repo root points at an unrelated project, so pass `--project-id quiet-wildflower-64243221` to `neonctl`.
 
 ## The old database
 

@@ -37,6 +37,21 @@ Next.js 16 App Router app (React 19, Tailwind v4) with a Neon Postgres database 
 - The feature work is split into 7 phases (see `docs/handoff.md`). **All 7 are done; Weston approved Phases 3 to 7 on Dec 20, 2026.** After each phase, stop, summarize, and wait.
 - Do not change existing dashboard numbers or calculations unless asked.
 
+### The main folder's local database is a test branch
+Since Dec 25, 2026, `D:\Leilo\.env.local` points at the Neon branch `agent1-goals` (project `ark-weston-db`), not at
+production. Keep it there: the local dev server, snapshots and scripts then write only to that branch (table changes,
+the Goals seed, the Dec 31 customer count save). Do not point it back at production unless Weston asks. The production
+connection lines are kept in `.env.production-db-backup.local`; never print them.
+
+Refresh the branch to a copy of today's production data and tables before a round that needs current numbers (for
+example a before/after snapshot), and after any production table change:
+1. Stop the local dev server and any script using the branch. Anything written only to the branch is lost.
+2. Reset it from its parent: `npx neonctl branches reset agent1-goals --parent --project-id <project ID>` (the project
+   ID is in `docs/database.md`). The connection string stays the same, so `.env.local` needs no change.
+3. Start the dev server and open a page once; check that it loads.
+
+`agent2-work` belongs to agent 2: never reset it from the main folder except at the start of a new agent 2 round (below).
+
 ## Working with two agents
 The main agent works in `D:\Leilo` on `Weston-Branch`. Agent 2 works in `D:\ark-agent2` on `agent2/work`, with its dev
 server on port 3001 and its own Neon branch, `agent2-work` (in project `ark-weston-db`).
