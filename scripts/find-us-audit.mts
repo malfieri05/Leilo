@@ -159,9 +159,13 @@ async function main() {
   // Only a row matched to a HubSpot company of a type that is not listed is removed. The rest is for a person to check.
   const unlisted = result.matches.filter((match) => !match.company.listed);
   const actionOf = (match: (typeof unlisted)[number]) =>
-    unlistedAction(match, !match.company.type && LOCATOR_KEPT_HUBSPOT_TYPES.includes(match.company.props.type ?? ""));
+    unlistedAction(match, {
+      customer: !match.company.type && LOCATOR_KEPT_HUBSPOT_TYPES.includes(match.company.props.type ?? ""),
+      untyped: !match.company.type && !match.company.props.type?.trim(),
+    });
   const customers = unlisted.filter((match) => actionOf(match) === "keep");
-  const differentStore = unlisted.filter((match) => actionOf(match) === "review");
+  const differentStore = unlisted.filter((match) => actionOf(match) === "different store");
+  const noType = unlisted.filter((match) => actionOf(match) === "no type");
   const byRow = (a: { row: { index: number } }, b: { row: { index: number } }) => a.row.index - b.row.index;
   const removes = unlisted.filter((match) => actionOf(match) === "remove").map(({ row, company }) => ({
       row, company, reason: company.type === "past" ? "Past customer" : `No customer type (${company.type ? company.type : "no recent retailer order in ARK"}), HubSpot Type: ${company.props.type || "blank"}`,
@@ -173,11 +177,12 @@ async function main() {
       reason: maybe.has(row.index) ? `May be ${maybe.get(row.index)!.name} (${fullAddress(maybe.get(row.index)!.props)}), which is not added until someone checks – review` : "Not in HubSpot – review",
     })),
     ...differentStore.map(({ row, company }) => ({ row, company, reason: `Same address, different name in HubSpot (${company.name}, ${company.type === "past" ? "past customer" : `HubSpot Type: ${company.props.type || "blank"}`}), may be another store – review` })),
+    ...noType.map(({ row, company }) => ({ row, company, reason: "HubSpot Type is blank and no recent retailer order in ARK – review" })),
     ...kept.filter((match) => match.otherStore).map(({ row, company }) => ({ row, company, reason: `Same address, very different name in HubSpot (${company.name}) – review` })),
   ].sort(byRow);
   const stays = [
     ...kept.map((match) => ({ row: match.row, address: match.newAddress ? match.address : null })),
-    ...[...customers, ...differentStore, ...result.duplicates, ...result.unmatchedRows.map((row) => ({ row }))].map(({ row }) => ({ row, address: null })),
+    ...[...customers, ...differentStore, ...noType, ...result.duplicates, ...result.unmatchedRows.map((row) => ({ row }))].map(({ row }) => ({ row, address: null })),
   ].sort(byRow);
 
   const newRow = (company: Company) => {

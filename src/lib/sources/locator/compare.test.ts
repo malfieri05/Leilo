@@ -107,9 +107,14 @@ describe("rows matched to a company that is not listed", () => {
   const match = (title: string, name: string) => ({ row: { index: 0, title, address: "" }, company: { id: "1", name, street: "", city: "", state: "", zip: "", listed: false } });
 
   it("are removed only when the name fits too", () => {
-    assert.equal(unlistedAction(match("Kava House", "Kava House – Tampa, FL"), false), "remove");
-    assert.equal(unlistedAction(match("SODO KAVA", "Fast Eddie's Smoke Shop"), false), "review");
-    assert.equal(unlistedAction(match("SODO KAVA", "Fast Eddie's Smoke Shop"), true), "keep");
+    assert.equal(unlistedAction(match("Kava House", "Kava House – Tampa, FL"), { customer: false, untyped: false }), "remove");
+    assert.equal(unlistedAction(match("SODO KAVA", "Fast Eddie's Smoke Shop"), { customer: false, untyped: false }), "different store");
+    assert.equal(unlistedAction(match("SODO KAVA", "Fast Eddie's Smoke Shop"), { customer: true, untyped: false }), "keep");
+  });
+
+  it("are reviewed, not removed, when HubSpot gives no Type and ARK no customer type", () => {
+    assert.equal(unlistedAction(match("Kava House", "Kava House – Tampa, FL"), { customer: false, untyped: true }), "no type");
+    assert.equal(unlistedAction(match("SODO KAVA", "Fast Eddie's Smoke Shop"), { customer: false, untyped: true }), "different store");
   });
 
   it("match on house number, street word, name and state when a ZIP is missing, not across ZIP areas", () => {

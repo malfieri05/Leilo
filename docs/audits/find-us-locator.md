@@ -19,12 +19,12 @@ All counts are locations.
 | of those, address to **CHANGE** | 66 |
 | **ADD** | **1,701** |
 | Should be listed, not added until a review row is checked | 9 |
-| **REMOVE** | **663** |
-| **REVIEW** by hand, stay until then | **689** |
+| **REMOVE** | **624** |
+| **REVIEW** by hand, stay until then | **728** |
 | **KEEP**, customer in HubSpot without a recent retailer order | **16** |
-| Proposed list | 3,238 |
+| Proposed list | 3,277 |
 
-The 689 to review include 25 of the 857. The other 664 and the 16 are extra rows that stay on the sheet, which is why the proposed list is longer than 2,567.
+The 728 to review include 25 of the 857. The other 703 and the 16 are extra rows that stay on the sheet, which is why the proposed list is longer than 2,567.
 
 Of the 2,567, 378 have no map pin in ARK because their address could not be placed. They still belong on the list.
 
@@ -63,7 +63,7 @@ Check these before they go on the site. Each has a note in the changes file.
 - 11 have an Industry Type that is probably not a store: Manufacturer, Sub-Distributor, Online Retailer, Supplement or Partner.
 - 3 are outside the United States (British Virgin Islands, Cayman Islands).
 
-## REMOVE: 663
+## REMOVE: 624
 
 Only rows matched to a HubSpot company of a similar name whose type is not listed. "No recent order" means ARK gives it no customer type: it has no paid retailer order, or it is a distributor.
 
@@ -71,13 +71,12 @@ Only rows matched to a HubSpot company of a similar name whose type is not liste
 | --- | --- |
 | Past customer | 489 |
 | No recent order, HubSpot Type Prospect | 121 |
-| No recent order, HubSpot Type blank | 39 |
 | No recent order, HubSpot Type Past Distributor | 6 |
 | No recent order, HubSpot Type Active Distributor | 4 |
 | No recent order, HubSpot Type Past Customer | 3 |
 | No recent order, HubSpot Type Partner | 1 |
 
-## REVIEW: 689
+## REVIEW: 728
 
 These stay on the sheet until someone looks.
 
@@ -86,6 +85,7 @@ These stay on the sheet until someone looks.
 | Not in HubSpot – review | 559 |
 | Second row for a store that is already matched | 56 |
 | Same address as a Past or other unlisted company with a different name, so maybe another store | 40 |
+| HubSpot Type is blank and no recent order in ARK | 39 |
 | Same address as a listed store, very different name | 25 |
 | May be a listed store, which is not added until someone checks | 9 |
 
@@ -166,7 +166,7 @@ To run it again (reads only):
 npx tsx --env-file=.env.local -r ./scripts/snapshot/hook.cjs scripts/find-us-audit.mts
 ```
 
-Eleven addresses appear twice in the proposed list, mostly because a second row on the sheet stays until someone reviews it. Five are two HubSpot companies at one address: 18875 Kirkcolm Ln (Porter Ranch, CA), 4976 Newport Ave (San Diego, CA), 130 W Main St (Denison, TX), 42 Cross Creek Ln (Leavenworth, WA) and 415 E Menomonee St (Milwaukee, WI).
+Thirteen addresses appear twice in the proposed list, mostly because a row on the sheet stays until someone reviews it. Five are two HubSpot companies at one address: 18875 Kirkcolm Ln (Porter Ranch, CA), 4976 Newport Ave (San Diego, CA), 130 W Main St (Denison, TX), 42 Cross Creek Ln (Leavenworth, WA) and 415 E Menomonee St (Milwaukee, WI).
 
 ## Plan: an admin page that updates the sheet (not built)
 
@@ -191,6 +191,6 @@ It never clears or rewrites the tab, so hours, phones and IDs stay.
 
 **First steps.**
 
-1. Look at the 689 rows to review, chains first, and fix the 50 legal names that would show on new rows.
+1. Look at the 728 rows to review, chains first, and fix the 50 legal names that would show on new rows.
 2. Try one new row with a blank `id` and see whether the locator fills it in. That decides how new rows are added.
 3. Turn off the old "Publish to sheet" button on the Store list page. It uses another rule (a paid order in the last 180 days) and other columns, and its tab, "Find Us export", is not in the sheet.

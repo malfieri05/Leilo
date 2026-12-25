@@ -161,10 +161,17 @@ export function possibleMatches<C extends LocatorCompany>(rows: SheetRow[], comp
   return out;
 }
 
-/** What happens to a row matched to a company that is not listed. A different name may be another store at that address. */
-export function unlistedAction(match: Pick<LocatorMatch, "row" | "company">, customer: boolean): "keep" | "review" | "remove" {
+/**
+ * What happens to a row matched to a company that is not listed. A different name may be another store at that address.
+ * A company with neither a customer type in ARK nor a Type in HubSpot says nothing about the store, so a person decides.
+ */
+export function unlistedAction(
+  match: Pick<LocatorMatch, "row" | "company">,
+  { customer, untyped }: { customer: boolean; untyped: boolean },
+): "keep" | "different store" | "no type" | "remove" {
   if (customer) return "keep";
-  return nameCloseness(match.row.title, match.company.name) < SIMILAR_NAME ? "review" : "remove";
+  if (nameCloseness(match.row.title, match.company.name) < SIMILAR_NAME) return "different store";
+  return untyped ? "no type" : "remove";
 }
 
 export function compareLocator<C extends LocatorCompany>(rows: SheetRow[], companies: C[]) {
