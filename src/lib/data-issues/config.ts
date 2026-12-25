@@ -16,6 +16,7 @@ export type OwnerKey =
   | "monthly-classification"
   | "mid-month-cleanup"
   | "sku-crosswalk"
+  | "kehe-po-entry"
   | "sales-follow-up";
 
 export const OWNERS: Record<OwnerKey, { label: string; note: string }> = {
@@ -47,6 +48,10 @@ export const OWNERS: Record<OwnerKey, { label: string; note: string }> = {
     label: "SKU crosswalk sheet",
     note: "HubSpot line item names and the Master SKU each one is (GOOGLE_SHEET_SKU_CROSSWALK_ID).",
   },
+  "kehe-po-entry": {
+    label: "KEHE PO entry",
+    note: "KEHE POs entered as #B- orders: Notes names the DC (for example DC55), and each line item is a SKU on the crosswalk sheet.",
+  },
   "sales-follow-up": {
     label: "Sales follow-up",
     note: "Outreach that is overdue. The owner of each row is the HubSpot company owner.",
@@ -62,6 +67,7 @@ export const OWNER_ORDER: OwnerKey[] = [
   "monthly-classification",
   "mid-month-cleanup",
   "sku-crosswalk",
+  "kehe-po-entry",
   "sales-follow-up",
 ];
 
@@ -91,6 +97,7 @@ export type IssueTypeKey =
   | "followup_new_no_contact"
   | "followup_overdue_tasks"
   | "unmapped_sku_line"
+  | "kehe_po_unmatched"
   | "geocode_failed"
   | "geocode_approximate";
 
@@ -201,6 +208,15 @@ export const ISSUE_TYPES: IssueTypeConfig[] = [
     property: "line_item_name",
     propertyLabel: "Line item name",
     owner: "sku-crosswalk",
+  },
+  {
+    key: "kehe_po_unmatched",
+    title: "KEHE POs that cannot be matched to the stock reports",
+    explanation:
+      "KEHE POs (#B- orders to KEHE) from the last 180 days whose DC cannot be told, or with a line item that maps to no SKU on the KEHE stock report. The DC comes from Notes (DC55, DC 55) or, when Notes name none, the shipping address. The app does not guess: until it is fixed, Stock Status leaves the PO or line out of the PO matching.",
+    property: "hs_order_note",
+    propertyLabel: "Notes",
+    owner: "kehe-po-entry",
   },
   {
     key: "geocode_failed",

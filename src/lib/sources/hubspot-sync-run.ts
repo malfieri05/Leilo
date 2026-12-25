@@ -11,11 +11,13 @@ import {
 } from "@/lib/sources/hubspot-sync-cursor";
 import { oldDirectNote, planOldDirect, type OldDirectMatch, type SavedBOrder } from "@/lib/sources/hubspot-old-direct";
 import { runHubSpotLanes } from "@/lib/sources/hubspot-sync-lanes";
+import { syncKehePoDetails } from "@/lib/sources/kehe/po-details";
 import { emptyPull, persistBundle, refreshDerivedTables } from "@/lib/sources/persist";
 import type { OrderDraft, SyncResult } from "@/lib/sources/types";
 
 const CONTACT_PAGE = 300;
 const GEOCODE_MS = 30_000;
+const KEHE_PO_MS = 15_000;
 
 export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, syncRunId: string): Promise<SyncResult> {
   const token = hubspotAccessToken();
@@ -41,7 +43,17 @@ export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, sync
     saveState: (state) => saveLane(sql, organizationId, state),
     derive: () => refreshDerivedTables(sql, organizationId, GEOCODE_MS),
   });
-  return { ok: true, message: `${result.message}${oldDirectNote(leftOut, check)}`, continue: result.continue };
+  const poNote = await kehePoNote(sql, organizationId, token);
+  return { ok: true, message: `${result.message}${oldDirectNote(leftOut, check)}${poNote}`, continue: result.continue };
+}
+
+/** KEHE PO Notes and change log. A failure is reported in the message and never fails the sync. */
+async function kehePoNote(sql: Sql, organizationId: string, token: string) {
+  try {
+    return await syncKehePoDetails(sql, organizationId, token, Date.now() + KEHE_PO_MS);
+  } catch (error) {
+    return ` KEHE PO details not read: ${error instanceof Error ? error.message : String(error)}`;
+  }
 }
 
 async function oldDirectPlan(sql: Sql, organizationId: string, orders: readonly OrderDraft[]) {

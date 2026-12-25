@@ -17,6 +17,9 @@ import { loadFollowUps, type FollowUps } from "@/lib/data-issues/follow-up";
 import { getDistributors } from "@/lib/directory/distributors";
 import { parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
 import { lineKeySql } from "@/lib/directory/sku-pods";
+import { KEHE_PO_ISSUE_DAYS } from "@/config/kehe-po";
+import { kehePoDc, kehePoProblems, poStageLabel } from "@/lib/supply/kehe-po";
+import { queryKehePos } from "@/lib/supply/kehe-po-load";
 import { buildCtes } from "@/lib/directory/sql";
 import { hubspotCompanyRecordUrl, hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
 import { loadMetricRecords } from "@/lib/sources/metric-records";
@@ -310,6 +313,29 @@ async function geocodeIssues(sql: Sql, organizationId: string, failed: boolean):
   );
 }
 
+async function kehePoUnmatched(sql: Sql, organizationId: string, today: string): Promise<IssueRow[]> {
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - KEHE_PO_ISSUE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const pos = await queryKehePos(sql, organizationId, since);
+  return pos
+    .map((po) => ({ po, problems: kehePoProblems(po) }))
+    .filter((entry) => entry.problems.length)
+    .reverse()
+    .map(({ po, problems }) => ({
+      id: po.objectId,
+      name: po.name,
+      hubspotId: po.objectId,
+      hubspotUrl: hubspotOrderRecordUrl(po.objectId) ?? null,
+      detail: problems.join(" "),
+      fields: {
+        "PO date": po.poDate,
+        DC: kehePoDc(po)?.code ?? null,
+        Notes: po.note,
+        "Shipping address": [po.shipCity, po.shipState].filter(Boolean).join(", ") || null,
+        Stage: poStageLabel(po),
+      },
+    }));
+}
+
 function buildList(config: IssueTypeConfig, rows: IssueRow[]): IssueList {
   return {
     type: config.key,
@@ -361,6 +387,8 @@ async function loadRows(key: IssueTypeKey, sql: Sql, organizationId: string, tod
       return dsdUnknownPartner(sql, organizationId);
     case "unmapped_sku_line":
       return unmappedSkuLines(sql, organizationId);
+    case "kehe_po_unmatched":
+      return kehePoUnmatched(sql, organizationId, today);
     case "geocode_failed":
       return geocodeIssues(sql, organizationId, true);
     case "geocode_approximate":

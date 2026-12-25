@@ -30,6 +30,8 @@ This site runs its own syncs. Cron jobs are in `vercel.json`:
 - `/api/cron/hubspot-activity`: 4 times a day
 - `/api/cron/kehe-stock`: daily at 17:30 UTC (11:30 AM Central in winter, 12:30 PM in summer), after the daily KEHE report lands. It replaces the current stock table with the newest report and adds every unsaved report to `kehe_stock_history` A file that turns out to be the same KeHE pull under another name, or that cannot be read, is noted once in `kehe_stock_skipped_files` and skipped until it changes in Drive.
 
+After each HubSpot sync slice, KEHE POs (#B- orders to KEHE) that are new or were saved again get their Notes and Is Canceled read from HubSpot (read only) into `kehe_po_details`, and any change to a PO's stage or line quantities adds a row to `kehe_po_changes`, so a cancelled or reduced line keeps the quantity KEHE had on order.
+
 Each cron route needs `CRON_SECRET`. Turn them on or off in the Vercel project under Observability, Schedules, Cron Jobs.
 
 KEHE and DSD sales come from HubSpot orders. The old KEHE and DSD spreadsheet imports are not used and were not copied.

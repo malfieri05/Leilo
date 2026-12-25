@@ -739,6 +739,27 @@ export const schemaStatements = [
     seen_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (organization_id, source_file_id, modified_time)
   )`,
+  // KEHE POs (#B- orders to KEHE): what the orders table does not keep. Notes names the DC; Is Canceled is read with it.
+  // Read from HubSpot (read only) after each sync for POs that are new or changed since they were last read.
+  `CREATE TABLE IF NOT EXISTS kehe_po_details (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    hubspot_object_id text NOT NULL,
+    note text,
+    canceled boolean NOT NULL DEFAULT false,
+    read_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, hubspot_object_id)
+  )`,
+  // Each KEHE PO's stage and line quantities, a row each time they change (the first row when ARK first saw the PO),
+  // so a cancelled or reduced line keeps the quantity KEHE had on order. Rows are only ever added.
+  `CREATE TABLE IF NOT EXISTS kehe_po_changes (
+    organization_id uuid NOT NULL REFERENCES organizations (id),
+    hubspot_object_id text NOT NULL,
+    seen_at timestamptz NOT NULL DEFAULT now(),
+    stage text,
+    canceled boolean NOT NULL DEFAULT false,
+    lines jsonb NOT NULL DEFAULT '{}'::jsonb,
+    PRIMARY KEY (organization_id, hubspot_object_id, seen_at)
+  )`,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()
