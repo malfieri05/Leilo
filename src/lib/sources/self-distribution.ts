@@ -11,6 +11,9 @@ import { hubspotFetchWithRetry, hubspotObjectsUrl } from "@/lib/sources/hubspot-
  * the store that has the orders. Other pages still go by each location's own orders.
  */
 const PAGE = 100;
+/** For the whole read. The sync has other work to finish, and the marks from the last sync still hold. */
+const TIME_LIMIT_MS = 15_000;
+const ATTEMPTS = 2;
 
 /** Reads the companies marked Yes and saves the marks. On a failed read nothing changes. */
 export async function syncSelfDistribution(sql: Sql, organizationId: string, token: string) {
@@ -26,9 +29,11 @@ export async function syncSelfDistribution(sql: Sql, organizationId: string, tok
 async function markedCompanies(token: string) {
   const ids: string[] = [];
   let after: string | undefined;
+  const signal = AbortSignal.timeout(TIME_LIMIT_MS);
   do {
     const response = await hubspotFetchWithRetry(hubspotObjectsUrl("companies", "/search"), {
       method: "POST",
+      signal,
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         filterGroups: [{ filters: [{ propertyName: "self_distribution", operator: "EQ", value: "true" }] }],
@@ -36,7 +41,7 @@ async function markedCompanies(token: string) {
         limit: PAGE,
         after,
       }),
-    });
+    }, ATTEMPTS);
     if (!response.ok) throw new Error(`HubSpot Self-Distribution could not be read (${response.status}).`);
     const body = (await response.json()) as { results?: { id: string }[]; paging?: { next?: { after?: string } } };
     if (!Array.isArray(body.results)) throw new Error("HubSpot Self-Distribution came back without a list.");

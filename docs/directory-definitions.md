@@ -20,7 +20,7 @@ Every count in the UI says Accounts or Locations.
 
 ## Self-distribution chains
 
-A self-distribution chain has several stores; Leilo ships to one and it supplies the rest. The marker is the HubSpot company property **Self-Distribution** (`self_distribution`), copied to `accounts.self_distribution` by each HubSpot sync (read-only). When any company in a chain has it, every store under the chain's parent counts as active **on the Retailer Map and the Find Us list**, with the chain's account status and last order. The orders can sit on any store. Revenue stays on the store that has the orders. The parent record itself is not a store unless it has orders.
+A self-distribution chain has several stores; Leilo ships to one and it supplies the rest. The marker is the HubSpot company property **Self-Distribution** (`self_distribution`), copied to `accounts.self_distribution` by each HubSpot sync (read-only). When any company in a chain has it, every store under the chain's parent counts as active **on the Retailer Map and the Find Us list**, with the chain's account status and last order. The orders can sit on any store. Revenue stays on the store that has the orders. The parent record itself is not a store unless it has orders. These stores are geocoded for their pins, so one with an address the Census cannot place also shows on the Data issues page.
 
 Everywhere else (dashboard Location snapshot, Accounts, Locations, My Accounts) a location still goes by its own orders. Code: `src/lib/sources/self-distribution.ts`, `src/lib/retailer-map.ts`.
 

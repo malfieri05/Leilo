@@ -76,7 +76,7 @@ function commerceColumn(store: StoreLocation) {
   const commerce = store.commerce;
   if (!commerce || (commerce.revenue <= 0 && commerce.skus.length === 0)) {
     const empty = store.selfDistribution
-      ? "This chain supplies its own stores. The orders are on another store."
+      ? "No orders of its own in the last 12 months. This chain supplies its own stores."
       : "No paid orders in the last 12 months.";
     return `<p class="door-commerce-empty">${empty}</p>`;
   }
