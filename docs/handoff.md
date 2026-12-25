@@ -33,6 +33,15 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Old-order duplicates, Retailer Map customer types (Dec 24, 2026, agent 2)
+- **Possible duplicate old orders** are saved and flagged instead of dropped, at $0 until an admin picks Keep. New table
+  `old_order_duplicates`. One order is flagged today: `#FL-1061` against `#FL-1056` (Kava Daddy, $265.92 each). Rules:
+  `docs/hubspot-overview-segmentation.md`. The unused full HubSpot pull now builds its orders with the same code.
+- **Retailer Map** has a customer type menu with five types. Key, At risk, New and Mature are on when it opens; Past is
+  off and has its own orange pin. Counts, legend and export follow the filters (`type=`, `industry=`, `region=`,
+  `ordered=` in the URL; the search box is not exported).
+- **Which types are listed on Find Us** is one rule, `src/config/store-locator.ts`. The map default uses it.
+
 ### Old Direct orders in the HubSpot sync (Dec 24, 2026, agent 2)
 74 paid Direct orders were in HubSpot but never synced, because they are not named `#B-`: 54 `#FL-` orders from 2022
 ($26,441.12) and 20 Airgoods-numbered orders from 2023 ($7,557.60). The rule and the `#B-` double-count check are in

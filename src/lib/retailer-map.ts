@@ -13,12 +13,15 @@ import type { StoreLocation } from "@/lib/store-location-types";
  * same rules as the Locations list), at the coordinates the DSD map and distributor list use (the company's own pin,
  * else its Census address match). Customer type, industry type and last order come from the Locations list query;
  * revenue is the last 12 months of paid HubSpot orders, and top SKUs come from the same orders.
+ * Only locations with one of the five customer types are doors; the rest are counted in `untyped`.
  * Nothing here reads the Leilo locations sheet.
  */
 export type RetailerMapData = {
   doors: StoreLocation[];
-  /** Every ordering location, pinned or not. */
+  /** Every ordering location with a customer type, pinned or not. */
   total: number;
+  /** Ordering locations left out because they have no customer type (Key, At risk, New, Mature or Past). */
+  untyped: number;
   hubspotSyncedAt: string | null;
 };
 
@@ -60,8 +63,9 @@ export async function queryRetailerMap(sql: Sql, organizationId: string, today: 
     ),
   ]);
   const list = Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
-  const doors = list.map((row) => toDoor(row, commerce));
-  return { doors, total: doors.length, hubspotSyncedAt: syncTime(synced) };
+  const all = list.map((row) => toDoor(row, commerce));
+  const doors = all.filter((door) => door.customerType);
+  return { doors, total: doors.length, untyped: all.length - doors.length, hubspotSyncedAt: syncTime(synced) };
 }
 
 export function toDoor(

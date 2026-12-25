@@ -11,6 +11,9 @@ export const MAP_BASE_OPTIONS: { id: MapBaseMode; label: string }[] = [
 
 /** Pin size, border and ring. Outer size = 2 * (radius + weight / 2). */
 export const MAP_PIN_BORDER = "#0f172a";
+/** Past customers on the Retailer Map. Far from the sky pins in hue and in lightness, on satellite and street maps. */
+export const MAP_PIN_PAST = "#e2562f";
+export const MAP_PIN_STORE = "#57c3ee";
 export const MAP_PIN_RING = "#fbfaf7";
 export const MAP_PIN_RADIUS = 6; // 12px fill + 2px border = 14px
 export const MAP_PIN_RADIUS_SELECTED = 9;

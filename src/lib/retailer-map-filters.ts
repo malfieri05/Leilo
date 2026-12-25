@@ -1,19 +1,46 @@
-import { DIRECTORY_STATUSES, DIRECTORY_STATUS_LABELS, type DirectoryStatus } from "@/lib/directory/types";
+import { isListedOnLocator, LOCATOR_LISTED_TYPES } from "@/config/store-locator";
+import { DIRECTORY_STATUS_LABELS, type DirectoryStatus } from "@/lib/directory/types";
 import type { OrderActivityWindow } from "@/lib/door-order-activity";
 import type { StoreLocation } from "@/lib/store-location-types";
 
 /** Retailer Map filters. Everything but the search box lives in the URL. */
 export type RetailerMapFilters = {
-  customerType: DirectoryStatus | "all";
+  /** Any of the five, in the order of CUSTOMER_TYPE_OPTIONS. Empty shows nothing. */
+  customerTypes: DirectoryStatus[];
   industry: string;
   ordered: OrderActivityWindow;
   region: string;
 };
 
 export const NEEDS_INDUSTRY = "Needs a type";
-export const DEFAULT_RETAILER_FILTERS: RetailerMapFilters = { customerType: "all", industry: "all", ordered: "all", region: "all" };
+/** The listed types first, then Past. */
+export const CUSTOMER_TYPE_OPTIONS = ([...LOCATOR_LISTED_TYPES, "past"] as DirectoryStatus[]).map((id) => ({
+  id,
+  label: DIRECTORY_STATUS_LABELS[id],
+}));
+export const DEFAULT_RETAILER_FILTERS: RetailerMapFilters = {
+  customerTypes: [...LOCATOR_LISTED_TYPES],
+  industry: "all",
+  ordered: "all",
+  region: "all",
+};
+/** `type=none` in the URL: every customer type switched off. */
+const NO_TYPES = "none";
 
-export const CUSTOMER_TYPE_OPTIONS = DIRECTORY_STATUSES.map((id) => ({ id, label: DIRECTORY_STATUS_LABELS[id] }));
+/** Known types only, each once, in the order of the menu. */
+export function cleanCustomerTypes(values: readonly string[]) {
+  return CUSTOMER_TYPE_OPTIONS.map((option) => option.id).filter((id) => values.includes(id));
+}
+
+function parseTypes(text: string) {
+  if (text === NO_TYPES) return [];
+  const types = cleanCustomerTypes(text.split(","));
+  return types.length ? types : [...LOCATOR_LISTED_TYPES];
+}
+
+function isDefaultTypes(types: readonly DirectoryStatus[]) {
+  return types.length === LOCATOR_LISTED_TYPES.length && types.every(isListedOnLocator);
+}
 
 const WINDOWS: OrderActivityWindow[] = ["all", "90", "150", "180"];
 
@@ -26,10 +53,9 @@ function read(params: Params, key: string) {
 }
 
 export function parseRetailerMapFilters(params: Params): RetailerMapFilters {
-  const type = read(params, "type");
   const ordered = read(params, "ordered");
   return {
-    customerType: (DIRECTORY_STATUSES as readonly string[]).includes(type) ? (type as DirectoryStatus) : "all",
+    customerTypes: parseTypes(read(params, "type")),
     industry: read(params, "industry").trim() || "all",
     ordered: WINDOWS.includes(ordered as OrderActivityWindow) ? (ordered as OrderActivityWindow) : "all",
     region: read(params, "region").trim() || "all",
@@ -39,7 +65,7 @@ export function parseRetailerMapFilters(params: Params): RetailerMapFilters {
 /** The query string for these filters, leaving defaults out. Starts with "?" when there is anything. */
 export function retailerMapQuery(filters: RetailerMapFilters) {
   const params = new URLSearchParams();
-  if (filters.customerType !== "all") params.set("type", filters.customerType);
+  if (!isDefaultTypes(filters.customerTypes)) params.set("type", filters.customerTypes.join(",") || NO_TYPES);
   if (filters.industry !== "all") params.set("industry", filters.industry);
   if (filters.ordered !== "all") params.set("ordered", filters.ordered);
   if (filters.region !== "all") params.set("region", filters.region);
@@ -54,14 +80,21 @@ export function industryOf(door: Pick<StoreLocation, "industryType">) {
 /** Customer type, industry type and region. Order activity is applied apart (it needs today's date). */
 export function filterRetailerDoors<T extends Pick<StoreLocation, "customerType" | "industryType" | "region">>(
   doors: T[],
-  filters: Pick<RetailerMapFilters, "customerType" | "industry" | "region">,
+  filters: Pick<RetailerMapFilters, "customerTypes" | "industry" | "region">,
 ): T[] {
   return doors.filter((door) => {
-    if (filters.customerType !== "all" && door.customerType !== filters.customerType) return false;
+    if (!door.customerType || !filters.customerTypes.includes(door.customerType)) return false;
     if (filters.industry !== "all" && industryOf(door) !== filters.industry) return false;
     if (filters.region !== "all" && door.region !== filters.region) return false;
     return true;
   });
+}
+
+/** Doors per customer type. Every type is present, also at 0. */
+export function countByCustomerType(doors: Pick<StoreLocation, "customerType">[]) {
+  const counts = Object.fromEntries(CUSTOMER_TYPE_OPTIONS.map(({ id }) => [id, 0])) as Record<DirectoryStatus, number>;
+  for (const door of doors) if (door.customerType) counts[door.customerType] += 1;
+  return counts;
 }
 
 /** Industry types present on the doors, A to Z, with "Needs a type" last. */
