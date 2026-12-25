@@ -43,7 +43,21 @@ Find Us and `activeCustomerCount` use the HubSpot company Type; Data issues list
 
 ### 2027 Goals merged and prepared for launch (Dec 25, 2026, agent 1)
 
-Report: `docs/audits/goals-merge-report.md`. Not pushed.
+Report: `docs/audits/goals-merge-report.md`. **Live:** this round and the run-rate round above were pushed together on
+Dec 25, 2026 (`45e78b5`, `leilo` Weston-Branch and `origin` main).
+
+- Production got the goals tables and the seed once, on the first load after the deploy: 138 goals, 62 sections,
+  247 placements, 69 parent links, no duplicates. Direct sources: Airgoods $305K, RepRally $95K, Wholesale and other
+  $1,550K ($1.95M).
+- Live times: first load after the deploy 11.1 s (nothing cached yet); after the 17:00 UTC sync's warm-up, the first
+  visit 0.22 s and every view 0.16 to 0.25 s.
+- Quarterly targets entered by Weston's approval in Edit mode on the live page, annual goals unchanged: Tennessee
+  $12,500 each quarter (Q1 launch), North Carolina $0, $0, $15,000, $15,000, AM Spirits / Sandstrom $0 then $10,000
+  a quarter, Noelke $0, $6,667, $6,667, $6,666. Tennessee still reads Behind in January, before its February launch.
+- `.env.local` in this folder stays on the test branch `agent1-goals` (see `CLAUDE.md`).
+- Open: 3 Sub-Distributors (American Tobacco Company, Prime Wholesale, San Diego Cash N Carry, all California) count
+  as customers and 2 of them in the average revenue per location. Weston has not decided whether to leave them out.
+- On Dec 31, open the live Goals page to confirm the customer count saved.
 
 - Goals average revenue per location and customer counts come from the shared helpers (`avgRevenuePerLocation()`, `activeCustomerCounts()`).
 - The warm-up builds Goals after each sync, deploy and new day. On Dec 31, Chicago time, it saves the customer count 2027 is measured from. The last save of Dec 31 wins.
