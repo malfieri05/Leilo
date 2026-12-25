@@ -42,7 +42,13 @@ async function cachedSnapshotFor(generation: number, today: string) {
   return packJson(await queryReorder(sql, await leiloOrganizationId(sql), today));
 }
 
-export async function queryReorder(sql: Sql, organizationId: string, today: string): Promise<ReorderSnapshot> {
+/** `runRates: false` skips the run rates (Revenue at risk), for callers that only count overdue locations. */
+export async function queryReorder(
+  sql: Sql,
+  organizationId: string,
+  today: string,
+  options: { runRates?: boolean } = {},
+): Promise<ReorderSnapshot> {
   const [result, runRates] = await Promise.all([
     sql.query(
       `WITH ${accountRootsCte()},
@@ -78,7 +84,7 @@ export async function queryReorder(sql: Sql, organizationId: string, today: stri
        LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id`,
       [organizationId, today],
     ),
-    queryLocationRunRates(sql, organizationId, "nationwide", today),
+    options.runRates === false ? [] : queryLocationRunRates(sql, organizationId, "nationwide", today),
   ]);
   const rows = asRows(result);
   const rates = new Map(runRates.map((rate) => [rate.locationId, rate]));

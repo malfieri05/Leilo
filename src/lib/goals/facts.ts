@@ -11,7 +11,7 @@ import { buildRetention, sameDayIn, type PaidRow, type RetentionReport, type Sel
 import { territorySql } from "@/lib/goals/territory";
 import { TERRITORIES } from "@/lib/goals/model";
 import { packJson, unpackJson } from "@/lib/packed-json";
-import { queryReorder } from "@/lib/reorder/load";
+import { loadReorderSnapshot, queryReorder } from "@/lib/reorder/load";
 import { isOverdue, isPast } from "@/lib/reorder/model";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { loadChannelPods } from "@/lib/sources/channel-pods";
@@ -221,7 +221,13 @@ async function levelFacts(sql: Sql, organizationId: string, day: string, today: 
     podsIn("southeast"),
     podsIn("california"),
     goalAvgRevenuePerLocation({ sql, organizationId, asOf: day }),
-    queryReorder(sql, organizationId, day),
+    // Today's overdue list is the Reorder Radar's shared result; another day only needs the overdue rows.
+    day === today
+      ? loadReorderSnapshot(today).then((result) => {
+          if (result.state !== "ready") throw new Error(result.state === "error" ? result.message : "The database is not connected.");
+          return result.data;
+        })
+      : queryReorder(sql, organizationId, day, { runRates: false }),
     day180Facts(sql, organizationId, day),
   ]);
   return {

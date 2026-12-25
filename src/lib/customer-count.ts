@@ -24,9 +24,19 @@ export type ActiveCustomerCount = {
 };
 
 export async function activeCustomerCount({ territory, asOf }: { territory: RegionKey; asOf: string }): Promise<ActiveCustomerCount | null> {
+  const all = await activeCustomerCounts({ asOf });
+  return all ? all[territory] : null;
+}
+
+/** All three territories from one read of the map. */
+export async function activeCustomerCounts({ asOf }: { asOf: string }): Promise<Record<RegionKey, ActiveCustomerCount> | null> {
   if (!hasDatabase() || !getSql()) return null;
   const map = await dataGeneration().then((generation) => cachedRetailerMapFor(generation, asOf));
-  return countActive(map.doors, territory, asOf);
+  return {
+    nationwide: countActive(map.doors, "nationwide", asOf),
+    southeast: countActive(map.doors, "southeast", asOf),
+    california: countActive(map.doors, "california", asOf),
+  };
 }
 
 /** Pure: the count from a list of doors. */
