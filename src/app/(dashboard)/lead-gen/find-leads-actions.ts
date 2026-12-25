@@ -2,7 +2,7 @@
 
 import { LICENSE_STATES } from "@/config/lead-finder";
 import { requireAdmin } from "@/lib/auth/admin";
-import { requireSessionUser, getSessionViewer } from "@/lib/auth/server";
+import { requireSessionUser } from "@/lib/auth/server";
 import { ensureSchema, getSql, publicError } from "@/lib/db";
 import { LEAD_STATES, readFilters } from "@/lib/lead-finder/filters";
 import { refreshLicenses } from "@/lib/lead-finder/licenses";
@@ -37,10 +37,11 @@ export async function openLeadReportAction(id: string): Promise<OpenReport | { e
 }
 
 export async function deleteLeadReportAction(id: string): Promise<{ ok: true } | { error: string }> {
-  const { user, admin } = await getSessionViewer();
-  if (!user) return { error: "Sign in to continue." };
+  const session = await requireSessionUser();
+  if ("error" in session) return { error: session.error };
   try {
-    return (await deleteLeadReport(String(id), user.email, admin)) ? { ok: true } : { error: "Only the person who ran a report or an admin can delete it." };
+    const admin = !("error" in (await requireAdmin()));
+    return (await deleteLeadReport(String(id), session.user.email, admin)) ? { ok: true } : { error: "Only the person who ran a report or an admin can delete it." };
   } catch (error) {
     return { error: publicError(error) };
   }

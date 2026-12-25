@@ -102,7 +102,7 @@ export function LeadFinder({
                     <DeleteButton
                       label={describeFilters(item.filters)}
                       onDelete={async () => {
-                        const done = await deleteLeadReportAction(item.id);
+                        const done = await deleteLeadReportAction(item.id).catch(() => ({ error: "The report was not deleted. Check your connection and try again." }));
                         if ("error" in done) return setError(done.error);
                         setSaved((list) => list.filter((other) => other.id !== item.id));
                         setOpen((current) => (current?.saved.id === item.id ? null : current));
@@ -127,7 +127,7 @@ export function LeadFinder({
 }
 
 function when(iso: string) {
-  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York", timeZoneName: "short" });
 }
 
 function DeleteButton({ label, onDelete }: { label: string; onDelete: () => Promise<void> }) {
