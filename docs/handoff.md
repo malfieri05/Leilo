@@ -52,11 +52,13 @@ Dec 25, 2026 (`45e78b5`, `leilo` Weston-Branch and `origin` main).
 - Live times: first load after the deploy 11.1 s (nothing cached yet); after the 17:00 UTC sync's warm-up, the first
   visit 0.22 s and every view 0.16 to 0.25 s.
 - Quarterly targets entered by Weston's approval in Edit mode on the live page, annual goals unchanged: Tennessee
-  $12,500 each quarter (Q1 launch), North Carolina $0, $0, $15,000, $15,000, AM Spirits / Sandstrom $0 then $10,000
-  a quarter, Noelke $0, $6,667, $6,667, $6,666. Tennessee still reads Behind in January, before its February launch.
+  $0, $16,667, $16,667, $16,666, North Carolina $0, $0, $15,000, $15,000, AM Spirits / Sandstrom $0 then $10,000
+  a quarter, Noelke $0, $6,667, $6,667, $6,666. None shows a pace chip before its first target quarter.
 - `.env.local` in this folder stays on the test branch `agent1-goals` (see `CLAUDE.md`).
-- Open: 3 Sub-Distributors (American Tobacco Company, Prime Wholesale, San Diego Cash N Carry, all California) count
-  as customers and 2 of them in the average revenue per location. Weston has not decided whether to leave them out.
+- Distributors and sub-distributors by Industry Type (one list, `src/config/distributor-industries.ts`) are left out of
+  the customer count (so also the Dec 31 saved count) and the average revenue per location (Weston, Dec 25, 2026).
+  Their sales still count. Dec 25: customers 2,557 to 2,554 (California 747 to 744), average $1,278 to $1,274 a year.
+  The overview's Customer type tiles and the Find Us count are separate and still include them.
 - On Dec 31, open the live Goals page to confirm the customer count saved.
 
 - Goals average revenue per location and customer counts come from the shared helpers (`avgRevenuePerLocation()`, `activeCustomerCounts()`).
