@@ -91,9 +91,9 @@ async function fromOrders(sql: Sql, organizationId: string, asOf: string) {
 }
 
 /**
- * Saves the day's count so an earlier day can still be read later. A later save the same day updates it, except on
- * Dec 31: the count the next year is measured from stays as first saved. Called after the Goals page is sent and by
- * the post-sync warm-up on Dec 31 (Chicago time).
+ * Saves the day's count so an earlier day can still be read later. A later save the same day replaces it, so each day
+ * keeps its last count. Nothing saves under a day once it is over, so the Dec 31 count the next year is measured from
+ * is fixed from Jan 1 on. Called after the Goals page is sent and by the post-sync warm-up on Dec 31 (Chicago time).
  */
 export async function saveCustomerSnapshot(sql: Sql, organizationId: string, day: string, values: CustomerCounts) {
   await sql`
@@ -102,6 +102,6 @@ export async function saveCustomerSnapshot(sql: Sql, organizationId: string, day
     FROM (VALUES ('customers:nationwide', ${values.nationwide}::numeric), ('customers:southeast', ${values.southeast}::numeric),
                  ('customers:california', ${values.california}::numeric)) AS v(metric, value)
     ON CONFLICT (organization_id, metric, day) DO UPDATE SET value = EXCLUDED.value, saved_at = now()
-    WHERE goal_snapshots.value <> EXCLUDED.value AND to_char(goal_snapshots.day, 'MM-DD') <> '12-31'
+    WHERE goal_snapshots.value <> EXCLUDED.value
   `;
 }

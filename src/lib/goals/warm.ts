@@ -12,8 +12,8 @@ export function yearEndSaveDay(now: Date, goalYear = GOAL_YEAR): string | null {
 
 /**
  * The Goals page's numbers, loaded by the warm-up after each sync and deploy and at each new day, so no visitor waits
- * for them. On Dec 31 (Chicago time) it also saves the customer count the goal year is measured from. That row stays
- * as first saved (saveCustomerSnapshot), so later warm-ups that day change nothing.
+ * for them. On Dec 31 (Chicago time) it also saves the customer count the goal year is measured from, after each sync
+ * that day, so the row ends up with the day's last count and stays fixed from Jan 1 on.
  */
 export async function warmGoals(now: Date): Promise<{ state: "ready" } | { state: "error"; message: string }> {
   const facts = await loadGoalFacts(GOAL_YEAR, todayIso(now));
