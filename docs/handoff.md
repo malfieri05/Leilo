@@ -41,6 +41,15 @@ Customers and Reorder Radar ("Revenue at risk"). Velocity is per POD per week, e
 Find Us and `activeCustomerCount` use the HubSpot company Type; Data issues lists "Customer type mismatch". Goals inputs:
 `avgRevenuePerLocation` and `activeCustomerCount`. Report: `docs/audits/run-rate-report.md`.
 
+### 2027 Goals merged and prepared for launch (Dec 25, 2026, agent 1)
+
+Report: `docs/audits/goals-merge-report.md`. Not pushed.
+
+- Goals average revenue per location and customer counts come from the shared helpers (`avgRevenuePerLocation()`, `activeCustomerCounts()`).
+- The warm-up builds Goals after each sync, deploy and new day. On Dec 31, Chicago time, it saves the customer count 2027 is measured from. The last save of Dec 31 wins.
+- The seed only inserts. Changing `seed.ts` after the first deploy does nothing to a database that has the goals.
+- Move `GOAL_YEAR` to 2028 before Dec 31, 2027.
+
 ### 2027 Goals (Dec 25, 2026, agent 2; merged up to `4a9cec8`)
 `/goals` replaces the placeholder. Four views: Overall, Nationwide, Southeast, California. Source: `docs/goals-2027.md`,
 with Weston's later decisions applied over it.
