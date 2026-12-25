@@ -4,7 +4,7 @@ Checked Dec 24, 2026. The sheet, HubSpot and the database were only read. Nothin
 
 - **Sheet:** "Leilo locations (synced with Leilo.com)", tab `CURRENT`, last edited Dec 10, 2026. ARK's service account can view it but not edit it.
 - **Should be listed:** exactly what the Retailer Map shows when it opens. That is every HubSpot location with a paid order whose ARK customer type is Key, At risk, New or Mature (`src/config/store-locator.ts`), and every store of a self-distribution chain.
-- **Weston's rules (Dec 24, 2026):** a store already on the sheet keeps the sheet's name. New stores use HubSpot's name. A row that is not in HubSpot is never removed, only marked for review. Customers in HubSpot stay listed even without a paid order. Phones stay blank on new rows.
+- **Weston's rules (Dec 24, 2026):** a store already on the sheet keeps the sheet's name. New stores use HubSpot's name. A row that is not in HubSpot is never removed, only marked for review. Customers in HubSpot stay listed even without a recent order. Phones stay blank on new rows.
 - **Files:** [`find-us-changes.csv`](find-us-changes.csv) has every line with its reason and HubSpot link. [`find-us-proposed.csv`](find-us-proposed.csv) is the full proposed list in the sheet's own columns. [`find-us-legal-names.csv`](find-us-legal-names.csv) lists the names to fix in HubSpot.
 
 ## Counts
@@ -15,15 +15,16 @@ All counts are locations.
 | --- | --- |
 | On the sheet now | 2,200 |
 | Should be listed | 2,567 |
-| Already on the sheet, stay | 848 |
-| of those, address to **CHANGE** | 65 |
-| **ADD** | **1,719** |
-| **REMOVE** | **698** |
-| **REVIEW** by hand, stay until then | **664** |
-| **KEEP**, customer in HubSpot without a paid order | **15** |
-| Proposed list | 3,221 |
+| Already on the sheet, stay | 857 |
+| of those, address to **CHANGE** | 66 |
+| **ADD** | **1,701** |
+| Should be listed, not added until a review row is checked | 9 |
+| **REMOVE** | **663** |
+| **REVIEW** by hand, stay until then | **689** |
+| **KEEP**, customer in HubSpot without a recent retailer order | **16** |
+| Proposed list | 3,238 |
 
-The 664 to review include 25 of the 848. The other 639 and the 15 are extra rows that stay on the sheet, which is why the proposed list is longer than 2,567.
+The 689 to review include 25 of the 857. The other 664 and the 16 are extra rows that stay on the sheet, which is why the proposed list is longer than 2,567.
 
 Of the 2,567, 378 have no map pin in ARK because their address could not be placed. They still belong on the list.
 
@@ -43,51 +44,54 @@ Leilo ships to one store and that store supplies the others, so the others have 
 
 For Island Vibes only the franchise company is marked in HubSpot, not its stores. Its Orlando store last ordered in July 2024. HubSpot also has the Cape Coral store as the parent of the franchise company, so Cape Coral is treated as the parent record and is not listed.
 
-## ADD: 1,719
+## ADD: 1,701
 
 | Customer type | Locations |
 | --- | --- |
-| Mature | 688 |
+| Mature | 678 |
 | New | 372 |
-| At risk | 344 |
-| Key | 315 |
+| At risk | 337 |
+| Key | 314 |
 
-Most are in CA (558), CO (148), NY (146), FL (140) and TX (105).
+Most are in CA (551), CO (147), NY (144), FL (138) and TX (104).
 
 Check these before they go on the site. Each has a note in the changes file.
 
 - 79 have no street in HubSpot, so a shopper could not find them.
-- 6 have a delivery note in their HubSpot address, such as "Please deliver between 12-7pm". It would show on the website.
+- 67 more have a street but no city or no ZIP.
+- 7 have a delivery note in their HubSpot address, such as "Please deliver between 12-7pm". It would show on the website.
 - 11 have an Industry Type that is probably not a store: Manufacturer, Sub-Distributor, Online Retailer, Supplement or Partner.
 - 3 are outside the United States (British Virgin Islands, Cayman Islands).
 
-## REMOVE: 698
+## REMOVE: 663
 
-Only rows matched to a HubSpot company whose type is not listed.
+Only rows matched to a HubSpot company of a similar name whose type is not listed. "No recent order" means ARK gives it no customer type: it has no paid retailer order, or it is a distributor.
 
 | Reason | Rows |
 | --- | --- |
-| Past customer | 509 |
-| No paid order in ARK, HubSpot Type Prospect | 127 |
-| No paid order in ARK, HubSpot Type blank | 47 |
-| No paid order in ARK, HubSpot Type Past Distributor | 6 |
-| No paid order in ARK, HubSpot Type Active Distributor | 5 |
-| No paid order in ARK, HubSpot Type Past Customer | 3 |
-| No paid order in ARK, HubSpot Type Partner | 1 |
+| Past customer | 489 |
+| No recent order, HubSpot Type Prospect | 121 |
+| No recent order, HubSpot Type blank | 39 |
+| No recent order, HubSpot Type Past Distributor | 6 |
+| No recent order, HubSpot Type Active Distributor | 4 |
+| No recent order, HubSpot Type Past Customer | 3 |
+| No recent order, HubSpot Type Partner | 1 |
 
-## REVIEW: 664
+## REVIEW: 689
 
 These stay on the sheet until someone looks.
 
 | Reason | Rows |
 | --- | --- |
-| Not in HubSpot – review | 582 |
-| Second row for a store that is already matched | 57 |
-| Same address, very different name | 25 |
+| Not in HubSpot – review | 559 |
+| Second row for a store that is already matched | 56 |
+| Same address as a Past or other unlisted company with a different name, so maybe another store | 40 |
+| Same address as a listed store, very different name | 25 |
+| May be a listed store, which is not added until someone checks | 9 |
 
-"Not in HubSpot" means no HubSpot company matched by street, by ZIP and house number, or by name in the same city. A store that moved and changed its name would also land here. Many belong to chains: Cloud 9 Smoke & Vape (50 rows), Shag (13), Savi Provisions (10), Smoker's Destiny (9), Hookah Hookup (8), Sprouts (7), Wild Side Smoke Shop (7), Erewhon (6), Pimo Liquors (5).
+"Not in HubSpot" means no HubSpot company matched by street, by house number and name, or by name in the same city. A store that moved and changed its name would also land here. Many belong to chains: Cloud 9 Smoke & Vape (50 rows), Shag (13), Savi Provisions (10), Smoker's Destiny (9), Hookah Hookup (8), Sprouts (7), Wild Side Smoke Shop (7), Erewhon (6), Pimo Liquors (5).
 
-The 25 with a different name keep the sheet's name. Seven are Wild Side stores that HubSpot calls Purple Haze. Either the store changed or HubSpot uses a company name.
+The 25 listed stores with a very different name keep the sheet's name. Seven are Wild Side stores that HubSpot calls Purple Haze. Either the store changed or HubSpot uses a company name.
 
 | Sheet row | Name on the sheet | Name in HubSpot | Address on the sheet |
 | --- | --- | --- | --- |
@@ -117,13 +121,13 @@ The 25 with a different name keep the sheet's name. Seven are Wild Side stores t
 | 1901 | Wild Side Smoke Shop | Smoke Zone Smoke Shop - Manhattan, KS | 708 N. Manhattan Ave Manhattan KS 66502 |
 | 2079 | Orangily | SPARKLING HAMILTON COUNTY LLC (D.B.A. Loren's Alcohol-Free Beverages) | 5790 East Main Street, Carmel, Indiana 46033 |
 
-## KEEP: 15
+## KEEP: 16
 
-Customers in HubSpot (Type Key, Customer, At Risk or New) with no paid order in ARK. They stay listed. The changes file names them.
+Customers in HubSpot (Type Key, Customer, At Risk or New) with no recent retailer order in ARK. They stay listed. The changes file names them.
 
-## CHANGE: 65
+## CHANGE: 66
 
-Only the address changes. The sheet's name stays, also on the 600 rows where HubSpot words it differently. Differences in capitals, punctuation and common abbreviations are not counted. Most suite differences are left out too, but a few still show ("Street D124" and "Street, D124").
+Only the address changes. The sheet's name stays, also on the 604 rows where HubSpot words it differently. A HubSpot address with no street, city or ZIP never replaces the one on the sheet. Differences in capitals, punctuation and common abbreviations are not counted. Most suite differences are left out too, but a few still show ("Street D124" and "Street, D124").
 
 ## Names to fix in HubSpot: 71
 
@@ -137,7 +141,7 @@ Only the address changes. The sheet's name stays, also on the 600 rows where Hub
 | 2 | `Title` | 2,200 | Company name |
 | 3 | `Address` | 2,200 (8 hold only commas) | Street address, Street address 2, City, State, Postal code, as "street, city, ST 12345" |
 | 4 | `Website` | 1,231 | Website URL, else Company domain name. New rows only |
-| 5 | `Phone` | 556 | Phone number. **Left blank on new rows**: 1,370 have one, but some may be an owner's own phone |
+| 5 | `Phone` | 556 | Phone number. **Left blank on new rows**: 1,360 have one, but some may be an owner's own phone |
 | 6 | `Categories` | 1,315 | Industry Type, turned into the words the sheet already uses (Kava Bars becomes Kava Bar). New rows only. Blank when nothing fits |
 | 7 | `Email` | 3 | Not filled |
 | 8 | `Description` | 1 | Not filled |
@@ -152,7 +156,7 @@ On a row that stays, only Address changes. Its name, website, phone, category an
 The Retailer Map no longer reads this sheet, so there was no match to reuse. The new one is in `src/lib/sources/locator/compare.ts`, with tests, and uses the addresses behind the map pins. Each row and each company is used once, in this order:
 
 1. Same street, and the same ZIP or city. The Census address behind the company's map pin counts as its street too.
-2. Same ZIP and house number, similar street and similar name.
+2. Same ZIP and house number, similar street and similar name. When a ZIP is missing, the same in one state.
 3. Same name in the same city, when only one of each fits.
 4. Similar name in the same city, when HubSpot has no street and only one of each fits.
 
@@ -162,11 +166,11 @@ To run it again (reads only):
 npx tsx --env-file=.env.local -r ./scripts/snapshot/hook.cjs scripts/find-us-audit.mts
 ```
 
-Ten addresses appear twice in the proposed list, half of them because a second row on the sheet stays until someone reviews it. The other five are two HubSpot companies at one address: 18875 Kirkcolm Ln (Porter Ranch, CA), 4976 Newport Ave (San Diego, CA), 130 W Main St (Denison, TX), 42 Cross Creek Ln (Leavenworth, WA) and 415 E Menomonee St (Milwaukee, WI).
+Eleven addresses appear twice in the proposed list, mostly because a second row on the sheet stays until someone reviews it. Five are two HubSpot companies at one address: 18875 Kirkcolm Ln (Porter Ranch, CA), 4976 Newport Ave (San Diego, CA), 130 W Main St (Denison, TX), 42 Cross Creek Ln (Leavenworth, WA) and 415 E Menomonee St (Milwaukee, WI).
 
 ## Plan: an admin page that updates the sheet (not built)
 
-**What an admin sees.** A "Find Us" page under Admin with three lists, Add, Remove and Change, each with counts, reasons and HubSpot links. Every line has a checkbox. Lines that need a person (not in HubSpot, very different name, no street, not a store) start unchecked. A "Keep on the site" choice takes a store out of the Remove list for good, and the sheet's name is kept, and a "Website name" field sets the name of a new store when HubSpot's is a legal name.
+**What an admin sees.** A "Find Us" page under Admin with three lists, Add, Remove and Change, each with counts, reasons and HubSpot links. Every line has a checkbox. Lines that need a person (not in HubSpot, very different name, no street, not a store) start unchecked. A "Keep on the site" choice takes a store out of the Remove list for good. A store already on the sheet keeps its name. A "Website name" field sets the name of a new store when HubSpot's is a legal name.
 
 **What Approve does.**
 
@@ -187,6 +191,6 @@ It never clears or rewrites the tab, so hours, phones and IDs stay.
 
 **First steps.**
 
-1. Look at the 664 rows to review, chains first, and fix the 50 legal names that would show on new rows.
+1. Look at the 689 rows to review, chains first, and fix the 50 legal names that would show on new rows.
 2. Try one new row with a blank `id` and see whether the locator fills it in. That decides how new rows are added.
 3. Turn off the old "Publish to sheet" button on the Store list page. It uses another rule (a paid order in the last 180 days) and other columns, and its tab, "Find Us export", is not in the sheet.

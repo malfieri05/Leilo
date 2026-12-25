@@ -17,7 +17,7 @@ import { GOOGLE_SCOPE, googleAccessToken, readServiceAccount } from "@/lib/sourc
 import { hubspotCompanyRecordUrl } from "@/lib/hubspot-record-url";
 import { hubspotObjectsUrl } from "@/lib/sources/hubspot-api";
 import { normalizeStateCode } from "@/lib/sources/landed-state";
-import { compareLocator, looksLikeLegalName, nameCloseness, SIMILAR_NAME, type LocatorCompany } from "@/lib/sources/locator/compare";
+import { compareLocator, looksLikeLegalName, nameCloseness, possibleMatches, SIMILAR_NAME, unlistedAction, type LocatorCompany } from "@/lib/sources/locator/compare";
 import { todayIso } from "@/lib/sources/sales-overview-model";
 
 type Props = Record<string, string | null>;
@@ -114,6 +114,8 @@ function fullAddress(props: Props) {
   const place = [normalizeStateCode(props.state) ?? clean(props.state), /\d/.test(props.zip ?? "") ? clean(props.zip) : ""].filter(Boolean).join(" ");
   return [street, clean(props.city), place].filter(Boolean).join(", ");
 }
+/** A street, a city and a ZIP. An address with less never replaces the one on the sheet. */
+const isComplete = (company: LocatorCompany) => Boolean(company.street && company.city && /\d/.test(company.zip));
 const csv = (rows: string[][]) => rows.map((row) => row.map((cell) => (/[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell)).join(",")).join("\r\n") + "\r\n";
 function tally(values: string[]) {
   const counts = new Map<string, number>();
@@ -144,28 +146,38 @@ async function main() {
   // CHANGE: a listed store whose address is really different, not just written another way. The sheet's name stays.
   const kept = result.matches.filter((match) => match.company.listed).map((match) => {
     const address = fullAddress(match.company.props);
-    return { ...match, address, newAddress: match.addressDiffers && Boolean(match.company.street), otherStore: nameCloseness(match.row.title, match.company.name) < SIMILAR_NAME };
+    return { ...match, address, newAddress: match.addressDiffers && isComplete(match.company), otherStore: nameCloseness(match.row.title, match.company.name) < SIMILAR_NAME };
   });
   const changed = kept.filter((match) => match.newAddress);
-  const adds = result.unmatchedCompanies.filter((company) => company.listed)
+  const missingCompanies = result.unmatchedCompanies.filter((company) => company.listed);
+  // Not added until someone looks: the row stays, so adding the company too could list the store twice.
+  const maybe = possibleMatches(result.unmatchedRows, missingCompanies);
+  const held = new Set([...maybe.values()].map((company) => company.id));
+  const adds = missingCompanies.filter((company) => !held.has(company.id))
     .sort((a, b) => (normalizeStateCode(a.state) ?? "ZZ").localeCompare(normalizeStateCode(b.state) ?? "ZZ") || a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
 
   // Only a row matched to a HubSpot company of a type that is not listed is removed. The rest is for a person to check.
   const unlisted = result.matches.filter((match) => !match.company.listed);
-  const isKept = (company: Company) => !company.type && LOCATOR_KEPT_HUBSPOT_TYPES.includes(company.props.type ?? "");
-  const customers = unlisted.filter((match) => isKept(match.company));
+  const actionOf = (match: (typeof unlisted)[number]) =>
+    unlistedAction(match, !match.company.type && LOCATOR_KEPT_HUBSPOT_TYPES.includes(match.company.props.type ?? ""));
+  const customers = unlisted.filter((match) => actionOf(match) === "keep");
+  const differentStore = unlisted.filter((match) => actionOf(match) === "review");
   const byRow = (a: { row: { index: number } }, b: { row: { index: number } }) => a.row.index - b.row.index;
-  const removes = unlisted.filter((match) => !isKept(match.company)).map(({ row, company }) => ({
-      row, company, reason: company.type === "past" ? "Past customer" : `No customer type (${company.type ? company.type : "no paid order in ARK"}), HubSpot Type: ${company.props.type || "blank"}`,
+  const removes = unlisted.filter((match) => actionOf(match) === "remove").map(({ row, company }) => ({
+      row, company, reason: company.type === "past" ? "Past customer" : `No customer type (${company.type ? company.type : "no recent retailer order in ARK"}), HubSpot Type: ${company.props.type || "blank"}`,
     })).sort(byRow);
   const reviews: { row: (typeof removes)[number]["row"]; company: Company | null; reason: string }[] = [
     ...result.duplicates.map(({ row, company }) => ({ row, company, reason: "Second row for the same store – review" })),
-    ...result.unmatchedRows.map((row) => ({ row, company: null, reason: "Not in HubSpot – review" })),
+    ...result.unmatchedRows.map((row) => ({
+      row, company: maybe.get(row.index) ?? null,
+      reason: maybe.has(row.index) ? `May be ${maybe.get(row.index)!.name} (${fullAddress(maybe.get(row.index)!.props)}), which is not added until someone checks – review` : "Not in HubSpot – review",
+    })),
+    ...differentStore.map(({ row, company }) => ({ row, company, reason: `Same address, different name in HubSpot (${company.name}, ${company.type === "past" ? "past customer" : `HubSpot Type: ${company.props.type || "blank"}`}), may be another store – review` })),
     ...kept.filter((match) => match.otherStore).map(({ row, company }) => ({ row, company, reason: `Same address, very different name in HubSpot (${company.name}) – review` })),
   ].sort(byRow);
   const stays = [
     ...kept.map((match) => ({ row: match.row, address: match.newAddress ? match.address : null })),
-    ...[...customers, ...result.duplicates, ...result.unmatchedRows.map((row) => ({ row }))].map(({ row }) => ({ row, address: null })),
+    ...[...customers, ...differentStore, ...result.duplicates, ...result.unmatchedRows.map((row) => ({ row }))].map(({ row }) => ({ row, address: null })),
   ].sort(byRow);
 
   const newRow = (company: Company) => {
@@ -190,7 +202,8 @@ async function main() {
   const sheetRow = (index: number) => String(index + 2);
   const note = (company: Company) => [
     company.street ? "" : "no street in HubSpot",
-    /deliver|\bopen\b|please|closed|\bcall\b/i.test(`${company.props.address ?? ""} ${company.props.address2 ?? ""}`) ? "address has a delivery note" : "",
+    company.street && !isComplete(company) ? "city or ZIP missing in HubSpot" : "",
+    /deliver|\bopen\b|please|closed|\bcall\b|\d\s?[ap]m\b/i.test(`${company.props.address ?? ""} ${company.props.address2 ?? ""}`) ? "address has a delivery note" : "",
     NOT_A_STORE.has(company.props.industry_type ?? "") ? `may not be a store (${company.props.industry_type})` : "",
     company.props.country && !/^(united states|usa?)$/i.test(company.props.country) ? `country is ${company.props.country}` : "",
   ].filter(Boolean).join("; ");
@@ -199,7 +212,7 @@ async function main() {
     ...adds.map((company) => ["ADD", "", "", "", "", company.name, fullAddress(company.props), company.type ?? "", company.props.industry_type ?? "", note(company), link(company)]),
     ...removes.map(({ row, company, reason }) => ["REMOVE", sheetRow(row.index), rows[row.index][ID] ?? "", clean(row.title), clean(row.address), "", "", company?.type ?? "", company?.props.industry_type ?? "", reason, link(company)]),
     ...reviews.map(({ row, company, reason }) => ["REVIEW", sheetRow(row.index), rows[row.index][ID] ?? "", clean(row.title), clean(row.address), "", "", company?.type ?? "", company?.props.industry_type ?? "", reason, link(company)]),
-    ...customers.map(({ row, company }) => ["KEEP", sheetRow(row.index), rows[row.index][ID] ?? "", clean(row.title), clean(row.address), "", "", "", company.props.industry_type ?? "", `Customer in HubSpot (${company.props.type}), no paid order in ARK`, link(company)]),
+    ...customers.map(({ row, company }) => ["KEEP", sheetRow(row.index), rows[row.index][ID] ?? "", clean(row.title), clean(row.address), "", "", "", company.props.industry_type ?? "", `Customer in HubSpot (${company.props.type}), no recent retailer order in ARK`, link(company)]),
     ...changed.map((match) => ["CHANGE", sheetRow(match.row.index), rows[match.row.index][ID] ?? "", clean(match.row.title), clean(match.row.address),
       "", match.address, match.company.type ?? "", match.company.props.industry_type ?? "",
       "address", link(match.company)]),
@@ -222,8 +235,9 @@ async function main() {
   out("CHANGE (address)", changed.length);
   out("names that differ, sheet's kept", kept.filter((match) => match.nameDiffers).length);
   out("KEEP, customer in HubSpot without a paid order", `${customers.length} (${tally(customers.map((match) => match.company.props.type ?? ""))}): ${customers.map((match) => clean(match.row.title)).join("; ")}`);
-  out("REVIEW", `${reviews.length} (${tally(reviews.map((item) => item.reason.replace(/ \(.*\)/, "")))})`);
+  out("REVIEW", `${reviews.length} (${tally(reviews.map((item) => item.reason.replace(/^May be .* which/, "May be a store which").replace(/ \(.*\)/, "")))})`);
   out("legal names", `${legal.length}, on new rows ${legal.filter((company) => newIds.has(company.id)).length}`);
+  out("held back from ADD", held.size);
   out("ADD", adds.length);
   out("ADD by type", tally(adds.map((company) => company.type ?? "")));
   out("ADD by industry", tally(adds.map((company) => company.props.industry_type || "blank")));

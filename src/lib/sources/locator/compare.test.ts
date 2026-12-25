@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { compareLocator, nameCloseness, splitAddress, streetKey, type LocatorCompany, looksLikeLegalName } from "@/lib/sources/locator/compare";
+import { compareLocator, nameCloseness, splitAddress, streetKey, type LocatorCompany, looksLikeLegalName, possibleMatches, unlistedAction } from "@/lib/sources/locator/compare";
 
 const row = (index: number, title: string, address: string) => ({ index, title, address });
 const company = (id: string, name: string, street: string, city = "Austin", state = "TX", zip = "78757", listed = true): LocatorCompany => ({
@@ -100,5 +100,39 @@ describe("names that look like legal names", () => {
       assert.equal(looksLikeLegalName(name), true, name);
     }
     for (const name of ["Zinc Cafe", "Lincoln Market", "Kava Corporate Lounge", "Allcorp's Deli", "Ra Shop – Slidell"]) assert.equal(looksLikeLegalName(name), false, name);
+  });
+});
+
+describe("rows matched to a company that is not listed", () => {
+  const match = (title: string, name: string) => ({ row: { index: 0, title, address: "" }, company: { id: "1", name, street: "", city: "", state: "", zip: "", listed: false } });
+
+  it("are removed only when the name fits too", () => {
+    assert.equal(unlistedAction(match("Kava House", "Kava House – Tampa, FL"), false), "remove");
+    assert.equal(unlistedAction(match("SODO KAVA", "Fast Eddie's Smoke Shop"), false), "review");
+    assert.equal(unlistedAction(match("SODO KAVA", "Fast Eddie's Smoke Shop"), true), "keep");
+  });
+
+  it("match on house number, street word, name and state when a ZIP is missing, not across ZIP areas", () => {
+    const company = { id: "9", name: "Ra Shop #9 – Lafayette", street: "1905 NW Evangeline Thruway", city: "Lafayette", state: "Louisiana", zip: "", listed: true };
+    const row = (address: string) => [{ index: 0, title: "Ra Shop 9", address }];
+    assert.equal(compareLocator(row("1905 NW Evangeline Trwy, Lafayette, LA 70501"), [company]).matches[0]?.by, "near street");
+    assert.equal(compareLocator(row("1905 Evangeline Rd, Shreveport, LA 71101"), [{ ...company, zip: "70501" }]).matches.length, 0);
+  });
+});
+
+describe("possible matches", () => {
+  const company = (id: string, name: string, street: string, city: string, zip: string) => ({ id, name, street, city, state: "CA", zip, listed: true });
+  const row = (title: string, address: string) => ({ index: 7, title, address });
+
+  it("pair a leftover row with a company at the same number and ZIP, or the same number, state and street", () => {
+    const found = possibleMatches([row("Wild Side Smoke Shop", "10670-a Balboa Blvd Granada Hills CA 91344")], [company("1", "Purple Haze", "10670 Balboa Blvd Ste A", "Granada Hills", "91344")]);
+    assert.equal(found.get(7)?.id, "1");
+    const noCity = possibleMatches([row("Chevron Los Angeles", "307 N La Brea Ave, Los Angeles, CA 90036")], [company("2", "Chevron - La Brea", "307 N. La Brea", "", "")]);
+    assert.equal(noCity.get(7)?.id, "2");
+  });
+
+  it("leave stores alone that share only a house number", () => {
+    const found = possibleMatches([row("Circus Liquor", "301 Monterey Road, South Pasadena, CA 91030")], [company("3", "Ocean Heart Liquor", "301 17th St", "Huntington Beach", "92648")]);
+    assert.equal(found.size, 0);
   });
 });

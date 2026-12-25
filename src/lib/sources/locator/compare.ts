@@ -7,6 +7,7 @@ import { normalizeStateCode } from "@/lib/sources/landed-state";
  *  1. the street matches (house number and street, abbreviations and suites aside) in the same ZIP or the same city;
  *     the company's Census address, the one behind its map pin, counts as its street too;
  *  2. the ZIP and house number match, the streets share a word and the names are similar;
+ *     or, when a ZIP is missing or wrong, the same in one state, unless the ZIPs are in different areas;
  *  3. the name matches in the same city and state, and only one row and one company fit;
  *  4. the company has no street in HubSpot, the name is similar in the same city and state, and only that pair fits.
  * Each row and each company is used once. Among several companies that fit, one with a similar name wins, then a listed
@@ -130,6 +131,42 @@ const streetPlaces = (place: Place) => {
 };
 const strongWords = (street: string) => street.split(" ").slice(1).filter((word) => !WEAK_WORDS.has(word));
 
+/**
+ * Rows and companies left without a match that may still be one store: the same house number and ZIP, or the same house
+ * number in one state with a street or name in common. Too loose to match on, close enough that a person should look
+ * before the company is added next to the row. Each is used once.
+ */
+export function possibleMatches<C extends LocatorCompany>(rows: SheetRow[], companies: C[]) {
+  const known = companies.map((company) => ({ company, place: placeOf(company) }));
+  const used = new Set<string>();
+  const out = new Map<number, C>();
+  for (const row of rows) {
+    const place = placeOf(splitAddress(row.address));
+    const house = houseNumber(place.street);
+    if (!house) continue;
+    const scored = known.flatMap(({ company, place: other }) => {
+      if (used.has(company.id) || houseNumber(other.street) !== house || (place.state && other.state && place.state !== other.state)) return [];
+      const close = nameCloseness(row.title, company.name);
+      const theirs = new Set(strongWords(other.street));
+      const street = strongWords(place.street).some((word) => theirs.has(word));
+      const sameZip = Boolean(place.zip) && place.zip === other.zip;
+      const sameCity = Boolean(place.city) && place.city === other.city;
+      return sameZip || (street && (sameCity || close > 0)) || (sameCity && close >= SIMILAR_NAME) ? [{ company, close }] : [];
+    });
+    const best = scored.sort((a, b) => b.close - a.close)[0];
+    if (!best) continue;
+    used.add(best.company.id);
+    out.set(row.index, best.company);
+  }
+  return out;
+}
+
+/** What happens to a row matched to a company that is not listed. A different name may be another store at that address. */
+export function unlistedAction(match: Pick<LocatorMatch, "row" | "company">, customer: boolean): "keep" | "review" | "remove" {
+  if (customer) return "keep";
+  return nameCloseness(match.row.title, match.company.name) < SIMILAR_NAME ? "review" : "remove";
+}
+
 export function compareLocator<C extends LocatorCompany>(rows: SheetRow[], companies: C[]) {
   const sheet = rows.map((row) => ({ row, place: placeOf(splitAddress(row.address)) }));
   const known = companies.map((company) => {
@@ -174,6 +211,14 @@ export function compareLocator<C extends LocatorCompany>(rows: SheetRow[], compa
   const nearKey = (place: Place) => (place.zip && houseNumber(place.street) ? [`${houseNumber(place.street)}|${place.zip}`] : []);
   take("near street", nearKey, (row, company, close) => {
     if (close < SIMILAR_NAME) return false;
+    const theirs = new Set(strongWords(company.street));
+    return strongWords(row.street).some((word) => theirs.has(word));
+  });
+
+  // "1905 NW Evangeline Trwy" with no ZIP on one side: the state stands in for it.
+  const stateKey = (place: Place) => (place.state && houseNumber(place.street) ? [`${houseNumber(place.street)}|${place.state}`] : []);
+  take("near street", stateKey, (row, company, close) => {
+    if (close < SIMILAR_NAME || (row.zip && company.zip && row.zip.slice(0, 3) !== company.zip.slice(0, 3))) return false;
     const theirs = new Set(strongWords(company.street));
     return strongWords(row.street).some((word) => theirs.has(word));
   });
