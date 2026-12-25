@@ -42,6 +42,8 @@ export type LevelFacts = {
   day: string;
   customers: CustomerCounts;
   customersFrom: CustomerCountSource;
+  /** The day a saved count was taken. */
+  customersSavedOn: string | null;
   pods: CustomerCounts;
   avgRevenue: AvgRevenuePerLocation;
   overdue: number;
@@ -224,6 +226,7 @@ async function levelFacts(sql: Sql, organizationId: string, day: string, today: 
     day,
     customers: customers.counts,
     customersFrom: customers.source,
+    customersSavedOn: customers.savedOn ?? null,
     // The Sales pages' "nationwide" is every state; the goals' is the states outside the other two.
     pods: { all, southeast, california, nationwide: all - southeast - california },
     avgRevenue,
@@ -272,7 +275,7 @@ async function retentionFacts(sql: Sql, organizationId: string, year: number, to
   const [paid, stores] = await Promise.all([
     sql.query(
       `${ctes.text}
-       SELECT p.loc_id::text AS loc, p.root_id::text AS root, p.ship_date::text AS day, p.revenue, p.channel
+       SELECT p.loc_id::text AS loc, p.root_id::text AS root, p.ship_date::text AS day, p.revenue, p.channel, p.partner
        FROM paid p WHERE p.ship_date BETWEEN '2022-01-01' AND $${ctes.params.length + 1}::date`,
       [...ctes.params, today],
     ),
@@ -299,6 +302,7 @@ async function retentionFacts(sql: Sql, organizationId: string, year: number, to
       day: str(row.day),
       revenue: num(row.revenue),
       channel: str(row.channel),
+      partner: str(row.partner),
       self: locations.get(str(row.loc))?.self === true,
     }));
   const ordering = new Set(rows.map((row) => row.loc));

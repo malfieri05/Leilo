@@ -33,6 +33,7 @@ const levels = (day: string, customers: number): LevelFacts => ({
   day,
   customers: { all: customers, nationwide: customers, southeast: 0, california: 0 },
   customersFrom: "hubspot",
+  customersSavedOn: null,
   pods: { all: 0, nationwide: 0, southeast: 0, california: 0 },
   avgRevenue: { all: 1000, established: 1700, locations: 10, establishedLocations: 5 },
   overdue: 110,

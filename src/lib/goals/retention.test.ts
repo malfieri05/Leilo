@@ -101,3 +101,21 @@ describe("retention rules", () => {
     assert.deepEqual(quarterSpan(2027, 1, "2027-02-10"), { from: "2027-01-01", to: "2027-02-10" });
   });
 });
+
+describe("late KEHE and DSD reports", () => {
+  const sale = (loc: string, day: string, channel: string, partner = "") => ({ loc, root: loc, day, revenue: 10, channel, partner, self: false });
+  const report = (rows: PaidRow[]) => buildRetention(rows, {}, 2027, "2027-01-31").samePoint!.all.customers;
+  const base = ["a", "b", "c"].map((loc) => sale(loc, "2025-06-01", "Direct"));
+  it("counts last year's stores only through the date each distributor has reported to", () => {
+    const rows = [...base, sale("a", "2026-01-10", "DSD", "x"), sale("b", "2026-01-25", "DSD", "x"), sale("c", "2026-01-30", "Direct"), sale("z", "2027-01-12", "DSD", "x")];
+    assert.equal(report(rows).kept, 2);
+  });
+  it("counts none of a distributor's January when it has reported nothing this year yet", () => {
+    const rows = [...base, sale("a", "2026-01-10", "DSD", "x"), sale("b", "2026-12-20", "DSD", "x"), sale("z", "2027-01-20", "DSD", "y")];
+    assert.equal(report(rows).kept, 0);
+  });
+  it("counts orders of a distributor that stopped reporting long ago", () => {
+    const rows = [...base, sale("a", "2026-01-10", "DSD", "x"), sale("b", "2026-05-01", "DSD", "x")];
+    assert.equal(buildRetention(rows, {}, 2027, "2027-06-30").samePoint!.all.customers.kept, 2);
+  });
+});

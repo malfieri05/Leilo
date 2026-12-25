@@ -69,3 +69,12 @@ describe("ramped pace", () => {
     assert.equal(paceRatio(0, 0), null);
   });
 });
+
+describe("a goal far below last year", () => {
+  it("shrinks evenly instead of going under zero", () => {
+    const wound = rampedMonths(Array(12).fill(10_000), 24_000);
+    assert.ok(wound.every((value) => value > 0));
+    near(wound.reduce((sum, value) => sum + value, 0), 24_000);
+    assert.ok(expectedRevenue(Array(12).fill(10_000), 24_000, 2027, "2027-09-30") < 24_000);
+  });
+});

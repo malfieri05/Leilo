@@ -47,6 +47,8 @@ export function rampedMonths(lastYear: readonly number[], goal: number): number[
   const january = (goal / base - 1) / 2;
   const weight = months.reduce((sum, value, index) => sum + value * index, 0);
   const step = weight > 0 ? (goal - base - base * january) / weight : 0;
+  // A goal far below last year would push the last months under zero. Those shrink by the same rate every month.
+  if (1 + january + step * 11 < 0) return months.map((value) => (value * goal) / base);
   return months.map((value, index) => value * (1 + january + step * index));
 }
 

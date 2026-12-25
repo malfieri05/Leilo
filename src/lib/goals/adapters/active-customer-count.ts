@@ -29,11 +29,11 @@ export async function goalActiveCustomerCount(input: {
   asOf: string;
   /** The real day today: HubSpot Type is only right for this one. */
   today: string;
-}): Promise<{ counts: CustomerCounts; source: CustomerCountSource }> {
+}): Promise<{ counts: CustomerCounts; source: CustomerCountSource; savedOn?: string }> {
   const { sql, organizationId, asOf, today } = input;
   if (asOf >= today) return { counts: await fromType(sql, organizationId), source: "hubspot" };
   const saved = await fromSnapshot(sql, organizationId, asOf);
-  if (saved) return { counts: saved, source: "saved" };
+  if (saved) return { ...saved, source: "saved" };
   return { counts: await fromOrders(sql, organizationId, asOf), source: "orders" };
 }
 
@@ -62,7 +62,7 @@ async function fromType(sql: Sql, organizationId: string) {
 async function fromSnapshot(sql: Sql, organizationId: string, asOf: string) {
   const rows = asRows(
     await sql.query(
-      `SELECT replace(metric, 'customers:', '') AS territory, value AS count FROM goal_snapshots
+      `SELECT replace(metric, 'customers:', '') AS territory, value AS count, day::text AS day FROM goal_snapshots
        WHERE organization_id = $1 AND day = (
          SELECT MAX(day) FROM goal_snapshots
          WHERE organization_id = $1 AND metric LIKE 'customers:%' AND day BETWEEN $2::date AND $3::date
@@ -70,7 +70,7 @@ async function fromSnapshot(sql: Sql, organizationId: string, asOf: string) {
       [organizationId, addDays(asOf, -SNAPSHOT_MAX_AGE_DAYS), asOf],
     ),
   );
-  return rows.length === 3 ? counts(rows) : null;
+  return rows.length === 3 ? { counts: counts(rows), savedOn: str(rows[0].day) } : null;
 }
 
 async function fromOrders(sql: Sql, organizationId: string, asOf: string) {

@@ -58,7 +58,10 @@ const RETENTION_INFO = {
 export const QUARTER_CUSTOMER_INFO =
   "Stores that bought in the 12 months before the quarter. The % that order during the quarter. Lower than annual because many stores reorder every 4–6 months.";
 export const QUARTER_REVENUE_INFO = "Those stores' revenue this quarter ÷ their average quarter over the prior 12 months. 100% = keeping pace.";
-export const RETENTION_PACE_INFO = "The % of last year's stores that have reordered so far this year, compared with the same date last year.";
+export const RETENTION_PACE_INFO = "The % of last year's stores that have reordered so far this year, compared with the same date last year. KEHE and DSD sales reach ARK weeks late, so last year's side counts each distributor only through the date it has reported to this year.";
+
+/** Metrics that count locations, so the page can say so next to the number. */
+export const countsLocations = (metric: string | null) => /^(customers|ret:customers):/.test(metric ?? "");
 
 const parts = (metric: string) => metric.split(":");
 const isPlace = (value: string): value is Territory | "all" => value === "all" || (TERRITORIES as readonly string[]).includes(value);
@@ -262,6 +265,8 @@ export function readMetric(metric: string, facts: GoalFacts, claims: DsdClaims):
     case "customers": {
       const reading = level(facts, (levels) => levels.customers[a as Territory | "all"]);
       const from = facts.baseline.customersFrom;
+      const savedOn = facts.baseline.customersSavedOn;
+      if (savedOn && savedOn !== facts.baseline.day) return { ...reading, note: `No count was saved for ${facts.baseline.day}. The baseline is the last one before it, from ${savedOn}.` };
       return from === "orders" ? { ...reading, note: "No count was saved for Dec 31, so the baseline is worked out from orders. It runs about 2% below HubSpot." } : reading;
     }
     case "pods":

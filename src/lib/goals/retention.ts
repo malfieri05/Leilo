@@ -17,11 +17,16 @@ export type PaidRow = {
   day: string;
   revenue: number;
   channel: string;
+  /** DSD partner, for its own last report date. */
+  partner?: string;
   /** The chain is marked Self-Distribution. */
   self: boolean;
 };
 /** Stores of the marked chains, by top company. */
 export type SelfChains = Record<string, string[]>;
+
+/** A distributor quiet for longer than this has stopped, so its missing orders count as missing. */
+const REPORT_LAG_DAYS = 60;
 
 type Span = { from: string; to: string };
 export type Kept = { base: number; kept: number; rate: number | null };
@@ -39,7 +44,7 @@ export type RetentionReport = {
   last: Record<RetentionChannel, RetentionPair>;
   /** Last year → this year so far. Null until the year starts. */
   current: Record<RetentionChannel, RetentionPair> | null;
-  /** The baseline pair as it stood on this date a year ago. */
+  /** The baseline pair on this date a year ago, counting only what each distributor has reported to this year. */
   samePoint: Record<RetentionChannel, RetentionPair> | null;
   /** Four quarters of last year, then the started quarters of this year. */
   quarters: RetentionQuarter[];
@@ -69,15 +74,36 @@ export function sameDayIn(year: number, day: string) {
   return `${year}${rest === "-02-29" && new Date(Date.UTC(year, 1, 29)).getUTCMonth() !== 1 ? "-02-28" : rest}`;
 }
 
+/**
+ * KEHE and DSD sales reach ARK weeks after they happen, and last year's are all in. So a comparison with "this date
+ * last year" takes each distributor's orders of last year only through the date it has reported to this year.
+ */
+export function reportedBy(rows: readonly PaidRow[], year: number, today: string): (row: PaidRow) => boolean {
+  const reporter = (row: PaidRow) => `${row.channel}/${row.partner ?? ""}`;
+  const latest = new Map<string, string>();
+  for (const row of rows) {
+    if (row.channel === "Direct" || row.day > today) continue;
+    if (row.day > (latest.get(reporter(row)) ?? "")) latest.set(reporter(row), row.day);
+  }
+  const oldest = addDays(today, -REPORT_LAG_DAYS);
+  return (row) => {
+    if (row.channel === "Direct") return true;
+    const through = latest.get(reporter(row)) ?? "";
+    // Still in last year: nothing of this year is in yet, so none of last year's counts either.
+    const cut = through > oldest ? through : oldest;
+    return cut >= `${year}-01-01` && row.day <= sameDayIn(year - 1, cut);
+  };
+}
+
 export function retentionCalculator(rows: readonly PaidRow[], chains: SelfChains) {
   const inSpan = (row: PaidRow, span: Span, channel: RetentionChannel) =>
     row.day >= span.from && row.day <= span.to && (channel === "all" || row.channel === channel);
 
-  function buyers(span: Span, channel: RetentionChannel) {
+  function buyers(span: Span, channel: RetentionChannel, counts?: (row: PaidRow) => boolean) {
     const stores = new Set<string>();
     const ordering = new Set<string>();
     for (const row of rows) {
-      if (row.revenue <= 0 || !inSpan(row, span, channel)) continue;
+      if (row.revenue <= 0 || !inSpan(row, span, channel) || (counts && !counts(row))) continue;
       if (row.self) ordering.add(row.root);
       else stores.add(row.loc);
     }
@@ -87,10 +113,10 @@ export function retentionCalculator(rows: readonly PaidRow[], chains: SelfChains
 
   const unit = (row: PaidRow) => (row.self ? `chain:${row.root}` : row.loc);
 
-  /** Who bought in `before` and bought again in `after`, and what they spent. */
-  function pair(before: Span, after: Span, channel: RetentionChannel = "all"): RetentionPair {
+  /** Who bought in `before` and bought again in `after`, and what they spent. `counts` limits the `after` orders. */
+  function pair(before: Span, after: Span, channel: RetentionChannel = "all", counts?: (row: PaidRow) => boolean): RetentionPair {
     const base = buyers(before, channel);
-    const again = buyers(after, channel);
+    const again = buyers(after, channel, counts);
     let kept = 0;
     for (const store of base) if (again.has(store)) kept += 1;
     const units = new Set<string>();
@@ -100,15 +126,15 @@ export function retentionCalculator(rows: readonly PaidRow[], chains: SelfChains
     for (const row of rows) {
       if (!units.has(unit(row))) continue;
       if (inSpan(row, before, channel)) spent += row.revenue;
-      if (inSpan(row, after, channel)) then += row.revenue;
+      if (inSpan(row, after, channel) && (!counts || counts(row))) then += row.revenue;
     }
     return { customers: { base: base.size, kept, rate: rate(kept, base.size) }, revenue: { base: spent, kept: then, rate: rate(then, spent) } };
   }
 
   /** The 12 months before the quarter against the quarter. Revenue is compared with their average quarter. */
-  function quarter(year: number, number: number, today: string): RetentionPair {
+  function quarter(year: number, number: number, today: string, counts?: (row: PaidRow) => boolean): RetentionPair {
     const span = quarterSpan(year, number, today);
-    const result = pair({ from: `${year - 1}${span.from.slice(4)}`, to: addDays(span.from, -1) }, span);
+    const result = pair({ from: `${year - 1}${span.from.slice(4)}`, to: addDays(span.from, -1) }, span, "all", counts);
     const average = result.revenue.base / 4;
     return { customers: result.customers, revenue: { base: average, kept: result.revenue.kept, rate: rate(result.revenue.kept, average) } };
   }
@@ -119,8 +145,9 @@ export function retentionCalculator(rows: readonly PaidRow[], chains: SelfChains
 export function buildRetention(rows: readonly PaidRow[], chains: SelfChains, year: number, today: string): RetentionReport {
   const { pair, quarter } = retentionCalculator(rows, chains);
   const started = today >= `${year}-01-01`;
-  const everyChannel = (before: Span, after: Span) =>
-    Object.fromEntries(RETENTION_CHANNELS.map((channel) => [channel, pair(before, after, channel)])) as Record<RetentionChannel, RetentionPair>;
+  const reported = reportedBy(rows, year, min(today, `${year}-12-31`));
+  const everyChannel = (before: Span, after: Span, counts?: (row: PaidRow) => boolean) =>
+    Object.fromEntries(RETENTION_CHANNELS.map((channel) => [channel, pair(before, after, channel, counts)])) as Record<RetentionChannel, RetentionPair>;
   const lastBefore = yearSpan(year - 2, today);
   const thisBefore = yearSpan(year - 1, today);
   const day = min(today, `${year}-12-31`);
@@ -157,9 +184,9 @@ export function buildRetention(rows: readonly PaidRow[], chains: SelfChains, yea
     year,
     last: everyChannel(lastBefore, thisBefore),
     current: started ? everyChannel(thisBefore, yearSpan(year, today)) : null,
-    samePoint: started ? everyChannel(lastBefore, { from: `${year - 1}-01-01`, to: lastDay }) : null,
+    samePoint: started ? everyChannel(lastBefore, { from: `${year - 1}-01-01`, to: lastDay }, reported) : null,
     quarters,
-    quarterSamePoint: running ? quarter(year - 1, running.quarter, lastDay) : null,
+    quarterSamePoint: running ? quarter(year - 1, running.quarter, lastDay, reported) : null,
     quarterAverage: { customers: average(last.map((item) => item.customers.rate)), revenue: average(last.map((item) => item.revenue.rate)) },
     pace: { last: curve(year - 1), current: curve(year) },
     direct,
