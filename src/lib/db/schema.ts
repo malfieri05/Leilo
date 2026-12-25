@@ -1,3 +1,5 @@
+import { goalSchemaStatements, goalSeedStatements } from "@/lib/goals/schema";
+
 import {
   accountStateCodeBackfillSql,
   arkStateCodeFunctionSql,
@@ -777,6 +779,8 @@ export const schemaStatements = [
     flagged_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (organization_id, external_id)
   )`,
+  // The Goals page. See src/lib/goals/schema.ts.
+  ...goalSchemaStatements,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()
@@ -784,4 +788,6 @@ export const schemaStatements = [
   `INSERT INTO organizations (name)
    VALUES ('Leilo')
    ON CONFLICT (name) DO NOTHING`,
+  // After the organization row, which the goals belong to.
+  ...goalSeedStatements(),
 ];
