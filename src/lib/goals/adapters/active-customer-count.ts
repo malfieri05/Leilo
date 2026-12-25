@@ -61,7 +61,7 @@ async function fromSnapshot(sql: Sql, organizationId: string, asOf: string) {
   const rows = asRows(
     await sql.query(
       `SELECT replace(metric, 'customers:', '') AS territory, value AS count, day::text AS day FROM goal_snapshots
-       WHERE organization_id = $1 AND day = (
+       WHERE organization_id = $1 AND metric LIKE 'customers:%' AND day = (
          SELECT MAX(day) FROM goal_snapshots
          WHERE organization_id = $1 AND metric LIKE 'customers:%' AND day BETWEEN $2::date AND $3::date
        )`,
