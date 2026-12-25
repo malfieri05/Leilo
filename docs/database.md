@@ -35,6 +35,16 @@ The schema is in code (`src/lib/db/schema.ts`) and applied by `ensureSchema()` i
 
 `src/config/goals.ts` and `src/lib/goals/seed.ts` add the first rows. A row already there is never changed or added back, so after that edits are made on the page.
 
+### Find New Leads tables
+
+- `lead_places`: open US store listings with area facts. The largest, about 165 MB.
+- `lead_counties`: county names and religion shares.
+- `lead_licenses`: active liquor licenses from five states.
+- `lead_sources`: when each source was loaded, by whom, and the date of the data.
+- `lead_reports`: saved reports, up to 100, gzipped.
+
+Filled by hand, never by a sync: see `docs/lead-finder.md`.
+
 ## Syncs and crons
 
 This site runs its own syncs. Cron jobs are in `vercel.json`:

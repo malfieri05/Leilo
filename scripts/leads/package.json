@@ -1,0 +1,8 @@
+{
+  "name": "leads-refresh",
+  "private": true,
+  "description": "DuckDB for scripts/leads/refresh.mts, kept out of the app's own install.",
+  "dependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2"
+  }
+}

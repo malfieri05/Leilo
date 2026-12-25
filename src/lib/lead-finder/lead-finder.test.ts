@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { deflateRawSync } from "node:zlib";
+import { LEAD_TYPES, type LeadType } from "@/config/lead-finder";
+import { isChain, kindsMask, leadTypesOf, typeBit } from "@/lib/lead-finder/classify";
+import { csvRows, sortRows, storeColumns, webLink } from "@/lib/lead-finder/columns";
+import { parseCsv } from "@/lib/lead-finder/csv";
+import { areaFiltersFor, describeFilters, readFilters } from "@/lib/lead-finder/filters";
+import { firstZippedFile, isoDay } from "@/lib/lead-finder/licenses";
+import { addressKey, compareStores } from "@/lib/lead-finder/match";
+import { religionShares } from "@/lib/lead-finder/religion";
+import { buildReport, measureCoverage, partnersAt, type CompanyRow, type DoorRow, type PlaceRow } from "@/lib/lead-finder/report";
+
+const typesOf = (name: string, category: string, alike = 1) => {
+  const listing = { name, category, brand: null, website: null };
+  return leadTypesOf(listing, isChain(listing, alike));
+};
+
+const place = (id: string, name: string, address: string, more: Partial<PlaceRow> = {}): PlaceRow => ({
+  id, name, address, city: "Tampa", state: "FL", zip: "33602", countyFips: "12057", phone: null, website: null, chain: false, lat: 27.95, lng: -82.46,
+  income: 50000, density: 3000, jobs: 900, married: 40, single: 35, age21: 20, age35: 15, age45: 25, age65: 15, gym: 1, grocery: 1, yoga: 2, kava: null, smoke: 0.4, ...more,
+});
+const company = (id: string, name: string, address: string, type: string | null, more: Partial<CompanyRow> = {}): CompanyRow => ({
+  id, name, address: `${address}, Tampa, FL`, city: "Tampa", zip: "33602", type, lat: 27.95, lng: -82.46, href: `/locations/${id}`, ...more,
+});
+const door = (id: string, name: string, more: Partial<DoorRow> = {}): DoorRow => ({
+  id, name, address: "1 Bay St, Tampa, FL", city: "Tampa", region: "FL", lat: 27.95, lng: -82.46, href: null, past: false, industry: "Smoke/Head Shop", lastOrder: "2026-12-01", ...more,
+});
+const report = (over: Partial<Parameters<typeof buildReport>[0]>) =>
+  buildReport({
+    filters: { type: "Smoke/Head Shop", state: "FL" }, places: [], companies: [], doors: [], partners: [], licenses: [], sources: [],
+    counties: [{ fips: "12057", name: "Hillsborough County", religion: null }], coverage: { found: 0, customers: 0, stateFound: 0, stateCustomers: 0 }, ...over,
+  });
+
+test("listings get the right Industry Types", () => {
+  assert.deepEqual(typesOf("Shell", "gas_station"), ["C-Stores"]);
+  assert.ok(typesOf("Sprouts Farmers Market", "specialty_foods_store", 500).includes("Natural Chain Grocery"));
+  assert.ok(typesOf("Capella Market", "specialty_foods_store").includes("Independent Grocery"));
+  assert.ok(typesOf("Deviant Kava", "cafe").includes("Kava Bars"));
+  assert.ok(!typesOf("Kava House", "coffee_shop").includes("Kava Bars"));
+  for (const [name, category] of [["99 Cents Only Stores", "convenience_store"], ["Horseshoe Mart", "convenience_store"], ["7-Eleven - Closed", "convenience_store"], ["Genji Sushi", "grocery_store"], ["Shine Blow Dry Bar", "bar"]]) {
+    assert.ok(!typesOf(name, category).some((type) => type !== "On-Premise"), name);
+  }
+  assert.ok(typesOf("Fourteen Carrot Whole Foods", "health_food_store").includes("Independent Grocery"));
+  assert.ok(typesOf("Kroger", "grocery_store").includes("Conventional Grocery"));
+  assert.ok(typesOf("ABC Liquors", "liquor_store").includes("Liquor Store"));
+});
+
+test("each Industry Type keeps its own bit", () => {
+  assert.equal(new Set(LEAD_TYPES.map(typeBit)).size, LEAD_TYPES.length);
+  const some: LeadType[] = ["C-Stores", "Kava Bars"];
+  assert.equal(kindsMask(some), typeBit("C-Stores") | typeBit("Kava Bars"));
+});
+
+test("stores match on name and address, not on the city's name", () => {
+  const at = (name: string, address: string) => ({ names: [name], address, city: "Winston-Salem", zip: "27101" });
+  assert.equal(compareStores(at("Smoke Rings", "100 Main Street"), at("Smoke Rings Smoke Shop", "100 Main St"), 0.01), "match");
+  assert.notEqual(compareStores(at("Smoke Rings - Winston-Salem", "100 Main St"), at("Dive Bar Winston-Salem", "900 Elm St"), 0.2), "match");
+  assert.equal(addressKey("100 N. Main Street, Suite 4", "33602-1234"), addressKey("100 North Main St", "33602"));
+});
+
+test("a report leaves out HubSpot companies and lists past and uncertain ones apart", () => {
+  const result = report({
+    places: [
+      place("new", "Cloud Nine Vapes", "10 Oak St", { lat: 27.99 }),
+      place("have", "Gulf Tobacco", "20 Pine St"),
+      place("past", "Harbor Smoke Shop", "30 Elm St"),
+      place("maybe", "Totally Different", "40 Cedar St"),
+    ],
+    companies: [
+      company("c1", "Gulf Tobacco", "20 Pine Street", "Mature Customer"),
+      company("c2", "Harbor Smoke Shop", "30 Elm Street", "Past Customer"),
+      company("c3", "Bayside Glass", "40 Cedar Street", "Prospect"),
+    ],
+    doors: [door("c1", "Gulf Tobacco"), door("c2", "Harbor Smoke Shop", { past: true })],
+  });
+  assert.deepEqual(result.leads.map((lead) => lead.id), ["new"]);
+  assert.deepEqual(result.possible.map((lead) => [lead.id, lead.maybe?.name]), [["maybe", "Bayside Glass"]]);
+  assert.deepEqual(result.winBack.map((row) => [row.id, row.listed]), [["c2", true]]);
+  // Distance is to the current customer, never the past one.
+  assert.equal(result.leads[0].customer?.name, "Gulf Tobacco");
+  assert.equal(result.counts.inHubSpot, 1);
+});
+
+test("a past record next to a current one is still a customer", () => {
+  const result = report({
+    places: [place("a", "Gulf Tobacco", "20 Pine St")],
+    companies: [company("c1", "Gulf Tobacco", "20 Pine St", "Past Customer"), company("c2", "Gulf Tobacco", "20 Pine St", "Key Customer")],
+  });
+  assert.equal(result.leads.length + result.possible.length, 0);
+  assert.equal(result.counts.inHubSpot, 1);
+});
+
+test("Florida liquor stores need an active license at the address", () => {
+  const places = [place("yes", "Palm Liquors", "10 Oak St"), place("no", "Reef Liquors", "99 Reef Rd", { lat: 28.1 })];
+  const licenses = [{ key: addressKey("10 OAK STREET", "33602")!, number: "BEV1", type: "Package store", name: "PALM LIQUORS", expires: "2027-03-31" }];
+  const florida = report({ filters: { type: "Liquor Store", state: "FL" }, places, licenses });
+  assert.deepEqual(florida.leads.map((lead) => [lead.id, lead.license?.number]), [["yes", "BEV1"]]);
+  assert.equal(florida.counts.noLicense, 1);
+  const smoke = report({ places });
+  assert.equal(smoke.licenseChecked, false);
+  assert.match(storeColumns(false).find((column) => column.key === "license")!.text(smoke.leads[0]), /License not checked/);
+});
+
+test("the same store listed twice is one lead", () => {
+  const result = report({ places: [place("a", "Cloud Nine", "10 Oak St"), place("b", "Cloud Nine Vapes", "10 Oak Street")] });
+  assert.equal(result.leads.length, 1);
+  assert.equal(result.counts.repeats, 1);
+});
+
+test("distance and DSD filters", () => {
+  const places = [place("near", "Near", "1 A St", { lat: 27.96 }), place("far", "Far", "2 B St", { lat: 29 })];
+  const doors = [door("d", "Customer")];
+  assert.deepEqual(report({ places, doors, filters: { type: "Smoke/Head Shop", state: "FL", within: 5 } }).leads.map((lead) => lead.id), ["near"]);
+  const partners = [{ id: "p", name: "Partner", states: [], counties: [], metros: [{ lat: 27.95, lng: -82.46 }] }];
+  assert.deepEqual(report({ places, partners, filters: { type: "Smoke/Head Shop", state: "FL", partner: "none" } }).leads.map((lead) => lead.id), ["far"]);
+  assert.equal(partnersAt([{ id: "p", name: "P", states: [], counties: ["FL|hillsborough"], metros: [] }], "FL", "Hillsborough County", null).length, 1);
+});
+
+test("coverage counts current customers found by name or address", () => {
+  const listings = [place("a", "Gulf Tobacco", "1 Bay Street")];
+  const found = measureCoverage([door("d1", "Gulf Tobacco"), door("d2", "Elsewhere", { address: "9 Far Rd", lat: 30 })], new Map([["d1", "33602"]]), listings, "FL");
+  assert.deepEqual(found, { found: 1, customers: 2, stateFound: 1, stateCustomers: 2 });
+});
+
+test("filters from the browser are checked", () => {
+  assert.deepEqual(readFilters({}), { error: "Choose an Industry Type." });
+  assert.deepEqual(readFilters({ type: "Kava Bars", state: "ZZ" }), { error: "Choose a state." });
+  assert.deepEqual(readFilters({ type: "Kava Bars", state: "FL", county: "x'; --", within: "5", incomeMin: "abc", junk: 1 }), { type: "Kava Bars", state: "FL", within: 5 });
+  assert.ok(!areaFiltersFor("Independent Grocery").some((filter) => filter.key === "groceryMax"));
+  assert.equal(describeFilters({ type: "Kava Bars", state: "FL", within: 5, incomeMin: 60000 }), "Kava Bars, Florida, within 5 mi of a customer, median income at least $60,000");
+});
+
+test("blanks sort last both ways, and the CSV has every column", () => {
+  const rows = [place("a", "A", "1", { zip: null }), place("b", "B", "2")].map((row, at) => ({ ...row, county: null, license: null, partners: [], customer: at ? null : { name: "C", href: null, miles: 3 } }));
+  const columns = storeColumns(false);
+  for (const dir of ["asc", "desc"] as const) assert.deepEqual(sortRows(rows, columns, { key: "miles", dir }).map((row) => row.id), ["a", "b"]);
+  assert.equal(csvRows(rows, columns)[0].length, columns.length);
+});
+
+test("only web addresses become links", () => {
+  assert.equal(webLink("javascript:alert(1)"), null);
+  assert.equal(webLink("example.com/a"), "https://example.com/a");
+});
+
+test("license files are read", () => {
+  assert.deepEqual(parseCsv('note\nA,B\n"x, ""y""",2\r\n', 1), [{ A: 'x, "y"', B: "2" }]);
+  assert.deepEqual(["09/30/2027", "31-JAN-2027", "2027-01-31T00:00:00", ""].map(isoDay), ["2027-09-30", "2027-01-31", "2027-01-31", null]);
+  const data = deflateRawSync(Buffer.from("hello"));
+  const local = Buffer.alloc(31);
+  local.writeUInt16LE(1, 26);
+  const entry = Buffer.alloc(46);
+  entry.writeUInt16LE(8, 10);
+  entry.writeUInt32LE(data.length, 20);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(local.length + data.length, 16);
+  assert.equal(firstZippedFile(Buffer.concat([local, data, entry, end])).toString(), "hello");
+});
+
+test("religion is grouped with no race-based group", () => {
+  const shares = religionShares([
+    { FIPS: "01001", "Group Name": "Catholic Church", "Adherents as % of Total Population": 0.1 },
+    { FIPS: "01001", "Group Name": "Reform Judaism", "Adherents as % of Total Population": 0.02 },
+    { FIPS: "01001", "Group Name": "Something Else", "Adherents as % of Total Population": 0.05 },
+    { FIPS: "01001", "Adherents as % of Total Population": 0.9 },
+  ]);
+  const county = shares.get("01001")!;
+  assert.deepEqual([county.catholic, county.jewish, county.other, county.total], [10, 2, 5, 17]);
+});
+
+test("no score or best-lead wording, since no score passed testing", () => {
+  const folder = join(process.cwd(), "src/components/lead-finder");
+  for (const name of readdirSync(folder)) {
+    const text = readFileSync(join(folder, name), "utf8");
+    assert.doesNotMatch(text, /best lead|top lead|tested score|hot lead/i, name);
+  }
+});
