@@ -35,9 +35,9 @@ export function KehePoCheck({ report, historyStart, latestDate }: { report: Kehe
         <p className="text-sm text-muted">
           {formatShortDay(historyStart)} to {formatShortDay(latestDate)}: KEHE&apos;s On PO matched the open HubSpot POs in{" "}
           <span className="font-semibold text-heading">{number(totals.matching)}</span> of {number(totals.reports)} DC × SKU
-          reports. On PO drops: <span className="font-semibold text-heading">{totals.delivered}</span> matched a delivery,{" "}
-          <span className="font-semibold text-heading">{totals.cancelled}</span> a cancelled PO,{" "}
-          <span className="font-semibold text-heading">{totals.unexplainedDrops}</span> no HubSpot PO; On PO rose with no HubSpot PO{" "}
+          reports. Deliveries matched to a HubSpot PO: <span className="font-semibold text-heading">{totals.delivered}</span>;
+          cancellations: <span className="font-semibold text-heading">{totals.cancelled}</span>. On PO fell more than the POs explain{" "}
+          <span className="font-semibold text-heading">{totals.unexplainedDrops}</span> times and rose with no HubSpot PO{" "}
           <span className="font-semibold text-heading">{totals.unexplainedRises}</span> times.
         </p>
         <div className="overflow-x-auto">
