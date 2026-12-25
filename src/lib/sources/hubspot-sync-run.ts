@@ -18,8 +18,14 @@ import type { OrderDraft, SyncResult } from "@/lib/sources/types";
 const CONTACT_PAGE = 300;
 const GEOCODE_MS = 30_000;
 const KEHE_PO_MS = 15_000;
+/** The sync route's maxDuration, and the time left for finishing the run after the KEHE PO step. */
+const SLICE_MS = 300_000;
+const FINISH_RESERVE_MS = 45_000;
+/** Too little time left to read even one batch. */
+const KEHE_PO_MIN_MS = 5_000;
 
 export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, syncRunId: string): Promise<SyncResult> {
+  const sliceStart = Date.now();
   const token = hubspotAccessToken();
   if (!token) return { ok: false, message: "HUBSPOT_ACCESS_TOKEN is empty." };
   const leftOut: OldDirectMatch[] = [];
@@ -43,14 +49,18 @@ export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, sync
     saveState: (state) => saveLane(sql, organizationId, state),
     derive: () => refreshDerivedTables(sql, organizationId, GEOCODE_MS),
   });
-  const poNote = await kehePoNote(sql, organizationId, token);
+  const poNote = await kehePoNote(sql, organizationId, token, Math.min(Date.now() + KEHE_PO_MS, sliceStart + SLICE_MS - FINISH_RESERVE_MS));
   return { ok: true, message: `${result.message}${oldDirectNote(leftOut, check)}${poNote}`, continue: result.continue };
 }
 
-/** KEHE PO Notes and change log. A failure is reported in the message and never fails the sync. */
-async function kehePoNote(sql: Sql, organizationId: string, token: string) {
+/**
+ * KEHE PO Notes and change log, skipped when the slice is near its time limit (the next sync picks them up). A failure is
+ * reported in the message and never fails the sync.
+ */
+async function kehePoNote(sql: Sql, organizationId: string, token: string, deadlineMs: number) {
+  if (deadlineMs - Date.now() < KEHE_PO_MIN_MS) return " KEHE PO details skipped: the sync was near its time limit.";
   try {
-    return await syncKehePoDetails(sql, organizationId, token, Date.now() + KEHE_PO_MS);
+    return await syncKehePoDetails(sql, organizationId, token, deadlineMs);
   } catch (error) {
     return ` KEHE PO details not read: ${error instanceof Error ? error.message : String(error)}`;
   }

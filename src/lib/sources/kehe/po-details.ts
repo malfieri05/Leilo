@@ -65,11 +65,12 @@ export async function syncKehePoDetails(sql: Sql, organizationId: string, token:
 }
 
 async function readDetails(token: string, ids: string[]): Promise<DetailRow[]> {
+  // Two attempts at most: one wait on a rate limit, so the step stays inside the sync's time limit.
   const response = await hubspotFetchWithRetry(hubspotObjectsUrl("orders", "/batch/read"), {
     method: "POST",
     headers: { ...hubspotAuthHeaders(token), "Content-Type": "application/json" },
     body: JSON.stringify({ properties: ["hs_order_note", "hs_is_canceled"], inputs: ids.map((id) => ({ id })) }),
-  });
+  }, 2);
   if (!response.ok) {
     throw new Error(formatHubSpotFailure("HubSpot KEHE PO read failed", response.status, await readHubSpotError(response)));
   }
