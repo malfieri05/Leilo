@@ -55,6 +55,8 @@ export type WinBack = {
   phone: string | null;
   website: string | null;
   lastOrder: string | null;
+  state?: string;
+  zip?: string | null;
   href: string;
   lat: number | null;
   lng: number | null;
@@ -84,6 +86,8 @@ export type LeadReport = {
   sources: SourceNote[];
   /** HubSpot companies in the state with no address or map position, so no listing can be matched to them. */
   unchecked?: number;
+  /** The same, for companies that have no state in HubSpot either. They could be anywhere. */
+  uncheckedNoState?: number;
   /** Partners with a city that has no map position, so their area is only partly known. */
   partnerGaps?: string[];
 };
@@ -158,13 +162,17 @@ export function buildReport(input: {
     return parts ? `${parts.number}|${parts.street}` : null;
   };
   let unchecked = 0;
+  let uncheckedNoState = 0;
   for (const company of input.companies) {
     if (company.lat != null) continue;
     const zip = zip5(company.zip);
     const key = street(company.address);
     if (zip) byZip.set(zip, [...(byZip.get(zip) ?? []), company]);
     if (key) byStreet.set(key, [...(byStreet.get(key) ?? []), company]);
-    if (!zip && !key && company.inState) unchecked += 1;
+    if (!zip && !key) {
+      if (company.inState) unchecked += 1;
+      else uncheckedNoState += 1;
+    }
   }
 
   const counts = { listings: 0, noLicense: 0, repeats: 0, inHubSpot: 0, pastCustomers: 0, leads: 0 };
@@ -173,6 +181,7 @@ export function buildReport(input: {
   const matchedPast = new Map<string, { place: PlaceRow; license: LicenseInfo | null }>();
   const taken = new Map<string, PlaceRow[]>();
   const usedLicenses = new Set<string>();
+  const claimed = new Set(needsLicense ? input.places.flatMap((place) => licenses.at(place)?.number ?? []) : []);
 
   for (const place of input.places) {
     const customer = nearestCustomer(place);
@@ -181,7 +190,7 @@ export function buildReport(input: {
     if (!allows(customer, covering)) continue;
     counts.listings += 1;
     const key = addressKey(place.address, place.zip);
-    const license = needsLicense ? licenses.find(place) : null;
+    const license = needsLicense ? licenses.find(place, claimed) : null;
     if (needsLicense && !license) {
       counts.noLicense += 1;
       continue;
@@ -252,12 +261,14 @@ export function buildReport(input: {
       phone: match?.place.phone ?? null,
       website: match?.place.website ?? null,
       lastOrder: door?.lastOrder ?? null,
+      state: filters.state,
+      zip: zip5(company.zip) ?? match?.place.zip ?? null,
       href: company.href,
       lat: at?.lat ?? null,
       lng: at?.lng ?? null,
       customer,
       partners: covering.map((partner) => partner.name),
-      license: match?.license ?? (needsLicense ? licenses.find(company) : null),
+      license: match?.license ?? (needsLicense ? licenses.find(company, claimed) : null),
       listed: match != null,
     });
   };
@@ -286,6 +297,7 @@ export function buildReport(input: {
     })),
     sources: input.sources,
     unchecked,
+    uncheckedNoState,
     partnerGaps: partners.filter((partner) => partner.unplaced).map((partner) => partner.name),
   };
 }

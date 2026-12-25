@@ -62,15 +62,15 @@ const STREET_WORDS: Record<string, string> = {
 };
 const DIRECTION = /^(n|s|e|w|ne|nw|se|sw)$/;
 
-/** Numbered roads go by many names: US-1, US Hwy 1, Highway 1, State Road 7, SR 7, FM812, I-35. */
+/** Numbered roads go by many names: US-1, US Hwy 1, Highway 1, State Road 7, SR 7, FM812, I-35, TX-36. US #1 is a road, but Ranch Rd #5 is a unit. */
 const NUMBERED_ROAD =
-  /\b(?:u\s?s|state|st|county|co|farm to market|ranch to market|ranch|interstate|old)?[\s-]*(?:highway|hwy|road|rd|route|rte|rt|sr|cr|fm|rm|us|i)[\s.#-]*(?:hwy|highway|rte|route|rd|road|no)?[\s.#-]*(\d{1,4})\b(?!\s*(?:st|nd|rd|th)\b)/i;
+  /\b(?:u\s?s|state|st|county|co|ranch|old)?[\s-]*(?:farm to market|ranch to market|interstate|highway|hwy|road|rd|route|rte|rt|sr|cr|fm|rm|us|i|tx|ny|co|ca|fl)[\s.-]*(?:hwy|highway|rte|route|rd|road|no)?[\s.-]*(\d{1,4})\b(?!\s*(?:st|nd|rd|th)\b)/i;
 
 /** House number and first word of the street, or null without a number. "27-02 Astoria" is number 2702. */
 export function streetParts(address: string | null | undefined): { number: string; street: string } | null {
   const whole = (address ?? "").split(",")[0].trim();
   const road = /^\d+\S*\s+(.*)$/.exec(whole)?.[1] ?? "";
-  const numbered = NUMBERED_ROAD.exec(road.replace(/\./g, "").replace(/^(?:north|south|east|west|[nsew])\s+/i, ""));
+  const numbered = NUMBERED_ROAD.exec(road.replace(/\./g, "").replace(/\b(us|hwy|highway)\s+one\b/i, "$1 1").replace(/\b(us|hwy|highway|route|rte|sr|cr)\s*#\s*(?=\d)/i, "$1 ").replace(/^(?:(?:north|south)(?:east|west)?|east|west|[ns][ew]|[nsew])\s+/i, ""));
   const words = (numbered?.index === 0 ? `${/^\S+/.exec(whole)?.[0]} road${numbered[1]}` : whole)
     .toLowerCase()
     .replace(/^(\d+)-(\d+)\b/, "$1$2")
@@ -98,7 +98,7 @@ export function addressKey(address: string | null | undefined, zip: string | nul
 /** Words that say what a store sells or where it is, not whose it is. */
 const GENERIC = new Set(
   ("the and of inc llc co corp store stores shop shops liquor liquors spirits spirit wine wines beer package fine discount " +
-    "market markets mart amp a at in food foods mini gas station fuel convenience grocery groceries deli smoke vape tobacco " +
+    "market markets mart amp a at in food foods mini gas station fuel convenience grocery groceries deli beverage beverages smoke vape tobacco " +
     "cigar cafe coffee house bar pub lounge grill kava natural health organic company").split(" "),
 );
 
@@ -177,9 +177,11 @@ export function compareStores(company: Comparable, listing: Comparable, miles: n
     const sameCity = Boolean(company.city) && company.city?.toLowerCase() === listing.city?.toLowerCase();
     if (a != null && b != null && a.number === b.number && a.street === b.street) {
       if (sameCity) return shared || like >= 0.5 ? "match" : "maybe";
-      if (shared || like >= 0.6) return "maybe";
+      // ZIP codes that start differently are different parts of the state.
+      const other = zip5(listing.zip);
+      if ((shared || like >= 0.6) && !(zip && other && zip.slice(0, 3) !== other.slice(0, 3))) return "maybe";
     }
-    return (sameZip || (sameCity && like >= 0.8)) && like >= 0.6 ? "maybe" : null;
+    return sameZip && like >= 0.6 ? "maybe" : null;
   }
   if (miles <= 0.062 && shared) return "match";
   if (miles <= 0.25 && like >= 0.6) return "match";

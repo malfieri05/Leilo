@@ -27,26 +27,37 @@ export class LicenseBook {
     }
   }
 
-  find(store: Store): LicenseInfo | null {
+  /** The license at exactly this address. */
+  at(store: Pick<Store, "address" | "zip">): LicenseInfo | null {
     const parts = streetParts(store.address);
     const zip = zip5(store.zip);
-    if (!parts) return null;
-    const own = zip ? this.exact.get(`${parts.number}|${parts.street}|${zip}`) : null;
+    return (parts && zip && this.exact.get(`${parts.number}|${parts.street}|${zip}`)) || null;
+  }
+
+  /** `claimed` holds license numbers that belong to a store at their exact address, so no other store can take one. */
+  find(store: Store, claimed?: ReadonlySet<string>): LicenseInfo | null {
+    const own = this.at(store);
     if (own) return own;
+    const parts = streetParts(store.address);
+    const zip = zip5(store.zip);
+    if (!parts || !zip) return null;
     const ignore = new Set((store.city ?? "").toLowerCase().split(/\s+/));
-    const alike = (entry: Entry) => {
-      const like = nameLikeness(store.name, entry.license.name, ignore);
-      const words = nameWords(store.name, ignore).filter((word) => word.length > 3);
-      return like >= 0.6 || nameWords(entry.license.name, ignore).some((word) => words.includes(word));
-    };
+    const words = nameWords(store.name, ignore);
+    const free = (entry: Entry) => !claimed?.has(entry.license.number);
+    /** Names alike in the words that are the store's own, not "liquor store" or the city. */
+    const sameName = (entry: Entry, least: number) =>
+      words.length > 0 && nameWords(entry.license.name, ignore).length > 0 && nameLikeness(store.name, entry.license.name, ignore) >= least;
+    const alike = (entry: Entry) =>
+      nameLikeness(store.name, entry.license.name, ignore) >= 0.6 || nameWords(entry.license.name, ignore).some((word) => word.length > 3 && words.includes(word));
     const door = Number(parts.number);
     return (
-      (zip ? this.byZip.get(zip) : undefined)?.find((entry) => {
-        if (entry.house === parts.number) return alike(entry);
-        return entry.street === parts.street && Math.abs(Number(entry.house) - door) <= 20 && alike(entry);
+      this.byZip.get(zip)?.find((entry) => {
+        if (!free(entry)) return false;
+        if (entry.house === parts.number) return sameName(entry, 0.75);
+        return entry.street === parts.street && Math.abs(Number(entry.house) - door) <= 20 && sameName(entry, 0.6);
       }) ??
       // The first three digits are the mail region, so the same street and number there is the same place.
-      this.byStreet.get(`${parts.number}|${parts.street}`)?.find((entry) => zip != null && entry.zip.slice(0, 3) === zip.slice(0, 3) && alike(entry))
+      this.byStreet.get(`${parts.number}|${parts.street}`)?.find((entry) => free(entry) && entry.zip.slice(0, 3) === zip.slice(0, 3) && alike(entry))
     )?.license ?? null;
   }
 }

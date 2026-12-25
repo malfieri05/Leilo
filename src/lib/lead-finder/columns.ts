@@ -67,7 +67,7 @@ function shared<T extends Shared>(checked: boolean) {
 }
 
 /** In the file only: the table already says which state the report is for. */
-export const FILE_COLUMNS: LeadColumn<Lead>[] = [column("state", "State", (row) => row.state), column("zip", "ZIP", (row) => row.zip)];
+export const FILE_COLUMNS: LeadColumn<Pick<WinBack, "state" | "zip">>[] = [column("state", "State", (row) => row.state ?? null), column("zip", "ZIP", (row) => row.zip ?? null)];
 
 export function storeColumns(checked: boolean): LeadColumn<Lead>[] {
   const c = shared<Lead>(checked);
@@ -140,7 +140,11 @@ export function sortRows<T>(rows: readonly T[], columns: readonly LeadColumn<T>[
 }
 
 /** Names and addresses come from a public source, so nothing in them may run as a spreadsheet formula. */
-const plain = (value: string) => (/^[+-]/.test(value) && !/^[+-][\d.,]+%?$/.test(value) ? `'${value}` : value);
+const plain = (value: string) => {
+  // The CSV writer turns the long minus sign into a hyphen and trims, so test the text as it will be written.
+  const text = value.replace(/\u2212/g, "-").trim();
+  return /^[+-]/.test(text) && !/^[+-][\d.,]+%?$/.test(text) ? `'${text}` : value;
+};
 
 /** Every column of a list, whichever ones are on screen. */
 export function csvRows<T>(rows: readonly T[], columns: readonly LeadColumn<T>[]): string[][] {

@@ -36,7 +36,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
     const rows =
       list === "leads" ? csvRows(sortRows(report.leads, [...store, ...area], sort), [...store, ...FILE_COLUMNS, ...area])
       : list === "possible" ? csvRows(sortRows(report.possible, possible, sort), [...possible, ...FILE_COLUMNS, ...area])
-      : csvRows(sortRows(report.winBack, winBack, sort), winBack);
+      : csvRows(sortRows(report.winBack, winBack, sort), [...winBack, ...FILE_COLUMNS]);
     saveCsv(`${title} ${filters.type} ${filters.state}`, matrixCsv([rows]));
   };
 
@@ -62,6 +62,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
         {counts.leads > report.leads.length ? ` Showing the ${n(report.leads.length)} nearest to a customer. Add a county or city to see the rest.` : ""}
         {checked ? "" : " Licenses are not checked for this state and type."}
         {report.unchecked ? ` ${n(report.unchecked)} HubSpot ${report.unchecked === 1 ? "company" : "companies"} in ${filters.state} ${report.unchecked === 1 ? "has" : "have"} no address, so a lead could be one of them.` : ""}
+        {report.uncheckedNoState ? ` Another ${n(report.uncheckedNoState)} have no address or state.` : ""}
         {report.partnerGaps?.length ? ` The area of ${report.partnerGaps.join(", ")} is only partly on the map, so some stores may show no DSD partner.` : ""}
       </p>
 
@@ -130,7 +131,7 @@ function CoverageNote({ coverage, type, state }: { coverage: Coverage; type: Lea
   const { found, customers, stateFound, stateCustomers, stateLicensed } = coverage;
   if (!customers) return <p className="text-sm text-muted">We have no current {type} customers to check the store data against.</p>;
   const share = found / customers;
-  const low = share < COVERAGE_WARNING || (stateCustomers >= STATE_WARNING_CUSTOMERS && stateFound / stateCustomers < COVERAGE_WARNING);
+  const low = share < COVERAGE_WARNING || (stateCustomers >= STATE_WARNING_CUSTOMERS && (stateLicensed ?? stateFound) / stateCustomers < COVERAGE_WARNING);
   return (
     <div className={`rounded-2xl border px-4 py-3 text-sm ${low ? "border-[color:var(--badge-warning-text)] bg-[color:var(--badge-warning-bg)] text-[color:var(--badge-warning-text)]" : "border-line text-muted"}`}>
       <span>
@@ -140,7 +141,7 @@ function CoverageNote({ coverage, type, state }: { coverage: Coverage; type: Lea
         {stateLicensed != null && stateFound ? ` The license check confirms ${n(stateLicensed)} of those ${n(stateFound)}.` : ""}{" "}
       </span>
       <InfoTip
-        text={`Current customers with this Industry Type on the Retailer Map, matched by name and address to listings of the type. Warns under ${COVERAGE_WARNING * 100}%. This type covers: ${LEAD_TYPE_NOTES[type]}`}
+        text={`Current customers with this Industry Type on the Retailer Map, matched by name and address to listings of the type. Warns under ${COVERAGE_WARNING * 100}% nationwide or, with ${STATE_WARNING_CUSTOMERS} or more customers there, in the state. Where licenses are checked, only confirmed stores count toward the state figure. This type covers: ${LEAD_TYPE_NOTES[type]}`}
         title="How this is counted"
         ariaLabel="How coverage is counted"
       />

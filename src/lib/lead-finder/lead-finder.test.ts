@@ -184,8 +184,9 @@ test("no score or best-lead wording, since no score passed testing", () => {
 test("one road written many ways is one street", () => {
   const street = (address: string) => streetParts(address)?.street;
   for (const same of [
-    ["4909 S US Hwy 1", "4909 S US-1", "4909 Highway 1", "4909 South U.S. 1", "4909 US 1"],
+    ["4909 S US Hwy 1", "4909 S US-1", "4909 Highway 1", "4909 South U.S. 1", "4909 US 1", "4909 US #1", "4909 US Highway One"],
     ["10819 FM 2222", "10819 FM2222", "10819 Ranch Road 2222", "10819 RM-2222"],
+    ["6809 NE US Hwy 301", "6809 US-301"], ["500 Interstate 35", "500 I-35"], ["9 Farm to Market 2222", "9 FM 2222"], ["7 TX-36", "7 State Hwy 36"], ["100 Ranch Rd #5", "100 Ranch Rd"],
     ["500 State Road 7", "500 SR 7", "500 N State Rd 7"],
     ["12 First Ave", "12 1st Ave"], ["12 120th St", "12 120 Street"], ["9 Mount Vernon Ave", "9 Mt. Vernon Ave"],
   ]) assert.equal(new Set(same.map(street)).size, 1, same.join(" / "));
@@ -204,6 +205,9 @@ test("a license is found when the address is written differently, but only under
   assert.equal(find("Reef Liquors", "1164 Main St", "32708"), null);
   assert.equal(find("Reef Liquors", "50 Elm St", "33602"), null);
   assert.equal(find("Palm Liquors", "50 Oak St", "32708"), null);
+  // Words any liquor store uses are not a name in common.
+  assert.equal(new LicenseBook([row("100|elm|33602", "LIQUOR STORE INC")]).find({ name: "Liquor Store", address: "100 Oak St", zip: "33602" }), null);
+  assert.equal(new LicenseBook([row("100|elm|33602", "BEVERAGE DEPOT")]).find({ name: "Beverage Barn", address: "100 Oak St", zip: "33602" }), null);
 });
 
 test("a customer with no map position is still found by its street address", () => {
@@ -245,4 +249,13 @@ test("a report too large to send loses its farthest leads only", () => {
 test("a store name cannot run as a spreadsheet formula", () => {
   const row = { ...place("a", "-2+3+cmd|' /C calc'!A0", "1 A St"), county: null, license: null, partners: [], customer: null };
   assert.ok(csvRows([row], storeColumns(false))[1][0].startsWith("'-2"));
+  assert.ok(csvRows([{ ...row, name: " \u22122+3+cmd" }], storeColumns(false))[1][0].startsWith("'-2"));
+});
+
+test("a license belongs to the store at its address, whatever order the listings come in", () => {
+  const places = [place("a", "King Liquors", "1200 Main St", { lat: 27.96 }), place("b", "King Food Mart Liquor", "1212 Main St")];
+  const licenses = [{ key: "1212|main|33602", number: "BEV9", type: "Package store", name: "KING FOOD MART LIQUOR", expires: null }];
+  for (const order of [places, [...places].reverse()]) {
+    assert.deepEqual(report({ filters: { type: "Liquor Store", state: "FL" }, places: order, licenses }).leads.map((lead) => lead.id), ["b"]);
+  }
 });

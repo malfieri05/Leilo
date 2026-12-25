@@ -269,6 +269,14 @@ await sql.transaction([
 ]);
 await sql.query("ANALYZE lead_places");
 const today = new Date().toISOString().slice(0, 10);
-for (const state of LICENSE_STATES) say(`${state}: ${(await refreshLicenses(sql, state, by, today)).toLocaleString()} active licenses`);
-say("Done");
-process.exit(0);
+let failed = 0;
+for (const state of LICENSE_STATES) {
+  try {
+    say(`${state}: ${(await refreshLicenses(sql, state, by, today, args.includes("--force"))).toLocaleString()} active licenses`);
+  } catch (error) {
+    failed += 1;
+    say(`${state} licenses not refreshed: ${error instanceof Error ? error.message : error}`);
+  }
+}
+say(failed ? `Stores saved. ${failed} license files were not refreshed.` : "Done");
+process.exit(failed ? 1 : 0);

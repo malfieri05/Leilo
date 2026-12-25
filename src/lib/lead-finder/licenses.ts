@@ -117,7 +117,7 @@ const FEWEST = 500;
 const KEEP_SHARE = 0.7;
 
 /** Downloads one state's file and replaces its licenses in one step. The old ones stay if anything fails. */
-export async function refreshLicenses(sql: Sql, state: LicenseState, by: string, today: string): Promise<number> {
+export async function refreshLicenses(sql: Sql, state: LicenseState, by: string, today: string, force = false): Promise<number> {
   const seen = new Set<string>();
   const rows = (await LICENSE_FILES[state].read(today)).filter((row) => {
     const id = `${row.number} ${row.key}`;
@@ -127,7 +127,7 @@ export async function refreshLicenses(sql: Sql, state: LicenseState, by: string,
   });
   if (rows.length < FEWEST) throw new Error(`${LICENSE_FILES[state].agency}'s file had only ${rows.length} active licenses, so the saved ones were kept.`);
   const [before] = await sql`SELECT row_count FROM lead_sources WHERE key = ${`license-${state}`}`;
-  if (before && rows.length < Number(before.row_count) * KEEP_SHARE) {
+  if (!force && before && rows.length < Number(before.row_count) * KEEP_SHARE) {
     throw new Error(`${LICENSE_FILES[state].agency}'s file had ${rows.length} active licenses, far fewer than the ${before.row_count} saved, so the saved ones were kept.`);
   }
   await sql.transaction([

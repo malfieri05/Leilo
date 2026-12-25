@@ -25,7 +25,7 @@ There is no score. Three tests failed to predict good stores well enough, the la
 - **Existing companies:** a listing matched to a HubSpot company by address, or by name nearby, is left out. A company with no address in HubSpot cannot be matched, and the report says how many there are. A match to a Past Customer goes to Win back. A match that is not certain goes to Possible existing account.
 - **Liquor licenses:** checked for liquor stores in Florida, California, Texas, New York and Colorado. A liquor store there needs an active license at its address. If the two write the address differently, the names have to agree. Florida means a package-store license (series ending in PS): a store that sells bottles under a bar license (4COP, as some ABC stores do) is left out. Everything else says "License not checked".
 - **DSD partner coverage** uses the partner territories already in the app, by company ID. No partner is matched by name.
-- **Coverage:** the share of our current customers of that type the store data contains, nationwide and in the state. Under 70% shows a warning; the state's own share counts from 10 customers up. Where licenses are checked, it also says how many of those customers the check confirms.
+- **Coverage:** the share of our current customers of that type the store data contains, nationwide and in the state. Under 70% shows a warning; the state's own share counts from 10 customers up. Where licenses are checked, it also says how many of those customers the check confirms, and only those count toward the state's 70%.
 - **Limit:** a report shows the 5,000 leads nearest to a customer and says when there were more.
 - **Saved reports:** every run is saved for everyone, up to 100. The oldest is removed first. Opening one shows it as it was. The person who ran it or an admin can delete it.
 - **Religion** is by county, for context. It is not a filter. Race and ethnicity are not loaded.
@@ -57,7 +57,7 @@ npm run leads:refresh -- --release 2026-12-16.0
 npm run leads:refresh -- --release 2026-12-16.0 --yes --host <database>
 ```
 
-The first run builds the data and prints the database it would write to. `--yes` writes it, and `--host` has to name that database. A load much smaller than the last one is refused unless you add `--force`. Current release names are at https://docs.overturemaps.org/release/latest/. `--work <folder>` keeps the downloads for next time (about 750 MB; default `tmp-leads`, not committed). Changing `classify.ts` or `LEAD_TYPES` needs a new load. Saved reports are not touched.
+The first run builds the data and prints the database it would write to. `--yes` writes it, and `--host` has to name that database. A load much smaller than the last one is refused unless you add `--force`. Current release names are at https://docs.overturemaps.org/release/latest/. `--work <folder>` keeps the downloads for next time (about 750 MB; default `tmp-leads`, not committed). Changing `classify.ts` or `LEAD_TYPES` needs a new load. Changing `streetParts` in `match.ts` needs a license refresh, because license rows store its result. Saved reports are not touched.
 
 ## Going live
 
