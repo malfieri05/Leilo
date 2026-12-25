@@ -156,7 +156,7 @@ export function StoreMap({
   }, [anyType, showDoors, customerTypes]);
   const pastOnMap = showDoors && customerTypes.includes("past") ? typeCounts.past : 0;
   const legend = [
-    { color: MAP_PIN_STORE, label: typeLabels((type) => type !== "past"), count: filtered.length - pastOnMap, on: customerTypes.some((type) => type !== "past") },
+    { color: MAP_PIN_STORE, label: typeLabels((type) => type !== "past" && customerTypes.includes(type)), count: filtered.length - pastOnMap, on: customerTypes.some((type) => type !== "past") },
     { color: MAP_PIN_PAST, label: "Past customer", count: pastOnMap, on: customerTypes.includes("past") },
   ].filter((item) => item.on);
 
