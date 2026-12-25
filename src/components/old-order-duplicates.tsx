@@ -40,7 +40,7 @@ async function OldOrderDuplicatesRows() {
       <Panel title={TITLE} action={waiting ? `${formatCount(waiting)} to check` : "Nothing to check"}>
         <p className="mb-3 text-sm text-muted">
           Direct orders from 2022 and 2023 (#FL- and Airgoods numbers) that look like a sale ARK already has. An order here
-          counts in no total until someone picks Keep. Exclude leaves it out for good. You can change a choice later. Nothing
+          counts in no total until someone picks Keep. Exclude keeps it out. You can change a choice later. Nothing
           changes in HubSpot.
           {result.canChoose ? "" : " Only admins can choose."}
         </p>
@@ -82,7 +82,7 @@ async function OldOrderDuplicatesRows() {
                       externalId={row.externalId}
                       orderNumber={row.orderNumber}
                       choice={row.choice}
-                      chosen={row.chosenAt ? `${row.chosenBy ?? "Someone"}, ${formatDay(row.chosenAt.slice(0, 10))}` : null}
+                      chosen={row.chosenAt ? `${row.chosenBy ?? "Someone"}, ${chosenDay(row.chosenAt)}` : null}
                       canChoose={result.canChoose}
                     />
                   </Td>
@@ -103,6 +103,11 @@ function RecordLink({ url, children }: { url: string | null; children: React.Rea
       {children}
     </a>
   );
+}
+
+/** The day it was here, not in UTC. */
+function chosenDay(at: string) {
+  return formatDay(new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
 }
 
 /** Cents matter here: the amounts are what is being compared. */
