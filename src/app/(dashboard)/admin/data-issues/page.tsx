@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Panel } from "@/components/panel";
 import { DataIssuesTable } from "@/components/data-issues-table";
+import { OldOrderDuplicates } from "@/components/old-order-duplicates";
 import { DirectoryLoading, EmptyRows, Tile, TileGrid } from "@/components/directory/directory-ui";
 import { formatCount } from "@/components/directory/format";
 import { loadIssuePreview, type IssuePreviewList } from "@/lib/data-issues/detect";
@@ -43,6 +44,7 @@ async function DataIssuesResults() {
           <Tile key={group.owner} label={group.label} value={formatCount(group.total)} detail={group.note} />
         ))}
       </TileGrid>
+      <OldOrderDuplicates />
       {report.groups.map((group) => (
         <section key={group.owner} className="issue-group ark-surface ark-surface-flat flex flex-col gap-4 p-4 sm:p-7">
           <div>
