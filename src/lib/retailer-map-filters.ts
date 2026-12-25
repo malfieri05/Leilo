@@ -13,8 +13,8 @@ export type RetailerMapFilters = {
 };
 
 export const NEEDS_INDUSTRY = "Needs a type";
-/** The listed types first, then Past. */
-export const CUSTOMER_TYPE_OPTIONS = ([...LOCATOR_LISTED_TYPES, "past"] as DirectoryStatus[]).map((id) => ({
+/** All five, whichever of them the locator lists. */
+export const CUSTOMER_TYPE_OPTIONS = (["key", "at-risk", "new", "mature", "past"] as DirectoryStatus[]).map((id) => ({
   id,
   label: DIRECTORY_STATUS_LABELS[id],
 }));

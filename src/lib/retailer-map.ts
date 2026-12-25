@@ -17,9 +17,8 @@ import type { StoreLocation } from "@/lib/store-location-types";
  * Nothing here reads the Leilo locations sheet.
  */
 export type RetailerMapData = {
-  doors: StoreLocation[];
   /** Every ordering location with a customer type, pinned or not. */
-  total: number;
+  doors: StoreLocation[];
   /** Ordering locations left out because they have no customer type (Key, At risk, New, Mature or Past). */
   untyped: number;
   hubspotSyncedAt: string | null;
@@ -65,7 +64,7 @@ export async function queryRetailerMap(sql: Sql, organizationId: string, today: 
   const list = Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
   const all = list.map((row) => toDoor(row, commerce));
   const doors = all.filter((door) => door.customerType);
-  return { doors, total: doors.length, untyped: all.length - doors.length, hubspotSyncedAt: syncTime(synced) };
+  return { doors, untyped: all.length - doors.length, hubspotSyncedAt: syncTime(synced) };
 }
 
 export function toDoor(

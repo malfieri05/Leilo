@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LayerGroup, Map as LeafletMap, CircleMarker } from "leaflet";
+import { isListedOnLocator } from "@/config/store-locator";
+import type { DirectoryStatus } from "@/lib/directory/types";
 import { MultiSelect } from "@/components/directory/directory-toolbar";
 import { doorPopupHtml } from "@/components/door-detail-card";
 import { InfoTip } from "@/components/info-tip";
@@ -33,6 +35,10 @@ import {
 import "leaflet/dist/leaflet.css";
 
 const LIST_LIMIT = 40;
+
+function typeLabels(include: (type: DirectoryStatus) => boolean) {
+  return CUSTOMER_TYPE_OPTIONS.filter((option) => include(option.id)).map((option) => option.label).join(", ");
+}
 
 function hasPin(store: Pick<StoreLocation, "lat" | "lng">) {
   return Number.isFinite(store.lat) && Number.isFinite(store.lng);
@@ -126,7 +132,7 @@ export function StoreMap({
 
   const orderActivityHelp = `Last order is the latest paid HubSpot order on any channel (Direct, KEHE, DSD, UNFI), same rules as the Locations list. The ${locatorActiveDays}-day window matches the public Find Us store locator. As of ${formatAsOf(orderActivityAsOf)}.`;
   const filterHelp =
-    `Customer type follows the same rules as the Locations list: Key, Mature, New and At risk come from paid order count and recency; Past customer uses the HubSpot Type. The map opens with Key, At risk, New and Mature, the types listed on Find Us. Turn on Past customer to see where Leilo is losing customers. ${untyped.toLocaleString()} ordering locations have none of these types and are not shown. Industry Type is the HubSpot Industry Type property.`;
+    `Customer type follows the same rules as the Locations list: Key, Mature, New and At risk come from paid order count and recency; Past customer uses the HubSpot Type. The map opens with the types listed on Find Us (${typeLabels(isListedOnLocator)}). Turn on Past customer to see where Leilo is losing customers. ${untyped.toLocaleString()} ordering locations have none of these types and are not shown. Industry Type is the HubSpot Industry Type property.`;
 
   // Everything but the customer type, so the menu and legend can say how many of each type the other filters leave.
   const anyType = useMemo(() => {
@@ -150,7 +156,7 @@ export function StoreMap({
   }, [anyType, showDoors, customerTypes]);
   const pastOnMap = showDoors && customerTypes.includes("past") ? typeCounts.past : 0;
   const legend = [
-    { color: MAP_PIN_STORE, label: "Key, At risk, New, Mature", count: filtered.length - pastOnMap, on: customerTypes.some((type) => type !== "past") },
+    { color: MAP_PIN_STORE, label: typeLabels((type) => type !== "past"), count: filtered.length - pastOnMap, on: customerTypes.some((type) => type !== "past") },
     { color: MAP_PIN_PAST, label: "Past customer", count: pastOnMap, on: customerTypes.includes("past") },
   ].filter((item) => item.on);
 
