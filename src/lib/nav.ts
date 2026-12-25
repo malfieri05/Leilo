@@ -73,7 +73,7 @@ export const resourcesNavGroup: NavGroup = {
   label: "Resources",
   icon: "business-structure",
   items: [
-    { href: "/greenspoon", label: "Greenspoon", hint: "Coming soon", icon: "greenspoon" },
+    { href: "/greenspoon", label: "Greenspoon", hint: "Broker reports and files", icon: "greenspoon" },
     { href: "/reference/ark-brain", label: "ARK Brain", hint: "What ARK Brain is, and the link to it", icon: "ark-brain" },
     { href: "/skus", label: "SKU Info", hint: "Packs, cases, prices", icon: "skus" },
     { href: "/spins", label: "SPINS", hint: "SPINS scan dollars and competitors", icon: "spins" },

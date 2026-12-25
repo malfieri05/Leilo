@@ -113,7 +113,7 @@ const pages: ({ href: string } & PageMeta)[] = [
   {
     href: "/greenspoon",
     title: "Greenspoon",
-    description: "Coming soon.",
+    description: "Links to the reports and files Leilo shares with Greenspoon Sales, its broker.",
   },
   {
     href: "/reference/ark-brain",

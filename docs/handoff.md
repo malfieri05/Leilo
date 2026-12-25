@@ -40,9 +40,11 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 - **Retailer Map** has a customer type menu with five types. Key, At risk, New and Mature are on when it opens; Past is
   off and has its own orange pin. Counts, legend and export follow the filters (`type=`, `industry=`, `region=`,
   `ordered=` in the URL; the search box is not exported).
+- **Self-distribution chains:** HubSpot's Self-Distribution property is synced (`accounts.self_distribution`). Every store
+  of such a chain counts as active on the Retailer Map and the Find Us list: `docs/directory-definitions.md`.
 - **Which types are listed on Find Us** is one rule, `src/config/store-locator.ts`. The map default uses it.
 - **Find Us sheet compared with HubSpot**, nothing written: `docs/audits/find-us-locator.md`, with the changes, the
-  proposed list and a plan for an approval page. `scripts/find-us-audit.mts` runs it again.
+  proposed list and a plan for an approval page. Rows not in HubSpot are marked for review, never removed. `scripts/find-us-audit.mts` runs it again.
 
 ### Old Direct orders in the HubSpot sync (Dec 24, 2026, agent 2)
 74 paid Direct orders were in HubSpot but never synced, because they are not named `#B-`: 54 `#FL-` orders from 2022
@@ -70,7 +72,7 @@ Backlog items 19 to 29 were added in the same round.
 - **Accounts table:** Can PODs shows the number, with the products on hover. **Chain Accounts:** lists accounts with
   revenue this year; `?zero=1` adds the $0 ones.
 - **Sidebar:** centered sign-in lockup, 9.5px labels, and Bookmarks in a flyout (`bookmarks-nav.tsx`) instead of an
-  inline group. `/greenspoon` is an empty page.
+  inline group. `/greenspoon` has three links to Greenspoon's Power BI, OneDrive and Google Drive.
 - **ARK Brain** says what the doc is and links to it. The text still syncs for Ask ARK. **SKU Info** is one table;
   its columns are in `src/lib/sources/sku-table.ts`, shared with the export.
 

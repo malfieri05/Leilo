@@ -22,7 +22,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 16 | New Customers page (`/new-customers`): new customers and new-to-a-channel locations, with My Accounts tiles and account/location badges | Done |
 | 17 | Split Map into Retailer Map (`/retailer-map`, under Accounts) and DSD Map (`/dsd-map`, under Distribution) | Done |
 | 18 | Product Fit: POD Gaps flags a never-ordered product type only where it fits the Industry Type; admins set the rules on `/admin/product-fit` | Done |
-| 19 | Greenspoon page (`/greenspoon`, first under Resources ▾): placeholder is up, content still to plan | Open |
+| 19 | Greenspoon page (`/greenspoon`, first under Resources ▾): three links (Power BI, OneDrive, Google Drive) | Done Dec 24, 2026 |
 | 20 | Supplement facts for SKU Info: a panel or file per SKU | Open |
 | 21 | Round 2 app-wide polish: table names right-aligned with all other columns and headers centered, everywhere; explanation text on cards moved into info tips, everywhere | Open |
 | 22 | Rebuild SPINS completely | Open |
