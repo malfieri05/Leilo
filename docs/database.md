@@ -30,7 +30,8 @@ The schema is in code (`src/lib/db/schema.ts`) and applied by `ensureSchema()` i
 - `goal_entries`: typed-in numbers with date and person, such as EBITDA.
 - `goal_log`: every edit, with the values before and after. Undo reads it.
 - `goal_prefs`: each person's view and closed sections.
-- `goal_snapshots`: customer counts by territory, saved once a day when someone opens Goals. HubSpot Type has no history in ARK, so the Dec 31 count comes from here.
+- `goal_snapshots`: customer counts by territory (Retailer Map rule), saved when someone opens Goals and, on Dec 31 Chicago time, by the warm-up after each sync. Each day keeps its last count; nothing saves under a day after it ends. HubSpot Type has no history in ARK, so the Dec 31 count 2027 is measured from comes from here.
+- The Goals seed (`src/lib/goals/seed.ts`) is inserted once, on the first schema run, and never overwrites a row. Changing `seed.ts` after the first deploy does nothing to a database that already has the goals: edit them on the page instead.
 
 `src/config/goals.ts` and `src/lib/goals/seed.ts` add the first rows. A row already there is never changed or added back, so after that edits are made on the page.
 
