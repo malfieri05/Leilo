@@ -5,6 +5,7 @@ import { formatCount, formatDay } from "@/components/directory/format";
 import { OldOrderChoiceButtons } from "@/components/old-order-choice";
 import { Panel } from "@/components/panel";
 import { loadOldOrderDuplicates } from "@/lib/data-issues/old-orders";
+import { needsLook } from "@/lib/sources/old-order-duplicates";
 import { hubspotCompanyRecordUrl, hubspotOrderRecordUrl } from "@/lib/hubspot-record-url";
 
 const TITLE = "Possible duplicate old orders";
@@ -34,7 +35,7 @@ async function OldOrderDuplicatesRows() {
       </Panel>
     );
   }
-  const waiting = result.rows.filter((row) => !row.choice).length;
+  const waiting = result.rows.filter(needsLook).length;
   return (
     <div id="old_order_duplicates" className="scroll-mt-4">
       <Panel title={TITLE} action={waiting ? `${formatCount(waiting)} to check` : "Nothing to check"}>
@@ -85,6 +86,9 @@ async function OldOrderDuplicatesRows() {
                       chosen={row.chosenAt ? `${row.chosenBy ?? "Someone"}, ${chosenDay(row.chosenAt)}` : null}
                       canChoose={result.canChoose}
                     />
+                    {row.checkAgain ? (
+                      <p className="mt-1 text-xs text-hibiscus">The order it matched no longer counts, so this sale is in no total. Check it again.</p>
+                    ) : null}
                   </Td>
                 </tr>
               ))}
@@ -105,9 +109,9 @@ function RecordLink({ url, children }: { url: string | null; children: React.Rea
   );
 }
 
-/** The day it was here, not in UTC. */
+/** The app's day (Pacific), not the UTC one. */
 function chosenDay(at: string) {
-  return formatDay(new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
+  return formatDay(new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }));
 }
 
 /** Cents matter here: the amounts are what is being compared. */

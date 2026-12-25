@@ -19,9 +19,11 @@ export async function chooseOldOrderAction(externalId: string, choice: string): 
     const organizationId = await leiloOrganizationId(sql);
     const saved = await saveOldOrderChoice(sql, organizationId, { externalId: String(externalId), choice, by: actor.email });
     if (!saved) return { ok: false, message: "That order is no longer on the list. Reload the page." };
-    await rebuildReadModels(sql, organizationId);
+    // The order has changed, so the pages get new numbers even if a summary table has to wait for the next sync.
+    const rebuilt = await rebuildReadModels(sql, organizationId).then(() => true, () => false);
     await publishAfterManualSync();
     refresh();
+    if (!rebuilt) return { ok: false, message: "Your choice is saved. Some totals will catch up at the next sync." };
     return { ok: true, message: choice === "keep" ? "Kept. It now counts in every total." : "Excluded. It counts in no total." };
   } catch (error) {
     return { ok: false, message: publicError(error) };

@@ -4,7 +4,7 @@ import { resolveHubSpotAccountParents } from "@/lib/sources/account-hierarchy";
 import { rebuildReadModels } from "@/lib/sources/rebuild-read-models";
 import { geocodePendingLocations } from "@/lib/geocode/run";
 import { chunk } from "@/lib/sources/fields";
-import { holdOldDuplicates } from "@/lib/sources/old-order-duplicates";
+import { holdOldDuplicates, settleOldOrderChoices } from "@/lib/sources/old-order-duplicates";
 import type {
   AccountDraft,
   ArkBrainSnapshotDraft,
@@ -73,6 +73,7 @@ export async function persistBundle(
     accountIds,
   );
   await replaceLines(sql, orders, orderIds);
+  if (input.source === "hubspot") await settleOldOrderChoices(sql, input.organizationId, orders);
   await upsertShipments(sql, input.organizationId, input.source, shipments);
   await insertInventory(sql, input.organizationId, input.syncRunId, input.bundle.inventory ?? []);
   if ((input.bundle.inventory ?? []).length > 0) {

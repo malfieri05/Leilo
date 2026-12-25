@@ -50,8 +50,9 @@ export function planHold(input: {
     else if (hubspotOrderPrefix(draft.hubspotOrderName) === "B") b.set(draft.externalId, candidate(draft));
   }
 
-  const matches = findOldDuplicates([...old.values()], [...b.values()]);
   const flagById = new Map(input.flags.map((flag) => [flag.externalId, flag]));
+  const kept = new Set(input.flags.filter((flag) => flag.choice === "keep").map((flag) => flag.externalId));
+  const matches = findOldDuplicates([...old.values()], [...b.values()], kept);
   const plan: HoldPlan = { flags: [], orders: [], zero: [], restore: [], clear: [] };
   const held = new Set<string>();
 
@@ -93,9 +94,13 @@ function candidate(draft: OrderDraft): DuplicateCandidate {
 /** Only orders the rule in hubspot-old-direct.ts accepted are ever saved under these names. */
 const OLD_NAME = "o.hubspot_order_name ~ '^(#FL-[0-9]{4}|[AS][0-9]{6})$' AND o.tags !~* '\\m(reprally|faire)\\M'";
 
-/** Flags possible duplicates and returns the orders to save, with held ones at $0. Every HubSpot save calls this. */
+/**
+ * Flags possible duplicates and returns the orders to save, with held ones at $0. Every HubSpot save calls this first,
+ * and `settleOldOrderChoices` after its orders and lines are written. Only a save with an old order or a `#B-` order in
+ * it can change a flag.
+ */
 export async function holdOldDuplicates(sql: Sql, organizationId: string, drafts: OrderDraft[]): Promise<OrderDraft[]> {
-  if (!drafts.length) return drafts;
+  if (!drafts.some((draft) => draft.oldDirect || hubspotOrderPrefix(draft.hubspotOrderName) === "B")) return drafts;
   const oldRows = await sql.query(
     `SELECT o.external_id, o.hubspot_order_name AS name, a.external_id AS company_id, o.ship_date::text AS ship_date,
             COALESCE(o.revenue, 0)::float AS saved_revenue, COALESCE(d.revenue, o.revenue, 0)::float AS revenue,
@@ -159,6 +164,28 @@ export async function holdOldDuplicates(sql: Sql, organizationId: string, drafts
   return plan.orders;
 }
 
+/**
+ * After a save: a choice made while it was writing wins. Keep gets its amount and lines back, anything else held goes
+ * back to $0. Without this, a Keep between the order and its lines would leave the amount with no units.
+ */
+export async function settleOldOrderChoices(sql: Sql, organizationId: string, drafts: readonly OrderDraft[]) {
+  const ids = drafts.filter((draft) => draft.oldDirect).map((draft) => draft.externalId);
+  if (!ids.length) return;
+  const rows = await sql.query(
+    `SELECT d.external_id, d.choice
+       FROM old_order_duplicates d
+       JOIN orders o ON o.organization_id = d.organization_id AND o.source = 'hubspot' AND o.external_id = d.external_id
+      WHERE d.organization_id = $1 AND d.external_id = ANY($2)
+        AND CASE WHEN d.choice = 'keep'
+              THEN o.revenue IS DISTINCT FROM d.revenue
+                OR (jsonb_array_length(d.lines) > 0 AND NOT EXISTS (SELECT 1 FROM order_lines l WHERE l.order_id = o.id))
+              ELSE o.revenue <> 0 END`,
+    [organizationId, ids],
+  );
+  const steps = rows.flatMap((row) => (row.choice === "keep" ? restoreOrder : zeroOrder)(sql, organizationId, String(row.external_id)));
+  if (steps.length) await sql.transaction(steps);
+}
+
 const savedLinesSql = `(
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
     'sku', l.sku, 'productType', l.product_type, 'quantity', l.quantity, 'revenue', l.revenue,
@@ -169,15 +196,19 @@ const savedLinesSql = `(
 )`;
 
 const ONE_ORDER = "o.organization_id = $1 AND o.source = 'hubspot' AND o.external_id = $2";
+/** Every change below needs the flag: it holds the only copy of the amount and lines. Without one, nothing is touched. */
+const FLAGGED = `${ONE_ORDER} AND EXISTS (
+  SELECT 1 FROM old_order_duplicates d WHERE d.organization_id = o.organization_id AND d.external_id = o.external_id`;
+const HELD = `${FLAGGED} AND d.choice IS DISTINCT FROM 'keep')`;
 
-function clearLines(sql: Sql, organizationId: string, id: string) {
-  return sql.query(`DELETE FROM order_lines WHERE order_id IN (SELECT o.id FROM orders o WHERE ${ONE_ORDER})`, [organizationId, id]);
+function clearLines(sql: Sql, organizationId: string, id: string, where: string) {
+  return sql.query(`DELETE FROM order_lines WHERE order_id IN (SELECT o.id FROM orders o WHERE ${where})`, [organizationId, id]);
 }
 
 function zeroOrder(sql: Sql, organizationId: string, id: string) {
   return [
-    sql.query(`UPDATE orders o SET revenue = 0, updated_at = now() WHERE ${ONE_ORDER}`, [organizationId, id]),
-    clearLines(sql, organizationId, id),
+    sql.query(`UPDATE orders o SET revenue = 0, updated_at = now() WHERE ${HELD}`, [organizationId, id]),
+    clearLines(sql, organizationId, id, HELD),
   ];
 }
 
@@ -189,7 +220,7 @@ function restoreOrder(sql: Sql, organizationId: string, id: string) {
         WHERE ${ONE_ORDER} AND d.organization_id = o.organization_id AND d.external_id = o.external_id`,
       [organizationId, id],
     ),
-    clearLines(sql, organizationId, id),
+    clearLines(sql, organizationId, id, `${FLAGGED})`),
     sql.query(
       `INSERT INTO order_lines (order_id, sku, product_type, quantity, revenue, cases_ordered, cases_shipped, line_name, line_pipeline)
        SELECT o.id, l."sku", l."productType", l."quantity", l."revenue", l."casesOrdered", l."casesShipped", l."lineName", l."linePipeline"
@@ -198,7 +229,10 @@ function restoreOrder(sql: Sql, organizationId: string, id: string) {
         CROSS JOIN LATERAL jsonb_to_recordset(d.lines) AS l(
           "sku" text, "productType" text, "quantity" numeric, "revenue" numeric,
           "casesOrdered" numeric, "casesShipped" numeric, "lineName" text, "linePipeline" text)
-        WHERE ${ONE_ORDER}`,
+        WHERE ${ONE_ORDER}
+          -- The same empty lines every other save leaves out.
+          AND (l."sku" <> '' OR l."productType" <> '' OR l."quantity" IS NOT NULL OR l."revenue" IS NOT NULL
+            OR l."casesOrdered" IS NOT NULL OR l."casesShipped" IS NOT NULL)`,
       [organizationId, id],
     ),
   ];
@@ -237,7 +271,14 @@ export type OldOrderDuplicate = {
   choice: OldOrderChoice | null;
   chosenBy: string | null;
   chosenAt: string | null;
+  /** Excluded, but the order it matched is no longer paid or no longer in ARK, so neither one counts now. */
+  checkAgain: boolean;
 };
+
+/** Waiting for a choice, or for a second look at one. */
+export function needsLook(row: Pick<OldOrderDuplicate, "choice" | "checkAgain">) {
+  return !row.choice || row.checkAgain;
+}
 
 /** Every flagged order, the ones waiting for a choice first. Read live: it changes when someone chooses. */
 export async function listOldOrderDuplicates(sql: Sql, organizationId: string): Promise<OldOrderDuplicate[]> {
@@ -271,15 +312,20 @@ export async function listOldOrderDuplicates(sql: Sql, organizationId: string): 
     choice: (row.choice as OldOrderChoice | null) ?? null,
     chosenBy: text(row.chosen_by),
     chosenAt: row.chosen_at ? new Date(row.chosen_at as string | Date).toISOString() : null,
+    checkAgain: row.choice === "exclude" && !(Number(row.match_amount ?? 0) > 0),
   }));
 }
 
-/** Added to the sync message while an order waits for a choice. */
+/** Added to the sync message while an order needs a person. */
 export async function waitingOldDuplicatesNote(sql: Sql, organizationId: string) {
-  const waiting = (await listOldOrderDuplicates(sql, organizationId)).filter((row) => !row.choice);
-  if (!waiting.length) return "";
-  const names = waiting.map((row) => `${row.orderNumber} (${row.matchNumber})`).join(", ");
-  return ` Possible duplicate old orders not counted until someone chooses Keep or Exclude: ${names}.`;
+  const rows = (await listOldOrderDuplicates(sql, organizationId)).filter(needsLook);
+  const names = (list: OldOrderDuplicate[]) => list.map((row) => `${row.orderNumber} (${row.matchNumber})`).join(", ");
+  const waiting = rows.filter((row) => !row.checkAgain);
+  const again = rows.filter((row) => row.checkAgain);
+  return [
+    waiting.length ? ` Possible duplicate old orders not counted until someone chooses Keep or Exclude: ${names(waiting)}.` : "",
+    again.length ? ` Excluded old orders to check again, because the order they matched no longer counts: ${names(again)}.` : "",
+  ].join("");
 }
 
 function toCandidate(row: Record<string, unknown>): DuplicateCandidate {

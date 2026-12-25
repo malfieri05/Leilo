@@ -33,7 +33,9 @@ export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, sync
     saveState: (state) => saveLane(sql, organizationId, state),
     derive: () => refreshDerivedTables(sql, organizationId, GEOCODE_MS),
   });
-  return { ok: true, message: `${result.message}${await waitingOldDuplicatesNote(sql, organizationId)}`, continue: result.continue };
+  // Everything is saved by now, so a problem reading the note must not report the sync as failed.
+  const note = await waitingOldDuplicatesNote(sql, organizationId).catch(() => "");
+  return { ok: true, message: `${result.message}${note}`, continue: result.continue };
 }
 
 async function loadLane(sql: Sql, organizationId: string, lane: HubSpotLane): Promise<HubSpotSyncState> {

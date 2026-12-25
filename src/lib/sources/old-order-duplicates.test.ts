@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { planHold, type HoldPlan, type SavedFlag, type SavedOrder } from "@/lib/sources/old-order-duplicates";
+import type { Sql } from "@/lib/db";
+import {
+  planHold,
+  saveOldOrderChoice,
+  settleOldOrderChoices,
+  waitingOldDuplicatesNote,
+  type HoldPlan,
+  type SavedFlag,
+  type SavedOrder,
+} from "@/lib/sources/old-order-duplicates";
 import type { OrderDraft } from "@/lib/sources/types";
 
 const line = { sku: "Moscow Mule – Single Can", productType: "Can", quantity: 96, revenue: 265.92 };
@@ -76,5 +85,59 @@ describe("holding possible duplicate old orders", () => {
     assert.deepEqual(result, { flags: [], orders: [other], zero: [], restore: [], clear: [] });
     const cancelled = plan({ drafts: [draft({ revenue: 0 })], savedOld: [saved("1061")] });
     assert.equal(cancelled.orders.length, 1, "a saved order still updates to $0");
+  });
+});
+
+describe("Keep and Exclude in the database", () => {
+  /** Records every statement; `flagged` false answers like a flag a sync already cleared. */
+  function fakeSql(flagged: boolean, rows: Record<string, unknown>[] = []) {
+    const ran: string[] = [];
+    const sql = {
+      query: (text: string) => {
+        ran.push(text.replace(/\s+/g, " "));
+        return Promise.resolve(rows);
+      },
+      transaction: (steps: unknown[]) => Promise.resolve(steps.map(() => (flagged ? [{ external_id: "1061" }] : []))),
+    };
+    return { sql: sql as unknown as Sql, ran };
+  }
+  const changesOrders = (text: string) => /^(UPDATE orders|DELETE FROM order_lines|INSERT INTO order_lines)/.test(text);
+
+  it("touches an order only through its flag, so a click on an outdated row changes nothing", async () => {
+    for (const choice of ["keep", "exclude"] as const) {
+      const { sql, ran } = fakeSql(false);
+      assert.equal(await saveOldOrderChoice(sql, "org", { externalId: "1061", choice, by: "a@b.c" }), false);
+      const changes = ran.filter(changesOrders);
+      assert.equal(changes.length, choice === "keep" ? 3 : 2);
+      for (const text of changes) assert.match(text, /old_order_duplicates d/, text);
+    }
+  });
+
+  it("puts a choice made during a save back after it", async () => {
+    const keep = fakeSql(true, [{ external_id: "1061", choice: "keep" }]);
+    await settleOldOrderChoices(keep.sql, "org", [draft()]);
+    assert.ok(keep.ran.some((text) => text.startsWith("INSERT INTO order_lines")));
+    const held = fakeSql(true, [{ external_id: "1061", choice: null }]);
+    await settleOldOrderChoices(held.sql, "org", [draft()]);
+    assert.ok(held.ran.some((text) => text.startsWith("UPDATE orders o SET revenue = 0")));
+    const none = fakeSql(true);
+    await settleOldOrderChoices(none.sql, "org", [bOrder]);
+    assert.deepEqual(none.ran, []);
+  });
+
+  it("asks for a second look when an excluded order's match stops counting", async () => {
+    const row = { external_id: "1061", order_number: "#FL-1061", match_number: "#FL-1056", amount: 265.92, choice: "exclude" };
+    const note = (match_amount: number | null) => waitingOldDuplicatesNote(fakeSql(true, [{ ...row, match_amount }]).sql, "org");
+    assert.equal(await note(265.92), "");
+    assert.match(await note(0), /check again.*#FL-1061 \(#FL-1056\)/);
+    assert.match(await note(null), /check again/);
+  });
+
+  it("does not let a kept order use up the #B- order a later one matches", () => {
+    const later = saved("1062", { shipDate: "2022-07-28" });
+    const b = { externalId: "b", name: "#B-1", companyId: "kava-daddy", revenue: 265.92, shipDate: "2022-07-28" };
+    const result = plan({ savedOld: [saved("1061"), later], savedB: [b], flags: [{ externalId: "1061", matchExternalId: "b", choice: "keep" }] });
+    assert.deepEqual(result.zero, ["1062"]);
+    assert.equal(result.flags[0].matchExternalId, "b");
   });
 });

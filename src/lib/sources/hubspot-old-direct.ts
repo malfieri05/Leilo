@@ -83,14 +83,17 @@ export type DuplicateCandidate = {
 export function findOldDuplicates(
   oldOrders: readonly DuplicateCandidate[],
   bOrders: readonly DuplicateCandidate[],
+  /** Someone chose Keep: a sale of its own, so it takes no #B- order away from the others. */
+  kept: ReadonlySet<string> = new Set(),
 ): Map<string, DuplicateCandidate> {
   const matches = new Map<string, DuplicateCandidate>();
   const used = new Set<string>();
   const earlier: DuplicateCandidate[] = [];
   const candidates = sorted(bOrders);
   for (const order of sorted(oldOrders)) {
-    const match =
-      candidates.find((other) => !used.has(other.externalId) && isSameSale(order, other, SAME_DATE_DAYS)) ??
+    const match = kept.has(order.externalId)
+      ? undefined
+      : candidates.find((other) => !used.has(other.externalId) && isSameSale(order, other, SAME_DATE_DAYS)) ??
       earlier.find((other) => isSameSale(order, other, 0));
     if (match) {
       matches.set(order.externalId, match);
