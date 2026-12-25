@@ -41,6 +41,19 @@ Customers and Reorder Radar ("Revenue at risk"). Velocity is per POD per week, e
 Find Us and `activeCustomerCount` use the HubSpot company Type; Data issues lists "Customer type mismatch". Goals inputs:
 `avgRevenuePerLocation` and `activeCustomerCount`. Report: `docs/audits/run-rate-report.md`.
 
+### 2027 Goals (Dec 25, 2026, agent 2; merged up to `4a9cec8`)
+`/goals` replaces the placeholder. Four views: Overall, Nationwide, Southeast, California. Source: `docs/goals-2027.md`,
+with Weston's later decisions applied over it.
+- **Where things are:** `src/lib/goals/` (`facts.ts` loads the numbers, `metrics.ts` names each metric and its tooltip,
+  `pace.ts`, `retention.ts`, `evaluate.ts`, `store.ts` saves and undoes), `src/components/goals/`,
+  `src/config/goals.ts`. Tables: `docs/database.md`.
+- **Editing:** admins only (`GOAL_EDITOR_ROLES`). Every edit is logged and can be undone, last one first.
+- **Two adapters to swap** in `src/lib/goals/adapters/`: `avg-revenue-per-location.ts` and `active-customer-count.ts`.
+  Replace the function bodies and keep the names, inputs and outputs.
+- **Retention** follows `docs/audits/retention-baseline.md`; a test checks it against a saved copy of that data.
+- **Before Jan 1:** a customer count has to be saved on or near Dec 31. Opening Goals that day saves it.
+- In development, `/goals?preview=2026-05-15` shows the page as if 2026 were the goal year.
+
 ### KEHE POs as the delivery record for weeks of supply (Dec 24, 2026)
 KEHE POs are the `#B-` orders sold to KEHE in HubSpot (paid or cancelled, not samples or replacements). The HubSpot
 sync now also reads each PO's Notes (`hs_order_note`, which names the DC, such as "DC55") and Is Canceled into

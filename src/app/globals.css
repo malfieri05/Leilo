@@ -2096,3 +2096,15 @@ html.dark .store-map[data-base="map"] .leaflet-tile-pane,
 [data-csv]:not(:has(table)) .table-csv--auto {
   display: none;
 }
+
+/* Goals page: many short rows on one screen, so tables are tighter than elsewhere. */
+.goal-table.data-table th {
+  padding: 0 10px 4px 0;
+  letter-spacing: 0.04em;
+  vertical-align: bottom;
+}
+
+.goal-table.data-table td {
+  padding: 5px 10px 5px 0;
+  line-height: 1.25;
+}

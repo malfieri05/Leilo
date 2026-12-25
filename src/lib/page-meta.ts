@@ -84,7 +84,7 @@ const pages: ({ href: string } & PageMeta)[] = [
   {
     href: "/goals",
     title: "Goals",
-    description: "Company and team goals for 2027. Coming soon.",
+    description: "The 2027 goals against ARK's numbers: progress, growth on 2026 and pace, for the company and each territory.",
   },
   {
     href: "/order-tracking",
