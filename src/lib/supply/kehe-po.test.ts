@@ -34,6 +34,10 @@ describe("KEHE PO DC", () => {
   it("names no DC when Notes name none, an unknown DC, or two DCs", () => {
     assert.equal(dcFromNote(null), null);
     assert.equal(dcFromNote("Call before delivery"), null);
+    assert.equal(dcFromNote("DC 33/41"), null);
+    assert.equal(dcFromNote("DC 33, 41"), null);
+    assert.equal(dcFromNote("DC 41/41"), "41");
+    assert.equal(dcFromNote("PO 3035708\nDC 12"), "12");
     assert.equal(dcFromNote("DC77"), null);
     assert.equal(dcFromNote("DC55 or DC19"), null);
     assert.equal(dcFromNote("DC550"), null);

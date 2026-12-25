@@ -38,16 +38,18 @@ export type KehePo = {
 
 export type PoDc = { code: string; source: "note" | "address" };
 
-const NOTE_DC = /\bdc\s*[-#:]?\s*(\d{1,2})(?!\d)/gi;
+const NOTE_DC = /\bdc\s*[-#:]?\s*(\d{1,2})(?!\d)((?:\s*[/,&]\s*\d{1,2}(?!\d))*)/gi;
 
 /** The KEHE DC a PO's Notes name ("DC55", "DC 55", "dc55", "DC-55"), or null when they name none or two. */
 export function dcFromNote(note: string | null | undefined): string | null {
   const codes = new Set<string>();
   for (const match of (note ?? "").matchAll(NOTE_DC)) {
-    const code = match[1]!.padStart(2, "0");
-    if (KEHE_DC_STATES[code]) codes.add(code);
+    // "DC 33/41" names two DCs: every code in the list counts, so it is ambiguous. An unknown code makes it so too.
+    for (const digits of [match[1]!, ...(match[2] ?? "").match(/\d{1,2}/g) ?? []]) codes.add(digits.padStart(2, "0"));
   }
-  return codes.size === 1 ? [...codes][0]! : null;
+  if (codes.size !== 1) return null;
+  const [code] = codes;
+  return KEHE_DC_STATES[code!] ? code! : null;
 }
 
 /** The KEHE DC at a shipping address: the city must be a DC's city and, when given, in the DC's state. */
