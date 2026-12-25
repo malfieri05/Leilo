@@ -1,3 +1,4 @@
+import type { HubSpotSearchFilter } from "@/lib/sources/hubspot-order-map";
 import { normalizeHubSpotOrderName } from "@/lib/sources/hubspot-sales-segment";
 
 /**
@@ -14,9 +15,22 @@ import { normalizeHubSpotOrderName } from "@/lib/sources/hubspot-sales-segment";
 const WHOLESALE_STORE = "florida-leilo.myshopify.com";
 
 const FL_CREATED = { from: "2022-04-01T00:00:00Z", before: "2022-08-01T00:00:00Z" };
-export const AIRGOODS_CREATED = { from: "2023-08-01T00:00:00Z", before: "2024-01-01T00:00:00Z" };
+const AIRGOODS_CREATED = { from: "2023-08-01T00:00:00Z", before: "2024-01-01T00:00:00Z" };
 
 export type OldDirectKind = "fl" | "airgoods";
+
+/** HubSpot searches that find them. A little wider than the rule, so keep only rows `oldDirectKind` accepts. */
+export const OLD_DIRECT_SEARCHES: Record<OldDirectKind, { label: string; filters: HubSpotSearchFilter[] }> = {
+  fl: { label: "old #FL-", filters: [{ propertyName: "hs_order_name", operator: "CONTAINS_TOKEN", value: "#FL-" }] },
+  airgoods: {
+    label: "old Airgoods",
+    filters: [
+      { propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "airgoods" },
+      { propertyName: "hs_external_created_date", operator: "GTE", value: String(Date.parse(AIRGOODS_CREATED.from)) },
+      { propertyName: "hs_external_created_date", operator: "LT", value: String(Date.parse(AIRGOODS_CREATED.before)) },
+    ],
+  },
+};
 
 type Properties = Record<string, string | null | undefined>;
 

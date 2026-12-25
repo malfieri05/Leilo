@@ -40,11 +40,11 @@ import {
   type HubSpotSearchFilter,
 } from "@/lib/sources/hubspot-order-map";
 import { mapHubSpotOrderLines, stampKeheCases, type HubSpotRawLineItem } from "@/lib/sources/hubspot-line-item-map";
-import { oldDirectKind } from "@/lib/sources/hubspot-old-direct";
+import { OLD_DIRECT_SEARCHES, oldDirectKind } from "@/lib/sources/hubspot-old-direct";
 import { HUBSPOT_COMPANY_HIERARCHY_PROPERTIES, hubspotCompanyHierarchy } from "@/lib/sources/hubspot-company-hierarchy";
 import { normalizeStateCode } from "@/lib/sources/landed-state";
 import { emptyPull } from "@/lib/sources/persist";
-import type { AccountDraft, HubSpotContactDraft, LineDraft, PullResult } from "@/lib/sources/types";
+import type { AccountDraft, HubSpotContactDraft, LineDraft, OrderDraft, PullResult } from "@/lib/sources/types";
 
 const COMPANY_PROPERTIES = [
   "name",
@@ -153,60 +153,18 @@ export async function pullHubSpot(): Promise<PullResult> {
     let unclassified = 0;
     let returns = 0;
     for (const order of orders.rows) {
-      const properties = order.properties ?? {};
-      const linked = (companyLinks.get(order.id) ?? [])
-        .map((id) => {
-          const profile = companyById.get(id);
-          if (!profile) return null;
-          return { id, name: profile.name, industryType: profile.industryType } satisfies HubSpotLinkedCompany;
-        })
-        .filter((row): row is HubSpotLinkedCompany => Boolean(row));
-      const orderKey = properties.kehe_order_key || properties.dsd_order_key || null;
-      const companyId = retailerCompanyId(linked, orderKey, companiesFromContacts.get(order.id), (id) => companyById.get(id)?.name);
-      const profile = companyId ? companyById.get(companyId) : undefined;
-      const classified = classifyHubSpotOverviewOrder({
-        orderName: properties.hs_order_name,
-        companyName: profile?.name ?? null,
-        companyIndustryType: profile?.industryType ?? null,
-        sourceStore: properties.hs_source_store,
-        tags: properties.hs_tags,
+      const built = orderDraft(order, {
+        linkedIds: companyLinks.get(order.id) ?? [],
+        contactCompanies: companiesFromContacts.get(order.id),
+        lineItems: lineItems.get(order.id),
+        company: (id) => companyById.get(id),
       });
-      if (classified.segment === "ignore") continue;
-      const partnerName = hubspotThroughPartner(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction);
-      const orderName = properties.hs_order_name ?? "";
-      const amounts = hubspotDraftAmounts(properties, orderName, lineItems.get(order.id), classified.orderingMethod, classified.direction);
-      const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
-      if (returned) returns += 1;
-      const tagParts = [
-        orderName,
-        classified.reviewReason,
-        returned ? "return" : "",
-        blankToNull(properties.hs_source_store),
-        blankToNull(properties.hs_tags),
-      ].filter(Boolean);
-      result.orders.push({
-        externalId: properties.hs_external_order_id || order.id,
-        accountExternalId: companyId,
-        orderingMethod: classified.orderingMethod,
-        direction: classified.direction,
-        shipDate: hubspotOrderShipDate(properties),
-        revenue: amounts.revenue,
-        shippingCost: amounts.shippingCost,
-        currency: blankToNull(properties.hs_currency_code),
-        tags: tagParts.join(" | "),
-        excludeFromDirect: classified.excludeFromDirect,
-        partner: partnerName,
-        ...dsdPartnerFields(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction),
-        shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
-        shipCity: blankToNull(properties.hs_shipping_address_city),
-        ...orderFillFields(properties),
-        hubspotObjectId: order.id,
-        hubspotOrderName: blankToNull(orderName),
-        lines: amounts.lines,
-      });
+      if (!built) continue;
+      if (built.returned) returns += 1;
+      result.orders.push(built.draft);
       result.raw.push({ kind: "sale", externalId: order.id, payload: order });
       kept += 1;
-      if (classified.segment === "unclassified") unclassified += 1;
+      if (built.unclassified) unclassified += 1;
     }
     orderNote = salesOrderNote(orders, kept, unclassified, returns);
   } catch (error) {
@@ -358,12 +316,16 @@ async function listSalesOrders(token: string) {
   const hits: { label: string; found: number; added: number; total: number | null; capped: boolean }[] = [];
   let properties: string[] = [...ORDER_READ_PROPERTIES];
 
-  for (const search of HUBSPOT_ORDER_SEARCHES) {
+  const searches = [
+    ...HUBSPOT_ORDER_SEARCHES.map((search) => ({ ...search, old: false })),
+    ...Object.values(OLD_DIRECT_SEARCHES).map((search) => ({ ...search, old: true })),
+  ];
+  for (const search of searches) {
     const found = await searchOrdersExhaustive(token, search.filters, properties);
     properties = found.properties;
     let added = 0;
     for (const row of found.rows) {
-      if (byId.has(row.id)) continue;
+      if (byId.has(row.id) || (search.old && !oldDirectKind(row.properties ?? {}))) continue;
       byId.set(row.id, row);
       added += 1;
     }
@@ -394,7 +356,7 @@ function salesOrderNote(
     });
   const searched = parts.length ? ` Searched ${parts.join("; ")}.` : "";
   const returnNote = returns > 0 ? ` ${returns} are DSD returns.` : "";
-  return `HubSpot returned ${orders.rows.length} distinct sales orders.${searched} ${kept} match Sales Overview prefixes, Source Store, or RepRally and Faire tags (#B-, #K-, #DSD-, #U-). ${unclassified} are unclassified.${returnNote}`;
+  return `HubSpot returned ${orders.rows.length} distinct sales orders.${searched} ${kept} match Sales Overview prefixes, Source Store, or RepRally and Faire tags (#B-, #K-, #DSD-, #U-, and old Direct orders). ${unclassified} are unclassified.${returnNote}`;
 }
 
 async function searchOrdersExhaustive(token: string, filters: HubSpotSearchFilter[], startProperties: string[]) {
@@ -820,57 +782,81 @@ async function ordersFromRows(token: string, rows: HubSpotObjectRow[]) {
     token,
     rows.map((order) => order.id),
   );
-  const orders: PullResult["orders"] = [];
-  for (const order of rows) {
-    const properties = order.properties ?? {};
-    const linked = (companyLinks.get(order.id) ?? [])
-      .map((id) => {
-        const profile = companyById.get(id);
-        if (!profile) return null;
-        return { id, name: profile.name, industryType: profile.industryType };
-      })
-      .filter((row): row is HubSpotLinkedCompany => Boolean(row));
-    const oldDirect = oldDirectKind(properties) != null;
-    const orderKey = properties.kehe_order_key || properties.dsd_order_key || null;
-    const companyId = retailerCompanyId(linked, orderKey, fromContacts.get(order.id), (id) => companyById.get(id)?.name);
-    const profile = companyId ? companyById.get(companyId) : undefined;
-    const classified = classifyHubSpotOverviewOrder({
-      orderName: properties.hs_order_name,
-      companyName: profile?.name ?? null,
-      companyIndustryType: profile?.industryType ?? null,
-      sourceStore: properties.hs_source_store,
-      tags: properties.hs_tags,
-      oldDirect,
+  const orders = rows.flatMap((order) => {
+    const built = orderDraft(order, {
+      linkedIds: companyLinks.get(order.id) ?? [],
+      contactCompanies: fromContacts.get(order.id),
+      lineItems: lineItems.get(order.id),
+      company: (id) => companyById.get(id),
     });
-    if (classified.segment === "ignore") continue;
-    const partnerName = hubspotThroughPartner(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction);
-    const orderName = properties.hs_order_name ?? "";
-    const amounts = hubspotDraftAmounts(properties, orderName, lineItems.get(order.id), classified.orderingMethod, classified.direction);
-    const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
-    const tagParts = [orderName, classified.reviewReason, returned ? "return" : "", blankToNull(properties.hs_source_store), blankToNull(properties.hs_tags)].filter(Boolean);
-    orders.push({
-      externalId: properties.hs_external_order_id || order.id,
-      accountExternalId: companyId,
-      orderingMethod: classified.orderingMethod,
-      direction: classified.direction,
-      shipDate: hubspotOrderShipDate(properties),
-      revenue: amounts.revenue,
-      shippingCost: amounts.shippingCost,
-      currency: blankToNull(properties.hs_currency_code),
-      tags: tagParts.join(" | "),
-      excludeFromDirect: classified.excludeFromDirect,
-      partner: partnerName,
-      ...dsdPartnerFields(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction),
-      shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
-      shipCity: blankToNull(properties.hs_shipping_address_city),
-      ...orderFillFields(properties),
-      hubspotObjectId: order.id,
-      hubspotOrderName: blankToNull(orderName),
-      oldDirect,
-      lines: amounts.lines,
-    });
-  }
+    return built ? [built.draft] : [];
+  });
   return { accounts, orders };
+}
+
+/**
+ * One HubSpot order as ARK saves it, or null when ARK does not track it. The incremental sync and the full pull both
+ * build their orders here, so a rule (the old #FL- and Airgoods orders, channel, dates) can never differ between them.
+ */
+export function orderDraft(
+  order: HubSpotObjectRow,
+  links: {
+    linkedIds: readonly string[];
+    contactCompanies: Parameters<typeof retailerCompanyId>[2];
+    lineItems: HubSpotRawLineItem[] | undefined;
+    company: (id: string) => { name: string; industryType: string | null; dsdPartner?: string | null } | undefined;
+  },
+) {
+  const properties = order.properties ?? {};
+  const linked: HubSpotLinkedCompany[] = links.linkedIds.flatMap((id) => {
+    const profile = links.company(id);
+    return profile ? [{ id, name: profile.name, industryType: profile.industryType }] : [];
+  });
+  const oldDirect = oldDirectKind(properties) != null;
+  const orderKey = properties.kehe_order_key || properties.dsd_order_key || null;
+  const companyId = retailerCompanyId(linked, orderKey, links.contactCompanies, (id) => links.company(id)?.name);
+  const profile = companyId ? links.company(companyId) : undefined;
+  const classified = classifyHubSpotOverviewOrder({
+    orderName: properties.hs_order_name,
+    companyName: profile?.name ?? null,
+    companyIndustryType: profile?.industryType ?? null,
+    sourceStore: properties.hs_source_store,
+    tags: properties.hs_tags,
+    oldDirect,
+  });
+  if (classified.segment === "ignore") return null;
+  const orderName = properties.hs_order_name ?? "";
+  const amounts = hubspotDraftAmounts(properties, orderName, links.lineItems, classified.orderingMethod, classified.direction);
+  const returned = isHubSpotDsdReturn(orderName, properties.hs_pipeline_stage);
+  const tagParts = [
+    orderName,
+    classified.reviewReason,
+    returned ? "return" : "",
+    blankToNull(properties.hs_source_store),
+    blankToNull(properties.hs_tags),
+  ].filter(Boolean);
+  const draft: OrderDraft = {
+    externalId: properties.hs_external_order_id || order.id,
+    accountExternalId: companyId,
+    orderingMethod: classified.orderingMethod,
+    direction: classified.direction,
+    shipDate: hubspotOrderShipDate(properties),
+    revenue: amounts.revenue,
+    shippingCost: amounts.shippingCost,
+    currency: blankToNull(properties.hs_currency_code),
+    tags: tagParts.join(" | "),
+    excludeFromDirect: classified.excludeFromDirect,
+    partner: hubspotThroughPartner(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction),
+    ...dsdPartnerFields(properties, profile?.dsdPartner, classified.orderingMethod, classified.direction),
+    shipRegion: normalizeStateCode(properties.hs_shipping_address_state),
+    shipCity: blankToNull(properties.hs_shipping_address_city),
+    ...orderFillFields(properties),
+    hubspotObjectId: order.id,
+    hubspotOrderName: blankToNull(orderName),
+    oldDirect,
+    lines: amounts.lines,
+  };
+  return { draft, returned, unclassified: classified.segment === "unclassified" };
 }
 
 /** Raw DSD label and store plus the configured partner they resolve to. DSD sales-through orders only. */

@@ -1,4 +1,4 @@
-import { AIRGOODS_CREATED } from "@/lib/sources/hubspot-old-direct";
+import { OLD_DIRECT_SEARCHES } from "@/lib/sources/hubspot-old-direct";
 import type { HubSpotSearchFilter } from "@/lib/sources/hubspot-order-map";
 
 export const HUBSPOT_STREAMS = [
@@ -190,14 +190,8 @@ function streamFilters(state: HubSpotSyncState): HubSpotSearchFilter[] {
   if (state.stream === "orders_faire") {
     return [{ propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "Faire" }];
   }
-  if (state.stream === "orders_fl") return [nameToken("#FL-")];
-  if (state.stream === "orders_airgoods") {
-    return [
-      { propertyName: "hs_tags", operator: "CONTAINS_TOKEN", value: "airgoods" },
-      { propertyName: "hs_external_created_date", operator: "GTE", value: String(Date.parse(AIRGOODS_CREATED.from)) },
-      { propertyName: "hs_external_created_date", operator: "LT", value: String(Date.parse(AIRGOODS_CREATED.before)) },
-    ];
-  }
+  if (state.stream === "orders_fl") return OLD_DIRECT_SEARCHES.fl.filters;
+  if (state.stream === "orders_airgoods") return OLD_DIRECT_SEARCHES.airgoods.filters;
   return [];
 }
 
