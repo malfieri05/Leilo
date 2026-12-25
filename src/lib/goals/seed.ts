@@ -289,12 +289,12 @@ export const SEED_GOALS: SeedGoal[] = [
     money({ key: `product-${key}`, name, metric: `product:${family}`, territory: "national", in: ["overall/products"], parents: [["rev-all", "Product types"]] }),
   ),
 
-  // Direct.
+  // Direct. The workbook sources added up to $1.986M, $36K over the $1.95M goal; each was cut 1.8% (Weston, Dec 25, 2026).
   ...(
     [
-      ["airgoods", "Airgoods", 311 * K],
-      ["reprally", "RepRally", 97 * K],
-      ["wholesale", "Wholesale site and other Direct", 1_578 * K],
+      ["airgoods", "Airgoods", 305 * K],
+      ["reprally", "RepRally", 95 * K],
+      ["wholesale", "Wholesale site and other Direct", 1_550 * K],
     ] as const
   ).map(([key, name, goal]) =>
     money({ key: `src-${key}`, name, metric: `src:${key}`, goal, territory: "national", in: ["overall/direct-sources"], parents: [["rev-direct", "Direct sources"]] }),

@@ -37,7 +37,7 @@ describe("goal seed", () => {
     assert.equal(rows.goals.filter((row) => row.id === placed[0].goal_id).length, 1);
   });
 
-  it("adds up as the doc does, and keeps the two gaps it has", () => {
+  it("adds up as the doc does, and keeps the one gap it has", () => {
     const near = (value: number, want: number) => assert.ok(Math.abs(value - want) <= want * SUM_TOLERANCE, `${value} vs ${want}`);
     near(total("rev-all", "Channels"), 6_000_000);
     near(total("rev-all", "Territories"), 6_000_000);
@@ -47,7 +47,8 @@ describe("goal seed", () => {
     }
     assert.equal(total("customers-all", "Territories"), 3_705);
     assert.equal(total("pods-all", "Territories"), 11_050);
-    assert.equal(total("rev-direct", "Direct sources") - goal("rev-direct").goal!, 36_000);
+    assert.equal(total("rev-direct", "Direct sources"), 1_950_000);
+    assert.equal(goal("rev-direct").goal, 1_950_000);
     assert.equal(total("rev-dsd-southeast", "Distributors") - goal("rev-dsd-southeast").goal!, 500);
   });
 

@@ -115,6 +115,8 @@ Leilo sales to Direct customers (wholesale site, Airgoods, RepRally).
 
 *From the 2027 Planning Workbook (Direct Sources tab). These add to \$36K more than the \$1.95M Direct goal above.*
 
+*The app uses a split that adds up to exactly \$1.95M, with each source cut by the same 1.8%: Airgoods \$305K, RepRally \$95K, Wholesale site and other Direct \$1,550K (Weston, Dec 25, 2026).*
+
 ### **Other Direct goals**
 
 | Goal | Baseline | 2027 goal |
