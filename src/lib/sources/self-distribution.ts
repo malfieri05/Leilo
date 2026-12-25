@@ -6,8 +6,8 @@ import { hubspotFetchWithRetry, hubspotObjectsUrl } from "@/lib/sources/hubspot-
  * The marker is the HubSpot company property "Self-Distribution" (`self_distribution`), copied to
  * `accounts.self_distribution` by each HubSpot sync. HubSpot is only read.
  *
- * When any company in a chain has it, every store under the chain's parent counts as active on the Retailer Map and
- * the Find Us list, with the chain's customer type and last order. The orders can sit on any store. Revenue stays on
+ * When any company in a chain has it, every store under the chain's parent is on the Retailer Map and the Find Us
+ * list, with the chain's last order; a store with a blank HubSpot Type takes its parent's. The orders can sit on any store. Revenue stays on
  * the store that has the orders. Other pages still go by each location's own orders.
  */
 const PAGE = 100;

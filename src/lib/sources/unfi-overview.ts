@@ -30,7 +30,7 @@ import { invoiceChannelRevenue, invoiceChannelWhere } from "@/lib/sources/invoic
 import { salesToDcTrends } from "@/lib/sources/sales-to-dc-trends";
 import type { ProductFamily, RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";
 import type { TrendPoint, TrendSeries } from "@/lib/sources/trend-buckets";
-import { leaderTotals, withShares } from "@/lib/sources/leader-shares";
+import { leaderTotals, withLeaderRunRates, withShares } from "@/lib/sources/leader-shares";
 
 export type UnfiOverview =
   | { state: "no-database" }
@@ -200,7 +200,7 @@ async function cachedUnfiRestFor(generation: number, region: RegionKey, period: 
     accountsTrend,
     salesToByDc,
     topRetailers: withShares(topRetailers, "unfi", await totalsLoad),
-    accountLeaders: withShares(accountLeaders, "unfi", await totalsLoad),
+    accountLeaders: await withLeaderRunRates(sql, organizationId, region, "unfi", period, today, withShares(accountLeaders, "unfi", await totalsLoad)),
     customerTypes,
   };
 }

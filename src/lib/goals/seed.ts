@@ -299,7 +299,7 @@ export const SEED_GOALS: SeedGoal[] = [
   ).map(([key, name, goal]) =>
     money({ key: `src-${key}`, name, metric: `src:${key}`, goal, territory: "national", in: ["overall/direct-sources"], parents: [["rev-direct", "Direct sources"]] }),
   ),
-  { key: "day180", name: "Direct locations reordering by day 180", type: "auto", unit: "pct", metric: "direct:day180", goal: 0.65, territory: "national", in: ["overall/direct-health"] },
+  { key: "day180", name: "Direct locations reordering by day 180", type: "auto", unit: "pct", metric: "direct:day180", baseline: 0.5, goal: 0.65, territory: "national", notes: "2026 baseline: the national 50.0% (169 of 338 locations), not the Southeast's 52% (Weston, Dec 25, 2026).", in: ["overall/direct-health"] },
   { key: "overdue", name: "Direct locations overdue on Reorder Radar", type: "auto", unit: "count", metric: "direct:overdue", goal: 50, lower: true, territory: "national", notes: "Goal: under 50.", in: ["overall/direct-health"] },
 
   // KEHE.
@@ -331,7 +331,7 @@ export const SEED_GOALS: SeedGoal[] = [
   distributor("nationwide", "sandstrom", "AM Spirits / Sandstrom (new)", "dsd:61248912003", 30 * K, { notes: "Counts Sandstroms. AM Spirits is not a company in HubSpot yet." }),
   distributor("nationwide", "mission", "Mission Sales (MN)", "dsd:51571394435", 25 * K),
   distributor("nationwide", "noelke", "Noelke (WI, new)", "dsd:61434664210", 20 * K),
-  distributor("nationwide", "nw-other", "Other and new partners (balance to goal)", "dsd-rest:nationwide", 35 * K, { notes: "INFD's 2026 sales are in here. It no longer distributes Leilo." }),
+  distributor("nationwide", "nw-other", "Other and new partners (balance to goal)", "dsd-rest:nationwide", 35 * K, { notes: "INFD's 2026 sales ($51,038) are in here, with no 2027 goal of their own. It no longer distributes Leilo." }),
 
   // Key Distribution Markets.
   market("tennessee", "Tennessee", "southeast", "End of Q1, launch in February. Empire TN or new partner; CMC shared rep in Nashville."),

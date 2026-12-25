@@ -40,7 +40,8 @@ export function VelocitySection({ data, channel, periodLabel }: { data: Velocity
   );
   const per = measure === "dollars" ? "per POD per week" : "units per POD per week";
   const unitWord = (id: PodKind) => (measure === "dollars" ? "per POD per week" : `${id === "can" ? "cans" : "units"} per POD per week`);
-  const shown = POD_KINDS.filter((id) => kindCell(data.rows, "all", id).podDays > 0);
+  const shown = POD_KINDS.filter((id) => hasPods(kindCell(data.rows, "all", id)));
+  const asOf = `PODs as of ${formatIsoDay(data.to)}`;
   const trendKind = shown.includes(kind) ? kind : (shown[0] ?? "can");
 
   return (
@@ -53,7 +54,7 @@ export function VelocitySection({ data, channel, periodLabel }: { data: Velocity
         <>
           <div className="flex flex-wrap items-center gap-3">
             <SlideToggle label="Velocity measure" value={measure} options={MEASURES} onChange={setMeasure} size="compact" />
-            <span className="badge badge-neutral">{periodLabel}</span>
+            <span className="badge badge-neutral">{asOf}</span>
           </div>
           <div className="grid items-stretch gap-4 min-[1100px]:grid-cols-2 [&>*]:min-w-0">
             <div className="grid grid-cols-2 gap-3">
@@ -64,7 +65,7 @@ export function VelocitySection({ data, channel, periodLabel }: { data: Velocity
                     key={id}
                     label={`${POD_KIND_LABELS[id]} velocity`}
                     value={velocityText(velocityOf(cell, measure), measure)}
-                    detail={tileDetail(cell, data.days, measure, unitWord(id))}
+                    detail={tileDetail(cell, measure, unitWord(id))}
                     info={VELOCITY_TIPS[id]}
                   />
                 );
@@ -110,16 +111,16 @@ export function VelocitySection({ data, channel, periodLabel }: { data: Velocity
               />
             </Panel>
           </div>
-          <Panel title="Velocity by flavor" variant="refined" infoTip={VELOCITY_TIPS.flavor} action={periodLabel}>
+          <Panel title="Velocity by flavor" variant="refined" infoTip={VELOCITY_TIPS.flavor} action={asOf}>
             <div className={`grid items-start gap-x-10 gap-y-6 [&>*]:min-w-0 ${columns.length > 1 ? "min-[1100px]:grid-cols-2" : ""}`}>
               {columns.map((groups) => (
-                <FlavorTable key={groups[0].kind} groups={groups} measure={measure} days={data.days} />
+                <FlavorTable key={groups[0].kind} groups={groups} measure={measure} />
               ))}
             </div>
-            <Unflavored data={data} />
+            <Unflavored data={data} periodLabel={periodLabel} />
           </Panel>
           {channel === "all" ? (
-            <Panel title="Velocity by channel" variant="refined" infoTip={VELOCITY_TIPS.channel} action={periodLabel}>
+            <Panel title="Velocity by channel" variant="refined" infoTip={VELOCITY_TIPS.channel} action={asOf}>
               <DataTable compact>
                 <thead>
                   <tr>
@@ -154,23 +155,15 @@ export function VelocitySection({ data, channel, periodLabel }: { data: Velocity
   );
 }
 
-function FlavorTable({
-  groups,
-  measure,
-  days,
-}: {
-  groups: ReturnType<typeof velocityFlavors>;
-  measure: VelocityMeasure;
-  days: number;
-}) {
+function FlavorTable({ groups, measure }: { groups: ReturnType<typeof velocityFlavors>; measure: VelocityMeasure }) {
   return (
     <DataTable compact>
       <thead>
         <tr>
           <th>Flavor</th>
           <th className="text-right">{measure === "dollars" ? "Dollars" : "Units"} per POD per week</th>
-          <th className="text-right">Average active PODs</th>
-          <th className="text-right">Revenue</th>
+          <th className="text-right">PODs</th>
+          <th className="text-right">Revenue counted</th>
         </tr>
       </thead>
       {groups.map((group) => (
@@ -188,7 +181,10 @@ function FlavorTable({
               <Td right>
                 <Velocity cell={row} measure={measure} />
               </Td>
-              <Td right>{podsText(averagePods(row, days))}</Td>
+              <Td right>
+                {whole(row.pods)}
+                {row.tooEarly ? <span className="block text-xs text-muted">+{whole(row.tooEarly)} too early</span> : null}
+              </Td>
               <Td right>{formatMoney(row.revenue)}</Td>
             </tr>
           ))}
@@ -202,30 +198,38 @@ function Velocity({ cell, measure }: { cell: VelocityCell; measure: VelocityMeas
   const value = velocityOf(cell, measure);
   if (value != null) return <>{velocityText(value, measure)}</>;
   return (
-    <span className="text-muted" title={cell.podDays > 0 ? VELOCITY_TIPS.noUnits : "No active PODs in this period."}>
+    <span
+      className="text-muted"
+      title={cell.podDays > 0 ? VELOCITY_TIPS.noUnits : cell.tooEarly > 0 ? "Every POD is under 60 days old: too early." : "No PODs with sales."}
+    >
       —
     </span>
   );
 }
 
-function Unflavored({ data }: { data: VelocityData }) {
+function Unflavored({ data, periodLabel }: { data: VelocityData; periodLabel: string }) {
   const revenue = data.unflavored.find((row) => row.group === "all")?.revenue ?? 0;
   if (revenue <= 0) return null;
   return (
     <p className="mt-3 text-xs text-muted">
-      {formatMoney(revenue)} of can sales in this period had no flavor reported, so they are not in these numbers.
+      {formatMoney(revenue)} of can sales in {periodLabel} had no flavor reported, so they are not in these numbers.
     </p>
   );
 }
 
-function tileDetail(cell: VelocityCell, days: number, measure: VelocityMeasure, unit: string) {
-  if (cell.podDays <= 0) return "No active PODs in this period";
-  if (velocityOf(cell, measure) == null) return VELOCITY_TIPS.noUnits;
-  return `${unit} · ${podsText(averagePods(cell, days))} average active PODs`;
+function hasPods(cell: VelocityCell) {
+  return cell.podDays > 0 || cell.tooEarly > 0;
 }
 
-function podsText(value: number) {
-  return value > 0 && value < 10 ? value.toFixed(1) : whole(value);
+function tileDetail(cell: VelocityCell, measure: VelocityMeasure, unit: string) {
+  const early = cell.tooEarly ? ` · ${whole(cell.tooEarly)} too early` : "";
+  if (cell.podDays <= 0) return cell.tooEarly ? `Every POD is under 60 days old${early}` : "No PODs with sales";
+  if (velocityOf(cell, measure) == null) return VELOCITY_TIPS.noUnits;
+  return `${unit} · ${whole(cell.pods)} PODs${early}`;
+}
+
+function formatIsoDay(iso: string) {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 function axisNumber(value: number) {

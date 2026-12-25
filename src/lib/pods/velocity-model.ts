@@ -1,21 +1,55 @@
 import { POD_KINDS, type PodKind } from "@/lib/pods/events";
+import { TOO_EARLY_DAYS, runRateWindow } from "@/lib/run-rate";
 
 /**
- * Velocity: how much each point of distribution sells in a week.
+ * Velocity: how much each point of distribution (POD) sells in a week.
  *
- *   velocity = revenue (or units) in the period ÷ average active PODs in the period ÷ weeks in the period
+ * Each POD (one location carrying one flavor, or buying Kava extract or flakes) has its own clock, starting at that
+ * location's first paid order of it. A POD 12+ months old counts its sales in the last 12 full calendar months over
+ * that window's weeks; a newer one counts its sales since the first order over the weeks since then (at least 1, at
+ * most the window). The same rules as the location run rate (src/lib/run-rate.ts). A POD under 60 days is counted in
+ * `tooEarly` and left out, and so is one with no sales in its span.
  *
- * The average counts the active PODs on every day of the period (a POD is active for 180 days after its last paid
- * order), so average × days is `podDays` here and the formula becomes revenue ÷ (podDays ÷ 7).
+ *   velocity = the counted PODs' sales ÷ their POD-weeks   (podDays ÷ 7)
+ *
+ * A flavor's, a product type's and a channel's velocity add up the cells of their PODs. The monthly trend keeps the
+ * month-by-month formula: that month's sales ÷ its active POD-days (active for 180 days after the last order).
  */
 export type VelocityCell = {
   revenue: number;
   units: number;
   /** Revenue on lines whose product has no unit count in the crosswalk. Units can't be shown when this is above 0. */
   noUnits: number;
-  /** Active PODs added up over every day. */
+  /** The counted PODs' days (each POD's weeks × 7). On the trend: active PODs added up over every day of the month. */
   podDays: number;
+  /** PODs in the velocity. 0 on the trend. */
+  pods: number;
+  /** PODs under 60 days old: shown, never in the velocity. 0 on the trend. */
+  tooEarly: number;
 };
+
+/**
+ * A POD's span, the same rule as the velocity SQL in velocity.ts: 12+ months old uses the window's days; newer uses
+ * the days since its first order, at least 7 and at most the window. Under 60 days it is too early.
+ */
+function addDays(day: string, days: number) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+export function podClock(first: string, asOf: string) {
+  const window = runRateWindow(asOf);
+  const windowDays = daysIn(window.from, window.to);
+  const since = daysIn(first, asOf) - 1;
+  const established = first <= window.from;
+  const days = established ? windowDays : Math.min(Math.max(7, since), windowDays);
+  return {
+    established,
+    days,
+    /** First day whose sales count: the window's start, the first order, or, when the weeks are capped, the window's length before `asOf`. */
+    countFrom: established ? window.from : since >= windowDays ? addDays(asOf, -(windowDays - 1)) : first,
+    tooEarly: since < TOO_EARLY_DAYS,
+  };
+}
 
 export type VelocityMonth = { key: string; label: string; from: string; to: string; days: number };
 
@@ -23,6 +57,8 @@ export type VelocityData = {
   from: string;
   to: string;
   days: number;
+  /** The 12 full calendar months before the month of `to`: the window of a POD 12+ months old. */
+  window: { from: string; to: string };
   /** One row per group, kind and flavor ("" for extract and flakes). Groups are "all" and each channel, or a distributor key. */
   rows: ({ group: string; kind: PodKind; item: string } & VelocityCell)[];
   /** The last 12 calendar months up to the end of the period, for the group "all". */
@@ -34,7 +70,7 @@ export type VelocityData = {
 
 export type VelocityMeasure = "dollars" | "units";
 
-export const EMPTY_CELL: VelocityCell = { revenue: 0, units: 0, noUnits: 0, podDays: 0 };
+export const EMPTY_CELL: VelocityCell = { revenue: 0, units: 0, noUnits: 0, podDays: 0, pods: 0, tooEarly: 0 };
 
 export function addCells(cells: readonly VelocityCell[]): VelocityCell {
   return cells.reduce(
@@ -43,6 +79,8 @@ export function addCells(cells: readonly VelocityCell[]): VelocityCell {
       units: sum.units + cell.units,
       noUnits: sum.noUnits + cell.noUnits,
       podDays: sum.podDays + cell.podDays,
+      pods: sum.pods + cell.pods,
+      tooEarly: sum.tooEarly + cell.tooEarly,
     }),
     EMPTY_CELL,
   );
@@ -98,7 +136,7 @@ export function velocityFlavors(data: VelocityData) {
   return POD_KINDS.map((kind) => ({
     kind,
     rows: data.rows
-      .filter((row) => row.group === "all" && row.kind === kind && row.podDays > 0)
+      .filter((row) => row.group === "all" && row.kind === kind && (row.podDays > 0 || row.tooEarly > 0))
       .sort((a, b) => (velocityOf(b, "dollars") ?? 0) - (velocityOf(a, "dollars") ?? 0) || a.item.localeCompare(b.item)),
   })).filter((group) => group.rows.length > 0);
 }

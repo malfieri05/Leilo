@@ -24,7 +24,7 @@ function cachedRetailerMap(today: string) {
   return dataGeneration().then((generation) => cachedRetailerMapFor(generation, today));
 }
 
-async function cachedRetailerMapFor(generation: number, today: string): Promise<RetailerMapData> {
+export async function cachedRetailerMapFor(generation: number, today: string): Promise<RetailerMapData> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);

@@ -51,6 +51,8 @@ export type NcLocation = {
   industry: string | null;
   /** Every paid visit, oldest first. */
   visits: Visit[];
+  /** Average monthly revenue as of the snapshot day (src/lib/run-rate.ts), all channels. */
+  runRate?: { monthly: number; tooEarly: boolean } | null;
 };
 
 export type NcSnapshot = {
@@ -62,7 +64,9 @@ export type NcSnapshot = {
   loadedThrough: { channel: NcChannel; date: string }[];
 };
 
-type Place = Pick<NcLocation, "id" | "name" | "city" | "state" | "accountId" | "accountName" | "hasParent" | "owner" | "industry">;
+type Place = Pick<NcLocation, "id" | "name" | "city" | "state" | "accountId" | "accountName" | "hasParent" | "owner" | "industry"> & {
+  runRate: NcLocation["runRate"] | null;
+};
 
 /** Section 1: a location whose first-ever paid order is in the window. */
 export type NewCustomerRow = Place & {
@@ -135,7 +139,7 @@ function oneOrder(visits: readonly Visit[]) {
 
 function place(location: NcLocation): Place {
   const { id, name, city, state, accountId, accountName, hasParent, owner, industry } = location;
-  return { id, name, city, state, accountId, accountName, hasParent, owner, industry };
+  return { id, name, city, state, accountId, accountName, hasParent, owner, industry, runRate: location.runRate ?? null };
 }
 
 /** Sorted, distinct order days. */
@@ -262,6 +266,7 @@ export const NC_SORTS = [
   "reordered",
   "ordersSince",
   "revenueSince",
+  "runRate",
   "lastDate",
 ] as const;
 export type NcSort = (typeof NC_SORTS)[number];
@@ -471,6 +476,7 @@ const SORT_VALUE: Record<NcSort, (row: SortableRow) => string | number | null> =
   reordered: (row) => row.secondDate ?? null,
   ordersSince: (row) => row.ordersSince ?? null,
   revenueSince: (row) => row.revenueSince ?? null,
+  runRate: (row) => row.runRate?.monthly ?? null,
   lastDate: (row) => row.lastDate ?? null,
 };
 

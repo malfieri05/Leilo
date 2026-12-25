@@ -22,6 +22,8 @@ export const NC_TIPS = {
     "What the first order held, from the SKU crosswalk: cans and Kava powder with the number of flavors, and whether it had Kava extract or Kava flakes. Lines missing from the crosswalk are not counted here.",
   reorderedColumn: "Yes, with the date of the next paid order day, or No.",
   since: "Paid order days after the first one, and their revenue.",
+  runRate:
+    "Average monthly revenue, all channels: its revenue ÷ months since the first order (a brand-new store's first order is its first month). Under 60 days it is marked Too early and left out of every average.",
   channelReordered: "Yes, with the date of the next paid order day in the new channel, or No.",
   existing: "The channels this location ordered through before the window, with the first order date in each.",
   loaded:

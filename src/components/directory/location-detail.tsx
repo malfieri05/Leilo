@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { AddNoteButton } from "@/components/activity/add-note-button";
 import { AccountRecordsProvider, LinkTile, RecordTile } from "@/components/directory/account-records";
+import { LocationRunRateTile } from "@/components/run-rate";
 import {
   AccountSkuPanel,
   OrderHistoryPanel,
@@ -133,6 +134,7 @@ export function LocationDetail({
         </header>
 
         <section aria-label="Key numbers" className="tile-grid grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
+          <LocationRunRateTile rate={location.runRate} info={DIRECTORY_TIPS.locationRunRate} />
           <RecordTile
             label={revenueHeader}
             value={revenue}

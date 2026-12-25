@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { runRateInputsSql, runRateSql, runRateWindow, tooEarlySql } from "@/lib/run-rate";
 import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import { topAccountLeaders, topAccounts, trendRange, type ChannelScope, type TopAccountRow } from "@/lib/sources/channel-trends";
 import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
@@ -197,6 +198,92 @@ export async function allChannelLeaders(
   ]);
   return {
     locations: withMainChannelShares(locations, locationSplits, totals),
-    accounts: withMainChannelShares(accounts, accountSplits, totals),
+    accounts: await withLeaderRunRates(sql, organizationId, region, "all", period, today, withMainChannelShares(accounts, accountSplits, totals)),
   };
+}
+
+/** An account row's average monthly revenue in one channel (or every channel), from its locations. */
+export type LeaderRunRate = { monthly: number | null; tooEarly: boolean; counted: number; tooEarlyCount: number };
+
+/**
+ * "Avg revenue / location" on the Accounts side of Top accounts: the average of the account's locations' run rates
+ * (src/lib/run-rate.ts), using only that channel's orders and each location's first order in that channel. Locations
+ * under 60 days are left out and counted apart; with none old enough, the row shows their average marked too early.
+ * The as-of day is the end of the period, or today. `channel` "all" uses every channel's Leaders orders.
+ */
+export async function leaderRunRates(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  channel: LeaderChannel | "all",
+  asOf: string,
+  keys: string[],
+): Promise<Map<string, LeaderRunRate>> {
+  const rates = new Map<string, LeaderRunRate>();
+  if (!keys.length) return rates;
+  const params: unknown[] = [organizationId];
+  const orders =
+    channel === "all"
+      ? `(${(["direct", "kehe", "dsd", "unfi"] as const).map((one) => leaderChannelSql(one, region, params)).join(" OR ")})`
+      : leaderChannelSql(channel, region, params);
+  const window = runRateWindow(asOf);
+  params.push(asOf, window.from, window.to, keys);
+  const n = params.length;
+  const slots = { asOf: `$${n - 3}`, from: `$${n - 2}`, to: `$${n - 1}` };
+  const key = `(${accountRollupKeySql("a")})::text`;
+  const rows = (await sql.query(
+    `WITH ${accountRootsCte()},
+     loc AS (
+       SELECT ${key} AS key, a.id AS loc_id, ${runRateInputsSql("o", slots)}
+       FROM orders o
+       JOIN accounts a ON a.id = o.account_id
+       ${accountRootJoinSql("a")}
+       WHERE o.organization_id = $1
+         AND o.ship_date IS NOT NULL
+         AND o.ship_date <= ${slots.asOf}::date
+         AND ${orders}
+         AND ${key} = ANY($${n}::text[])
+       GROUP BY 1, 2
+     ),
+     rate AS (
+       SELECT key, ${runRateSql({ first: "rr_first", window: "rr_window", toDate: "rr_to_date" }, slots)} AS monthly,
+              ${tooEarlySql("rr_first", slots.asOf)} AS early
+       FROM loc
+     )
+     SELECT key,
+            AVG(monthly) FILTER (WHERE NOT early AND monthly > 0) AS counted_avg,
+            AVG(monthly) FILTER (WHERE early) AS early_avg,
+            (COUNT(*) FILTER (WHERE NOT early AND monthly > 0))::int AS counted,
+            (COUNT(*) FILTER (WHERE early))::int AS early_count
+     FROM rate
+     GROUP BY key`,
+    params,
+  )) as Record<string, unknown>[];
+  for (const row of rows) {
+    const counted = num(row.counted);
+    const early = row.early_avg == null ? null : num(row.early_avg);
+    rates.set(String(row.key), {
+      monthly: counted > 0 ? num(row.counted_avg) : early,
+      tooEarly: counted === 0 && early != null,
+      counted,
+      tooEarlyCount: num(row.early_count),
+    });
+  }
+  return rates;
+}
+
+/** Account rows with their run rate (`leaderRunRates`) as of the period's end, or today. */
+export async function withLeaderRunRates(
+  sql: Sql,
+  organizationId: string,
+  region: RegionKey,
+  channel: LeaderChannel | "all",
+  period: Pick<ResolvedPeriod, "to">,
+  today: string,
+  rows: TopAccountRow[],
+): Promise<TopAccountRow[]> {
+  const asOf = period.to && period.to < today ? period.to : today;
+  const keys = rows.map((row) => row.key).filter((key): key is string => Boolean(key));
+  const rates = await leaderRunRates(sql, organizationId, region, channel, asOf, keys);
+  return rows.map((row) => ({ ...row, runRate: (row.key && rates.get(row.key)) || null }));
 }

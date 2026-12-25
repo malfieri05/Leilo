@@ -25,6 +25,7 @@ import {
 } from "@/components/directory/format";
 import { InfoTip } from "@/components/info-tip";
 import { OverdueBadge } from "@/components/reorder/overdue-badge";
+import { LocationRunRateTile, ParentRunRateTile } from "@/components/run-rate";
 import { channelTag, locationRecords, locationStatusCounts, skuList, skuRecords } from "@/lib/directory/account-view";
 import { NO_INDUSTRY, ordersLabel, revenueLabel } from "@/lib/directory/columns";
 import { one, type SearchInput } from "@/lib/directory/params";
@@ -115,6 +116,11 @@ export function AccountDetail({
         </header>
 
         <section aria-label="Key numbers" className="tile-grid grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
+          {multi || !locations[0]?.runRate ? (
+            <ParentRunRateTile rate={account.runRate} info={DIRECTORY_TIPS.accountRunRate} />
+          ) : (
+            <LocationRunRateTile rate={locations[0].runRate} info={DIRECTORY_TIPS.locationRunRate} />
+          )}
           <RecordTile
             label="Lifetime revenue"
             value={lifetime}

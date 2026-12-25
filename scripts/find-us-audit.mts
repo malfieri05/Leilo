@@ -168,7 +168,7 @@ async function main() {
   const noType = unlisted.filter((match) => actionOf(match) === "no type");
   const byRow = (a: { row: { index: number } }, b: { row: { index: number } }) => a.row.index - b.row.index;
   const removes = unlisted.filter((match) => actionOf(match) === "remove").map(({ row, company }) => ({
-      row, company, reason: company.type === "past" ? "Past customer" : `No customer type (${company.type ? company.type : "no recent retailer order in ARK"}), HubSpot Type: ${company.props.type || "blank"}`,
+      row, company, reason: company.type === "past" ? "Past customer in HubSpot" : `Not a customer type in HubSpot (Type: ${company.props.type || "blank"})`,
     })).sort(byRow);
   const reviews: { row: (typeof removes)[number]["row"]; company: Company | null; reason: string }[] = [
     ...result.duplicates.map(({ row, company }) => ({ row, company, reason: "Second row for the same store – review" })),
@@ -177,7 +177,7 @@ async function main() {
       reason: maybe.has(row.index) ? `May be ${maybe.get(row.index)!.name} (${fullAddress(maybe.get(row.index)!.props)}), which is not added until someone checks – review` : "Not in HubSpot – review",
     })),
     ...differentStore.map(({ row, company }) => ({ row, company, reason: `Same address, different name in HubSpot (${company.name}, ${company.type === "past" ? "past customer" : `HubSpot Type: ${company.props.type || "blank"}`}), may be another store – review` })),
-    ...noType.map(({ row, company }) => ({ row, company, reason: "HubSpot Type is blank and no recent retailer order in ARK – review" })),
+    ...noType.map(({ row, company }) => ({ row, company, reason: "HubSpot Type is blank – review" })),
     ...kept.filter((match) => match.otherStore).map(({ row, company }) => ({ row, company, reason: `Same address, very different name in HubSpot (${company.name}) – review` })),
   ].sort(byRow);
   const stays = [
@@ -217,7 +217,7 @@ async function main() {
     ...adds.map((company) => ["ADD", "", "", "", "", company.name, fullAddress(company.props), company.type ?? "", company.props.industry_type ?? "", note(company), link(company)]),
     ...removes.map(({ row, company, reason }) => ["REMOVE", sheetRow(row.index), rows[row.index][ID] ?? "", clean(row.title), clean(row.address), "", "", company?.type ?? "", company?.props.industry_type ?? "", reason, link(company)]),
     ...reviews.map(({ row, company, reason }) => ["REVIEW", sheetRow(row.index), rows[row.index][ID] ?? "", clean(row.title), clean(row.address), "", "", company?.type ?? "", company?.props.industry_type ?? "", reason, link(company)]),
-    ...customers.map(({ row, company }) => ["KEEP", sheetRow(row.index), rows[row.index][ID] ?? "", clean(row.title), clean(row.address), "", "", "", company.props.industry_type ?? "", `Customer in HubSpot (${company.props.type}), no recent retailer order in ARK`, link(company)]),
+    ...customers.map(({ row, company }) => ["KEEP", sheetRow(row.index), rows[row.index][ID] ?? "", clean(row.title), clean(row.address), "", "", "", company.props.industry_type ?? "", `Customer in HubSpot (${company.props.type}), not on the map (a distributor or a chain parent that does not order)`, link(company)]),
     ...changed.map((match) => ["CHANGE", sheetRow(match.row.index), rows[match.row.index][ID] ?? "", clean(match.row.title), clean(match.row.address),
       "", match.address, match.company.type ?? "", match.company.props.industry_type ?? "",
       "address", link(match.company)]),

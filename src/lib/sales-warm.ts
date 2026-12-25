@@ -11,6 +11,7 @@ import {
 import { buildOverdue, refreshTarget, shouldPublish } from "@/lib/data-generation-model";
 import { getSql, leiloOrganizationId, type Sql } from "@/lib/db";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
+import { warmGoals } from "@/lib/goals/warm";
 import { loadRetailerMap } from "@/lib/retailer-map-load";
 import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
 import { clearSalesReports, SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -83,13 +84,16 @@ function warmViews(now: Date): WarmView[] {
 }
 
 /**
- * Loaded after the new numbers are published, so they never hold them back: quarter to date, All time (the slowest
- * views to build), California and Southeast year to date, and Data issues.
+ * Loaded after the new numbers are published, so they never hold them back: Goals, quarter to date, All time (the
+ * slowest views to build), California and Southeast year to date, and Data issues.
  */
 function laterViews(now: Date): WarmView[] {
   const regional = (region: RegionKey) =>
     channelKeys.map((channel) => ({ name: `${channel} ytd ${region}`, load: () => loadPage(channel, "ytd", now, region) }));
   return [
+    // Goals first: it takes about 10 seconds to build, so right after the new numbers are published a visitor would
+    // otherwise wait for it. It also saves the Dec 31 customer count (Chicago time) that next year is measured from.
+    { name: "goals", load: async () => [await warmGoals(now)] },
     // Account, location and My Accounts pages read POD gaps too, so it goes first. The Product Fit rules are read
     // straight from the database: the shared copy can be 30 seconds old after a sync applied new rules.
     { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now), await readAppliedFit())] },

@@ -7,6 +7,8 @@ import { addDays } from "@/lib/sources/sales-overview-model";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 import { POD_TYPES } from "@/config/sku-pods";
 import { podCountsSql, podLineSql, podTotalSql } from "@/lib/directory/sku-pods";
+import { runRateWindow } from "@/lib/run-rate";
+import { runRateCtes, selfPaidSql } from "@/lib/run-rate-sql";
 import type { DirectoryScope } from "@/lib/directory/types";
 
 /**
@@ -118,6 +120,10 @@ export function buildCtes(options: CteOptions): Ctes {
       : "",
   ].join("\n    ");
   const status = (orders: string, last: string) => trackedTypeCase(orders, last, asOfSlot);
+  // Run rate (average monthly revenue): src/lib/run-rate.ts. The window is the 12 full months before the as-of month.
+  const rrWindow = runRateWindow(scope.asOf);
+  const rrSlots = { asOf: asOfSlot, from: bind(rrWindow.from), to: bind(rrWindow.to) };
+  const rrSelf = selfPaidSql(scope.region, params);
 
   const text = `WITH ${accountRootsCte()},
   ${hubspotIndustryCte()},
@@ -144,6 +150,7 @@ export function buildCtes(options: CteOptions): Ctes {
       ${excludeDistributorAccountSql("a")}
       ${scopeFilter}
   ),
+  ${runRateCtes(rrSlots, rrSelf)},
   loc AS (
     SELECT p.loc_id, p.root_id,
            COUNT(*) FILTER (WHERE p.ship_date <= ${asOfSlot}::date)::int AS orders_to_date,
@@ -229,6 +236,7 @@ export function buildCtes(options: CteOptions): Ctes {
            COALESCE(sl.formats, ARRAY[]::text[]) AS sku_formats,
            COALESCE(sl.others, ARRAY[]::text[]) AS other_products,
            COALESCE(lk.recent_keys, lk.all_keys, ARRAY[]::text[]) AS keys,
+           ${asOfSlot}::text AS rr_as_of, rr.rr_first, rr.rr_window, rr.rr_to_date, rr.rr_share, rr.rr_self, rr.rr_monthly, rr.rr_too_early,
            COALESCE(
              ${statusKeyFromTrackedSql(status("l.orders_to_date", "l.last_order"))},
              CASE WHEN ${storedStatusKeySql(hubspotTypeSql("h", "a"))} = 'past' THEN 'past' END
@@ -240,6 +248,7 @@ export function buildCtes(options: CteOptions): Ctes {
     LEFT JOIN loc_keys lk ON lk.loc_id = l.loc_id
     LEFT JOIN sku_loc sl ON sl.loc_id = l.loc_id
     LEFT JOIN kids k ON k.root_id = l.root_id
+    LEFT JOIN rr_loc rr ON rr.loc_id = l.loc_id
   ),
   root_status AS (
     SELECT x.account_id AS root_id,
@@ -285,7 +294,9 @@ export function buildCtes(options: CteOptions): Ctes {
            ${podTotalSql("$1", POD_TYPES.drinkMix)} AS mix_pods_of,
            COALESCE(sr.formats, ARRAY[]::text[]) AS sku_formats,
            COALESCE(sr.others, ARRAY[]::text[]) AS other_products,
-           COALESCE(rk.recent_keys, rk.all_keys, ARRAY[]::text[]) AS keys
+           COALESCE(rk.recent_keys, rk.all_keys, ARRAY[]::text[]) AS keys,
+           ${asOfSlot}::text AS rr_as_of, rr.rr_monthly, rr.rr_too_early, rr.rr_counted, rr.rr_too_early_count, rr.rr_self,
+           rr.rr_first, rr.rr_window, rr.rr_to_date
     FROM acct ac
     JOIN accounts r ON r.id = ac.root_id
     LEFT JOIN hubspot_industry hr ON hr.lookup_key = 'id:' || r.external_id
@@ -293,6 +304,7 @@ export function buildCtes(options: CteOptions): Ctes {
     LEFT JOIN sku_root sr ON sr.root_id = ac.root_id
     LEFT JOIN root_keys rk ON rk.root_id = ac.root_id
     LEFT JOIN root_status rs ON rs.root_id = ac.root_id
+    LEFT JOIN rr_root rr ON rr.root_id = ac.root_id
   )`;
   return { text, params, bind, asOfSlot };
 }

@@ -11,6 +11,7 @@ The app reports records it finds inconsistent in HubSpot or in orders. It never 
 | `type` | What it flags | HubSpot property | Expected owner |
 | --- | --- | --- | --- |
 | `type_mismatch` | Account status calculated from orders (best status among its locations) differs from the account's HubSpot Type, or Type is blank | `type` | 2027 Refresh workflows |
+| `customer_type_mismatch` | Per location: HubSpot Type says Key, Mature, New or At Risk Customer but there is no paid order in 180 days, or there is one but the Type is Past, another type or blank. Gives the likely reason (last order over 180 days ago, $0 or credit orders only, orders that are not retailer sales, orders on another company in the chain or at the same street address, no linked paid orders). Distributors, non-ordering chain parents and self-distribution stores are left out | `type` | 2027 Refresh workflows |
 | `missing_industry_type` | HubSpot companies with no Industry Type | `industry_type` | Monthly distributor check / classification rules |
 | `unclassified_orders` | Paid orders that match none of Direct, KEHE, DSD, UNFI | `ordering_method` | Direct weekly scheduled task (Tuesdays) |
 | `chain_name_only` | Store has a KEHE/UNFI chain name but no parent company record, and is not itself a parent | `hs_parent_company_id` | Mid-month cleanup task |
@@ -79,6 +80,7 @@ Each type adds its own fields next to those:
 | type | extra fields |
 | --- | --- |
 | `type_mismatch` | `HubSpot Type`, `Status from orders`, `Owner`, `Last order`, `Lifetime revenue` |
+| `customer_type_mismatch` | `Mismatch`, `Reason`, `HubSpot Type`, `Status from orders`, `Last paid order`, `State`, `Owner` |
 | `missing_industry_type` | `State`, `Ordering Method`, `Owner`, `Last order`, `Revenue this year` |
 | `unclassified_orders` | `Order number`, `Company`, `Order date`, `Amount` |
 | `chain_name_only` | `Chain name`, `State`, `Owner`, `Orders`, `Revenue` |

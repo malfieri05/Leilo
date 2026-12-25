@@ -1,4 +1,6 @@
 import { dataGeneration, withGeneration } from "@/lib/data-generation";
+import { runRateWindow } from "@/lib/run-rate";
+import { runRateCtes, selfPaidSql } from "@/lib/run-rate-sql";
 import { loadChannelPods, podCountColumnsSql, podCountCteSql, type ChannelPods } from "@/lib/sources/channel-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
@@ -34,7 +36,7 @@ import {
   type RetentionBreakout,
   type RetentionChannel,
 } from "@/lib/sources/cohort-retention";
-import { accountRollupKeySql, accountRootJoinSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
+import { accountRollupKeySql, accountRootJoinSql, accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
 import {
   HUBSPOT_ORDER_SOURCE,
   hubspotOverviewChannelSql,
@@ -67,6 +69,7 @@ import {
   unclassifiedPriorRevenue,
   unclassifiedRevenueInPeriod,
   accountName,
+  type IndustryMonthlyRow,
 } from "@/lib/sources/sales-overview-shape";
 
 
@@ -133,7 +136,7 @@ export type SalesOverview =
       tiers: TierSummary;
       listVersion: string;
       industry: IndustryRow[];
-      industryMonthly: { type: string; locations: number; monthly: number; aov: number }[];
+      industryMonthly: IndustryMonthlyRow[];
       enrichment: {
         shopifyAccounts: number;
         hubspotMatched: number;
@@ -176,7 +179,7 @@ export type SalesOverviewTrendsBand = {
   lineRevenue: number;
   orderTotal: number;
   industry: IndustryRow[];
-  industryMonthly: { type: string; locations: number; monthly: number; aov: number }[];
+  industryMonthly: IndustryMonthlyRow[];
 };
 
 export type SalesOverviewBelow = {
@@ -410,7 +413,7 @@ async function cachedOverviewTrendsFor(
       everLanded(sql, organizationId),
       industryAccountCounts(sql, organizationId, query, period),
       industryRevenueTotals(sql, organizationId, query, period),
-      industryMonthlyAverages(sql, organizationId, query, period),
+      industryMonthlyAverages(sql, organizationId, query, period, today),
       blankIndustry(sql, organizationId, query, period),
       requireAccountStatusLookup(sql, organizationId),
     ]);
@@ -887,12 +890,29 @@ async function industryRevenueTotals(sql: Sql, organizationId: string, query: Sa
   );
 }
 
-async function industryMonthlyAverages(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod) {
+/**
+ * "Monthly revenue by location": per industry, the locations that ordered in the period and the average of their
+ * monthly run rates (src/lib/run-rate.ts) as of the period's end or today, across every retailer channel. Locations
+ * under 60 days are left out of the average and counted in `too_early`. AOV is unchanged: period revenue ÷ orders.
+ */
+async function industryMonthlyAverages(sql: Sql, organizationId: string, query: SalesQuery, period: ResolvedPeriod, today: string) {
   const params: unknown[] = [organizationId];
   const scope = industryOrderScope(query, period, params);
+  const ever =
+    query.region === "nationwide" ? `AND ${hubspotRetailerPaidSql("o")}` : overviewLandedSql(query.region, params);
+  const asOf = period.to && period.to < today ? period.to : today;
+  const window = runRateWindow(asOf);
+  const slots = { asOf: bind(params, asOf), from: bind(params, window.from), to: bind(params, window.to) };
+  const self = selfPaidSql(query.region, params);
+  // Run rates come from the shared runRateCtes, so a self-distribution store is the chain's rate ÷ its active stores,
+  // as on the location pages.
   return rows(
     await sql.query(
       `WITH ${hubspotIndustryCte()},
+       ${accountRootsCte()},
+       tree AS (
+         SELECT a.id, ${accountRootSql("a")} AS root_id FROM accounts a WHERE a.organization_id = $1 AND a.source = 'hubspot'
+       ),
        loc AS (
          SELECT COALESCE(NULLIF(btrim(${resolvedIndustrySql()}), ''), '') AS industry,
                 a.id,
@@ -905,13 +925,28 @@ async function industryMonthlyAverages(sql: Sql, organizationId: string, query: 
          WHERE o.organization_id = $1
            ${scope}
          GROUP BY 1, a.id
-       )
-       SELECT industry,
+       ),
+       paid AS (
+         SELECT o.account_id AS loc_id, COALESCE(t.root_id, o.account_id) AS root_id, o.ship_date, o.revenue
+         FROM orders o
+         JOIN accounts a ON a.id = o.account_id
+         LEFT JOIN tree t ON t.id = o.account_id
+         WHERE o.organization_id = $1
+           AND o.account_id IN (SELECT id FROM loc WHERE revenue > 0 AND months > 0)
+           AND o.ship_date IS NOT NULL
+           AND o.ship_date <= ${slots.asOf}::date
+           ${ever}
+       ),
+       ${runRateCtes(slots, self)},
+       rr AS (SELECT loc_id AS id, rr_monthly AS monthly, rr_too_early AS early FROM rr_loc)
+       SELECT l.industry,
               COUNT(*)::int AS locations,
-              AVG(revenue / months) AS monthly,
-              CASE WHEN SUM(orders) > 0 THEN SUM(revenue) / SUM(orders) ELSE 0 END AS aov
-       FROM loc
-       WHERE revenue > 0 AND months > 0
+              AVG(r.monthly) FILTER (WHERE NOT r.early AND r.monthly > 0) AS monthly,
+              (COUNT(*) FILTER (WHERE r.early))::int AS too_early,
+              CASE WHEN SUM(l.orders) > 0 THEN SUM(l.revenue) / SUM(l.orders) ELSE 0 END AS aov
+       FROM loc l
+       LEFT JOIN rr r ON r.id = l.id
+       WHERE l.revenue > 0 AND l.months > 0
        GROUP BY 1`,
       params,
     ),

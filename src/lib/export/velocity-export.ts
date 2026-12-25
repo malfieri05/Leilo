@@ -17,7 +17,8 @@ export async function velocitySheets(input: Record<string, string>, channel: Cha
   const cells = (cell: VelocityCell, days: number) => ({
     dollars: round2(velocityOf(cell, "dollars")),
     units: round2(velocityOf(cell, "units")),
-    pods: Math.round(averagePods(cell, days) * 10) / 10,
+    pods: cell.pods || Math.round(averagePods(cell, days) * 10) / 10,
+    tooEarly: cell.tooEarly,
     revenue: cell.revenue,
   });
   const columns: ExportSheet["columns"] = [
@@ -25,8 +26,9 @@ export async function velocitySheets(input: Record<string, string>, channel: Cha
     { key: "flavor", header: "Flavor", kind: "text" },
     { key: "dollars", header: "Dollars per POD per week", kind: "number" },
     { key: "units", header: "Units per POD per week", kind: "number" },
-    { key: "pods", header: "Average active PODs", kind: "number" },
-    { key: "revenue", header: "Revenue", kind: "money" },
+    { key: "pods", header: "PODs (by month: average active PODs)", kind: "number" },
+    { key: "tooEarly", header: "PODs too early (under 60 days)", kind: "number" },
+    { key: "revenue", header: "Revenue counted", kind: "money" },
   ];
   return [
     {

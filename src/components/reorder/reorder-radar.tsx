@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RunRateValue } from "@/components/run-rate";
 import { Suspense } from "react";
 import { DirectoryChrome } from "@/components/directory/directory-chrome";
 import { DirectoryPager, SortHeader } from "@/components/directory/directory-table";
@@ -41,6 +42,7 @@ const COLUMNS: (DirectoryColumn & { tip?: string })[] = [
   { id: "lastOrder", label: "Last order", sort: "lastOrder" },
   { id: "lastAmount", label: "Last order amount", sort: "lastAmount", right: true, tip: REORDER_TIPS.lastAmount },
   { id: "average", label: "Average order", sort: "average", right: true, tip: REORDER_TIPS.average },
+  { id: "atRisk", label: "Revenue at risk", sort: "atRisk", right: true, tip: REORDER_TIPS.runRate },
 ];
 
 function without(values: readonly string[], value: string) {
@@ -113,10 +115,10 @@ export function ReorderRadar({
           />
           <SummaryTile
             href={at({ channel: null })}
-            label="Revenue at stake"
-            tip={REORDER_TIPS.atStake}
-            value={formatMoney(view.total.atStake)}
-            detail="One average order from each"
+            label="Revenue at risk"
+            tip={REORDER_TIPS.atRisk}
+            value={formatMoney(view.total.atRisk)}
+            detail="A month of average revenue from each"
           />
           {view.byChannel.map(({ channel, summary }) => (
             <SummaryTile
@@ -125,7 +127,7 @@ export function ReorderRadar({
               active={active === channel}
               label={`${channel} locations`}
               value={formatCount(summary.locations)}
-              detail={`${formatMoney(summary.atStake)} at stake`}
+              detail={`${formatMoney(summary.atRisk)} a month at risk`}
             />
           ))}
         </div>
@@ -258,6 +260,7 @@ export function ReorderTable({
               <Td nowrap>{formatDay(row.lastOrder)}</Td>
               <Td right>{formatMoney(row.lastAmount)}</Td>
               <Td right>{formatMoney(row.averageOrder)}</Td>
+              <Td right><RunRateValue monthly={row.revenueAtRisk} tooEarly={row.runRateTooEarly} /></Td>
             </tr>
           ))}
         </tbody>

@@ -5,6 +5,7 @@ import { podLineSql } from "@/lib/directory/sku-pods";
 import {
   addCells,
   averagePods,
+  podClock,
   daysIn,
   kindCell,
   velocityFlavors,
@@ -15,7 +16,7 @@ import {
   type VelocityData,
 } from "@/lib/pods/velocity-model";
 
-const cell = (patch: Partial<VelocityCell>): VelocityCell => ({ revenue: 0, units: 0, noUnits: 0, podDays: 0, ...patch });
+const cell = (patch: Partial<VelocityCell>): VelocityCell => ({ revenue: 0, units: 0, noUnits: 0, podDays: 0, pods: 0, tooEarly: 0, ...patch });
 
 test("velocity is revenue or units over average active PODs over weeks", () => {
   // 10 PODs active for all 28 days: average 10, 4 weeks.
@@ -23,6 +24,19 @@ test("velocity is revenue or units over average active PODs over weeks", () => {
   assert.equal(averagePods(sample, 28), 10);
   assert.equal(velocityOf(sample, "dollars"), 800 / 10 / 4);
   assert.equal(velocityOf(sample, "units"), 200 / 10 / 4);
+});
+
+test("each POD's clock starts at its first order, capped at the 12-full-month window", () => {
+  // As of Dec 24, 2026 the window is Dec 1, 2025 to Nov 30, 2026: 365 days.
+  assert.deepEqual(podClock("2025-06-10", "2026-12-24"), { established: true, days: 365, countFrom: "2025-12-01", tooEarly: false });
+  assert.deepEqual(podClock("2025-12-01", "2026-12-24"), { established: true, days: 365, countFrom: "2025-12-01", tooEarly: false });
+  // Started inside the window but over a year ago: capped at the window, and only the window's length of sales counts.
+  assert.deepEqual(podClock("2025-12-05", "2026-12-24"), { established: false, days: 365, countFrom: "2025-12-25", tooEarly: false });
+  // Four months: its own weeks.
+  assert.deepEqual(podClock("2026-08-24", "2026-12-24"), { established: false, days: 122, countFrom: "2026-08-24", tooEarly: false });
+  // 45 days: shown, too early. 3 days: at least one week.
+  assert.deepEqual(podClock("2026-11-09", "2026-12-24"), { established: false, days: 45, countFrom: "2026-11-09", tooEarly: true });
+  assert.deepEqual(podClock("2026-12-21", "2026-12-24"), { established: false, days: 7, countFrom: "2026-12-21", tooEarly: true });
 });
 
 test("a POD active for half the period counts as half a POD", () => {

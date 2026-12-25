@@ -18,6 +18,8 @@ export const REORDER_EXPORT_COLUMNS: ExportColumn[] = [
   { key: "lastOrder", header: "Last order", kind: "date" },
   { key: "lastAmount", header: "Last order amount", kind: "money" },
   { key: "average", header: "Average order", kind: "money" },
+  { key: "atRisk", header: "Revenue at risk (avg monthly revenue)", kind: "money" },
+  { key: "tooEarly", header: "Too early (under 60 days)", kind: "text" },
 ];
 
 export function reorderExportRow(row: ReorderRow) {
@@ -35,6 +37,8 @@ export function reorderExportRow(row: ReorderRow) {
     lastOrder: row.lastOrder,
     lastAmount: row.lastAmount,
     average: row.averageOrder,
+    atRisk: row.revenueAtRisk,
+    tooEarly: row.runRateTooEarly ? "Yes" : null,
   };
 }
 

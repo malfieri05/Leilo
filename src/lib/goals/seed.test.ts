@@ -62,3 +62,15 @@ describe("goal seed", () => {
     assert.equal(goal("rev-california").goal, 1_446_000);
   });
 });
+
+describe("seed statements", () => {
+  it("only insert, never overwrite or remove, so a later deploy leaves edited, archived and deleted goals alone", async () => {
+    const { goalSeedStatements } = await import("@/lib/goals/schema");
+    const statements = goalSeedStatements();
+    assert.ok(statements.length > 0);
+    for (const statement of statements) {
+      assert.match(statement, /ON CONFLICT[^]*DO NOTHING/);
+      assert.doesNotMatch(statement, /DO UPDATE|\bUPDATE\s+goal|\bDELETE\b|\bTRUNCATE\b/i);
+    }
+  });
+});

@@ -1,4 +1,5 @@
 import type { VelocityCell } from "@/lib/pods/velocity-model";
+import type { ParentRunRate, RunRate } from "@/lib/run-rate";
 import type { RangeKey, RegionKey } from "@/lib/sources/sales-overview-model";
 
 /**
@@ -138,6 +139,8 @@ export type AccountRow = {
   skuFormats: string[];
   /** Non-can product types bought in the same window, such as Kava Powders. */
   otherProducts: string[];
+  /** Average monthly revenue (src/lib/run-rate.ts). */
+  runRate: ParentRunRate;
 };
 
 export type LocationRow = {
@@ -183,6 +186,8 @@ export type LocationRow = {
   skuFormats: string[];
   /** Non-can product types bought in the same window, such as Kava Powders. */
   otherProducts: string[];
+  /** Average monthly revenue (src/lib/run-rate.ts). */
+  runRate: (RunRate & { selfDistribution: boolean; share: number }) | null;
 };
 
 export type MonthlyRevenue = {

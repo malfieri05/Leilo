@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { DAY_180_COHORT, DIRECT_REST, DIRECT_SOURCES, GOAL_RETAILERS, POD_WINDOW_DAYS } from "@/config/goals";
-import { dataGeneration } from "@/lib/data-generation";
+import { dataGeneration, withGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, leiloOrganizationId, type Sql } from "@/lib/db";
 import { asRows, blank, num, str } from "@/lib/directory/db-access";
 import { buildCtes, hubspotTypeSql, industrySql } from "@/lib/directory/sql";
@@ -11,7 +11,7 @@ import { buildRetention, sameDayIn, type PaidRow, type RetentionReport, type Sel
 import { territorySql } from "@/lib/goals/territory";
 import { TERRITORIES } from "@/lib/goals/model";
 import { packJson, unpackJson } from "@/lib/packed-json";
-import { queryReorder } from "@/lib/reorder/load";
+import { loadReorderSnapshot, queryReorder } from "@/lib/reorder/load";
 import { isOverdue, isPast } from "@/lib/reorder/model";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { loadChannelPods } from "@/lib/sources/channel-pods";
@@ -82,7 +82,9 @@ async function cachedGoalFactsFor(generation: number, year: number, today: strin
   const sql = getSql();
   if (!sql) throw new Error("The database is not connected.");
   await ensureSchema();
-  return packJson(await queryGoalFacts(sql, await leiloOrganizationId(sql), year, today));
+  const organizationId = await leiloOrganizationId(sql);
+  // The shared helpers (average revenue per location, customer count) read the data version: pass this one down.
+  return packJson(await withGeneration(generation, () => queryGoalFacts(sql, organizationId, year, today)));
 }
 
 export async function queryGoalFacts(sql: Sql, organizationId: string, year: number, today: string): Promise<GoalFacts> {
@@ -219,7 +221,13 @@ async function levelFacts(sql: Sql, organizationId: string, day: string, today: 
     podsIn("southeast"),
     podsIn("california"),
     goalAvgRevenuePerLocation({ sql, organizationId, asOf: day }),
-    queryReorder(sql, organizationId, day),
+    // Today's overdue list is the Reorder Radar's shared result; another day only needs the overdue rows.
+    day === today
+      ? loadReorderSnapshot(today).then((result) => {
+          if (result.state !== "ready") throw new Error(result.state === "error" ? result.message : "The database is not connected.");
+          return result.data;
+        })
+      : queryReorder(sql, organizationId, day, { runRates: false }),
     day180Facts(sql, organizationId, day),
   ]);
   return {

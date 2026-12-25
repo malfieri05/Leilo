@@ -225,8 +225,8 @@ export function DistributorDetail({
                     value={velocityText(velocityOf(cell, "dollars"), "dollars")}
                     detail={
                       cell.podDays > 0
-                        ? `per POD per week · ${velocityText(velocityOf(cell, "units"), "units")} ${kind === "can" ? "cans" : "units"}, ${scope.periodLabel}`
-                        : "No active PODs in this period"
+                        ? `per POD per week · ${velocityText(velocityOf(cell, "units"), "units")} ${kind === "can" ? "cans" : "units"} · ${cell.pods.toLocaleString()} PODs${cell.tooEarly ? `, ${cell.tooEarly.toLocaleString()} too early` : ""}`
+                        : "No PODs with sales"
                     }
                     info={kind === "can" ? VELOCITY_TIPS.distributorCan : VELOCITY_TIPS.distributorPowder}
                   />

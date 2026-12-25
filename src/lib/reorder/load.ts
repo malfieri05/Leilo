@@ -4,6 +4,7 @@ import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, ty
 import { asRows, blank, dateOnly, num, str } from "@/lib/directory/db-access";
 import { RETAILER_CHANNEL_SQL, industrySql } from "@/lib/directory/sql";
 import { packJson, unpackJson } from "@/lib/packed-json";
+import { queryLocationRunRates } from "@/lib/run-rate-load";
 import { REORDER_CHANNELS, reorderScore, type ReorderChannel, type ReorderRow, type ReorderSnapshot } from "@/lib/reorder/model";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { accountRootSql, accountRootsCte } from "@/lib/sources/account-hierarchy";
@@ -41,9 +42,15 @@ async function cachedSnapshotFor(generation: number, today: string) {
   return packJson(await queryReorder(sql, await leiloOrganizationId(sql), today));
 }
 
-export async function queryReorder(sql: Sql, organizationId: string, today: string): Promise<ReorderSnapshot> {
-  const rows = asRows(
-    await sql.query(
+/** `runRates: false` skips the run rates (Revenue at risk), for callers that only count overdue locations. */
+export async function queryReorder(
+  sql: Sql,
+  organizationId: string,
+  today: string,
+  options: { runRates?: boolean } = {},
+): Promise<ReorderSnapshot> {
+  const [result, runRates] = await Promise.all([
+    sql.query(
       `WITH ${accountRootsCte()},
        ${hubspotIndustryCte()},
        paid AS (
@@ -77,7 +84,10 @@ export async function queryReorder(sql: Sql, organizationId: string, today: stri
        LEFT JOIN hubspot_industry h ON h.lookup_key = 'id:' || a.external_id`,
       [organizationId, today],
     ),
-  );
+    options.runRates === false ? [] : queryLocationRunRates(sql, organizationId, "nationwide", today),
+  ]);
+  const rows = asRows(result);
+  const rates = new Map(runRates.map((rate) => [rate.locationId, rate]));
   const latest = new Map<ReorderChannel, string>();
   const scored: ReorderRow[] = [];
   for (const row of rows) {
@@ -103,6 +113,8 @@ export async function queryReorder(sql: Sql, organizationId: string, today: stri
       lastOrder,
       lastAmount: num(row.last_amount),
       averageOrder: num(row.average_order),
+      revenueAtRisk: rates.get(str(row.loc_id))?.monthly ?? null,
+      runRateTooEarly: rates.get(str(row.loc_id))?.tooEarly ?? false,
     });
   }
   return {

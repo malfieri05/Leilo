@@ -82,7 +82,7 @@ export function StoreMap({
   initialFilters,
   initialQuery = "",
 }: {
-  /** HubSpot locations with a paid order in any channel, plus the stores of self-distribution chains, with one of the five customer types. With or without a pin. */
+  /** HubSpot stores with one of the five customer types (company Type), plus the stores of self-distribution chains. With or without a pin. */
   locations: StoreLocation[];
   /** Ordering locations with no customer type, which are not shown. */
   untyped: number;
@@ -132,7 +132,7 @@ export function StoreMap({
 
   const orderActivityHelp = `Last order is the latest paid HubSpot order on any channel (Direct, KEHE, DSD, UNFI), same rules as the Locations list. The ${locatorActiveDays}-day window matches the public Find Us store locator. As of ${formatAsOf(orderActivityAsOf)}.`;
   const filterHelp =
-    `Customer type follows the same rules as the Locations list: Key, Mature, New and At risk come from paid order count and recency; Past customer uses the HubSpot Type. The map opens with the types listed on Find Us (${typeLabels(isListedOnLocator)}). Turn on Past customer to see where Leilo is losing customers. ${untyped.toLocaleString()} ordering locations have none of these types and are not shown. Industry Type is the HubSpot Industry Type property.`;
+    `Customer type is the HubSpot company Type (Key, Mature, New, At Risk or Past Customer). Stores with one of these types show even without a paid order in ARK; self-distribution stores with a blank Type use their parent's. Distributors and chain parents that do not order are left out. The map opens with the types listed on Find Us (${typeLabels(isListedOnLocator)}). Turn on Past customer to see where Leilo is losing customers. ${untyped.toLocaleString()} ordering locations have a blank HubSpot Type or one that is none of these and are not shown. Where HubSpot and paid orders disagree, Data issues lists the location under Customer type mismatch. Industry Type is the HubSpot Industry Type property.`;
 
   // Everything but the customer type, so the menu and legend can say how many of each type the other filters leave.
   const anyType = useMemo(() => {
@@ -282,7 +282,7 @@ export function StoreMap({
     marker.setPopupContent(doorPopupHtml(store));
   }, [filtered, selectedId]);
 
-  const sourceLine = `HubSpot locations with a paid order, and stores supplied by their own chain${syncedAt ? ` · synced ${new Date(syncedAt).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}`;
+  const sourceLine = `HubSpot stores by company Type, and stores supplied by their own chain${syncedAt ? ` · synced ${new Date(syncedAt).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}`;
 
   const fieldClass =
     "map-search w-full rounded-full border border-line bg-paper px-4 py-2 text-sm text-heading outline-none focus:border-sky";

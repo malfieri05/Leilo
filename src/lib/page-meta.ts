@@ -42,7 +42,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/chain-accounts",
     title: "Chain Accounts",
     description:
-      "HubSpot parent companies with total and YTD revenue, prior-90-day revenue, average monthly revenue per location, customer type, child locations, prior-30-day KEHE fill rate, and YTD vs prior year.",
+      "HubSpot parent companies with total and YTD revenue, prior-90-day revenue, average monthly revenue (the average of the locations' run rates), customer type, child locations, prior-30-day KEHE fill rate, and YTD vs prior year.",
   },
   {
     href: "/lead-gen",
@@ -131,7 +131,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/retailer-map",
     title: "Retailer Map",
     description:
-      "Every HubSpot location with a paid order in any channel, plus the stores of chains that supply their own stores (Self-Distribution in HubSpot), pinned at its address. Filter by order activity, customer type and industry type; the popup shows the last 12 months of paid orders.",
+      "Every HubSpot store whose company Type is a customer type (Key, Mature, New, At Risk or Past Customer), with or without a paid order, plus the stores of chains that supply their own stores (Self-Distribution in HubSpot), pinned at its address. Filter by order activity, customer type and industry type; the popup shows average monthly revenue and the last 12 months of paid orders.",
   },
   {
     href: "/dsd-map",

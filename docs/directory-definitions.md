@@ -17,10 +17,29 @@ Every count in the UI says Accounts or Locations.
 
 - **Location status** is computed: Key (16+ paid orders, last order under 120 days), Mature (3-15), New (1-2), At Risk (120-179 days), Past Customer (stored HubSpot Type and no tracked status). Same rules as the dashboard Location snapshot. Each location is counted once.
 - **Account status** is the best status among its locations, in this order: Key, Mature, New, At Risk, Past Customer. It does not use the HubSpot Type on the account company. Accounts whose Type disagrees with the calculated status appear on the Data issues page.
+- **Retailer Map, Find Us and the active customer count use the HubSpot company Type instead** (Key, Mature, New, At Risk, Past Customer; the older plain CUSTOMER counts as Mature). A store with one of these Types is on the map with or without a paid order; distributors and chain parents that do not order are not. A self-distribution store with a blank Type takes its parent's. The order-based status above is the check: locations where the two disagree on whether the store is a customer are on Data issues under **Customer type mismatch**, with the likely reason. Code: `src/lib/retailer-map.ts`, `src/lib/customer-count.ts` (`activeCustomerCount`).
+
+## Average monthly revenue (run rate)
+
+One helper, `src/lib/run-rate.ts` (SQL twin in `src/lib/run-rate-sql.ts`), counted per LOCATION, all retailer channels:
+
+- **12+ months as a customer** (first paid order on or before the first day of the window): paid revenue in the 12 full calendar months before the as-of month ÷ 12. A location that stopped ordering is still ÷ 12.
+- **Newer**: all paid revenue from the first order through the as-of day ÷ max(1, days since the first order ÷ 30.44). A brand-new store's first order is its first month.
+- **Under 60 days**: shown, labeled Too early, and left out of every average.
+- **Annual** = monthly × 12. Channel pages use only that channel's orders and the first order in that channel.
+- **Self-distribution chains**: the parent shows the chain's run rate; each store shows the chain's ÷ the chain's active locations.
+- **A parent or chain** is the average of its locations' run rates (too-early and zero-revenue locations left out), with the too-early count beside it.
+- `avgRevenuePerLocation({ territory, asOf })` (`src/lib/run-rate-load.ts`) gives the average over counted locations, and the same for locations 12+ months old.
+
+Shown on location and account pages, the Accounts, Locations, Chain Accounts and My Accounts lists, the Leaders Accounts column, the industry table on Sales Overview, the Retailer Map popup, New Customers and the Reorder Radar (Revenue at risk = the overdue location's monthly run rate).
+
+## Velocity
+
+Per POD per week (`src/lib/pods/velocity.ts`, `velocity-model.ts`). Each POD's clock starts at that location's first paid order of the flavor or product. A POD 12+ months old counts its sales in the same 12-month window over the window's weeks; a newer one counts its sales since its first order over the weeks since then (at least 1, at most the window). PODs under 60 days are counted as too early and left out, and so are PODs with no sales in their span. Flavor, product type, channel and distributor velocity add up their PODs' sales and weeks. The monthly trend keeps its month-by-month formula.
 
 ## Self-distribution chains
 
-A self-distribution chain has several stores; Leilo ships to one and it supplies the rest. The marker is the HubSpot company property **Self-Distribution** (`self_distribution`), copied to `accounts.self_distribution` by each HubSpot sync (read-only). When any company in a chain has it, every store under the chain's parent counts as active **on the Retailer Map and the Find Us list**, with the chain's account status and last order. The orders can sit on any store. Revenue stays on the store that has the orders. The parent record itself is not a store unless it has orders. These stores are geocoded for their pins, so one with an address the Census cannot place also shows on the Data issues page.
+A self-distribution chain has several stores; Leilo ships to one and it supplies the rest. The marker is the HubSpot company property **Self-Distribution** (`self_distribution`), copied to `accounts.self_distribution` by each HubSpot sync (read-only). When any company in a chain has it, every store under the chain's parent is **on the Retailer Map and the Find Us list**, with the chain's last order; a store with a blank HubSpot Type takes its parent's. The orders can sit on any store. Revenue stays on the store that has the orders. The parent record itself is not a store unless it has orders. These stores are geocoded for their pins, so one with an address the Census cannot place also shows on the Data issues page.
 
 Everywhere else (dashboard Location snapshot, Accounts, Locations, My Accounts) a location still goes by its own orders. Code: `src/lib/sources/self-distribution.ts`, `src/lib/retailer-map.ts`.
 

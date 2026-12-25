@@ -20,6 +20,10 @@ export const REP_TIPS = {
   channel: "Every channel it ordered through in the last 12 months, with the DSD partner. If it has not ordered in 12 months, every channel it ever used.",
   overdueChannel: "The channel of its last order, with the DSD partner.",
   lifetime: "All paid orders this location has ever placed, in any period.",
+  runRate:
+    "Average monthly revenue, all channels. 12+ months as a customer: the last 12 full months ÷ 12. Newer: all its revenue ÷ months since the first order. Under 60 days it is marked Too early and left out of averages. On the overdue list this is the revenue at risk: what a month without the location costs.",
+  accountRunRate:
+    "The average of the account's locations' monthly revenue, leaving out locations under 60 days old. A self-distribution chain shows its own figure.",
   hidden:
     "Locations and accounts you removed from your lists, for any rep or region. Only your My Accounts leaves them out. Everyone else, and every other page, still shows them. One comes back by itself when a new paid order for it reaches ARK after you hid it, even a late KEHE or DSD report dated earlier.",
 } as const;

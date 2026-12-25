@@ -91,6 +91,8 @@ function accountRows(rows: TopAccountRow[]) {
     shareOfTotal: row.shareOfTotal ?? null,
     shareOfChannel: row.shareOfChannel ?? null,
     mainChannel: row.mainChannel ?? null,
+    runRate: row.runRate?.monthly ?? null,
+    runRateTooEarly: row.runRate ? row.runRate.tooEarlyCount : null,
   }));
 }
 
@@ -126,6 +128,8 @@ const ACCOUNT_COLS = [
   col("shareOfTotal", "% of total revenue", "percent"),
   col("shareOfChannel", "% of channel revenue", "percent"),
   col("mainChannel", "Main channel"),
+  col("runRate", "Avg monthly revenue / location", "money"),
+  col("runRateTooEarly", "Locations too early (under 60 days)", "number"),
 ];
 
 export async function loadPageExport(pathname: string, search: string): Promise<ExportPayload> {
@@ -374,7 +378,8 @@ async function chainSheets(input: Record<string, string>) {
           col("revenueAllTime", "Revenue all time", "money"),
           col("revenueYtd", "Revenue YTD", "money"),
           col("revenuePrior90d", "Prior 90 days", "money"),
-          col("avgMonthlyRevPerLocation", "Avg monthly / location", "money"),
+          col("avgMonthlyRevPerLocation", "Avg monthly revenue (average of locations)", "money"),
+          col("tooEarlyLocations", "Locations too early (under 60 days)", "number"),
           col("fillRatePrior30d", "Fill rate 30 days", "percent"),
           col("yoyRevenuePct", "YoY", "percent"),
           col("firstOrderDate", "First order", "date"),
@@ -388,6 +393,7 @@ async function chainSheets(input: Record<string, string>) {
           revenueYtd: chain.revenueYtd,
           revenuePrior90d: chain.revenuePrior90d,
           avgMonthlyRevPerLocation: chain.avgMonthlyRevPerLocation,
+          tooEarlyLocations: chain.runRate?.tooEarlyCount ?? 0,
           fillRatePrior30d: chain.fillRatePrior30d,
           yoyRevenuePct: chain.yoyRevenuePct,
           firstOrderDate: chain.firstOrderDate,
@@ -605,6 +611,8 @@ async function retailerMapSheets(input: Record<string, string>) {
           col("industryType", "Industry type"),
           col("lastShip", "Last order", "date"),
           col("revenue", "Revenue, last 12 months", "money"),
+          col("runRate", "Avg monthly revenue", "money"),
+          col("tooEarly", "Too early (under 60 days)"),
           col("pinned", "On the map"),
           col("selfDistribution", "Self-distribution"),
         ],
@@ -617,6 +625,8 @@ async function retailerMapSheets(input: Record<string, string>) {
           industryType: row.industryType ?? "Needs a type",
           lastShip: row.lastShip ?? null,
           revenue: row.commerce?.revenue ?? 0,
+          runRate: row.runRate?.monthly ?? null,
+          tooEarly: row.runRate?.tooEarly ? "Yes" : "No",
           pinned: Number.isFinite(row.lat) && Number.isFinite(row.lng) ? "Yes" : "No",
           selfDistribution: row.selfDistribution ? "Yes" : "No",
         })),

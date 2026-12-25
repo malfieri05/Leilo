@@ -1,5 +1,9 @@
 /** Hover copy for the directory pages. One place so the wording stays the same everywhere. */
 export const DIRECTORY_TIPS = {
+  locationRunRate:
+    "Average monthly revenue across all channels. A location whose first paid order is 12 or more full months old: its revenue in the 12 full months before this month, divided by 12. A newer one: its revenue since the first order, divided by the months since (at least 1). Under 60 days it is marked Too early and left out of every average. A store of a self-distribution chain shows the chain's, divided by the chain's active locations. Annual is 12 times the monthly figure.",
+  accountRunRate:
+    "The average of the account's locations' monthly revenue (each location as on the Locations list), leaving out locations under 60 days (Too early) and locations with no revenue in their window. A self-distribution chain shows the chain's own monthly revenue. Marked Too early when every location is under 60 days.",
   accountStatus:
     "Account status is the best status among the account's locations, in this order: Key, Mature, New, At Risk, Past Customer. Each location's status comes from its paid order count and recency (Past Customer from its HubSpot Type).",
   locationStatus:

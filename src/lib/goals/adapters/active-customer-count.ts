@@ -1,9 +1,9 @@
 import { SNAPSHOT_MAX_AGE_DAYS } from "@/config/goals";
+import { activeCustomerCounts } from "@/lib/customer-count";
 import type { Sql } from "@/lib/db";
 import { asRows, num, str } from "@/lib/directory/db-access";
 import type { Territory } from "@/lib/goals/model";
 import { territorySql } from "@/lib/goals/territory";
-import { TRACKED_CUSTOMER_TYPES } from "@/lib/sources/account-status";
 import { trackedTypeCase } from "@/lib/sources/channel-trends";
 import { hubspotRetailerPaidSql } from "@/lib/sources/hubspot-sales-segment";
 import { companyStateSql } from "@/lib/sources/landed-state";
@@ -13,12 +13,14 @@ import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
 /**
  * Customer LOCATIONS by territory for the Goals page.
  *
- * ADAPTER: agent 1's shared `activeCustomerCount()` replaces the body of this function when the branches merge. Keep
- * the name, the input and the four counts returned; nothing else on the Goals page needs to change.
+ * Today: the shared `activeCustomerCount()` (customer-count.ts), the same count as the Retailer Map and Find Us: stores
+ * whose HubSpot Type is Key, Mature, New or At Risk, self-distribution stores with their parent's Type when blank,
+ * distributors and chain parents that do not order left out. The goals' "nationwide" is every state outside the
+ * Southeast and California, so the three add up to the whole country.
  *
- * Today's logic: companies whose HubSpot Type is Key, Mature, New or At Risk now. HubSpot keeps no history of Type, so
- * an earlier day uses the count the Goals page saved then (`goal_snapshots`, up to two weeks older). With none saved,
- * it is worked out from paid orders by ARK's own type rules, which runs about 2% lower than HubSpot.
+ * HubSpot keeps no history of Type, so an earlier day uses the count saved then (`goal_snapshots`, up to two weeks
+ * older; the Dec 31 count that 2027 is measured from is saved by the post-sync warm-up). With none saved, it is worked
+ * out from paid orders by ARK's own type rules.
  */
 export type CustomerCounts = Record<Territory | "all", number>;
 export type CustomerCountSource = "hubspot" | "saved" | "orders";
@@ -31,7 +33,7 @@ export async function goalActiveCustomerCount(input: {
   today: string;
 }): Promise<{ counts: CustomerCounts; source: CustomerCountSource; savedOn?: string }> {
   const { sql, organizationId, asOf, today } = input;
-  if (asOf >= today) return { counts: await fromType(sql, organizationId), source: "hubspot" };
+  if (asOf >= today) return { counts: await fromType(today), source: "hubspot" };
   const saved = await fromSnapshot(sql, organizationId, asOf);
   if (saved) return { ...saved, source: "saved" };
   return { counts: await fromOrders(sql, organizationId, asOf), source: "orders" };
@@ -43,27 +45,23 @@ function counts(rows: Record<string, unknown>[]): CustomerCounts {
   return { ...result, all: result.nationwide + result.southeast + result.california };
 }
 
-async function fromType(sql: Sql, organizationId: string) {
-  // "CUSTOMER" is how HubSpot stores Mature Customer.
-  const types = [...TRACKED_CUSTOMER_TYPES, "CUSTOMER"].map((type) => type.toLowerCase());
-  return counts(
-    asRows(
-      await sql.query(
-        `SELECT ${territorySql(companyStateSql("a"))} AS territory, COUNT(*)::int AS count
-         FROM accounts a
-         WHERE a.organization_id = $1 AND a.source = 'hubspot' AND lower(btrim(a.customer_type)) = ANY($2::text[])
-         GROUP BY 1`,
-        [organizationId, types],
-      ),
-    ),
-  );
+async function fromType(today: string): Promise<CustomerCounts> {
+  const counts = await activeCustomerCounts({ asOf: today });
+  if (!counts) throw new Error("The database is not connected.");
+  const { nationwide: all, southeast, california } = counts;
+  return {
+    all: all.locations,
+    southeast: southeast.locations,
+    california: california.locations,
+    nationwide: all.locations - southeast.locations - california.locations,
+  };
 }
 
 async function fromSnapshot(sql: Sql, organizationId: string, asOf: string) {
   const rows = asRows(
     await sql.query(
       `SELECT replace(metric, 'customers:', '') AS territory, value AS count, day::text AS day FROM goal_snapshots
-       WHERE organization_id = $1 AND day = (
+       WHERE organization_id = $1 AND metric LIKE 'customers:%' AND day = (
          SELECT MAX(day) FROM goal_snapshots
          WHERE organization_id = $1 AND metric LIKE 'customers:%' AND day BETWEEN $2::date AND $3::date
        )`,
@@ -92,7 +90,11 @@ async function fromOrders(sql: Sql, organizationId: string, asOf: string) {
   );
 }
 
-/** Saves today's count, once a day at most, so Dec 31 can still be read in 2027. Called after the page is sent. */
+/**
+ * Saves the day's count so an earlier day can still be read later. A later save the same day replaces it, so each day
+ * keeps its last count. Nothing saves under a day once it is over, so the Dec 31 count the next year is measured from
+ * is fixed from Jan 1 on. Called after the Goals page is sent and by the post-sync warm-up on Dec 31 (Chicago time).
+ */
 export async function saveCustomerSnapshot(sql: Sql, organizationId: string, day: string, values: CustomerCounts) {
   await sql`
     INSERT INTO goal_snapshots (organization_id, metric, day, value)

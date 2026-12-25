@@ -9,6 +9,7 @@ import {
   type LocationRow,
 } from "@/lib/directory/types";
 import { hubspotCompanyRecordUrl } from "@/lib/hubspot-record-url";
+import { locationRunRateFromRow, parentRunRateFromRow } from "@/lib/run-rate";
 
 const CHANNEL_ORDER: { key: string; channel: BuysThroughChannel }[] = [
   { key: "direct", channel: "Direct" },
@@ -79,6 +80,7 @@ export function toAccountRow(row: Record<string, unknown>): AccountRow {
     mixPodsOf: num(row.mix_pods_of),
     skuFormats: sortFormats(textArray(row.sku_formats)),
     otherProducts: textArray(row.other_products).sort(),
+    runRate: parentRunRateFromRow(row),
   };
 }
 
@@ -118,6 +120,7 @@ export function toLocationRow(row: Record<string, unknown>): LocationRow & { has
     mixPodsOf: num(row.mix_pods_of),
     skuFormats: sortFormats(textArray(row.sku_formats)),
     otherProducts: textArray(row.other_products).sort(),
+    runRate: locationRunRateFromRow(row),
     // Rows from the order scope have ordered; only the "never ordered" child rows carry `has_ordered = false`.
     hasOrdered: row.has_ordered === undefined ? true : Boolean(row.has_ordered),
   };

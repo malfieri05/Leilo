@@ -91,8 +91,8 @@ export function metricOption(metric: string, facts: Pick<GoalFacts, "year" | "di
     case "pods":
       return isPlace(a) ? option(`PODs, ${PLACE[a].toLowerCase()}`, "Customers and PODs", "count", "level", POD_INFO + PLACE_INFO[a]) : null;
     case "avg-rev":
-      if (a === "all") return option("Average revenue per location", "Customers and PODs", "usd", "level", "Paid store revenue in the last 12 months ÷ the locations that ordered in them, all channels. A new store counts in full from its first order, so many new stores pull this down. Distributors are left out.");
-      if (a === "established") return option("Average revenue per established location", "Customers and PODs", "usd", "level", "The same average for stores whose first order was at least 12 months ago and that ordered in the last 12 months. New stores do not affect it.");
+      if (a === "all") return option("Average revenue per location", "Customers and PODs", "usd", "level", "The average location's revenue for a year: each location's average monthly revenue × 12, averaged, all channels, the same figure as on the other pages. A location a year or more old counts its last 12 full months; a newer one its revenue ÷ months since its first order. Locations under 60 days, and those with no revenue in the last 12 full months, are left out. Distributors are left out.");
+      if (a === "established") return option("Average revenue per established location", "Customers and PODs", "usd", "level", "The same average for locations whose first paid order was 12 or more full months ago: their last 12 full months of revenue. New stores do not affect it.");
       return null;
     case "ret":
       if ((a !== "customers" && a !== "revenue") || !(RETENTION_CHANNELS as readonly string[]).includes(b)) return null;
@@ -263,11 +263,13 @@ export function readMetric(metric: string, facts: GoalFacts, claims: DsdClaims):
     case "dsd-rest":
       return revenue((row) => row.channel === "DSD" && row.territory === a && !claims.companies.has(row.company ?? "") && !claims.states.has(row.state ?? ""));
     case "customers": {
-      const reading = level(facts, (levels) => levels.customers[a as Territory | "all"]);
+      const counted = level(facts, (levels) => levels.customers[a as Territory | "all"]);
+      // A year-ago count worked out from orders uses other rules than today's HubSpot count, so no growth is shown.
+      const reading = facts.yearAgo?.customersFrom === "orders" ? { ...counted, lastSame: null } : counted;
       const from = facts.baseline.customersFrom;
       const savedOn = facts.baseline.customersSavedOn;
       if (savedOn && savedOn !== facts.baseline.day) return { ...reading, note: `No count was saved for ${facts.baseline.day}. The baseline is the last one before it, from ${savedOn}.` };
-      return from === "orders" ? { ...reading, note: "No count was saved for Dec 31, so the baseline is worked out from orders. It runs about 2% below HubSpot." } : reading;
+      return from === "orders" ? { ...reading, note: "No count was saved for Dec 31, so the baseline is worked out from orders by ARK's own type rules, not from HubSpot Type." } : reading;
     }
     case "pods":
       return level(facts, (levels) => levels.pods[a as Territory | "all"]);

@@ -1,6 +1,9 @@
 /** Goals page settings (`/goals`). The goals themselves live in the database and are edited on the page. */
 
-/** The year the goals are for. Baselines are the year before. */
+/**
+ * The year the goals are for. Baselines are the year before. Move it to the next year before Dec 31 of this one: the
+ * warm-up saves the year-end customer count only on Dec 31 of the year before GOAL_YEAR.
+ */
 export const GOAL_YEAR = 2027;
 
 /**

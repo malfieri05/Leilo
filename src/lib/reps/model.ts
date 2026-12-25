@@ -31,6 +31,9 @@ export type RepLocation = {
   canPods: number;
   /** It bought cans in those 90 days, but the report did not name the flavors. */
   cansUnreported: boolean;
+  /** Average monthly revenue as of `asOf` (src/lib/run-rate.ts); null with no paid order. */
+  runRate: number | null;
+  runRateTooEarly: boolean;
 };
 
 export type RepAccount = {
@@ -47,6 +50,9 @@ export type RepAccount = {
   buys: BuysThrough;
   canPods: number;
   cansUnreported: boolean;
+  /** Average of its locations' monthly revenue (src/lib/run-rate.ts). */
+  runRate: number | null;
+  runRateTooEarly: boolean;
 };
 
 export type PodMoves = Record<PodKind, { gained: number; lost: number }>;
@@ -148,7 +154,7 @@ export function repTable(snapshot: RepSnapshot, overdue: readonly ReorderRow[], 
 export type OverdueRow = ReorderRow & { lifetime: number | null };
 
 /** The two lists that can be sorted. Each starts on its own column, highest first. */
-export const LIST_SORTS = { overdue: ["times", "lifetime"], risk: ["revenue", "lifetime"] } as const;
+export const LIST_SORTS = { overdue: ["times", "atRisk", "lifetime"], risk: ["revenue", "runRate", "lifetime"] } as const;
 export type SortableList = keyof typeof LIST_SORTS;
 export type ListSort = { sort: string; dir: "asc" | "desc" };
 
@@ -191,10 +197,10 @@ export function repLists(
   return {
     overdue: mine(overdue)
       .map((row) => ({ ...row, lifetime: lifetime.get(row.id) ?? null }))
-      .sort(byNumber((row) => (sorts.overdue.sort === "lifetime" ? row.lifetime : row.times), sorts.overdue)),
+      .sort(byNumber((row) => (sorts.overdue.sort === "lifetime" ? row.lifetime : sorts.overdue.sort === "atRisk" ? row.revenueAtRisk : row.times), sorts.overdue)),
     atRisk: mine(snapshot.locations)
       .filter((row) => row.status === "at-risk")
-      .sort(byNumber((row) => (sorts.risk.sort === "lifetime" ? row.lifetime : row.revenue), sorts.risk)),
+      .sort(byNumber((row) => (sorts.risk.sort === "lifetime" ? row.lifetime : sorts.risk.sort === "runRate" ? row.runRate : row.revenue), sorts.risk)),
     newest: mine(snapshot.locations)
       .filter((row) => row.firstOrder != null && row.firstOrder <= snapshot.asOf)
       .sort((a, b) => (a.firstOrder === b.firstOrder ? byText(a, b) : a.firstOrder! < b.firstOrder! ? 1 : -1)),

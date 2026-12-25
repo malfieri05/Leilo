@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RunRateValue } from "@/components/run-rate";
 import { Suspense, type ReactNode } from "react";
 import { DirectoryChrome } from "@/components/directory/directory-chrome";
 import { DirectoryPager, SortHeader } from "@/components/directory/directory-table";
@@ -200,25 +201,25 @@ export function MyAccounts(props: Props) {
       <ListPanel {...props} id="overdue" title="Overdue reorders" word="locations" hiddenCount={left.overdue} tip={REP_TIPS.overdue} total={lists.overdue.length} href={at}
         more={<Link href={radarHref} className="btn btn-secondary btn-sm">Open in Reorder Radar</Link>}
         empty="No locations are overdue to reorder."
-        columns={["name", "account", "state", ...ownerColumn, "channel", "partner", "gap", "since", "times", "lastOrder", "average", "lifetime"]}
+        columns={["name", "account", "state", ...ownerColumn, "channel", "partner", "gap", "since", "times", "lastOrder", "average", "atRisk", "lifetime"]}
       >
         {(from, to) => <OverdueList rows={lists.overdue.slice(from, to)} showOwner={!rep} sort={sorts.overdue} href={sortHref("overdue")} />}
       </ListPanel>
       <ListPanel {...props} id="risk" title="At-risk locations" word="locations" hiddenCount={left.risk} tip={REP_TIPS.atRisk} total={lists.atRisk.length} href={at}
         empty="No locations are at risk."
-        columns={["name", "account", "state", ...ownerColumn, "channel", "firstOrder", "lastOrder", "days", "revenue", "lifetime"]}
+        columns={["name", "account", "state", ...ownerColumn, "channel", "firstOrder", "lastOrder", "days", "revenue", "runRate", "lifetime"]}
       >
         {(from, to) => <LocationList rows={lists.atRisk.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} risk={{ sort: sorts.risk, href: sortHref("risk") }} />}
       </ListPanel>
       <ListPanel {...props} id="new" title="Newest locations" word="locations" hiddenCount={left.new} tip={REP_TIPS.newest} total={lists.newest.length} href={at}
         empty="No locations with a paid order yet."
-        columns={["name", "account", "state", ...ownerColumn, "status", "channel", "firstOrder", "lastOrder", "revenue"]}
+        columns={["name", "account", "state", ...ownerColumn, "status", "channel", "firstOrder", "lastOrder", "revenue", "runRate"]}
       >
         {(from, to) => <LocationList rows={lists.newest.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} asOf={asOf} />}
       </ListPanel>
       <ListPanel {...props} id="contact" title="Accounts with no recent contact" word="accounts" hiddenCount={left.contact} tip={REP_TIPS.noContact} total={lists.noContact.length} href={at}
         empty={`Every account has a contact logged in the last ${REP_NO_CONTACT_DAYS} days.`}
-        columns={["name", ...ownerColumn, "status", "channel", "locations", "lastContact", "days", "lastOrder", "revenue"]}
+        columns={["name", ...ownerColumn, "status", "channel", "locations", "lastContact", "days", "lastOrder", "revenue", "runRate"]}
       >
         {(from, to) => <ContactList rows={lists.noContact.slice(from, to)} showOwner={!rep} periodLabel={periodLabel} today={today} />}
       </ListPanel>
@@ -476,6 +477,7 @@ function OverdueList({ rows, showOwner, ...sort }: SortProps & { rows: OverdueRo
           <SortTh id="times" label="How overdue" {...sort} />
           <Th>Last order</Th>
           <Th right>Average order</Th>
+          <SortTh id="atRisk" label="Revenue at risk" tip={REP_TIPS.runRate} {...sort} />
           <SortTh id="lifetime" label="Lifetime revenue" tip={REP_TIPS.lifetime} {...sort} />
           {REMOVE_HEADER}
         </tr>
@@ -493,6 +495,7 @@ function OverdueList({ rows, showOwner, ...sort }: SortProps & { rows: OverdueRo
             <Td right>{timesText(row.times)}</Td>
             <Td nowrap>{formatDay(row.lastOrder)}</Td>
             <Td right>{formatMoney(row.averageOrder)}</Td>
+            <Td right><RunRateValue monthly={row.revenueAtRisk} tooEarly={row.runRateTooEarly} /></Td>
             <Td right>{row.lifetime == null ? "—" : formatMoney(row.lifetime)}</Td>
             <RemoveCell kind="location" row={row} />
           </tr>
@@ -532,10 +535,14 @@ function LocationList({
             <>
               <Th right>Days since last order</Th>
               <SortTh id="revenue" label={`${periodLabel} revenue`} {...risk} />
+              <SortTh id="runRate" label="Avg monthly revenue" tip={REP_TIPS.runRate} {...risk} />
               <SortTh id="lifetime" label="Lifetime revenue" tip={REP_TIPS.lifetime} {...risk} />
             </>
           ) : (
-            <Th right>{periodLabel} revenue</Th>
+            <>
+              <Th right>{periodLabel} revenue</Th>
+              <Th right info={REP_TIPS.runRate}>Avg monthly revenue</Th>
+            </>
           )}
           {REMOVE_HEADER}
         </tr>
@@ -553,6 +560,7 @@ function LocationList({
             <Td nowrap>{formatDay(row.lastOrder)}</Td>
             {risk ? <Td right>{row.lastOrder ? formatCount(daysBetween(row.lastOrder, asOf)) : "—"}</Td> : null}
             <Td right>{formatMoney(row.revenue)}</Td>
+            <Td right><RunRateValue monthly={row.runRate} tooEarly={row.runRateTooEarly} /></Td>
             {risk ? <Td right>{formatMoney(row.lifetime)}</Td> : null}
             <RemoveCell kind="location" row={row} />
           </tr>
@@ -586,6 +594,7 @@ function ContactList({
           <Th right>Days since contact</Th>
           <Th>Last order</Th>
           <Th right>{periodLabel} revenue</Th>
+          <Th right info={REP_TIPS.accountRunRate}>Avg monthly revenue</Th>
           {REMOVE_HEADER}
         </tr>
       </thead>
@@ -601,6 +610,7 @@ function ContactList({
             <Td right>{row.lastContact ? formatCount(daysBetween(row.lastContact, today)) : "—"}</Td>
             <Td nowrap>{formatDay(row.lastOrder)}</Td>
             <Td right>{formatMoney(row.revenue)}</Td>
+            <Td right><RunRateValue monthly={row.runRate} tooEarly={row.runRateTooEarly} /></Td>
             <RemoveCell kind="account" row={row} />
           </tr>
         ))}

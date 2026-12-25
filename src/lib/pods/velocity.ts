@@ -6,6 +6,7 @@ import { podLineSql } from "@/lib/directory/sku-pods";
 import { packJson, unpackJson } from "@/lib/packed-json";
 import { CREDITS_POD_SQL, POD_KIND_SQL, podSpellCtes, type PodKind } from "@/lib/pods/events";
 import { daysIn, velocityMonths, type VelocityData } from "@/lib/pods/velocity-model";
+import { TOO_EARLY_DAYS, runRateWindow } from "@/lib/run-rate";
 import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import { podOrderWhere } from "@/lib/sources/channel-pods";
 import { hubspotSalesToChannelSql } from "@/lib/sources/hubspot-sales-segment";
@@ -89,6 +90,9 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
   const toSlot = bind(to);
   const fromSlot = bind(scope.from);
   const months = velocityMonths(to);
+  const window = runRateWindow(to);
+  const winFrom = bind(window.from);
+  const winTo = bind(window.to);
   const monthSlot = bind(JSON.stringify(months.map(({ key, from, to: end }) => ({ key, a: from, b: end }))));
   const single = scope.grouping === "channel" && scope.channel !== "all";
   const group = scope.grouping === "distributor" ? DISTRIBUTOR_SQL : METHOD_SQL;
@@ -110,29 +114,68 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
          UNION ALL
          SELECT m.key, m.a, m.b FROM json_to_recordset(${monthSlot}::json) AS m(key text, a date, b date)
        ),
+       -- Monthly trend: each month's sales ÷ its active POD-days (a POD is active 180 days after its last order).
        active AS (
          SELECT s.k, p.g, p.kind, p.item, SUM(LEAST(p.lost, s.b + 1) - GREATEST(p.gained, s.a))::int AS pod_days
          FROM pod_spells p JOIN span s ON p.gained <= s.b AND p.lost > s.a
-         WHERE s.k = 'period' OR p.g = 'all'
+         WHERE s.k <> 'period' AND p.g = 'all'
          GROUP BY 1, 2, 3, 4
        ),
        sold AS (
          SELECT s.k, p.g, ${POD_KIND_SQL} AS kind, COALESCE(p.flavor, '') AS item, SUM(p.revenue) AS revenue, SUM(p.units) AS units,
                 COALESCE(SUM(p.revenue) FILTER (WHERE p.units <= 0), 0) AS no_units
          FROM pl p JOIN span s ON p.ship_date BETWEEN s.a AND s.b
-         WHERE ${CREDITS_POD_SQL} AND (s.k = 'period' OR p.g = 'all')
+         WHERE ${CREDITS_POD_SQL} AND s.k <> 'period' AND p.g = 'all'
          GROUP BY 1, 2, 3, 4
+       ),
+       -- Per POD (location × flavor or product, per group): its clock starts at the location's first order of it.
+       -- 12+ months old: sales in the last 12 full months ÷ the window's weeks. Newer: sales since the first order ÷
+       -- weeks since it (at least 1, at most the window; when capped, only the sales of the window's length before the
+       -- end count, so sales and weeks cover the same days). Under 60 days: counted apart, never in the velocity.
+       pod_lines AS (
+         SELECT x.*, MIN(x.ship_date) OVER (PARTITION BY x.g, x.loc_id, x.kind, x.item) AS first
+         FROM (
+           SELECT g, loc_id, ship_date, ${POD_KIND_SQL} AS kind, COALESCE(flavor, '') AS item, revenue, units
+           FROM pl WHERE ${CREDITS_POD_SQL}
+         ) x
+       ),
+       pod_rate AS (
+         SELECT g, kind, item, loc_id,
+                (${toSlot}::date - first) < ${TOO_EARLY_DAYS} AS early,
+                CASE WHEN first <= ${winFrom}::date THEN ${winTo}::date - ${winFrom}::date + 1
+                     ELSE LEAST(GREATEST(7, ${toSlot}::date - first), ${winTo}::date - ${winFrom}::date + 1) END AS days,
+                COALESCE(SUM(revenue) FILTER (WHERE counts), 0) AS revenue,
+                COALESCE(SUM(units) FILTER (WHERE counts), 0) AS units,
+                COALESCE(SUM(revenue) FILTER (WHERE counts AND units <= 0), 0) AS no_units
+         FROM (
+           SELECT l.*, CASE WHEN l.first <= ${winFrom}::date THEN l.ship_date BETWEEN ${winFrom}::date AND ${winTo}::date
+                            ELSE l.ship_date BETWEEN GREATEST(l.first, ${toSlot}::date - (${winTo}::date - ${winFrom}::date)) AND ${toSlot}::date END AS counts
+           FROM pod_lines l
+         ) y
+         GROUP BY g, kind, item, loc_id, first
+       ),
+       pod_cells AS (
+         SELECT g, kind, item,
+                COALESCE(SUM(days) FILTER (WHERE NOT early AND revenue > 0), 0)::int AS pod_days,
+                COALESCE(SUM(revenue) FILTER (WHERE NOT early AND revenue > 0), 0) AS revenue,
+                COALESCE(SUM(units) FILTER (WHERE NOT early AND revenue > 0), 0) AS units,
+                COALESCE(SUM(no_units) FILTER (WHERE NOT early AND revenue > 0), 0) AS no_units,
+                (COUNT(*) FILTER (WHERE NOT early AND revenue > 0))::int AS pods,
+                (COUNT(*) FILTER (WHERE early))::int AS too_early
+         FROM pod_rate GROUP BY 1, 2, 3
        )
-       SELECT COALESCE(a.k, d.k) AS k, COALESCE(a.g, d.g) AS g, COALESCE(a.kind, d.kind) AS kind, COALESCE(a.item, d.item) AS item,
-              COALESCE(a.pod_days, 0) AS pod_days, COALESCE(d.revenue, 0) AS revenue, COALESCE(d.units, 0) AS units,
-              COALESCE(d.no_units, 0) AS no_units, NULL::date AS start
+       SELECT 'period' AS k, g, kind, item, pod_days, revenue, units, no_units, pods, too_early, NULL::date AS start
+       FROM pod_cells
+       UNION ALL
+       SELECT COALESCE(a.k, d.k), COALESCE(a.g, d.g), COALESCE(a.kind, d.kind), COALESCE(a.item, d.item),
+              COALESCE(a.pod_days, 0), COALESCE(d.revenue, 0), COALESCE(d.units, 0), COALESCE(d.no_units, 0), 0, 0, NULL
        FROM active a FULL JOIN sold d ON d.k = a.k AND d.g = a.g AND d.kind = a.kind AND d.item = a.item
        UNION ALL
-       SELECT 'unflavored', p.g, NULL, NULL, 0, SUM(p.revenue), 0, 0, NULL
+       SELECT 'unflavored', p.g, NULL, NULL, 0, SUM(p.revenue), 0, 0, 0, 0, NULL
        FROM pl p JOIN span s ON s.k = 'period' AND p.ship_date BETWEEN s.a AND s.b
        WHERE p.unreported_cans GROUP BY p.g
        UNION ALL
-       SELECT 'start', NULL, NULL, NULL, 0, 0, 0, 0, a FROM span WHERE k = 'period'`,
+       SELECT 'start', NULL, NULL, NULL, 0, 0, 0, 0, 0, 0, a FROM span WHERE k = 'period'`,
       params,
     ),
   );
@@ -143,9 +186,11 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
     units: num(row.units),
     noUnits: num(row.no_units),
     podDays: num(row.pod_days),
+    pods: num(row.pods),
+    tooEarly: num(row.too_early),
   });
   const trend = new Map<string, VelocityData["trend"][number]>();
-  const out: VelocityData = { from, to, days: daysIn(from, to), rows: [], months, trend: [], unflavored: [] };
+  const out: VelocityData = { from, to, days: daysIn(from, to), window, rows: [], months, trend: [], unflavored: [] };
   for (const row of rows) {
     const key = str(row.k);
     const kind = str(row.kind) as PodKind;
@@ -161,6 +206,8 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
         sum.units += add.units;
         sum.noUnits += add.noUnits;
         sum.podDays += add.podDays;
+        sum.pods += add.pods;
+        sum.tooEarly += add.tooEarly;
       } else trend.set(id, { month: key, kind, ...add });
     }
   }
