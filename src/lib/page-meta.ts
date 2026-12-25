@@ -131,7 +131,7 @@ const pages: ({ href: string } & PageMeta)[] = [
     href: "/retailer-map",
     title: "Retailer Map",
     description:
-      "Every HubSpot location with a paid order in any channel, pinned at its address. Filter by order activity, customer type and industry type; the popup shows the last 12 months of paid orders.",
+      "Every HubSpot location with a paid order in any channel, plus the stores of chains that supply their own stores (Self-Distribution in HubSpot), pinned at its address. Filter by order activity, customer type and industry type; the popup shows the last 12 months of paid orders.",
   },
   {
     href: "/dsd-map",

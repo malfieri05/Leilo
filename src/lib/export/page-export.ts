@@ -606,6 +606,7 @@ async function retailerMapSheets(input: Record<string, string>) {
           col("lastShip", "Last order", "date"),
           col("revenue", "Revenue, last 12 months", "money"),
           col("pinned", "On the map"),
+          col("selfDistribution", "Self-distribution"),
         ],
         doors.map((row) => ({
           name: row.name,
@@ -617,6 +618,7 @@ async function retailerMapSheets(input: Record<string, string>) {
           lastShip: row.lastShip ?? null,
           revenue: row.commerce?.revenue ?? 0,
           pinned: Number.isFinite(row.lat) && Number.isFinite(row.lng) ? "Yes" : "No",
+          selfDistribution: row.selfDistribution ? "Yes" : "No",
         })),
       ),
     ],

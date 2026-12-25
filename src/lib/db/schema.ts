@@ -71,6 +71,8 @@ export const schemaStatements = [
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS lng double precision`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS geocode_query text`,
   `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chain_name text`,
+  // HubSpot "Self-Distribution" is Yes (src/lib/sources/self-distribution.ts).
+  `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS self_distribution boolean NOT NULL DEFAULT false`,
   `ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_parent_account_fk`,
   `ALTER TABLE accounts ADD CONSTRAINT accounts_parent_account_fk FOREIGN KEY (parent_account_id) REFERENCES accounts (id) ON DELETE SET NULL`,
   `CREATE INDEX IF NOT EXISTS accounts_parent_idx ON accounts (organization_id, parent_account_id)`,

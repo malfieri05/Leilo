@@ -20,6 +20,8 @@ export type StoreLocation = {
   href?: string | null;
   customerType?: import("@/lib/directory/types").DirectoryStatus | null;
   industryType?: string | null;
+  /** Store of a self-distribution chain: customer type and last order are the chain's. */
+  selfDistribution?: boolean;
 };
 
 export type StoreLocationBundle = {

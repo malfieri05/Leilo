@@ -12,6 +12,7 @@ import {
 import { runHubSpotLanes } from "@/lib/sources/hubspot-sync-lanes";
 import { waitingOldDuplicatesNote } from "@/lib/sources/old-order-duplicates";
 import { emptyPull, persistBundle, refreshDerivedTables } from "@/lib/sources/persist";
+import { syncSelfDistribution } from "@/lib/sources/self-distribution";
 import type { SyncResult } from "@/lib/sources/types";
 
 const CONTACT_PAGE = 300;
@@ -31,7 +32,13 @@ export async function runHubSpotSyncSlice(sql: Sql, organizationId: string, sync
       return persistBundle(sql, { organizationId, source: "hubspot", partner: "", syncRunId, bundle });
     },
     saveState: (state) => saveLane(sql, organizationId, state),
-    derive: () => refreshDerivedTables(sql, organizationId, GEOCODE_MS),
+    derive: async () => {
+      // Before the map pins, which cover the stores it adds. A failed read keeps the marks from the last sync.
+      await syncSelfDistribution(sql, organizationId, token).catch((error: unknown) => {
+        console.error("Self-Distribution skipped:", error instanceof Error ? error.message : error);
+      });
+      await refreshDerivedTables(sql, organizationId, GEOCODE_MS);
+    },
   });
   // Everything is saved by now, so a problem reading the note must not report the sync as failed.
   const note = await waitingOldDuplicatesNote(sql, organizationId).catch(() => "");
