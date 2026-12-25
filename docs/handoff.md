@@ -41,6 +41,8 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
   off and has its own orange pin. Counts, legend and export follow the filters (`type=`, `industry=`, `region=`,
   `ordered=` in the URL; the search box is not exported).
 - **Which types are listed on Find Us** is one rule, `src/config/store-locator.ts`. The map default uses it.
+- **Find Us sheet compared with HubSpot**, nothing written: `docs/audits/find-us-locator.md`, with the changes, the
+  proposed list and a plan for an approval page. `scripts/find-us-audit.mts` runs it again.
 
 ### Old Direct orders in the HubSpot sync (Dec 24, 2026, agent 2)
 74 paid Direct orders were in HubSpot but never synced, because they are not named `#B-`: 54 `#FL-` orders from 2022
