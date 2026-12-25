@@ -29,7 +29,7 @@ export async function queryKehePos(sql: Sql, organizationId: string, since: stri
          ORDER BY master_sku, lines DESC, upc
        )
        SELECT o.hubspot_object_id AS id, o.hubspot_order_name AS name,
-              COALESCE(o.report_week, o.ship_date)::text AS po_date, o.pipeline_stage AS stage,
+              COALESCE(o.report_week, o.ship_date)::text AS po_date, o.pipeline_stage AS stage, o.fulfilled_date::text AS shipped_on,
               o.ship_city, o.ship_state_code, d.note, COALESCE(d.canceled, false) AS canceled,
               l.line_name, COALESCE(l.quantity, 0) AS quantity, cl.master_sku, cl.line_type, r.format, u.upc
        FROM orders o
@@ -67,6 +67,7 @@ export async function queryKehePos(sql: Sql, organizationId: string, since: stri
         poDate: str(row.po_date),
         stage: str(row.stage) || null,
         canceled: row.canceled === true,
+        shippedOn: str(row.shipped_on) || null,
         note: str(row.note) || null,
         shipCity: str(row.ship_city) || null,
         shipState: str(row.ship_state_code) || null,

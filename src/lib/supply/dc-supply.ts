@@ -18,6 +18,9 @@ import {
   type NoMovementStreak,
   type StockPoint,
 } from "@/lib/supply/stock-labels";
+import type { KehePo } from "@/lib/supply/kehe-po";
+import { matchDcSku, poSegments, type DcSkuPoMatch } from "@/lib/supply/kehe-po-match";
+import { buildKehePoReport, type KehePoReport } from "@/lib/supply/kehe-po-report";
 
 /** One saved row of kehe_stock_history. */
 export type HistoryRow = StockPoint & {
@@ -85,12 +88,14 @@ export type DcSupplyReport = {
   rows: DcSkuRow[];
   dcTotals: DcTotal[];
   intervals: { valid: number; estimated: number; skippedNegative: number; skippedUnexplained: number };
+  /** KEHE POs matched to the stock reports; null when the POs were not loaded. */
+  po: KehePoReport | null;
 };
 
 /** Every DC × SKU row in the newest report, with ARK's estimate and the labels. */
 export function buildDcSupply(
   history: HistoryRow[],
-  options: { missingDays?: string[]; sourceFile?: string | null } = {},
+  options: { missingDays?: string[]; sourceFile?: string | null; pos?: KehePo[] } = {},
 ): DcSupplyReport {
   const stamps = [...new Set(history.map((row) => row.keheTimestamp))].sort();
   const dateOf = new Map(history.map((row) => [row.keheTimestamp, row.reportDate]));
@@ -107,8 +112,13 @@ export function buildDcSupply(
     rows: [],
     dcTotals: [],
     intervals: { valid: 0, estimated: 0, skippedNegative: 0, skippedUnexplained: 0 },
+    po: null,
   };
   if (!latestStamp || !historyStart) return empty;
+  const segments = options.pos ? poSegments(options.pos) : null;
+  const matches: DcSkuPoMatch[] = [];
+  const dcNames = new Map<string, string>();
+  const skuNames = new Map<string, string>();
 
   const series = new Map<string, Map<string, HistoryRow>>();
   for (const row of history) {
@@ -126,6 +136,12 @@ export function buildDcSupply(
     if (!latest) continue;
     const aligned = stamps.map((stamp) => byStamp.get(stamp) ?? null);
     const present = aligned.filter((point): point is HistoryRow => point != null);
+    dcNames.set(latest.dcCode, stockDcLabel(latest.dcCode, latest.dcName));
+    skuNames.set(latest.upc, shortStockSkuName(latest.description ?? latest.upc));
+    if (segments) {
+      const points = present.map((row) => ({ stamp: row.keheTimestamp, date: row.reportDate, onHand: row.qtyOnHand, onPo: row.qtyOnPo }));
+      matches.push(matchDcSku(latest.dcCode, latest.upc, points, segments));
+    }
     const intervals = movementIntervals(present);
     const movement = weeklyMovement(intervals, latestStamp);
     totals.valid += movement.validIntervals;
@@ -191,6 +207,9 @@ export function buildDcSupply(
     rows: rows.sort(compareRows),
     dcTotals,
     intervals: totals,
+    po: segments
+      ? buildKehePoReport(matches, (code) => dcNames.get(code) ?? code, (upc) => skuNames.get(upc) ?? upc)
+      : null,
   };
 }
 

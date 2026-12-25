@@ -13,6 +13,7 @@ function po(overrides: Partial<KehePo> = {}): KehePo {
     poDate: "2026-12-21",
     stage: SHIPPED,
     canceled: false,
+    shippedOn: "2026-12-07",
     note: "DC55",
     shipCity: "Douglasville",
     shipState: "GA",

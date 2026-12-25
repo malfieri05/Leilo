@@ -8,6 +8,15 @@ import {
   RED_UNDER_WEEKS,
 } from "@/lib/supply/dc-movement";
 import { DISCONTINUATION_RISK_DAYS, NO_MOVEMENT_LONG_DAYS } from "@/lib/supply/stock-labels";
+import {
+  KEHE_PO_BOOKING_LEAD_DAYS,
+  KEHE_PO_LEAD_DAYS,
+  KEHE_PO_MEASURED_LEAD_MIN,
+  KEHE_PO_ROUNDING_UNITS,
+  KEHE_PO_SEED_WINDOW_DAYS,
+} from "@/config/kehe-po";
+
+const PO_MATCHING = `KEHE POs are the #B- orders sold to KEHE in HubSpot; the DC comes from the order's Notes (DC55), or the shipping address when Notes name none. At the first stock report, the newest POs whose units add up to KEHE's Quantity On PO are taken as on order (POs over ${KEHE_PO_SEED_WINDOW_DAYS} days old as received). After that, a PO counts as booked from its HubSpot date, or up to ${KEHE_PO_BOOKING_LEAD_DAYS} days before it when On PO shows it earlier (the order is entered after the PO arrives). A drop in On PO is matched to the open PO lines that add up to it, oldest first, within ${KEHE_PO_ROUNDING_UNITS} units or 1%: a PO Leilo has shipped that is still active in HubSpot was delivered then; one HubSpot shows as cancelled or reduced was cancelled. A drop smaller than the oldest open PO is a partial receipt. A delivery has to show as a rise in on hand, and a change nothing matches is listed as unexplained.`;
 
 const MOVEMENT = `Between two stock reports, units out = previous on hand + units received − current on hand. A receipt counts only when on hand rose and on PO dropped at the same time; its size is the PO drop. A PO drop with no rise in on hand is never counted as a delivery, since it may be a cancellation. When on hand rose with no PO drop, or by more than the PO drop, the delivery's size is unknown: that interval's units out are estimated from the same DC × SKU's rate over the nearest measured intervals (up to ${NEAREST_MEASURED_INTERVALS} on each side, within ${MOVEMENT_WINDOW_DAYS} days). Only an interval with no usable numbers, or a row with no measured interval at all, is skipped.`;
 
@@ -33,4 +42,10 @@ export const DC_SUPPLY_TIPS = {
   risk: `DC × SKU rows that have shown No movement for ${DISCONTINUATION_RISK_DAYS} days or more in a row: units on hand with zero weeks on hand and zero weeks on PO in every report. KEHE may stop carrying a SKU that does not move at a DC.`,
   method: `Checks ARK's method at network level: ARK's estimated units out across all 12 DCs against units KEHE shipped to stores, from the KEHE sales orders ARK already has, in the same sales weeks (Sunday to Saturday weeks the stock history fully covers). KEHE does not say which DC serves each store, so this cannot check one DC. Only SKUs in the stock reports count on both sides; 4-packs are counted as packs, like the stock report. Days inside a skipped interval use that row's weekly movement. This check never adjusts the estimates. % difference = (ARK − actual) ÷ actual.`,
   summary: `From Stock Status: the DC × SKU rows with the fewest ARK weeks on hand (on hand ÷ ARK's weekly movement estimate from the stock report history), and how many rows show No movement (units on hand with zero KEHE weeks on hand and on PO).`,
+  poCheck: `Checks KEHE's Quantity On PO in every stock report against the open HubSpot KEHE POs for the same DC × SKU (paid, not cancelled, dated by the report, not yet received). ${PO_MATCHING}`,
+  poMatched: "DC × SKU report rows where KEHE's On PO equals the open HubSpot POs dated by that report, within rounding. A PO KEHE booked before its HubSpot date shows as a mismatch for those days.",
+  poDeliveries: "Intervals where On PO dropped (or stayed flat while a new PO was booked) by a PO Leilo shipped and HubSpot still shows as active.",
+  poCancellations: "Intervals where On PO dropped by a PO, or part of one, that HubSpot shows as cancelled or reduced.",
+  poUnexplained: "Intervals where On PO changed by units no HubSpot PO explains: it fell by more, or rose with no PO in HubSpot.",
+  leadTime: `Days from the PO date to the stock report that first showed it received, one per PO and report (the receipt was within the two days before that report). Typical is the median. Until a DC has ${KEHE_PO_MEASURED_LEAD_MIN} measured deliveries, a PO is expected ${KEHE_PO_LEAD_DAYS.min / 7} to ${KEHE_PO_LEAD_DAYS.max / 7} weeks after its date.`,
 } as const;

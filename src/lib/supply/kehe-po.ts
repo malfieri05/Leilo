@@ -28,6 +28,8 @@ export type KehePo = {
   poDate: string;
   stage: string | null;
   canceled: boolean;
+  /** The day Leilo shipped it (HubSpot fulfilled date), or null while it has not shipped. */
+  shippedOn: string | null;
   note: string | null;
   shipCity: string | null;
   shipState: string | null;

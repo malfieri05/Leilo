@@ -6,6 +6,7 @@ import { Panel } from "@/components/panel";
 import { SalesChannelFrame } from "@/components/sales-channel-frame";
 import { SalesOverviewChrome, SalesOverviewChromeLive } from "@/components/sales-overview-chrome";
 import { MethodCheckFor } from "@/components/supply/dc-method-check";
+import { KehePoCheckFor } from "@/components/supply/kehe-po-check";
 import { DcSupplyPanels, DiscontinuationRiskList } from "@/components/supply/dc-supply-section";
 import { WeeksOfSupplySection } from "@/components/supply/weeks-of-supply";
 import { loadKeheOverview } from "@/lib/sources/kehe-overview";
@@ -95,6 +96,7 @@ async function FillInventoryResults({
             <>
               <DcSupplyPanels result={dcSupply} />
               <MethodCheckFor result={dcSupply} />
+              <KehePoCheckFor result={dcSupply} />
             </>
           }
         />

@@ -8,6 +8,8 @@ import { channelThroughPredicate } from "@/lib/sources/hubspot-channel-orders";
 import { expectedReportThrough, missingReportDays } from "@/lib/sources/kehe/stock-history";
 import { buildDcSupply, type DcSupplyReport, type HistoryRow } from "@/lib/supply/dc-supply";
 import { methodCheck, type MethodCheck, type ShippedWeek } from "@/lib/supply/method-check";
+import { KEHE_PO_SEED_WINDOW_DAYS } from "@/config/kehe-po";
+import { queryKehePos } from "@/lib/supply/kehe-po-load";
 
 /** The DC × SKU report and the network method check. */
 export type DcSupplyData = DcSupplyReport & { methodCheck: MethodCheck };
@@ -76,8 +78,10 @@ export async function queryDcSupply(sql: Sql, organizationId: string): Promise<D
     qtyOnSalesOrder: nullable(row.qty_on_sales_order),
   }));
   const from = history[0]?.reportDate ?? null;
-  const shipped = from ? await shippedWeeks(sql, organizationId, from) : [];
-  const report = buildDcSupply(history, { sourceFile: str(asRows(fileRows)[0]?.source_file_name) || null });
+  const [shipped, pos] = from
+    ? await Promise.all([shippedWeeks(sql, organizationId, from), queryKehePos(sql, organizationId, poSince(from))])
+    : [[], []];
+  const report = buildDcSupply(history, { sourceFile: str(asRows(fileRows)[0]?.source_file_name) || null, pos });
   return { ...report, methodCheck: methodCheck(history, shipped, report.rows) };
 }
 
@@ -112,6 +116,11 @@ async function shippedWeeks(sql: Sql, organizationId: string, from: string): Pro
     ),
   );
   return rows.map((row) => ({ upc: str(row.upc), weekEnding: str(row.week_ending), units: num(row.units) }));
+}
+
+/** POs that can still be on order at the first stock report: the seed window and a month more. */
+function poSince(firstReport: string) {
+  return new Date(Date.parse(`${firstReport}T00:00:00Z`) - (KEHE_PO_SEED_WINDOW_DAYS + 30) * 86_400_000).toISOString().slice(0, 10);
 }
 
 function nullable(value: unknown) {
