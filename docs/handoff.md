@@ -33,6 +33,14 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Run rate and HubSpot customer Type (Dec 25, 2026)
+One helper for average monthly revenue per location (`src/lib/run-rate.ts`, SQL in `src/lib/run-rate-sql.ts`): the last 12
+full months ÷ 12 for locations 12+ months old, else revenue ÷ months since the first order; under 60 days is Too early and
+left out of averages. Shown on account and location pages, the lists, Leaders, the industry table, the map popup, New
+Customers and Reorder Radar ("Revenue at risk"). Velocity is per POD per week, each POD on its own clock. The Retailer Map,
+Find Us and `activeCustomerCount` use the HubSpot company Type; Data issues lists "Customer type mismatch". Goals inputs:
+`avgRevenuePerLocation` and `activeCustomerCount`. Report: `docs/audits/run-rate-report.md`.
+
 ### KEHE POs as the delivery record for weeks of supply (Dec 24, 2026)
 KEHE POs are the `#B-` orders sold to KEHE in HubSpot (paid or cancelled, not samples or replacements). The HubSpot
 sync now also reads each PO's Notes (`hs_order_note`, which names the DC, such as "DC55") and Is Canceled into
