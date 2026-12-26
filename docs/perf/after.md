@@ -246,3 +246,63 @@ Same setup as "New pages" above (local production build, signed in, Chrome, whol
 | POD Gaps, Product type: Kava powder | | 142 | 428 KB |
 | Admin > Product Fit (`/admin/product-fit`) | 274 | 171 | 160 KB |
 | Account page with Gaps panel (Sprouts) | 4,846 | 328 | 491 KB |
+
+## Speed round 2 (Dec 26, 2026)
+
+Commits `b08e6d0..` (see `docs/handoff.md`). Audit used for the plan: `speed-audit.md`. Local numbers are on the 1 CU
+test branch `agent1-goals`, from this machine (so they include about 90 ms of network per query that Vercel does not
+pay). Live numbers use `scripts/perf-live-browser.js` (`README.md`).
+
+### Live, before the round (`b08e6d0`, Dec 26 06:29 UTC)
+
+Cached p50 / p95 and run 1 (first visit), whole page with every streamed section, ms.
+
+| Page | Cached p50 | Cached p95 | First visit |
+|---|---:|---:|---:|
+| Sales | 302 | 1,820 | 515 |
+| Retailer Map | 2,238 | 7,678 | 36,352 |
+| Lead Gen | 2,396 | 2,542 | 3,350 |
+| Stock Status | 516 | 630 | 4,307 |
+| DSD, one partner | 224 | 243 | 41,312 |
+| Chain account | 522 | 558 | 14,574 |
+| Customer Service | 376 | 621 | 1,067 |
+| Store List | 437 | 485 | 1,270 |
+| Finance | 342 | 370 | 437 |
+| POD Gaps | 420 | 704 | 581 |
+| My Accounts | 431 | 532 | 752 |
+| Most other pages | 110 to 300 | | |
+
+New custom range, first visit: Sales 11,009, Direct 5,599, DSD 2,779, KEHE 3,958 ms. Cached again: 180 to 230 ms.
+JavaScript, compressed: 566 to 643 KB per page (Sales 603 KB).
+
+### What changed, measured locally
+
+| Change | Before | After |
+|---|---:|---:|
+| Velocity query, Sales YTD (alone) | 4,660 ms | 3,300 ms (3,900 once Postgres has statistics on the new column) |
+| Cohort chart query, Direct YTD | 1,518 ms | 364 ms |
+| Needs Attention follow-up query | 5,400 ms | 800 ms |
+| Customer Service tab names | 11,900 ms (both boards, 10,663 tickets) | 41 ms |
+| Lead Gen lists | 1,560 ms every visit | shared per data version, preloaded |
+| Cold custom-range Sales overview | 53 queries, 4.5 to 5.7 s | 42 queries, about 3.4 s |
+| Refresh job: new numbers ready to publish | about 53 s | about 42 s |
+| Refresh job: whole run | 135 s (audit) | 139 s, with 5 more views; cutoff 255 s |
+| Database driver and Node crypto in browser JavaScript | 2 chunks, about 630 KB raw | none |
+| Sidebar logo | 88 KB PNG | 19 KB WebP, same pixels |
+
+The cold custom range is CPU-bound: its queries need about 3.9 s of database time and the database has one processor.
+The rest of the gap needs saved per-line facts: `daily-totals-proposal.md`.
+
+### Number snapshot (`b08e6d0` against `599bbad`, test branch, Dec 26)
+
+All 11 groups ran with no errors: 5,574,648 values compared. Every difference is order only: sorting each list makes
+all values identical, to 6 decimal places. 121 results changed order, of three kinds:
+- Velocity trend rows are now sorted by month, then kind. The chart draws each kind as its own line.
+- Lists whose query has no `ORDER BY` (overview tier lists, Reorder Radar, New Customers, follow-ups, distributor flavors,
+  rep lists) come back in a different order. The faster industry lookup (`0ddb7cd`) changed the database's plan; the
+  old code gave the same order on two runs. The pages sort these lists before showing them, so only rows with equal
+  sort values can trade places (seen once: two follow-ups both named Colorado Beverage Company).
+- Cohort chart sums differ in the 12th decimal place (added in a different order); shown rounded to cents.
+
+The snapshot found one bug on the way, in the shared-reads copy (`599bbad`): copied dates failed `instanceof` checks
+when a test replaces `Date`. Production was not affected.
