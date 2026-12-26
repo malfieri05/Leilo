@@ -34,6 +34,7 @@ import { loadRepSnapshot } from "@/lib/reps/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
 import { loadChainAccounts } from "@/lib/sources/chain-accounts";
+import { loadLeads } from "@/lib/sources/leads-overview";
 import { loadKeheOverview, loadKeheSalesHero, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
 import { loadSalesDataGaps, loadSalesOverviewBelow, loadSalesOverviewHero, loadSalesOverviewTrends } from "@/lib/sources/sales-overview";
 import { channelKeys, parseSalesQuery, todayIso, type ChannelKey, type RegionKey } from "@/lib/sources/sales-overview-model";
@@ -136,6 +137,8 @@ function laterViews(now: Date): WarmView[] {
     // The Chain Accounts page uses the UTC day.
     { name: "chain accounts", load: async () => [await loadChainAccounts(now.toISOString().slice(0, 10))] },
     { name: "retailer map", load: async () => [await loadRetailerMap(todayIso(now))] },
+    // Lead Gen as it opens. Find New Leads is not loaded: it runs only when someone asks for a report.
+    { name: "lead gen", load: async () => [await loadLeads(sales.query.region, sales.period)] },
     ...pages("mtd"),
     { name: "my accounts mtd", load: async () => [await loadRepSnapshot(parseDirectoryScope({ range: "mtd" }, now).scope)] },
     ...pages("qtd"),

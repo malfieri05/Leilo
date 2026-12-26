@@ -1,4 +1,7 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { dataGeneration } from "@/lib/data-generation";
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
+import { SALES_REPORTS_TAG } from "@/lib/sales-cache";
 import {
   hubspotIndustryCte,
   hubspotIndustryJoin,
@@ -19,7 +22,7 @@ import {
 } from "@/lib/sources/leads-model";
 import { SPINS_COMPETITOR_BRANDS } from "@/lib/sources/spins-model";
 import { loadSkuDisplayMap, resolveSkuDisplayName } from "@/lib/sources/sku-display";
-import { loadAccountStatusLookup, lookupAccountStatus } from "@/lib/sources/account-status";
+import { lookupAccountStatus, requireAccountStatusLookup } from "@/lib/sources/account-status";
 import { shiftMonths } from "@/lib/sources/cohort-retention";
 import { shipStateRegionSql, storeRegionSql } from "@/lib/sources/landed-state";
 import { type RegionKey, type ResolvedPeriod } from "@/lib/sources/sales-overview-model";
@@ -84,31 +87,46 @@ export async function loadLeads(region: RegionKey, period: ResolvedPeriod): Prom
     await ensureSchema();
     const organizationId = await leiloOrganizationId(sql);
     await seedCompetitors(sql, organizationId);
-    const skuNames = await loadSkuDisplayMap(sql, organizationId);
-    const [channels, competitors, statusLookup] = await Promise.all([
-      Promise.all(CHANNELS.map((channel) => loadChannel(sql, organizationId, channel, region, period, skuNames))),
+    // The competitor list stays live: one added on this page shows at once. The lists are shared per data version.
+    const [lists, competitors] = await Promise.all([
+      dataGeneration().then((generation) => cachedLeadListsFor(generation, region, period)),
       listCompetitors(sql, organizationId),
-      loadAccountStatusLookup(organizationId),
     ]);
-    const withStatus = <T extends { name: string }>(row: T) => ({
-      ...row,
-      accountStatus: lookupAccountStatus(statusLookup, row),
-    });
-    const atRisk = {} as Record<LeadChannel, LeadCohort>;
-    const past = {} as Record<LeadChannel, LeadCohort>;
-    const shippers = {} as Record<LeadChannel, { total: number; rows: ShipperAccount[] }>;
-    const upsells = {} as Record<LeadChannel, { total: number; rows: UpsellAccount[] }>;
-    channels.forEach((channel, index) => {
-      const key = CHANNELS[index];
-      atRisk[key] = { total: channel.atRisk.total, rows: channel.atRisk.rows.map(withStatus) };
-      past[key] = { total: channel.past.total, rows: channel.past.rows.map(withStatus) };
-      shippers[key] = { total: channel.shippers.total, rows: channel.shippers.rows.map(withStatus) };
-      upsells[key] = { total: channel.upsells.total, rows: channel.upsells.rows.map(withStatus) };
-    });
-    return { state: "ready", atRisk, past, shippers, upsells, competitors };
+    return { state: "ready", ...lists, competitors };
   } catch (error) {
     return { state: "error", message: publicError(error) };
   }
+}
+
+/** At Risk, Past, Shipper and Upsell lists for every channel. Fails rather than saving a half-loaded result. */
+async function cachedLeadListsFor(generation: number, region: RegionKey, period: ResolvedPeriod) {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(SALES_REPORTS_TAG);
+  const sql = getSql();
+  if (!sql) throw new Error("The database is not connected.");
+  const organizationId = await leiloOrganizationId(sql);
+  const skuNames = await loadSkuDisplayMap(sql, organizationId);
+  const [channels, statusLookup] = await Promise.all([
+    Promise.all(CHANNELS.map((channel) => loadChannel(sql, organizationId, channel, region, period, skuNames))),
+    requireAccountStatusLookup(sql, organizationId),
+  ]);
+  const withStatus = <T extends { name: string }>(row: T) => ({
+    ...row,
+    accountStatus: lookupAccountStatus(statusLookup, row),
+  });
+  const atRisk = {} as Record<LeadChannel, LeadCohort>;
+  const past = {} as Record<LeadChannel, LeadCohort>;
+  const shippers = {} as Record<LeadChannel, { total: number; rows: ShipperAccount[] }>;
+  const upsells = {} as Record<LeadChannel, { total: number; rows: UpsellAccount[] }>;
+  channels.forEach((channel, index) => {
+    const key = CHANNELS[index];
+    atRisk[key] = { total: channel.atRisk.total, rows: channel.atRisk.rows.map(withStatus) };
+    past[key] = { total: channel.past.total, rows: channel.past.rows.map(withStatus) };
+    shippers[key] = { total: channel.shippers.total, rows: channel.shippers.rows.map(withStatus) };
+    upsells[key] = { total: channel.upsells.total, rows: channel.upsells.rows.map(withStatus) };
+  });
+  return { atRisk, past, shippers, upsells };
 }
 
 async function loadChannel(
