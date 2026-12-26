@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { authClient } from "@/lib/auth/client";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ThemeSwitch } from "@/components/theme-toggle";
 import type { SessionUser } from "@/lib/auth/types";
@@ -16,6 +15,7 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
 
   useEffect(() => {
     if (!open) return;
+    void loadAuthClient();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
@@ -78,9 +78,11 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
               className="btn btn-secondary w-full"
               onClick={() => {
                 close();
-                void authClient.signOut().finally(() => {
-                  window.location.assign("/login");
-                });
+                void loadAuthClient()
+                  .then(({ authClient }) => authClient.signOut())
+                  .finally(() => {
+                    window.location.assign("/login");
+                  });
               }}
             >
               Sign out
@@ -90,6 +92,11 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
       ) : null}
     </div>
   );
+}
+
+/** The sign-in library is only needed to sign out, so pages load it when the menu opens, not with every page. */
+function loadAuthClient() {
+  return import("@/lib/auth/client");
 }
 
 function UserIdentity({ name, email, imageUrl }: { name: string; email: string; imageUrl: string | null }) {
