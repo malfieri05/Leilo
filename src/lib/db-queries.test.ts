@@ -75,3 +75,27 @@ test("no more than 16 queries run at once", async () => {
   await Promise.all(Array.from({ length: 40 }, (_, index) => sql.query("SELECT $1", [index])));
   assert.equal(most(), 16);
 });
+
+test("the first caller changing its rows does not change what callers that joined get", async () => {
+  const { sql, sent } = fakeDriver();
+  // Started in this order, so the second joins the first (the driver's queries start when awaited or then-ed).
+  const first = sql.query("SELECT 4", []).then((rows) => rows as Record<string, unknown>[]);
+  const joined = sql.query("SELECT 4", []).then((rows) => rows as Record<string, unknown>[]);
+  const mine = await first;
+  mine[0].query = "changed";
+  mine.length = 0;
+  const theirs = await joined;
+  assert.equal(sent.filter((query) => query === "SELECT 4").length, 1);
+  assert.equal(theirs.length, 1);
+  assert.equal(theirs[0].query, "SELECT 4");
+});
+
+test("a read sent while a write runs is not shared, so the writer's next read goes to the database", async () => {
+  const { sql, sent } = fakeDriver();
+  // The driver's queries start when awaited, so start both now: the read begins while the write runs.
+  const write = sql.query("UPDATE t SET v = 2", []).then((rows) => rows);
+  const other = sql.query("SELECT v FROM t", []).then((rows) => rows);
+  await write;
+  await Promise.all([sql.query("SELECT v FROM t", []), other]);
+  assert.equal(sent.filter((query) => query === "SELECT v FROM t").length, 2);
+});

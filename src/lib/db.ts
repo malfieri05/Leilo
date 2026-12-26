@@ -49,7 +49,6 @@ type Executable = { execute: (...args: unknown[]) => Promise<unknown> };
  * Only while it runs: nothing is kept afterwards, and any write empties the list, so a read sent after a write never
  * gets an answer from before it.
  */
-const readsInFlight = new Map<string, Promise<unknown>>();
 const WRITE_WORDS = /\b(insert|update|delete|merge|truncate|alter|create|drop|grant|lock|nextval|setval|pg_advisory\w*|set_config)\b|\bfor\s+(update|share|no\s+key|key)\b/i;
 
 function isRead(text: string) {
@@ -58,8 +57,10 @@ function isRead(text: string) {
 
 /** The key for a read; null when the values cannot be written out (that read then runs on its own). */
 function readKey(text: string, params: unknown, options: unknown) {
+  // Reads with driver options (full results, array rows) run on their own: their results are not plain rows.
+  if (options != null && options !== "tag") return null;
   try {
-    return JSON.stringify([text, params ?? [], options ?? null]);
+    return JSON.stringify([text, params ?? []]);
   } catch {
     return null;
   }
@@ -70,16 +71,41 @@ function copyOf<T>(value: T): T {
   return structuredClone(value);
 }
 
+type SharedRead = { started: Promise<unknown>; joined: number; pristine?: unknown };
+const readsInFlight = new Map<string, SharedRead>();
+
+/** Writes and transactions running now. While any runs, reads are neither shared nor offered for sharing. */
+let writesRunning = 0;
+
 function shared(key: string, run: () => Promise<unknown>) {
   const running = readsInFlight.get(key);
-  if (running) return running.then(copyOf);
+  if (running) {
+    running.joined += 1;
+    return running.started.then(() => copyOf(running.pristine));
+  }
   const started = run();
-  readsInFlight.set(key, started);
+  const entry: SharedRead = { started, joined: 0 };
+  // Registered before the first caller's own code, so callers that joined copy the rows before it can change them.
+  // Nothing is copied when no one joined.
+  started.then((rows) => {
+    if (entry.joined) entry.pristine = copyOf(rows);
+  }, () => undefined);
+  readsInFlight.set(key, entry);
   const forget = () => {
-    if (readsInFlight.get(key) === started) readsInFlight.delete(key);
+    if (readsInFlight.get(key) === entry) readsInFlight.delete(key);
   };
   started.then(forget, forget);
   return started;
+}
+
+/** A write empties the list when it starts and again when it ends, so no read joins one sent before it finished. */
+function writing<T>(run: () => Promise<T>): Promise<T> {
+  writesRunning += 1;
+  readsInFlight.clear();
+  return run().finally(() => {
+    writesRunning -= 1;
+    readsInFlight.clear();
+  });
 }
 
 /**
@@ -92,11 +118,8 @@ export function capped(sql: Sql): Sql {
     const execute = item.execute;
     item.execute = (...args: unknown[]) => {
       const run = () => limited(() => execute.apply(item, args));
-      if (!isRead(text)) {
-        readsInFlight.clear();
-        return run();
-      }
-      const readAs = key();
+      if (!isRead(text)) return writing(run);
+      const readAs = writesRunning ? null : key();
       return readAs ? shared(readAs, run) : run();
     };
     return query;
@@ -108,10 +131,8 @@ export function capped(sql: Sql): Sql {
   Object.assign(tag, sql);
   tag.query = ((text: string, params?: unknown[], options?: unknown) =>
     wrap(sql.query(text, params, options as Parameters<Sql["query"]>[2]), text, () => readKey(text, params, options))) as Sql["query"];
-  tag.transaction = ((...args: Parameters<Sql["transaction"]>) => {
-    readsInFlight.clear();
-    return limited(() => sql.transaction(...args));
-  }) as Sql["transaction"];
+  tag.transaction = ((...args: Parameters<Sql["transaction"]>) =>
+    writing(() => limited(() => sql.transaction(...args)))) as Sql["transaction"];
   return tag;
 }
 
