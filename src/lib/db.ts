@@ -37,8 +37,22 @@ function release() {
   else running -= 1;
 }
 
+/** A query that has not answered after this long gives up its slot (it keeps running), so a hung request cannot block. */
+const SLOT_HOLD_MS = 60_000;
+
 function limited<T>(run: () => Promise<T>): Promise<T> {
-  return acquire().then(() => run().finally(release));
+  return acquire().then(() => {
+    let held = true;
+    const free = () => {
+      if (!held) return;
+      held = false;
+      clearTimeout(timer);
+      release();
+    };
+    const timer = setTimeout(free, SLOT_HOLD_MS);
+    timer.unref?.();
+    return run().finally(free);
+  });
 }
 
 type Executable = { execute: (...args: unknown[]) => Promise<unknown> };
