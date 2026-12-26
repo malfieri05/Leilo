@@ -31,6 +31,8 @@ Coverage is shown as Cans n/6 and Powders n/3. The tab lists up to 25 accounts p
 
 ## New leads
 
+The Find New Leads panel at the top of the page is described in [`lead-finder.md`](lead-finder.md). The rest of this section is about the older list below it.
+
 Parameterized searches (industry, state, and “not a current customer”) are not built yet. Synced HubSpot Prospect companies and ZoomInfo prospects stay behind **Preview synced prospects**.
 
 ## Competitor names

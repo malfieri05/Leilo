@@ -33,6 +33,11 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Find New Leads (Dec 25, 2026, agent 2)
+A panel at the top of Lead Gen that lists open stores not in HubSpot, by Industry Type and state. It runs only on a click.
+The final scoring test (California C-stores) failed, so there is no score. Rules, sources, refresh and go-live steps:
+`docs/lead-finder.md`. Not pushed. Production needs one store data load after the deploy.
+
 ### Run rate and HubSpot customer Type (Dec 25, 2026)
 One helper for average monthly revenue per location (`src/lib/run-rate.ts`, SQL in `src/lib/run-rate-sql.ts`): the last 12
 full months ÷ 12 for locations 12+ months old, else revenue ÷ months since the first order; under 60 days is Too early and

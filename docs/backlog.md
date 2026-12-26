@@ -34,6 +34,12 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 28 | KEHE DC stock status reporting gap: now "No movement" with streaks and KEHE data error labels, plus ARK weeks of supply by DC from the stock report history | Done (5426ad3, bfc2b1d) |
 | 29 | Clean up the velocity sections | Open |
 
+## Extra rounds
+
+| Item | Status |
+|---|---|
+| Find New Leads on Lead Gen (`docs/lead-finder.md`) | Done on `agent2/work`; production needs one store data load |
+
 ## Later
 
 | | Item | Needs |

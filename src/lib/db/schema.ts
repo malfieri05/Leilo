@@ -1,4 +1,5 @@
 import { goalSchemaStatements, goalSeedStatements } from "@/lib/goals/schema";
+import { leadFinderSchemaStatements } from "@/lib/lead-finder/schema";
 
 import {
   accountStateCodeBackfillSql,
@@ -781,6 +782,7 @@ export const schemaStatements = [
   )`,
   // The Goals page. See src/lib/goals/schema.ts.
   ...goalSchemaStatements,
+  ...leadFinderSchemaStatements,
   `CREATE TABLE IF NOT EXISTS schema_stamps (
     id text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()

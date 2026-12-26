@@ -47,3 +47,4 @@ next-env.d.ts
 .next-start*.log
 tmp-*
 .claude/launch.json
+/scripts/leads/node_modules

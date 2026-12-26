@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
+import { LeadFinderSection } from "@/components/lead-finder/lead-finder-section";
 import { KpiCard } from "@/components/kpi-card";
 import { LeadsChrome, LeadsChromeLive } from "@/components/leads-chrome";
 import { LeadsView } from "@/components/leads-view";
@@ -11,6 +12,9 @@ import { loadCompetitorDoors, loadLeads } from "@/lib/sources/leads-overview";
 import { parseSalesQuery, type ResolvedPeriod, type SalesQuery } from "@/lib/sources/sales-overview-model";
 
 export const metadata: Metadata = { title: "Lead Gen" };
+
+/** A report over a large state can take longer than the default limit. */
+export const maxDuration = 300;
 
 const chromeFallbackQuery: SalesQuery = {
   channel: "all",
@@ -32,12 +36,23 @@ export default function LeadsPage({ searchParams }: PageProps<"/lead-gen">) {
       <Suspense fallback={<LeadsChrome query={chromeFallbackQuery} periodLabel="Year to date" compareLabel={null} />}>
         <LeadsChromeLive />
       </Suspense>
+      <Suspense fallback={<LeadFinderFallback />}>
+        <LeadFinderSection />
+      </Suspense>
       <ResultsFade>
         <Suspense fallback={<LeadsFallback />}>
           <LeadsResults searchParams={searchParams} />
         </Suspense>
       </ResultsFade>
     </>
+  );
+}
+
+function LeadFinderFallback() {
+  return (
+    <Panel title="Find New Leads" className="mb-6" csv={false}>
+      <div className="min-h-[19rem] text-sm text-muted">Loading</div>
+    </Panel>
   );
 }
 
