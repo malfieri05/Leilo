@@ -70,32 +70,42 @@ export type WarmResult = {
 };
 
 /**
- * Loads what each page loads, through the same cached functions with the same inputs. These are the pages most people
- * open first (year to date is the default), and the new numbers are published as soon as they are loaded.
+ * Loads what each page loads, through the same cached functions with the same inputs. Year to date is the default, and
+ * the order follows real page views (Speed Insights, Dec 2026): My Accounts, Sales, Accounts, account pages, DSD, UNFI.
+ * My Accounts and the account pages also read the Reorder Radar, New Customers and POD gaps results, so those come
+ * right after it. The new numbers are published as soon as these are loaded.
  */
 function warmViews(now: Date, mapPoints: Promise<void>): WarmView[] {
   const page = (channel: ChannelKey) => ({ name: `${channel} ytd`, load: () => loadPage(channel, "ytd", now) });
   const { scope } = parseDirectoryScope({}, now);
+  const today = todayIso(now);
   return [
-    page("all"),
     { name: "my accounts ytd", load: async () => [await loadRepSnapshot(scope)] },
-    ...channelKeys.filter((channel) => channel !== "all" && channel !== "dsd").map(page),
+    { name: "reorder radar", load: async () => [await loadReorderSnapshot(today)] },
+    { name: "new customers", load: async () => [await loadNewCustomerSnapshot(today)] },
+    // The Product Fit rules are read straight from the database: the shared copy can be 30 seconds old after a sync
+    // applied new rules.
+    { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now), await readAppliedFit())] },
+    page("all"),
     { name: "accounts", load: async () => [await getAccounts({ scope, filters: parseDirectoryFilters({}, "accounts") })] },
+    // The DSD page without its map; the map waits for the map lookups and loads last.
+    { name: "dsd ytd", load: () => loadPage("dsd", "ytd", now) },
+    page("unfi"),
+    page("direct"),
+    page("kehe"),
     {
       name: "locations",
       load: async () => [await getLocations({ scope, filters: parseDirectoryFilters({ level: "locations" }, "locations") })],
     },
-    { name: "reorder radar", load: async () => [await loadReorderSnapshot(todayIso(now))] },
-    { name: "new customers", load: async () => [await loadNewCustomerSnapshot(todayIso(now))] },
     { name: "distributors", load: async () => [await getDistributors({ scope, filters: parseDistributorFilters({}) })] },
     { name: "distributor velocity ytd", load: async () => [await loadVelocity(distributorVelocityScope(scope))] },
     { name: "search", load: async () => [await warmSearch()] },
-    // Last, after the map lookups have finished: the DSD page's map is saved for the whole data version.
+    // Last, after the map lookups have finished: the DSD map is saved for the whole data version.
     {
-      name: "dsd ytd",
+      name: "dsd map",
       load: async () => {
         await mapPoints;
-        return loadPage("dsd", "ytd", now);
+        return [await loadDsdTerritoryMap()];
       },
     },
   ];
@@ -117,9 +127,6 @@ function laterViews(now: Date): WarmView[] {
     // Goals first: it takes about 10 seconds to build, so right after the new numbers are published a visitor would
     // otherwise wait for it. It also saves the Dec 31 customer count (Chicago time) that next year is measured from.
     { name: "goals", load: async () => [await warmGoals(now)] },
-    // Account, location and My Accounts pages read POD gaps too, so it goes first. The Product Fit rules are read
-    // straight from the database: the shared copy can be 30 seconds old after a sync applied new rules.
-    { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now), await readAppliedFit())] },
     {
       name: "data issues",
       load: async () => {
@@ -181,7 +188,7 @@ function loadPage(channel: ChannelKey, range: WarmRange, now: Date, region: Regi
       return Promise.all([
         loadDsdHero(query.region, period, null, utcDay),
         loadDsdRest(query.region, period, null, utcDay),
-        loadDsdTerritoryMap(),
+        // The map is the same for every period and region; warmViews loads it once, after the map lookups.
         velocity(),
         charts(),
       ]);
