@@ -44,20 +44,74 @@ function limited<T>(run: () => Promise<T>): Promise<T> {
 type Executable = { execute: (...args: unknown[]) => Promise<unknown> };
 
 /**
+ * Identical reads already running on this server, by text and values. A cold Sales page asks for some of the same
+ * totals from several bands at once (order-method totals three times); later callers share the first one's answer.
+ * Only while it runs: nothing is kept afterwards, and any write empties the list, so a read sent after a write never
+ * gets an answer from before it.
+ */
+const readsInFlight = new Map<string, Promise<unknown>>();
+const WRITE_WORDS = /\b(insert|update|delete|merge|truncate|alter|create|drop|grant|lock|nextval|setval|pg_advisory\w*|set_config)\b|\bfor\s+(update|share|no\s+key|key)\b/i;
+
+function isRead(text: string) {
+  return /^\s*(select|with)\b/i.test(text) && !WRITE_WORDS.test(text);
+}
+
+/** The key for a read; null when the values cannot be written out (that read then runs on its own). */
+function readKey(text: string, params: unknown, options: unknown) {
+  try {
+    return JSON.stringify([text, params ?? [], options ?? null]);
+  } catch {
+    return null;
+  }
+}
+
+/** Each caller gets its own copy, so one caller changing its rows cannot change another's. */
+function copyOf<T>(value: T): T {
+  return structuredClone(value);
+}
+
+function shared(key: string, run: () => Promise<unknown>) {
+  const running = readsInFlight.get(key);
+  if (running) return running.then(copyOf);
+  const started = run();
+  readsInFlight.set(key, started);
+  const forget = () => {
+    if (readsInFlight.get(key) === started) readsInFlight.delete(key);
+  };
+  started.then(forget, forget);
+  return started;
+}
+
+/**
  * The driver's query objects run when awaited, through their `execute` property; a transaction reads only their text
  * and values. Wrapping `execute` puts every query, and each transaction (one request), through the cap.
  */
-function capped(sql: Sql): Sql {
-  const wrap = <Q>(query: Q): Q => {
+export function capped(sql: Sql): Sql {
+  const wrap = <Q>(query: Q, text: string, key: () => string | null): Q => {
     const item = query as unknown as Executable;
     const execute = item.execute;
-    item.execute = (...args: unknown[]) => limited(() => execute.apply(item, args));
+    item.execute = (...args: unknown[]) => {
+      const run = () => limited(() => execute.apply(item, args));
+      if (!isRead(text)) {
+        readsInFlight.clear();
+        return run();
+      }
+      const readAs = key();
+      return readAs ? shared(readAs, run) : run();
+    };
     return query;
   };
-  const tag = ((strings: TemplateStringsArray, ...values: unknown[]) => wrap(sql(strings, ...values))) as Sql;
+  const tag = ((strings: TemplateStringsArray, ...values: unknown[]) => {
+    const text = strings.join("$?");
+    return wrap(sql(strings, ...values), text, () => readKey(text, values, "tag"));
+  }) as Sql;
   Object.assign(tag, sql);
-  tag.query = ((...args: Parameters<Sql["query"]>) => wrap(sql.query(...args))) as Sql["query"];
-  tag.transaction = ((...args: Parameters<Sql["transaction"]>) => limited(() => sql.transaction(...args))) as Sql["transaction"];
+  tag.query = ((text: string, params?: unknown[], options?: unknown) =>
+    wrap(sql.query(text, params, options as Parameters<Sql["query"]>[2]), text, () => readKey(text, params, options))) as Sql["query"];
+  tag.transaction = ((...args: Parameters<Sql["transaction"]>) => {
+    readsInFlight.clear();
+    return limited(() => sql.transaction(...args));
+  }) as Sql["transaction"];
   return tag;
 }
 
