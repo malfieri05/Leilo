@@ -73,13 +73,13 @@ export type WarmResult = {
  * Loads what each page loads, through the same cached functions with the same inputs. These are the pages most people
  * open first (year to date is the default), and the new numbers are published as soon as they are loaded.
  */
-function warmViews(now: Date): WarmView[] {
+function warmViews(now: Date, mapPoints: Promise<void>): WarmView[] {
   const page = (channel: ChannelKey) => ({ name: `${channel} ytd`, load: () => loadPage(channel, "ytd", now) });
   const { scope } = parseDirectoryScope({}, now);
   return [
     page("all"),
     { name: "my accounts ytd", load: async () => [await loadRepSnapshot(scope)] },
-    ...channelKeys.filter((channel) => channel !== "all").map(page),
+    ...channelKeys.filter((channel) => channel !== "all" && channel !== "dsd").map(page),
     { name: "accounts", load: async () => [await getAccounts({ scope, filters: parseDirectoryFilters({}, "accounts") })] },
     {
       name: "locations",
@@ -90,6 +90,14 @@ function warmViews(now: Date): WarmView[] {
     { name: "distributors", load: async () => [await getDistributors({ scope, filters: parseDistributorFilters({}) })] },
     { name: "distributor velocity ytd", load: async () => [await loadVelocity(distributorVelocityScope(scope))] },
     { name: "search", load: async () => [await warmSearch()] },
+    // Last, after the map lookups have finished: the DSD page's map is saved for the whole data version.
+    {
+      name: "dsd ytd",
+      load: async () => {
+        await mapPoints;
+        return loadPage("dsd", "ytd", now);
+      },
+    },
   ];
 }
 
@@ -257,9 +265,9 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
 
   const result: WarmResult = { ok: true, generation, published: false, warmed: [], failed: [], left: [], ms: 0 };
   // Map lookups run beside the first views (they mostly wait on the outside geocoders, not the database), so they do
-  // not hold back the new numbers. They finish within GEOCODE_MS, before the DSD page's map is loaded about 20 s in.
+  // not hold back the new numbers. The DSD view, last before publishing, waits for them.
   const geocoding = mine ? refreshGeocodes(sql, result) : Promise.resolve();
-  if (mine) await withGeneration(generation, () => loadViews(warmViews(now), startedAt, result));
+  if (mine) await withGeneration(generation, () => loadViews(warmViews(now, geocoding), startedAt, result));
   await geocoding;
   const coreLoaded = mine && result.failed.length === 0 && result.left.length === 0;
   if (state.building != null && shouldPublish(state, coreLoaded, Date.now())) {

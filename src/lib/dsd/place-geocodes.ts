@@ -15,8 +15,8 @@ type Point = { lat: number; lng: number };
 
 /** Lookups that found nothing are tried again after this long. */
 const RETRY_MISS_DAYS = 7;
-/** At most this many OpenStreetMap lookups at once (their usage policy asks for few). */
-const PLACE_CONCURRENCY = 2;
+/** OpenStreetMap's usage policy allows one request a second: one lookup at a time, this far apart. */
+const PLACE_SPACING_MS = 1_100;
 
 /** The search text for a metro circle's center: the partner's own city when the metro is that city, else its hint. */
 export function metroQuery(metro: { place: string; hint: string }, city: string | null, region: string | null) {
@@ -96,22 +96,19 @@ export async function refreshPlaceGeocodes(sql: Sql, organizationId: string, dea
   )) as { query: string }[];
   let lookups = 0;
   const work = due.map((row) => row.query);
-  await Promise.all(
-    Array.from({ length: PLACE_CONCURRENCY }, async () => {
-      for (let query = work.shift(); query !== undefined; query = work.shift()) {
-        if (Date.now() > deadline) return;
-        const hit = await lookupPlace(query);
-        lookups += 1;
-        // A network failure (undefined) is not saved, so the next refresh tries again.
-        if (hit === undefined) continue;
-        await sql.query(`UPDATE place_geocodes SET lat = $2, lng = $3, checked_at = now() WHERE query = $1`, [
-          query,
-          hit?.lat ?? null,
-          hit?.lng ?? null,
-        ]);
-      }
-    }),
-  );
+  for (const [index, query] of work.entries()) {
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, PLACE_SPACING_MS));
+    if (Date.now() > deadline) break;
+    const hit = await lookupPlace(query);
+    lookups += 1;
+    // A network failure (undefined) is not saved, so the next refresh tries again.
+    if (hit === undefined) continue;
+    await sql.query(`UPDATE place_geocodes SET lat = $2, lng = $3, checked_at = now() WHERE query = $1`, [
+      query,
+      hit?.lat ?? null,
+      hit?.lng ?? null,
+    ]);
+  }
 
   // Street pins: only for distributors on the DSD map whose address changed since the stored pin (as the map did).
   for (const row of accounts) {
