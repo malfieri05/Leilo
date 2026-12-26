@@ -21,8 +21,10 @@ export async function readModelsReady(sql: Sql, organizationId: string) {
 
 /** Keyed by HubSpot company id. Names are a fallback for non-HubSpot rows, and only when they are unique. */
 export async function rebuildIndustryLookup(sql: Sql, organizationId: string) {
-  await sql.query(`DELETE FROM hubspot_company_lookup WHERE organization_id = $1`, [organizationId]);
-  await sql.query(
+  // One transaction: pages read this table directly (hubspotIndustryCte), so they must never see it empty mid-rebuild.
+  await sql.transaction([
+    sql.query(`DELETE FROM hubspot_company_lookup WHERE organization_id = $1`, [organizationId]),
+    sql.query(
     `INSERT INTO hubspot_company_lookup (
        organization_id, lookup_key, hubspot_external_id, industry_type, customer_type, ordering_method
      )
@@ -37,8 +39,9 @@ export async function rebuildIndustryLookup(sql: Sql, organizationId: string) {
      WHERE organization_id = $1 AND source = 'hubspot' AND NULLIF(btrim(name), '') IS NOT NULL
      GROUP BY lower(btrim(name))
      HAVING COUNT(*) = 1`,
-    [organizationId],
-  );
+      [organizationId],
+    ),
+  ]);
 }
 
 function paidOrderSql(alias = "o") {

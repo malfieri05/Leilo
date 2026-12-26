@@ -43,20 +43,15 @@ export function resolvedCustomerType(shopifyType: string | null | undefined, hub
  * - Rows from other systems (KEHE, DSD sheet, Shopify) carry no HubSpot id, so they can only be matched by name,
  *   and only when exactly one HubSpot company has that name (`name:<lower name>`). Ambiguous names stay unmatched.
  *
- * Queries bind the organization as `$1`.
+ * Reads `hubspot_company_lookup`, which every sync rebuilds in one transaction (rebuild-read-models.ts). Reading the table
+ * alone, with no fallback for an empty table, gives the planner real row counts (the fallback made it compare 16 million
+ * pairs on the follow-up query). Queries bind the organization as `$1`.
  */
 export function hubspotIndustryCte() {
   return `hubspot_industry AS (
     SELECT lookup_key, hubspot_external_id, industry_type, customer_type, ordering_method
     FROM hubspot_company_lookup
     WHERE organization_id = $1
-    UNION ALL
-    SELECT 'id:' || external_id, external_id,
-           NULLIF(btrim(industry_type), ''), NULLIF(btrim(customer_type), ''), NULLIF(btrim(ordering_method), '')
-    FROM accounts
-    WHERE organization_id = $1
-      AND source = 'hubspot'
-      AND NOT EXISTS (SELECT 1 FROM hubspot_company_lookup existing WHERE existing.organization_id = $1)
   )`;
 }
 
