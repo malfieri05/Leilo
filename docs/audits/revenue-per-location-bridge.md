@@ -74,7 +74,7 @@ Each step changes one thing, in this order. The dollar change is per location.
 $1,495 × 2,554 customers is about $3.82M of 2026 revenue. Revenue had reached $3.84M by Dec 21 and $3.90M by Dec 25,
 including a $159K jump between Dec 18 and Dec 21. The count is unchanged at 2,554. So the difference is orders since the
 earlier figure was taken. The baseline keeps moving until Dec 31: the 2026 column says "not final". At $1,525 the
-$1,619 goal is a 6.2% rise. If 2026 closes near $3.94M, the baseline will be about $1,540 and the rise about 5%.
+$1,619 goal is a 6.1% rise. If 2026 closes near $3.94M, the baseline will be about $1,540 and the rise about 5%.
 
 ## Which number to use
 
