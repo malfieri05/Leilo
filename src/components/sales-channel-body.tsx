@@ -47,20 +47,20 @@ export async function SalesChannelBody({
   // chart, velocity, and on DSD the partner intake table. The growth, state map and cohort parts share one cached load.
   return (
     <div className="flex flex-col gap-10">
-      <Suspense fallback={<BandPlaceholder rows={4} />}>
+      <Suspense fallback={<BandPlaceholder rows={4} reserve={HERO_HEIGHT[query.channel]} />}>
         <ChannelHero query={query} period={period} today={today} partner={partner} storeId={storeId} />
       </Suspense>
       {query.channel === "dsd" ? (
-        <Suspense fallback={<BandPlaceholder rows={1} />}>
+        <Suspense fallback={<BandPlaceholder rows={1} reserve="min-h-[940px] md:min-h-[500px]" />}>
           <DsdTerritory />
         </Suspense>
       ) : null}
       {query.channel === "kehe" ? (
-        <Suspense fallback={<BandPlaceholder rows={1} />}>
+        <Suspense fallback={<BandPlaceholder rows={1} reserve="min-h-[600px] md:min-h-[320px]" />}>
           <KeheDcSupply today={today} />
         </Suspense>
       ) : null}
-      <Suspense fallback={<BandPlaceholder rows={2} />}>
+      <Suspense fallback={<BandPlaceholder rows={2} reserve={GROWTH_HEIGHT[query.channel]} />}>
         <ChartsBand {...band} part="growth" />
       </Suspense>
       {query.channel === "all" ? (
@@ -264,12 +264,35 @@ function DataNotice({
   );
 }
 
-function BandPlaceholder({ rows }: { rows: number }) {
+/**
+ * About the height each band has once loaded (measured Dec 26 at 390, 1024 and 1440 px wide), a little under it. Bands
+ * load in any order, so a short placeholder above a band that has loaded would push it down the screen when it fills in
+ * (Sales overview scored 0.41 layout shift on a first visit). Tailwind needs the class names written out in full.
+ */
+const HERO_HEIGHT: Record<SalesQuery["channel"], string> = {
+  all: "min-h-[2500px] md:min-h-[1800px] xl:min-h-[1700px]",
+  direct: "min-h-[1450px] md:min-h-[900px]",
+  dsd: "min-h-[1350px] md:min-h-[800px]",
+  kehe: "min-h-[1450px] md:min-h-[900px]",
+  unfi: "min-h-[1500px] md:min-h-[980px]",
+};
+
+const GROWTH_HEIGHT: Record<SalesQuery["channel"], string> = {
+  all: "min-h-[1600px] md:min-h-[1000px]",
+  direct: "min-h-[1600px] md:min-h-[1000px]",
+  dsd: "min-h-[1600px] md:min-h-[1000px]",
+  kehe: "min-h-[1600px] md:min-h-[1000px]",
+  unfi: "min-h-[240px]",
+};
+
+function BandPlaceholder({ rows, reserve = "" }: { rows: number; reserve?: string }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden>
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="ark-surface h-28 animate-pulse bg-paper/80" />
-      ))}
+    <div className={reserve} aria-hidden>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className="ark-surface h-28 animate-pulse bg-paper/80" />
+        ))}
+      </div>
     </div>
   );
 }
