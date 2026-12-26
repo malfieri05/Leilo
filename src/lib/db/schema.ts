@@ -1,4 +1,5 @@
 import { goalSchemaStatements, goalSeedStatements } from "@/lib/goals/schema";
+import { lineKeySql } from "@/lib/directory/sku-pods";
 import { leadFinderSchemaStatements } from "@/lib/lead-finder/schema";
 
 import {
@@ -171,6 +172,9 @@ export const schemaStatements = [
   // lines keeps its own name on each line. The directory maps these through the SKU crosswalk sheet.
   `ALTER TABLE order_lines ADD COLUMN IF NOT EXISTS line_name text`,
   `ALTER TABLE order_lines ADD COLUMN IF NOT EXISTS line_pipeline text`,
+  // The crosswalk key of line_name, saved by Postgres on every insert and update, so the many queries that match lines
+  // to the crosswalk read it instead of cleaning every name each time. Same expression as lineKeySql (sku-pods.ts).
+  `ALTER TABLE order_lines ADD COLUMN IF NOT EXISTS line_name_key text GENERATED ALWAYS AS (${lineKeySql("line_name")}) STORED`,
   `CREATE TABLE IF NOT EXISTS sku_crosswalk_skus (
     organization_id uuid NOT NULL REFERENCES organizations (id),
     master_sku text NOT NULL,

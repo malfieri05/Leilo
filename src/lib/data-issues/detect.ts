@@ -16,7 +16,6 @@ import {
 import { loadFollowUps, type FollowUps } from "@/lib/data-issues/follow-up";
 import { getDistributors } from "@/lib/directory/distributors";
 import { parseDirectoryScope, parseDistributorFilters } from "@/lib/directory/params";
-import { lineKeySql } from "@/lib/directory/sku-pods";
 import { KEHE_PO_ISSUE_DAYS } from "@/config/kehe-po";
 import { kehePoDc, kehePoProblems, poStageLabel } from "@/lib/supply/kehe-po";
 import { queryKehePos } from "@/lib/supply/kehe-po-load";
@@ -357,7 +356,7 @@ async function unmappedSkuLines(sql: Sql, organizationId: string): Promise<Issue
           AND EXISTS (SELECT 1 FROM sku_crosswalk_lines x WHERE x.organization_id = $1)
           AND NOT EXISTS (
             SELECT 1 FROM sku_crosswalk_lines cl
-             WHERE cl.organization_id = $1 AND cl.pipeline = l.line_pipeline AND cl.name_key = ${lineKeySql("l.line_name")}
+             WHERE cl.organization_id = $1 AND cl.pipeline = l.line_pipeline AND cl.name_key = l.line_name_key
           )
         GROUP BY 1, 2
         ORDER BY 4 DESC, 3 DESC, 2`,

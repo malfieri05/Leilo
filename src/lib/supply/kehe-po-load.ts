@@ -1,6 +1,5 @@
 import type { Sql } from "@/lib/db";
 import { asRows, num, str } from "@/lib/directory/db-access";
-import { lineKeySql } from "@/lib/directory/sku-pods";
 import { kehePoOrderSql, kehePoPaidOrCancelledSql } from "@/lib/sources/kehe/po-details";
 import type { KehePo, KehePoLine, LineMapping } from "@/lib/supply/kehe-po";
 
@@ -22,7 +21,7 @@ export async function queryKehePos(sql: Sql, organizationId: string, since: stri
            FROM order_lines l
            JOIN orders o ON o.id = l.order_id
            JOIN sku_crosswalk_lines cl ON cl.organization_id = $1 AND cl.pipeline = l.line_pipeline
-            AND cl.name_key = ${lineKeySql("l.line_name")}
+            AND cl.name_key = l.line_name_key
            WHERE o.organization_id = $1 AND o.ordering_method = 'KEHE' AND l.line_name ~ '\\(\\d{11,14}\\)\\s*$'
            GROUP BY 1, 2
          ) counted
@@ -36,7 +35,7 @@ export async function queryKehePos(sql: Sql, organizationId: string, since: stri
        LEFT JOIN kehe_po_details d ON d.organization_id = o.organization_id AND d.hubspot_object_id = o.hubspot_object_id
        LEFT JOIN order_lines l ON l.order_id = o.id
        LEFT JOIN sku_crosswalk_lines cl ON cl.organization_id = $1 AND cl.pipeline = l.line_pipeline
-        AND cl.name_key = ${lineKeySql("l.line_name")}
+        AND cl.name_key = l.line_name_key
        LEFT JOIN sku_crosswalk_skus r ON r.organization_id = $1 AND r.master_sku = cl.master_sku
        LEFT JOIN master_upc u ON u.master_sku = cl.master_sku
        WHERE o.organization_id = $1 AND ${kehePoOrderSql("o")} AND ${kehePoPaidOrCancelledSql("o", "d")}

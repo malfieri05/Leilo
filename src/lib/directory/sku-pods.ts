@@ -58,7 +58,11 @@ export function sortFormats(formats: string[]) {
   return [...new Set(formats)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-/** The crosswalk key for a stored line name. Must match `lineNameKey` in sku-crosswalk.ts. */
+/**
+ * The crosswalk key for a stored line name. Must match `lineNameKey` in sku-crosswalk.ts. `order_lines.line_name_key` is
+ * this expression saved by Postgres on every insert and update (a generated column, see schema.ts), so queries join on
+ * the column instead of cleaning about 112,000 names on every run.
+ */
 export function lineKeySql(column: string) {
   return `lower(regexp_replace(btrim(${column}), '\\s+', ' ', 'g'))`;
 }
@@ -85,7 +89,7 @@ export function podLineSql(input: { orders: string; orgSlot: string; keep: strin
     FROM ${input.orders} p
     JOIN order_lines l ON l.order_id = p.order_id
     JOIN sku_crosswalk_lines cl ON cl.organization_id = ${input.orgSlot} AND cl.pipeline = l.line_pipeline
-     AND cl.name_key = ${lineKeySql("l.line_name")}
+     AND cl.name_key = l.line_name_key
     JOIN sku_crosswalk_skus r ON r.organization_id = ${input.orgSlot} AND r.master_sku = cl.master_sku
     LEFT JOIN sku_crosswalk_skus rs ON rs.organization_id = ${input.orgSlot} AND rs.master_sku = btrim(l.sku)
      AND cardinality(rs.pod_flavors) = 1
