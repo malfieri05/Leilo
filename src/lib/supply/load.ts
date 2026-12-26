@@ -1,3 +1,4 @@
+import { lineKeySql } from "@/lib/directory/sku-pods";
 import { cacheLife, cacheTag } from "next/cache";
 import { ACTIVE_STATUS, POD_TYPES } from "@/config/sku-pods";
 import { dataGeneration } from "@/lib/data-generation";
@@ -109,7 +110,7 @@ export async function querySupply(sql: Sql, organizationId: string, today: strin
               SUM(CASE WHEN r.format = '4-Pack' THEN l.qty / 4.0 ELSE l.qty END) AS units
        FROM named l
        JOIN sku_crosswalk_lines cl ON cl.organization_id = $1 AND cl.pipeline = l.line_pipeline
-        AND cl.name_key = l.line_name_key
+        AND cl.name_key = ${lineKeySql("l.line_name")}
        JOIN sku_crosswalk_skus r ON r.organization_id = $1 AND r.master_sku = cl.master_sku
        WHERE cl.line_type NOT ILIKE 'sample%'
          AND ${LINE_UPC_SQL} IS NOT NULL
