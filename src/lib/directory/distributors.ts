@@ -601,7 +601,7 @@ async function loadDetail(
     keys.length ? loadServed(sql, organizationId, scope, keys) : NOTHING_SERVED,
     loadUpsellItems(sql, organizationId, set?.pipelines ?? []),
     loadContacts(sql, organizationId, distributor.hubspotId ? [distributor.hubspotId] : []),
-    fillMetroCenters([{ metros, city: cityFromAccountAddress(distributor.address), region: meta.state }]),
+    fillMetroCenters(sql, [{ metros, city: cityFromAccountAddress(distributor.address), region: meta.state }]),
   ]);
   const skusCarried: SkuRow[] = [...(set?.items.entries() ?? [])].map(([key, info]) => ({
     sku: key,

@@ -555,6 +555,14 @@ export const schemaStatements = [
     PRIMARY KEY (organization_id, account_id)
   )`,
   `CREATE INDEX IF NOT EXISTS location_geocodes_status_idx ON location_geocodes (organization_id, status, quality)`,
+  // Metro circle centers for the DSD map and distributor pages, looked up after syncs (src/lib/dsd/place-geocodes.ts).
+  // lat/lng NULL with checked_at set: nothing found; checked_at NULL: a page needs it and the next refresh looks it up.
+  `CREATE TABLE IF NOT EXISTS place_geocodes (
+    query text PRIMARY KEY,
+    lat double precision,
+    lng double precision,
+    checked_at timestamptz
+  )`,
   `CREATE TABLE IF NOT EXISTS account_channel_rollups (
     organization_id uuid NOT NULL REFERENCES organizations (id),
     account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,

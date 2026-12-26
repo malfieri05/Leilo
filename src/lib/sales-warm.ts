@@ -9,8 +9,9 @@ import {
   withGeneration,
 } from "@/lib/data-generation";
 import { buildOverdue, refreshTarget, shouldPublish } from "@/lib/data-generation-model";
-import { getSql, leiloOrganizationId, type Sql } from "@/lib/db";
+import { ensureSchema, getSql, leiloOrganizationId, type Sql } from "@/lib/db";
 import { loadDsdTerritoryMap } from "@/lib/dsd-territory-map-load";
+import { refreshPlaceGeocodes } from "@/lib/dsd/place-geocodes";
 import { warmGoals } from "@/lib/goals/warm";
 import { loadRetailerMap } from "@/lib/retailer-map-load";
 import { hubspotAccessToken } from "@/lib/sources/hubspot-api";
@@ -42,6 +43,9 @@ type WarmRange = "ytd" | "mtd" | "qtd" | "all";
 
 /** No new view starts after this much of the 5-minute function limit, which leaves room for the one that is running. */
 const LAST_START_MS = 255_000;
+
+/** Outside map lookups (DSD street pins, metro centers) get at most this long per refresh; the rest wait for the next. */
+const GEOCODE_MS = 20_000;
 
 /** Lets the new data version reach the shared copy of the version state before the views load. */
 const SETTLE_MS = 2_000;
@@ -236,6 +240,7 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
   if (!mine && !overdue) return null;
 
   const result: WarmResult = { ok: true, generation, published: false, warmed: [], failed: [], left: [], ms: 0 };
+  if (mine) await refreshGeocodes(sql, result);
   if (mine) await withGeneration(generation, () => loadViews(warmViews(now), startedAt, result));
   const coreLoaded = mine && result.failed.length === 0 && result.left.length === 0;
   if (state.building != null && shouldPublish(state, coreLoaded, Date.now())) {
@@ -265,6 +270,20 @@ async function loadViews(views: WarmView[], startedAt: number, result: WarmResul
     const bands = await view.load().catch((error: unknown): Loadable[] => [{ state: "error", message: String(error) }]);
     const ok = bands.every((band) => band.state === "ready");
     (ok ? result.warmed : result.failed).push(view.name);
+  }
+}
+
+/**
+ * Map points from outside geocoders, stored so the DSD pages never call them while loading (place-geocodes.ts). After
+ * the first run only new or changed places are looked up, so this is two quick queries. A failure keeps what is stored.
+ */
+async function refreshGeocodes(sql: Sql, result: WarmResult) {
+  try {
+    await ensureSchema();
+    const lookups = await refreshPlaceGeocodes(sql, await leiloOrganizationId(sql), Date.now() + GEOCODE_MS);
+    if (lookups) result.warmed.push(`map lookups (${lookups})`);
+  } catch (error) {
+    console.error("Could not refresh the stored map lookups.", error);
   }
 }
 

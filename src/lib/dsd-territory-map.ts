@@ -1,7 +1,8 @@
 import { ensureSchema, getSql, hasDatabase, leiloOrganizationId, publicError, type Sql } from "@/lib/db";
 import { parseDistributorTerritory } from "@/lib/dsd/territory-states";
 import { cityFromAccountAddress } from "@/lib/sources/sales-overview-model";
-import { geocodeHubSpotPin, hubspotPinQuery } from "@/lib/dsd/hubspot-pin";
+import { hubspotPinQuery } from "@/lib/dsd/hubspot-pin";
+import { fillMetroCentersFromStore } from "@/lib/dsd/place-geocodes";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import { loadDsdPartnerStats, partnerCommerce } from "@/lib/sources/dsd-partner-stats";
 import { stableId } from "@/lib/sources/fields";
@@ -26,8 +27,8 @@ export async function loadDsdTerritoryMap(): Promise<DsdTerritoryMapBundle> {
       buildDsdMapPartners(hubspotRows),
       await loadDsdPartnerStats(sql, organizationId),
     );
-    await fillAddressPins(sql, partners);
-    await fillMetroCenters(partners);
+    // Street pins and metro centers are looked up after syncs and deploys and stored (place-geocodes.ts).
+    await fillMetroCentersFromStore(sql, partners);
     // After the pins and metro centers are known, so nearby partners get different colors.
     const colors = assignPartnerColors(partners);
     for (const partner of partners) partner.color = colors.get(partner.id) ?? partner.color;
@@ -141,79 +142,10 @@ async function hubspotSyncTime(sql: Sql, organizationId: string) {
   return null;
 }
 
-function cityMatchesPlace(city: string | null, place: string) {
-  if (!city) return false;
-  const norm = (value: string) => value.toLowerCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
-  return norm(city) === norm(place);
+/** Fill metro circle centers from the stored lookups. A place not stored yet leaves the pin and the territory text. */
+export function fillMetroCenters(sql: Sql, partners: Pick<DsdTerritoryPartner, "metros" | "city" | "region">[]) {
+  return fillMetroCentersFromStore(sql, partners);
 }
-
-/** Street pin from the Census geocoder. Never falls back to a state centroid. */
-async function fillAddressPins(sql: Sql, partners: DsdTerritoryPartner[]) {
-  for (const partner of partners) {
-    if (!partner.geocodeQuery) continue;
-    if (partner.lat != null && partner.lng != null && !partner.approximate) continue;
-    const hit = await geocodeHubSpotPin({
-      address: partner.address,
-      region: partner.region,
-      postalCode: partner.postalCode,
-    });
-    if (!hit) continue;
-    partner.lat = hit.lat;
-    partner.lng = hit.lng;
-    partner.approximate = false;
-    if (!partner.accountId) continue;
-    await sql.query(`UPDATE accounts SET lat = $1, lng = $2, geocode_query = $3 WHERE id = $4::uuid`, [
-      hit.lat,
-      hit.lng,
-      partner.geocodeQuery,
-      partner.accountId,
-    ]);
-  }
-}
-
-const placeCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
-
-/** Fill metro circle centers. A failed lookup leaves the pin and the territory text. */
-export async function fillMetroCenters(partners: Pick<DsdTerritoryPartner, "metros" | "city" | "region">[]) {
-  await Promise.all(
-    partners.flatMap((partner) =>
-      partner.metros.map(async (metro) => {
-        const query = cityMatchesPlace(partner.city, metro.place)
-          ? [partner.city, partner.region, "USA"].filter(Boolean).join(", ")
-          : `${metro.hint}, USA`;
-        const hit = await lookupPlace(query);
-        if (!hit) return;
-        metro.lat = hit.lat;
-        metro.lng = hit.lng;
-      }),
-    ),
-  );
-}
-
-function lookupPlace(query: string) {
-  let pending = placeCache.get(query);
-  if (!pending) {
-    pending = fetch(
-      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`,
-      {
-        headers: { Accept: "application/json", "User-Agent": "LeiloARK/1.0 (distributor territory map)" },
-        signal: AbortSignal.timeout(4000),
-      },
-    )
-      .then(async (response) => {
-        if (!response.ok) return null;
-        const rows = (await response.json()) as { lat?: string; lon?: string }[];
-        const lat = Number(rows[0]?.lat);
-        const lng = Number(rows[0]?.lon);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-        return { lat, lng };
-      })
-      .catch(() => null);
-    placeCache.set(query, pending);
-  }
-  return pending;
-}
-
 
 function asRows(value: unknown) {
   return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
