@@ -15,7 +15,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 9 | Last-synced badge | Done |
 | 10 | Monday email digest | Later (see below) |
 | 11 | CSV export on every table | Done |
-| 12 | Goals tab in the sidebar: `/goals`, under Finance ▾, with the 2027 goals (item 25) | Done on agent2/work, not merged |
+| 12 | Goals tab in the sidebar: `/goals`, under Finance ▾, with the 2027 goals (item 25) | Done, merged and pushed |
 | 13 | Bookmarks: save a view (page, filters, period) from the header; personal and team bookmarks in the sidebar | Done |
 | 14 | Quarterly views: QTD and Q1 to Q4 (with a year) in every Period filter | Done |
 | 15 | Users page (`/admin/users`, admins only): invite, remove, admin switch, HubSpot owner, change log. Emailing invites needs Resend (`RESEND_API_KEY`, `EMAIL_FROM`), the same service as item 10 | Done |
@@ -28,7 +28,7 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 | 22 | Rebuild SPINS completely | Open |
 | 23 | Reformat Promo Calendar completely | Open |
 | 24 | Rethink the formatting of Finance grocery ROI | Open |
-| 25 | Goals content (the content for item 12): four views, pace, retention, edit mode | Done on agent2/work, not merged |
+| 25 | Goals content (the content for item 12): four views, pace, retention, edit mode | Done, merged and pushed |
 | 26 | Per-user permissions: control what each user can see, e.g. not other reps' accounts | Open |
 | 27 | Remove data ARK no longer pulls (possibly Shopify) | Open |
 | 28 | KEHE DC stock status reporting gap: now "No movement" with streaks and KEHE data error labels, plus ARK weeks of supply by DC from the stock report history | Done (5426ad3, bfc2b1d) |
@@ -38,7 +38,8 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 
 | Item | Status |
 |---|---|
-| Find New Leads on Lead Gen (`docs/lead-finder.md`) | Done on `agent2/work`; production needs one store data load |
+| Find New Leads on Lead Gen (`docs/lead-finder.md`) | Merged Dec 26 (`e7776b6`, fixes `01694a9`, `74fd6df`); production needs one store data load |
+| Goals: Revenue per customer (plan metric) and Avg store run rate (store health) | Done Dec 26 (`cec6a2e`, `01d0108`); production needs the one-time Goals script after the deploy |
 
 ## Later
 

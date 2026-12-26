@@ -36,7 +36,19 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 ### Find New Leads (Dec 25, 2026, agent 2)
 A panel at the top of Lead Gen that lists open stores not in HubSpot, by Industry Type and state. It runs only on a click.
 The final scoring test (California C-stores) failed, so there is no score. Rules, sources, refresh and go-live steps:
-`docs/lead-finder.md`. Not pushed. Production needs one store data load after the deploy.
+`docs/lead-finder.md`. Merged into Weston-Branch on Dec 26 (`e7776b6`), with review fixes in `01694a9` and `74fd6df`:
+each license goes to one listing (named first), customers at a license's address block it, strip-mall units stay
+apart, and stores with no license found are listed apart instead of dropped. The store data adds about 179 MB
+(545,521 listings, 36,788 licenses). Production needs one store data load after the deploy
+(`npm run leads:refresh` with a separate env file; `--yes --host <endpoint>`).
+
+### Revenue per customer and Avg store run rate (Dec 26, 2026)
+"Average revenue per location" on Goals is now two goals: **Revenue per customer** (plan metric: revenue ÷ active
+customers, goal $1,619, with a plan check tile: customers × it against the revenue goal, green within 1%) and **Avg
+store run rate** (store health, the old number, +8%). The bridge between them: `docs/audits/revenue-per-location-bridge.md`.
+Production already had its goals: the seed adds the new goal on the first load after the deploy (insert only), then
+`scripts/goals/split-revenue-per-location.mts` renames the old goal only if its name is unchanged and orders the new
+one before it, logged in the change history. Run it once, after the deploy, dry run first.
 
 ### Run rate and HubSpot customer Type (Dec 25, 2026)
 One helper for average monthly revenue per location (`src/lib/run-rate.ts`, SQL in `src/lib/run-rate-sql.ts`): the last 12
