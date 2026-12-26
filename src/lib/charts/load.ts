@@ -213,16 +213,20 @@ export async function loadCohorts(sql: Sql, organizationId: string, scope: Chart
        roots AS MATERIALIZED (
          SELECT a.id, ${accountRootSql("a")} AS root_id FROM accounts a WHERE a.id IN (SELECT loc_id FROM scoped)
        ),
-       rooted AS (SELECT s.ship_date, s.order_revenue, r.root_id FROM scoped s JOIN roots r ON r.id = s.loc_id),
+       -- Each order carries its account's first quarter (a window, one pass), so revenue needs no join back to the
+       -- accounts: that join compared about 17 million pairs on Direct.
+       rooted AS (
+         SELECT s.ship_date, s.order_revenue, r.root_id,
+                to_char(MIN(s.ship_date) OVER (PARTITION BY r.root_id), 'YYYY"-Q"Q') AS quarter
+         FROM scoped s JOIN roots r ON r.id = s.loc_id
+       ),
        acct AS (
-         SELECT root_id, to_char(MIN(ship_date), 'YYYY"-Q"Q') AS quarter, MAX(ship_date) + ${POD_ACTIVE_DAYS} > $${params.length}::date AS active
+         SELECT root_id, MIN(quarter) AS quarter, MAX(ship_date) + ${POD_ACTIVE_DAYS} > $${params.length}::date AS active
          FROM rooted GROUP BY 1
        )
        SELECT quarter, NULL::text AS day, COUNT(*)::int AS accounts, COUNT(*) FILTER (WHERE active)::int AS active, 0 AS revenue FROM acct GROUP BY 1
        UNION ALL
-       SELECT a.quarter, s.ship_date::text, 0, 0, SUM(s.order_revenue)
-       FROM rooted s JOIN acct a ON a.root_id = s.root_id
-       GROUP BY 1, 2`,
+       SELECT quarter, ship_date::text, 0, 0, SUM(order_revenue) FROM rooted GROUP BY 1, 2`,
       params,
     ),
   );
