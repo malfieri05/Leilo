@@ -31,7 +31,7 @@ import {
   DSD_TOTAL_TIP,
 } from "@/lib/sales-card-info";
 import { channelAccent } from "@/lib/sales-channel-theme";
-import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
+import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map-model";
 import { DSD_PARTNERS } from "@/lib/sources/dsd/partners";
 import type { DsdHero, DsdOverview, DsdRest } from "@/lib/sources/dsd-overview";
 import type { RegionKey, ResolvedPeriod } from "@/lib/sources/sales-overview-model";

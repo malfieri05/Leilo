@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Panel } from "@/components/panel";
 import { DsdTerritoryMap } from "@/components/dsd-territory-map";
 import { DSD_TERRITORY_TIP } from "@/lib/sales-card-info";
-import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map";
+import type { DsdTerritoryMapBundle } from "@/lib/dsd-territory-map-model";
 
 export function DsdTerritoryPanel({ territory }: { territory: Extract<DsdTerritoryMapBundle, { state: "ready" }> }) {
   return (

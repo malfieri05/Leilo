@@ -8,7 +8,7 @@ import { PageNote } from "@/components/page-note";
 import { Panel } from "@/components/panel";
 import { SlideToggle } from "@/components/slide-toggle";
 import { formatMoney } from "@/lib/format/money";
-import { customerTypeLabel } from "@/lib/sources/account-status";
+import { customerTypeLabel } from "@/lib/sources/account-status-model";
 import { chainsWithRevenue, groupChainsByIndustry } from "@/lib/sources/chain-account-industry";
 import type { ChainAccountCard } from "@/lib/sources/chain-accounts";
 

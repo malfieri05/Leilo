@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
+import { sha256Hex } from "@/lib/sources/sha256";
 import type { OrderingMethod, SalesDirection } from "@/lib/sources/types";
 
 export function stableId(parts: string[]) {
-  return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 32);
+  return sha256Hex(parts.join("|")).slice(0, 32);
 }
 
 export function blankToNull(value: string | null | undefined) {

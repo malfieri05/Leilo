@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { CircleMarker, GeoJSON, Layer, LayerGroup, Map as LeafletMap } from "leaflet";
 import { InfoTip } from "@/components/info-tip";
 import { MapCardPanel } from "@/components/map-card-panel";
-import { coverageLine, dsdPartnerPopupHtml, type DsdTerritoryPartner } from "@/lib/dsd-territory-map";
+import { coverageLine, dsdPartnerPopupHtml, type DsdTerritoryPartner } from "@/lib/dsd-territory-map-model";
 import { countyMatchKey, stateFromFips, STATE_NAME_TO_CODE } from "@/lib/dsd/territory-states";
 import { MapBaseToggle } from "@/components/map-base-toggle";
 import {

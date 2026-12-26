@@ -3,7 +3,7 @@ import { normalizeDoorAddress, normalizeDoorLabel } from "@/lib/door-match-keys"
 import type { DoorCommerceSnapshot } from "@/lib/door-commerce";
 import type { StoreLocation } from "@/lib/store-location-types";
 import { excludeDistributorAccountSql } from "@/lib/sources/sales-to-registry";
-import { retailerRevenueOrderSql } from "@/lib/sources/account-status";
+import { retailerRevenueOrderSql } from "@/lib/sources/account-status-model";
 import { addDays } from "@/lib/sources/sales-overview-model";
 
 export type DoorAccountMatch = { accountId: string; lastShip: string };

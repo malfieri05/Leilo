@@ -1,4 +1,4 @@
-import { customerTypeLabel, customerTypeTone } from "@/lib/sources/account-status";
+import { customerTypeLabel, customerTypeTone } from "@/lib/sources/account-status-model";
 
 const tones = {
   current: "badge-good",

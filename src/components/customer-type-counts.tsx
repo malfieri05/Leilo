@@ -14,7 +14,7 @@ import {
   healthMetricInfo,
   isTrackedCustomerType,
   type HealthTypeRow,
-} from "@/lib/sources/account-status";
+} from "@/lib/sources/account-status-model";
 import type { ChannelOrderingMethod } from "@/lib/sources/channel-trends";
 import type { ActiveDistributorBreakdown } from "@/lib/sources/channel-trends";
 

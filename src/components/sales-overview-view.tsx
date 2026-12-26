@@ -34,7 +34,7 @@ import {
   type ResolvedPeriod,
   type SalesQuery,
 } from "@/lib/sources/sales-overview-model";
-import { healthMetricInfo } from "@/lib/sources/account-status";
+import { healthMetricInfo } from "@/lib/sources/account-status-model";
 import {
   OVERVIEW_COHORT_TIP,
   OVERVIEW_LEADERS_TIP,
