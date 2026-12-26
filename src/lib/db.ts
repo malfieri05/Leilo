@@ -13,6 +13,54 @@ let pooledUrl: string | null = null;
 let migrationClient: Sql | null = null;
 let migrationUrl: string | null = null;
 
+/**
+ * At most this many queries at once from one server. A cold Sales page starts about 40 together, and the database has
+ * one processor, so beyond this they only wait in its queue (and spill sorts to disk) instead of in ours. Measured on
+ * the 1 CU test branch, Dec 26: a cold Sales overview took 4.5 s uncapped and 4.6 s at 16; caps of 8 and 4 made it 20%
+ * slower. The cap matters when several cold pages, or a page and the refresh job, load at the same time.
+ */
+const MAX_QUERIES_AT_ONCE = 16;
+let running = 0;
+const waiting: (() => void)[] = [];
+
+function acquire(): Promise<void> {
+  if (running < MAX_QUERIES_AT_ONCE) {
+    running += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => waiting.push(resolve));
+}
+
+function release() {
+  const next = waiting.shift();
+  if (next) next();
+  else running -= 1;
+}
+
+function limited<T>(run: () => Promise<T>): Promise<T> {
+  return acquire().then(() => run().finally(release));
+}
+
+type Executable = { execute: (...args: unknown[]) => Promise<unknown> };
+
+/**
+ * The driver's query objects run when awaited, through their `execute` property; a transaction reads only their text
+ * and values. Wrapping `execute` puts every query, and each transaction (one request), through the cap.
+ */
+function capped(sql: Sql): Sql {
+  const wrap = <Q>(query: Q): Q => {
+    const item = query as unknown as Executable;
+    const execute = item.execute;
+    item.execute = (...args: unknown[]) => limited(() => execute.apply(item, args));
+    return query;
+  };
+  const tag = ((strings: TemplateStringsArray, ...values: unknown[]) => wrap(sql(strings, ...values))) as Sql;
+  Object.assign(tag, sql);
+  tag.query = ((...args: Parameters<Sql["query"]>) => wrap(sql.query(...args))) as Sql["query"];
+  tag.transaction = ((...args: Parameters<Sql["transaction"]>) => limited(() => sql.transaction(...args))) as Sql["transaction"];
+  return tag;
+}
+
 export function hasDatabase() {
   return Boolean(process.env.DATABASE_URL);
 }
@@ -21,7 +69,7 @@ export function getSql() {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
   if (pooledSql && pooledUrl === url) return pooledSql;
-  pooledSql = neon(url);
+  pooledSql = capped(neon(url));
   pooledUrl = url;
   return pooledSql;
 }
@@ -30,7 +78,7 @@ function migrationSql() {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (!url) return null;
   if (migrationClient && migrationUrl === url) return migrationClient;
-  migrationClient = neon(url);
+  migrationClient = capped(neon(url));
   migrationUrl = url;
   return migrationClient;
 }
