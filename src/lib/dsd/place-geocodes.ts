@@ -89,28 +89,9 @@ export async function refreshPlaceGeocodes(sql: Sql, organizationId: string, dea
       [...queries],
     ]);
   }
-  const due = (await sql.query(
-    `SELECT query FROM place_geocodes
-     WHERE checked_at IS NULL OR (lat IS NULL AND checked_at < now() - make_interval(days => ${RETRY_MISS_DAYS}))
-     ORDER BY query`,
-  )) as { query: string }[];
   let lookups = 0;
-  const work = due.map((row) => row.query);
-  for (const [index, query] of work.entries()) {
-    if (index > 0) await new Promise((resolve) => setTimeout(resolve, PLACE_SPACING_MS));
-    if (Date.now() > deadline) break;
-    const hit = await lookupPlace(query);
-    lookups += 1;
-    // A network failure (undefined) is not saved, so the next refresh tries again.
-    if (hit === undefined) continue;
-    await sql.query(`UPDATE place_geocodes SET lat = $2, lng = $3, checked_at = now() WHERE query = $1`, [
-      query,
-      hit?.lat ?? null,
-      hit?.lng ?? null,
-    ]);
-  }
-
-  // Street pins: only for distributors on the DSD map whose address changed since the stored pin (as the map did).
+  // Street pins first: few, only for distributors on the DSD map whose address changed since the stored pin (as the map
+  // did), so a backlog of metro lookups cannot hold them back.
   for (const row of accounts) {
     if (Date.now() > deadline) break;
     if (!isDsdMapIndustry(text(row.industry_type)) || !isActiveDistributor(row.customer_type)) continue;
@@ -131,6 +112,27 @@ export async function refreshPlaceGeocodes(sql: Sql, organizationId: string, dea
       text(row.id),
     ]);
   }
+
+  const due = (await sql.query(
+    `SELECT query FROM place_geocodes
+     WHERE checked_at IS NULL OR (lat IS NULL AND checked_at < now() - make_interval(days => ${RETRY_MISS_DAYS}))
+     ORDER BY query`,
+  )) as { query: string }[];
+  const work = due.map((row) => row.query);
+  for (const [index, query] of work.entries()) {
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, PLACE_SPACING_MS));
+    if (Date.now() > deadline) break;
+    const hit = await lookupPlace(query);
+    lookups += 1;
+    // A network failure (undefined) is not saved, so the next refresh tries again.
+    if (hit === undefined) continue;
+    await sql.query(`UPDATE place_geocodes SET lat = $2, lng = $3, checked_at = now() WHERE query = $1`, [
+      query,
+      hit?.lat ?? null,
+      hit?.lng ?? null,
+    ]);
+  }
+
   return lookups;
 }
 
