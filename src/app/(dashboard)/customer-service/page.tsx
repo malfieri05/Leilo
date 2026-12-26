@@ -5,7 +5,7 @@ import { CustomerServiceChromeLive } from "@/components/customer-service-chrome"
 import { CustomerServiceView } from "@/components/customer-service-view";
 import { Panel } from "@/components/panel";
 import { ResultsFade } from "@/components/results-fade";
-import { loadCustomerServiceBoard } from "@/lib/sources/customer-service-overview";
+import { loadCustomerServiceBoard, loadCustomerServicePipelineLabels } from "@/lib/sources/customer-service-overview";
 
 export const metadata: Metadata = { title: "Customer Service" };
 
@@ -30,10 +30,11 @@ export default function CustomerServicePage({ searchParams }: PageProps<"/custom
 
 async function PipelineChrome() {
   await connection();
-  const [dtc, b2b] = await Promise.all([loadCustomerServiceBoard("dtc"), loadCustomerServiceBoard("b2b")]);
+  // The two board names only: loading both boards here read every ticket of the tab that is not open.
+  const names = await loadCustomerServicePipelineLabels();
   const labels = {
-    dtc: dtc.state === "ready" ? dtc.pipelineLabel : defaultPipelineLabels.dtc,
-    b2b: b2b.state === "ready" ? b2b.pipelineLabel : defaultPipelineLabels.b2b,
+    dtc: names.dtc ?? defaultPipelineLabels.dtc,
+    b2b: names.b2b ?? defaultPipelineLabels.b2b,
   };
   return <CustomerServiceChromeLive pipelineLabels={labels} />;
 }

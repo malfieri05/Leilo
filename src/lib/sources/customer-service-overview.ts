@@ -169,3 +169,27 @@ function normalizeStages(value: unknown): HubSpotTicketStageDraft[] {
     .filter((item): item is HubSpotTicketStageDraft => item !== null)
     .sort((a, b) => a.displayOrder - b.displayOrder);
 }
+/**
+ * Each ticket board's name for the tabs, null where the board has no pipeline yet (as `loadCustomerServiceBoard` would
+ * show it). Reads the two names only, not every ticket.
+ */
+export async function loadCustomerServicePipelineLabels(): Promise<Record<"dtc" | "b2b", string | null>> {
+  const labels: Record<"dtc" | "b2b", string | null> = { dtc: null, b2b: null };
+  if (!hasDatabase()) return labels;
+  try {
+    await ensureSchema();
+    const sql = getSql();
+    if (!sql) return labels;
+    const organizationId = await leiloOrganizationId(sql);
+    const rows = (await sql`
+      SELECT DISTINCT ON (pipeline_kind) pipeline_kind, label
+      FROM hubspot_ticket_pipelines
+      WHERE organization_id = ${organizationId} AND pipeline_kind IN ('dtc', 'b2b')
+      ORDER BY pipeline_kind, updated_at DESC
+    `) as { pipeline_kind: "dtc" | "b2b"; label: string }[];
+    for (const row of rows) labels[row.pipeline_kind] = row.label;
+    return labels;
+  } catch {
+    return labels;
+  }
+}
