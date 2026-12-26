@@ -20,6 +20,9 @@ export const PACE_ON = 0.95;
 /** Parts match their total within this share of the total, so rounded goals ($5.999M of $6.00M) count as a match. */
 export const SUM_TOLERANCE = 0.001;
 
+/** Plan check: customer goal × revenue-per-customer goal is green within this share of the total revenue goal. */
+export const PLAN_CHECK_TOLERANCE = 0.01;
+
 /**
  * A line follows its own 2026 months only when at least this many of them had revenue. Below that (a distributor that
  * ordered twice), the year's total is spread evenly, or most months would expect $0.

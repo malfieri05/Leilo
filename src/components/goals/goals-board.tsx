@@ -15,7 +15,7 @@ import {
 import { ChangeLog, EntryHistory, GoalDetails, type MetricChoices } from "@/components/goals/goal-details";
 import { GoalEditList } from "@/components/goals/goal-edit-list";
 import { ConfirmButton, DragHandle, GoalDialog, GoalEditorProvider, InlineText, useGoalEditor, type Dragged } from "@/components/goals/goal-editing";
-import { CardChecks, Checklist, KpiTiles, NumberTable, type Frame, type GoalItem } from "@/components/goals/goal-tables";
+import { CardChecks, Checklist, KpiTiles, NumberTable, PlanChecks, type Frame, type GoalItem } from "@/components/goals/goal-tables";
 import { QuartersTable } from "@/components/goals/quarters-table";
 import { ChannelRetention, DirectRetention, QuarterlyRetention, RetentionPace } from "@/components/goals/retention-panels";
 import { HeaderToast, type HeaderToastState } from "@/components/header-toast";
@@ -292,6 +292,7 @@ function Card({ section, titled, board }: { section: GoalSection; titled: boolea
           <Layout section={section} board={board} />
           {quarterly.length ? <QuartersTable items={quarterly} frame={board.frame} /> : null}
           {numbers.length ? <NumberTable items={numbers} frame={board.frame} /> : null}
+          <PlanChecks items={numbers} />
           {numbers.length && checks.length ? <div className="border-t border-line" /> : null}
           {checks.length ? <Checklist items={checks} tags={board.view === "overall"} /> : null}
           {!items.length && section.layout === "auto" ? <p className="text-xs text-muted">No goals here yet.</p> : null}

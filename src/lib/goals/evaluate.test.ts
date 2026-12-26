@@ -176,3 +176,41 @@ describe("typed numbers", () => {
     for (const bad of ["abc", "1,95", "5%", "1..2", "$"]) assert.equal(parseGoalInput(bad, "usd").kind, "error", bad);
   });
 });
+
+describe("revenue per customer and the plan check", () => {
+  const rows = [fact("2026-02-10", 1_000_000), fact("2026-11-20", 600_000, { channel: "KEHE" }), fact("2027-03-01", 400_000)];
+
+  it("is all revenue ÷ the year-end customer count, and the last 12 months ÷ today's count during the year", () => {
+    const before = evaluateGoals(plan([goal("rpc", { metric: "rev-per-customer:all", goalValue: 1619 })]), facts("2026-12-20", { revenue: rows.slice(0, 2), now: levels("2026-12-20", 2600) }));
+    assert.equal(before.rpc.baseline, 1_600_000 / 2600);
+    assert.equal(before.rpc.now, null);
+    assert.ok(Math.abs(before.rpc.goalGrowth! - (1619 / (1_600_000 / 2600) - 1)) < 1e-9);
+    // Mar 31, 2027: Apr 1, 2026 through Mar 31, 2027 is $600K + $400K; Feb 2026 has dropped out.
+    const during = evaluateGoals(plan([goal("rpc", { metric: "rev-per-customer:all", goalValue: 1619 })]), facts("2027-03-31", { revenue: rows }));
+    assert.equal(during.rpc.now, 1_000_000 / 2700);
+    assert.equal(during.rpc.baseline, 1_600_000 / 2600);
+  });
+
+  it("checks customers × revenue per customer against total revenue, within 1%, and follows edits", () => {
+    const goals = (perCustomer: number) => [
+      goal("rev", { metric: "rev:all:all", goalValue: 6_000_000 }),
+      goal("cust", { metric: "customers:all", unit: "count", goalValue: 3705 }),
+      goal("rpc", { metric: "rev-per-customer:all", goalValue: perCustomer }),
+    ];
+    const check = (perCustomer: number) => evaluateGoals(plan(goals(perCustomer)), facts("2026-12-20")).rpc.plan!;
+    assert.equal(check(1619).status, "match");
+    assert.equal(check(1619).product, 3705 * 1619);
+    assert.equal(check(1500).status, "short");
+    assert.equal(check(1700).status, "over");
+    assert.equal(evaluateGoals(plan(goals(1619)), facts("2026-12-20")).rev.plan, null);
+    assert.equal(evaluateGoals(plan(goals(1619).slice(1)), facts("2026-12-20")).rpc.plan, null);
+  });
+
+  it("names the run rate as store health, apart from the plan's number", () => {
+    const options = { year: 2027, distributors: [] };
+    assert.equal(metricOption("avg-rev:all", options)!.label, "Avg store run rate");
+    assert.match(metricOption("avg-rev:all", options)!.info, /^What a typical store buys\. It does not add up to total revenue\./);
+    assert.equal(metricOption("rev-per-customer:all", options)!.label, "Revenue per customer");
+    assert.equal(metricOption("rev-per-customer:nationwide", options), null);
+  });
+});

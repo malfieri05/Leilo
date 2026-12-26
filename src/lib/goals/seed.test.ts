@@ -75,3 +75,17 @@ describe("seed statements", () => {
     }
   });
 });
+
+describe("plan check in the seed", () => {
+  it("has customers × revenue per customer within 1% of total revenue", async () => {
+    const { planCheck } = await import("@/lib/goals/evaluate");
+    const find = (key: string) => SEED_GOALS.find((item) => item.key === key)!;
+    const check = planCheck(find("customers-all").goal!, find("rev-per-customer").goal!, find("rev-all").goal!)!;
+    assert.equal(check.status, "match");
+    assert.equal(find("avg-rev").name, "Avg store run rate");
+    assert.equal(find("avg-rev").growth, 0.08);
+    // The new goal sits right before the run rate, with the established line after it.
+    const order = SEED_GOALS.filter((item) => item.in.includes("overall/company-customers")).map((item) => item.key);
+    assert.deepEqual(order.slice(-3), ["rev-per-customer", "avg-rev", "avg-rev-established"]);
+  });
+});

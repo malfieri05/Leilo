@@ -216,3 +216,34 @@ export function CardChecks({ checks }: { checks: { name: string; check: GoalResu
     </div>
   );
 }
+
+/**
+ * The plan check beside a revenue-per-customer goal: customer goal × revenue-per-customer goal against the total
+ * revenue goal. Green within PLAN_CHECK_TOLERANCE. Worked out from the saved goals, so an edit to any of them shows here.
+ */
+export function PlanChecks({ items }: { items: GoalItem[] }) {
+  const checks = items.flatMap(({ goal, result }) => (result.plan ? [{ goal, plan: result.plan }] : []));
+  if (!checks.length) return null;
+  return (
+    <div className="mt-2 space-y-2">
+      {checks.map(({ goal, plan }) => {
+        const match = plan.status === "match";
+        const gap = `${plan.gap >= 0 ? "+" : "−"}${Math.abs(plan.gap * 100).toFixed(Math.abs(plan.gap) < 0.001 ? 2 : 1)}%`;
+        return (
+          <div key={goal.id} className={`rounded-md border px-3 py-2 text-xs ${match ? "border-up/50 bg-up/10" : "border-warm/50 bg-warm/10"}`} role="group" aria-label="Plan check">
+            <p className="flex items-center gap-1.5 font-semibold text-heading">
+              <span aria-hidden className={match ? "text-up" : "text-warm"}>{match ? "✓" : "!"}</span>
+              Plan check
+              <span className={`ml-auto font-semibold ${match ? "text-up" : "text-warm"}`}>{match ? `Matches (${gap})` : `${gap} ${plan.status === "short" ? "short of" : "over"} the revenue goal`}</span>
+            </p>
+            <p className="mt-0.5 text-muted">
+              <Amount value={plan.customers} unit="count" className="text-ink" /> customers × <Amount value={plan.perCustomer} unit="usd" className="text-ink" /> ={" "}
+              <Amount value={plan.product} unit="usd" className="font-semibold text-ink" /> against the total revenue goal of{" "}
+              <Amount value={plan.revenue} unit="usd" className="font-semibold text-ink" />. Green within 1%.
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

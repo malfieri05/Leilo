@@ -46,6 +46,10 @@ const CHANNEL_INFO: Record<ChannelId, string> = {
 };
 const CUSTOMER_INFO =
   "Locations whose HubSpot Type is Key Customer, Mature Customer, New Customer or At Risk, by the state of the company. Past customers, prospects, and distributors and sub-distributors (by Industry Type) are not counted. HubSpot keeps no history of Type, so ARK saves the count each day and the baseline is the one saved for Dec 31.";
+const REVENUE_PER_CUSTOMER_INFO =
+  "The plan's number: total revenue for the year, all channels (the same as Total revenue), ÷ active customers at year end (the same count as Total customers, in LOCATIONS). It includes revenue no store is tied to, such as what KEHE and DSD distributors buy, so customers × this = total revenue. During the year it is the last 12 months of revenue ÷ today's count. The baseline is last year's revenue ÷ the count saved for Dec 31.";
+const RUN_RATE_INFO =
+  "What a typical store buys. It does not add up to total revenue. Each location's average monthly revenue × 12, averaged, all channels, the same figure as on the other pages. A location a year or more old counts its last 12 full months; a newer one its revenue ÷ months since its first order. Locations under 60 days, and those with no revenue in the last 12 full months, are left out. Distributors and sub-distributors (by Industry Type) are left out; their sales still count in revenue.";
 const POD_INFO = `Points of distribution: one location carrying one can flavor or one kava powder flavor, plus locations that bought extract, plus locations that bought flakes. Counted from paid store orders in the last ${POD_WINDOW_DAYS} days, by the state of the store. The baseline is the same count as of Dec 31.`;
 
 const RETENTION_INFO = {
@@ -90,9 +94,11 @@ export function metricOption(metric: string, facts: Pick<GoalFacts, "year" | "di
       return isPlace(a) ? option(`Customers, ${PLACE[a].toLowerCase()}`, "Customers and PODs", "count", "level", CUSTOMER_INFO + PLACE_INFO[a]) : null;
     case "pods":
       return isPlace(a) ? option(`PODs, ${PLACE[a].toLowerCase()}`, "Customers and PODs", "count", "level", POD_INFO + PLACE_INFO[a]) : null;
+    case "rev-per-customer":
+      return a === "all" ? option("Revenue per customer", "Customers and PODs", "usd", "level", REVENUE_PER_CUSTOMER_INFO) : null;
     case "avg-rev":
-      if (a === "all") return option("Average revenue per location", "Customers and PODs", "usd", "level", "The average location's revenue for a year: each location's average monthly revenue × 12, averaged, all channels, the same figure as on the other pages. A location a year or more old counts its last 12 full months; a newer one its revenue ÷ months since its first order. Locations under 60 days, and those with no revenue in the last 12 full months, are left out. Distributors and sub-distributors (by Industry Type) are left out; their sales still count in revenue.");
-      if (a === "established") return option("Average revenue per established location", "Customers and PODs", "usd", "level", "The same average for locations whose first paid order was 12 or more full months ago: their last 12 full months of revenue. New stores do not affect it.");
+      if (a === "all") return option("Avg store run rate", "Customers and PODs", "usd", "level", RUN_RATE_INFO);
+      if (a === "established") return option("Avg store run rate, established stores", "Customers and PODs", "usd", "level", "What a typical store open 12 or more full months buys: the same run rate for locations whose first paid order was 12 or more full months ago, their last 12 full months of revenue. New stores do not affect it. It does not add up to total revenue.");
       return null;
     case "ret":
       if ((a !== "customers" && a !== "revenue") || !(RETENTION_CHANNELS as readonly string[]).includes(b)) return null;
@@ -141,6 +147,7 @@ export function metricOptions(facts: Pick<GoalFacts, "year" | "distributors">): 
     ...["RTDs/Cans", "Kava Powders", "Kava Extract", "Kava Flakes"].map((family) => `product:${family}`),
     ...places.map((place) => `customers:${place}`),
     ...places.map((place) => `pods:${place}`),
+    "rev-per-customer:all",
     "avg-rev:all",
     "avg-rev:established",
     ...RETENTION_CHANNELS.flatMap((channel) => [`ret:customers:${channel}`, `ret:revenue:${channel}`]),
@@ -238,6 +245,36 @@ function level(facts: GoalFacts, read: (levels: LevelFacts) => number | null): R
   return { baseline: read(facts.baseline), now: read(facts.now), lastSame: facts.yearAgo ? read(facts.yearAgo) : null, through: facts.now.day };
 }
 
+/** Why the customer baseline is not the count saved for Dec 31, when it is not. */
+function customerNote(facts: GoalFacts): string | null {
+  const savedOn = facts.baseline.customersSavedOn;
+  if (savedOn && savedOn !== facts.baseline.day) return `No count was saved for ${facts.baseline.day}. The baseline is the last one before it, from ${savedOn}.`;
+  return facts.baseline.customersFrom === "orders" ? "No count was saved for Dec 31, so the baseline is worked out from orders by ARK's own type rules, not from HubSpot Type." : null;
+}
+
+const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The plan's revenue per customer: all revenue ÷ active customers (LOCATIONS). Baseline: last year's revenue ÷ the
+ * year-end count. During the goal year: the last 12 months of revenue ÷ today's count, which is the year's own figure
+ * on Dec 31. No same-point-last-year figure: the facts start on Jan 1 of last year.
+ */
+function revenuePerCustomer(facts: GoalFacts): Reading {
+  const last = facts.year - 1;
+  const per = (revenue: number, customers: number) => (customers > 0 ? revenue / customers : null);
+  const rows = facts.revenue.map((row) => ({ day: row.day, value: row.revenue }));
+  const through = min(facts.today, `${facts.year}-12-31`);
+  const now = facts.started ? per(total(rows, nextDay(sameDayIn(last, through)), through), facts.now.customers.all) : null;
+  const note = customerNote(facts);
+  return {
+    baseline: per(total(rows, `${last}-01-01`, `${last}-12-31`), facts.baseline.customers.all),
+    now,
+    lastSame: null,
+    through: facts.now.day,
+    ...(note ? { note } : {}),
+  };
+}
+
 const toDays = (rows: readonly RevenueFact[], keep: (row: RevenueFact) => boolean): DayValue[] =>
   rows.filter(keep).map((row) => ({ day: row.day, value: row.revenue }));
 
@@ -266,11 +303,11 @@ export function readMetric(metric: string, facts: GoalFacts, claims: DsdClaims):
       const counted = level(facts, (levels) => levels.customers[a as Territory | "all"]);
       // A year-ago count worked out from orders uses other rules than today's HubSpot count, so no growth is shown.
       const reading = facts.yearAgo?.customersFrom === "orders" ? { ...counted, lastSame: null } : counted;
-      const from = facts.baseline.customersFrom;
-      const savedOn = facts.baseline.customersSavedOn;
-      if (savedOn && savedOn !== facts.baseline.day) return { ...reading, note: `No count was saved for ${facts.baseline.day}. The baseline is the last one before it, from ${savedOn}.` };
-      return from === "orders" ? { ...reading, note: "No count was saved for Dec 31, so the baseline is worked out from orders by ARK's own type rules, not from HubSpot Type." } : reading;
+      const note = customerNote(facts);
+      return note ? { ...reading, note } : reading;
     }
+    case "rev-per-customer":
+      return revenuePerCustomer(facts);
     case "pods":
       return level(facts, (levels) => levels.pods[a as Territory | "all"]);
     case "avg-rev":

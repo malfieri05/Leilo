@@ -274,7 +274,10 @@ export const SEED_GOALS: SeedGoal[] = [
       parents: [["pods-all", "Territories"]],
     }),
   ),
-  money({ key: "avg-rev", name: "Average revenue per location", metric: "avg-rev:all", growth: 0.08, territory: "national", in: ["overall/company-customers"] }),
+  // The plan's number: $6.00M ÷ 3,705 customers = $1,619, a set goal, not growth on the baseline (Weston, Dec 26, 2026).
+  money({ key: "rev-per-customer", name: "Revenue per customer", metric: "rev-per-customer:all", goal: 1_619, territory: "national", in: ["overall/company-customers"] }),
+  // Store health. Seeded as "Average revenue per location" until Dec 26, 2026; scripts/goals/split-revenue-per-location.mts renames it where it exists.
+  money({ key: "avg-rev", name: "Avg store run rate", metric: "avg-rev:all", growth: 0.08, territory: "national", in: ["overall/company-customers"] }),
   money({ key: "avg-rev-established", name: "Established stores (12+ months)", metric: "avg-rev:established", growth: 0.08, territory: "national", in: ["overall/company-customers"] }),
 
   // Product types. Goals are left blank for Weston to fill.

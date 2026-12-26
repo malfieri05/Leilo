@@ -1,4 +1,4 @@
-import { SUM_TOLERANCE } from "@/config/goals";
+import { PLAN_CHECK_TOLERANCE, SUM_TOLERANCE } from "@/config/goals";
 import type { GoalFacts } from "@/lib/goals/facts";
 import { dsdClaims, metricOption, readMetric, type MetricKind, type Reading } from "@/lib/goals/metrics";
 import { formatGoalNumber, goalNumber, latestEntry, type Goal, type GoalPlan, type GoalUnit } from "@/lib/goals/model";
@@ -15,6 +15,18 @@ export type SumCheck = {
   /** Children that have no goal yet. */
   blank: number;
   text: string;
+};
+
+/** Customer goal × revenue-per-customer goal against the total revenue goal. */
+export type PlanCheck = {
+  customers: number;
+  perCustomer: number;
+  /** customers × perCustomer. */
+  product: number;
+  revenue: number;
+  /** (product − revenue) ÷ revenue. */
+  gap: number;
+  status: "match" | "short" | "over";
 };
 
 export type QuarterResult = {
@@ -48,6 +60,8 @@ export type GoalResult = {
   status: PaceStatus | "not-started" | null;
   quarters: QuarterResult[] | null;
   checks: SumCheck[];
+  /** On a revenue-per-customer goal, when the customer and total revenue goals have numbers. */
+  plan: PlanCheck | null;
   info: string;
 };
 
@@ -101,7 +115,23 @@ export function evaluateGoals(plan: GoalPlan, facts: GoalFacts): Record<string, 
     result.checks = [...groups].map(([label, children]) => sumCheck(label, children, result.goal!, goal.unit));
     if (goal.quarterTargets) result.checks.push(sumCheck("Quarterly targets", goal.quarterTargets, result.goal, goal.unit));
   }
+  // Worked out on every load from the goals as saved, so editing any of the three changes it at once.
+  const goalOf = (metric: string) => {
+    const found = live.find((goal) => goal.type === "auto" && goal.metric === metric);
+    return found ? results[found.id].goal : null;
+  };
+  for (const goal of live) {
+    if (goal.type !== "auto" || goal.metric !== "rev-per-customer:all") continue;
+    results[goal.id].plan = planCheck(goalOf("customers:all"), results[goal.id].goal, goalOf("rev:all:all"));
+  }
   return results;
+}
+
+export function planCheck(customers: number | null, perCustomer: number | null, revenue: number | null): PlanCheck | null {
+  if (customers == null || perCustomer == null || !revenue) return null;
+  const product = customers * perCustomer;
+  const gap = (product - revenue) / revenue;
+  return { customers, perCustomer, product, revenue, gap, status: Math.abs(gap) <= PLAN_CHECK_TOLERANCE ? "match" : gap < 0 ? "short" : "over" };
 }
 
 function finish(goal: Goal, kind: MetricKind | null, reading: Reading, base: { baseline: number | null; ark: number | null; info: string }, facts: GoalFacts): GoalResult {
@@ -151,6 +181,7 @@ function finish(goal: Goal, kind: MetricKind | null, reading: Reading, base: { b
     status: target == null || !kind ? null : !facts.started ? "not-started" : ratio == null ? null : paceStatus(ratio),
     quarters,
     checks: [],
+    plan: null,
     info: [base.info, kind ? `${quarterly ? QUARTER_PACE_INFO : PACE_INFO[kind].replaceAll("2026", String(facts.year - 1))} ${CHIP_INFO}` : ""].filter(Boolean).join("\n\n"),
   };
 }
