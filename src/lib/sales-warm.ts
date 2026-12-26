@@ -33,8 +33,9 @@ import { loadWeeksOfSupply } from "@/lib/supply/load";
 import { loadRepSnapshot } from "@/lib/reps/load";
 import { loadDirectHero, loadDirectRest } from "@/lib/sources/direct-overview";
 import { loadDsdHero, loadDsdRest } from "@/lib/sources/dsd-overview";
-import { loadKeheSalesHero, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
-import { loadSalesOverviewBelow, loadSalesOverviewHero, loadSalesOverviewTrends } from "@/lib/sources/sales-overview";
+import { loadChainAccounts } from "@/lib/sources/chain-accounts";
+import { loadKeheOverview, loadKeheSalesHero, loadKeheSalesRest } from "@/lib/sources/kehe-overview";
+import { loadSalesDataGaps, loadSalesOverviewBelow, loadSalesOverviewHero, loadSalesOverviewTrends } from "@/lib/sources/sales-overview";
 import { channelKeys, parseSalesQuery, todayIso, type ChannelKey, type RegionKey } from "@/lib/sources/sales-overview-model";
 import { loadUnfiHero, loadUnfiRest } from "@/lib/sources/unfi-overview";
 
@@ -67,33 +68,42 @@ export type WarmResult = {
   ms: number;
 };
 
-/** Loads what each page loads, through the same cached functions with the same inputs. */
+/**
+ * Loads what each page loads, through the same cached functions with the same inputs. These are the pages most people
+ * open first (year to date is the default), and the new numbers are published as soon as they are loaded.
+ */
 function warmViews(now: Date): WarmView[] {
-  const pages = (range: WarmRange) =>
-    channelKeys.map((channel) => ({ name: `${channel} ${range}`, load: () => loadPage(channel, range, now) }));
+  const page = (channel: ChannelKey) => ({ name: `${channel} ytd`, load: () => loadPage(channel, "ytd", now) });
+  const { scope } = parseDirectoryScope({}, now);
   return [
-    ...pages("ytd"),
+    page("all"),
+    { name: "my accounts ytd", load: async () => [await loadRepSnapshot(scope)] },
+    ...channelKeys.filter((channel) => channel !== "all").map(page),
+    { name: "accounts", load: async () => [await getAccounts({ scope, filters: parseDirectoryFilters({}, "accounts") })] },
+    {
+      name: "locations",
+      load: async () => [await getLocations({ scope, filters: parseDirectoryFilters({ level: "locations" }, "locations") })],
+    },
     { name: "reorder radar", load: async () => [await loadReorderSnapshot(todayIso(now))] },
     { name: "new customers", load: async () => [await loadNewCustomerSnapshot(todayIso(now))] },
-    { name: "my accounts ytd", load: async () => [await loadRepSnapshot(parseDirectoryScope({}, now).scope)] },
-    {
-      name: "distributor velocity ytd",
-      load: async () => [await loadVelocity(distributorVelocityScope(parseDirectoryScope({}, now).scope))],
-    },
+    { name: "distributors", load: async () => [await getDistributors({ scope, filters: parseDistributorFilters({}) })] },
+    { name: "distributor velocity ytd", load: async () => [await loadVelocity(distributorVelocityScope(scope))] },
     { name: "search", load: async () => [await warmSearch()] },
-    ...pages("mtd"),
-    { name: "my accounts mtd", load: async () => [await loadRepSnapshot(parseDirectoryScope({ range: "mtd" }, now).scope)] },
-    ...directoryViews(now),
   ];
 }
 
 /**
- * Loaded after the new numbers are published, so they never hold them back: Goals, quarter to date, All time (the
- * slowest views to build), California and Southeast year to date, and Data issues.
+ * Loaded after the new numbers are published, so they never hold them back: the other pages people open often, then
+ * month to date, quarter to date, All time (the slowest views to build), and California and Southeast year to date.
  */
 function laterViews(now: Date): WarmView[] {
-  const regional = (region: RegionKey) =>
-    channelKeys.map((channel) => ({ name: `${channel} ytd ${region}`, load: () => loadPage(channel, "ytd", now, region) }));
+  const pages = (range: WarmRange, region: RegionKey = "nationwide") =>
+    channelKeys.map((channel) => ({
+      name: `${channel} ${range}${region === "nationwide" ? "" : ` ${region}`}`,
+      load: () => loadPage(channel, range, now, region),
+    }));
+  const sales = parseSalesQuery({ channel: "all", range: "ytd" }, now);
+  const kehe = parseSalesQuery({ channel: "kehe", range: "ytd" }, now);
   return [
     // Goals first: it takes about 10 seconds to build, so right after the new numbers are published a visitor would
     // otherwise wait for it. It also saves the Dec 31 customer count (Chicago time) that next year is measured from.
@@ -101,34 +111,37 @@ function laterViews(now: Date): WarmView[] {
     // Account, location and My Accounts pages read POD gaps too, so it goes first. The Product Fit rules are read
     // straight from the database: the shared copy can be 30 seconds old after a sync applied new rules.
     { name: "pod gaps", load: async () => [await loadPodGaps(todayIso(now), await readAppliedFit())] },
-    { name: "weeks of supply", load: async () => [await loadWeeksOfSupply(todayIso(now))] },
-    { name: "weeks of supply by dc", load: async () => [await loadDcSupply(now)] },
-    { name: "retailer map", load: async () => [await loadRetailerMap(todayIso(now))] },
-    ...channelKeys.map((channel) => ({ name: `${channel} qtd`, load: () => loadPage(channel, "qtd", now) })),
-    ...channelKeys.map((channel) => ({ name: `${channel} all`, load: () => loadPage(channel, "all", now) })),
-    ...regional("california"),
-    ...regional("southeast"),
     {
       name: "data issues",
       load: async () => {
-        // The page reads the preview, which is cut from the full report (the CSV and API read that), so both load.
+        // The page reads the preview, which is cut from the full report (the CSV, the API and the Needs Attention
+        // counts read that), so both load.
         const report = await loadIssuePreview();
         return [report.ok ? { state: "ready" } : { state: "error", message: report.message }];
       },
     },
-  ];
-}
-
-/** Accounts, Locations and Distributors as they first open (no saved column choices). */
-function directoryViews(now: Date): WarmView[] {
-  const { scope } = parseDirectoryScope({}, now);
-  return [
-    { name: "accounts", load: async () => [await getAccounts({ scope, filters: parseDirectoryFilters({}, "accounts") })] },
     {
-      name: "locations",
-      load: async () => [await getLocations({ scope, filters: parseDirectoryFilters({ level: "locations" }, "locations") })],
+      name: "needs attention",
+      load: async () => {
+        const gaps = await loadSalesDataGaps(sales.query, sales.period);
+        return [gaps ? { state: "ready" } : { state: "error", message: "The data gaps did not load." }];
+      },
     },
-    { name: "distributors", load: async () => [await getDistributors({ scope, filters: parseDistributorFilters({}) })] },
+    {
+      name: "stock status",
+      load: async () => [await loadKeheOverview(kehe.query.region, kehe.period, kehe.today)],
+    },
+    { name: "weeks of supply", load: async () => [await loadWeeksOfSupply(todayIso(now))] },
+    { name: "weeks of supply by dc", load: async () => [await loadDcSupply(now)] },
+    // The Chain Accounts page uses the UTC day.
+    { name: "chain accounts", load: async () => [await loadChainAccounts(now.toISOString().slice(0, 10))] },
+    { name: "retailer map", load: async () => [await loadRetailerMap(todayIso(now))] },
+    ...pages("mtd"),
+    { name: "my accounts mtd", load: async () => [await loadRepSnapshot(parseDirectoryScope({ range: "mtd" }, now).scope)] },
+    ...pages("qtd"),
+    ...pages("all"),
+    ...pages("ytd", "california"),
+    ...pages("ytd", "southeast"),
   ];
 }
 
@@ -240,8 +253,11 @@ export async function warmSalesViews(startedAt: number): Promise<WarmResult | nu
   if (!mine && !overdue) return null;
 
   const result: WarmResult = { ok: true, generation, published: false, warmed: [], failed: [], left: [], ms: 0 };
-  if (mine) await refreshGeocodes(sql, result);
+  // Map lookups run beside the first views (they mostly wait on the outside geocoders, not the database), so they do
+  // not hold back the new numbers. They finish within GEOCODE_MS, before the DSD page's map is loaded about 20 s in.
+  const geocoding = mine ? refreshGeocodes(sql, result) : Promise.resolve();
   if (mine) await withGeneration(generation, () => loadViews(warmViews(now), startedAt, result));
+  await geocoding;
   const coreLoaded = mine && result.failed.length === 0 && result.left.length === 0;
   if (state.building != null && shouldPublish(state, coreLoaded, Date.now())) {
     result.published = await publishGeneration(sql, state.building);
