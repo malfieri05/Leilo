@@ -8,8 +8,17 @@ type Store = { name: string; address: string | null; city?: string | null; zip: 
 /** One license a store could hold. `exact`: at the store's own address. `named`: the names agree. */
 export type LicenseCandidate = { license: LicenseInfo; exact: boolean; named: boolean; like: number };
 
-/** A store's license after `assign`. `owner` is false when the license went to another listing that fits it better. */
+/**
+ * A store's license after `assign`. `owner` is false when the store is named on a license another listing of the same
+ * name already holds: the same store listed twice.
+ */
 export type Assigned = { license: LicenseInfo; owner: boolean };
+
+export type Assignment = {
+  held: Map<string, Assigned>;
+  /** Each license's listings at its own address, whatever their names: whoever holds it, they are one place. */
+  atAddress: Map<string, string[]>;
+};
 
 /**
  * One state's active licenses, found by a store's address. The exact address is enough on its own. When the license
@@ -72,24 +81,34 @@ export class LicenseBook {
   }
 
   /**
-   * Gives each license to the one listing it fits best: the same name beats the same address alone, so an old listing
-   * at the address cannot take the license of the store that trades there now. A listing whose license went to a better
-   * fit gets it as not the owner: it is the same store listed again. The result does not depend on the listings' order.
+   * Gives each license to the one listing it fits best, in an order that does not depend on the listings' order:
+   * 1. Listings named on a license, best fit first. A listing whose named license went to another listing is that
+   *    store listed again (not the owner), never the owner of a neighbour's license.
+   * 2. Listings named on no license take a free license at their own address. One whose address license is held by a
+   *    store of another name gets none: it may be a different store, so the report lists it apart, not as a repeat.
    */
-  assign<T extends Store & { id: string }>(stores: readonly T[]): Map<string, Assigned> {
-    const pairs = stores.flatMap((store) => this.candidates(store).map((candidate) => ({ store, candidate, score: score(candidate) })));
-    pairs.sort((a, b) => b.score - a.score || a.store.id.localeCompare(b.store.id) || a.candidate.license.number.localeCompare(b.candidate.license.number));
-    const out = new Map<string, Assigned>();
+  assign<T extends Store & { id: string }>(stores: readonly T[]): Assignment {
+    const all = stores.map((store) => ({ store, candidates: this.candidates(store) }));
+    const order = <P extends { store: T; candidate: LicenseCandidate }>(pairs: P[]) =>
+      pairs.sort((a, b) => score(b.candidate) - score(a.candidate) || a.store.id.localeCompare(b.store.id) || a.candidate.license.number.localeCompare(b.candidate.license.number));
+    const held = new Map<string, Assigned>();
     const owned = new Set<string>();
-    for (const { store, candidate } of pairs) {
-      if (out.has(store.id) || owned.has(candidate.license.number)) continue;
+    const atAddress = new Map<string, string[]>();
+    for (const { store, candidates } of all) for (const candidate of candidates) if (candidate.exact) push(atAddress, candidate.license.number, store.id);
+    const named = order(all.flatMap(({ store, candidates }) => candidates.filter((candidate) => candidate.named).map((candidate) => ({ store, candidate }))));
+    for (const { store, candidate } of named) {
+      if (held.has(store.id) || owned.has(candidate.license.number)) continue;
       owned.add(candidate.license.number);
-      out.set(store.id, { license: candidate.license, owner: true });
+      held.set(store.id, { license: candidate.license, owner: true });
     }
-    for (const { store, candidate } of pairs) {
-      if (!out.has(store.id)) out.set(store.id, { license: candidate.license, owner: false });
+    for (const { store, candidate } of named) if (!held.has(store.id)) held.set(store.id, { license: candidate.license, owner: false });
+    const unnamed = order(all.flatMap(({ store, candidates }) => (held.has(store.id) ? [] : candidates.filter((candidate) => candidate.exact).map((candidate) => ({ store, candidate })))));
+    for (const { store, candidate } of unnamed) {
+      if (held.has(store.id) || owned.has(candidate.license.number)) continue;
+      owned.add(candidate.license.number);
+      held.set(store.id, { license: candidate.license, owner: true });
     }
-    return out;
+    return { held, atAddress };
   }
 }
 

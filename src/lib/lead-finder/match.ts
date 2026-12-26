@@ -100,12 +100,16 @@ export function addressKey(address: string | null | undefined, zip: string | nul
  * none. Two listings at one street number with different units are two stores (a strip mall).
  */
 export function unitOf(address: string | null | undefined) {
-  const text = (address ?? "").toLowerCase();
-  // "US Hwy #1" is a road, not a unit.
-  const unit = /(?:\b(?:ste|suite|unit|apt|space|spc|bldg|building)\b\.?\s*#?\s*|(?<!\b(?:us|hwy|highway|route|rte|rt|sr|cr|fm|rm)\s*)#\s*)([a-z]?\d+[a-z]?|[a-z])\b/.exec(
-    text.replace(/^\s*\d+\S*/, ""),
-  );
-  return unit ? unit[1] : null;
+  // The street after the house number. A bare numbered road ("US Hwy #1", "SR #7", "County Road #12") is not a unit;
+  // a named one with a number after it ("Old Dixie Hwy #4") is.
+  let text = (address ?? "").split(",").slice(0, 2).join(" ").toLowerCase().replace(/^\s*\d+\S*\s*/, "");
+  text = text.replace(/^(?:[nsew]\s+)?(?:(?:u\s?s|state|county|st|co)\s+)?(?:hwy|highway|route|rte|rt|road|rd|sr|cr|fm|rm|us)\s*#\s*\d+/, " ");
+  const token = "([a-z]?\\d+[a-z]?(?:-\\d+)?|[a-z](?:-?\\d+)?)\\b";
+  for (const prefix of ["\\b(?:ste|suite|unit|apt|space|spc)\\b\\.?\\s*#?\\s*", "#\\s*", "\\b(?:bldg|building)\\b\\.?\\s*#?\\s*"]) {
+    const unit = new RegExp(prefix + token).exec(text);
+    if (unit) return unit[1];
+  }
+  return null;
 }
 
 /** Words that say what a store sells or where it is, not whose it is. */

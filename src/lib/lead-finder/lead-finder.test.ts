@@ -320,5 +320,42 @@ test("a distributor is not a current customer for distance", () => {
 });
 
 test("units are read from an address, not road numbers", () => {
-  assert.deepEqual(["1200 Main St Ste 9", "1200 Main St, Unit B", "1200 Main St #12", "4909 US Hwy #1", "1200 Main St"].map(unitOf), ["9", "b", "12", null, null]);
+  assert.deepEqual(
+    ["1200 Main St Ste 9", "1200 Main St, Unit B", "1200 Main St #12", "4909 US Hwy #1", "1200 Main St", "1200 Old Dixie Hwy #4", "1200 State Road #7", "10 County Road #12", "1 Elm St Bldg 2 Ste 5", "1 Elm St Suite A-1", "5 Ranch Rd #5"].map(unitOf),
+    ["9", "b", "12", null, null, "4", null, null, "5", "a-1", "5"],
+  );
+});
+
+test("a second listing of one store does not take a neighbour's license", () => {
+  const licenses = [
+    { key: "1200|main|33602", number: "L1", type: "Package store", name: "ACE LIQUORS", expires: null },
+    { key: "1200|main|33602", number: "L2", type: "Package store", name: "ZED WINE AND SPIRITS", expires: null },
+  ];
+  const places = [place("a1", "Ace Liquors", "1200 Main St"), place("a2", "Ace Liquor Store", "1200 Main Street")];
+  for (const order of [places, [...places].reverse()]) {
+    const result = report({ filters: { type: "Liquor Store", state: "FL" }, places: order, licenses });
+    assert.deepEqual(result.leads.map((lead) => lead.license?.number), ["L1"]);
+    assert.equal(result.counts.repeats, 1);
+  }
+  // One store holding two licenses under its own name is still one store.
+  const both = [{ ...licenses[0], number: "B1", name: "BAY LIQUORS" }, { ...licenses[0], number: "B2", name: "BAY LIQUORS" }];
+  assert.equal(report({ filters: { type: "Liquor Store", state: "FL" }, places: [place("b1", "Bay Liquors", "1200 Main St"), place("b2", "Bay Liquors", "1200 Main Street")], licenses: both }).leads.length, 1);
+});
+
+test("a customer at a license's address blocks the store holding that license", () => {
+  const licenses = [{ key: addressKey("4909 S US Hwy 1", "33602")!, number: "L7", type: "Package store", name: "NEW LIQUOR OUTLET", expires: null }];
+  const places = [place("old", "Joe's Package", "4909 S US Hwy 1"), place("new", "New Liquor Outlet", "4909 South Dixie Hwy")];
+  const companies = [company("c", "Joe's Package", "4909 S US Hwy 1", "Key Customer", { lat: 27.952, lng: -82.46 })];
+  const result = report({ filters: { type: "Liquor Store", state: "FL" }, places, licenses, companies });
+  assert.equal(result.leads.length, 0);
+  assert.deepEqual(result.unlicensed, []);
+});
+
+test("a store of another name at a licensed store's address is listed apart, not dropped as a repeat", () => {
+  const licenses = [{ key: "100|main|33602", number: "L9", type: "Package store", name: "BOBS LIQUORS", expires: null }];
+  const places = [place("bob", "Bob's Liquors", "110 Main St"), place("joe", "Joe's Package", "100 Main St", { lat: 28.2 })];
+  const result = report({ filters: { type: "Liquor Store", state: "FL" }, places, licenses });
+  assert.deepEqual(result.leads.map((lead) => lead.id), ["bob"]);
+  assert.deepEqual(result.unlicensed?.map((lead) => lead.id), ["joe"]);
+  assert.equal(result.counts.repeats, 0);
 });

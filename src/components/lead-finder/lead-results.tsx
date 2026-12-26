@@ -77,7 +77,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
             options={[
               { id: "leads" as const, label: `New leads (${n(report.leads.length)})` },
               { id: "possible" as const, label: `Possible existing account (${n(report.possible.length)})` },
-              ...(checked ? [{ id: "unlicensed" as const, label: `No license found (${n(unlicensed.length)})` }] : []),
+              ...(report.unlicensed ? [{ id: "unlicensed" as const, label: `No license found (${n(unlicensed.length)})` }] : []),
               { id: "winBack" as const, label: `Win back (${n(report.winBack.length)})` },
             ]}
             onChange={pick}
@@ -101,7 +101,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
 
       {view === "map" ? (
         <>
-          <p className="text-sm text-muted">The map shows every list at once{checked ? ", except No license found" : ""}.</p>
+          <p className="text-sm text-muted">The map shows every list at once{report.unlicensed ? ", except No license found" : ""}.</p>
           {map}
         </>
       ) : list === "leads" ? (
@@ -113,7 +113,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
         </>
       ) : list === "unlicensed" ? (
         <>
-          <p className="text-sm text-muted">Listed as open, not in HubSpot, but no active license was found for them in the state file, so they are not counted as leads. Some may be real stores the license file writes differently. Check before calling.</p>
+          <p className="text-sm text-muted">Listed as open, not in HubSpot, but no active license was found for them in the state file, so they are not counted as leads. Some may be real stores the license file writes differently. Check before calling.{(report.unlicensedTotal ?? 0) > unlicensed.length ? ` Showing the ${n(unlicensed.length)} nearest to a customer of ${n(report.unlicensedTotal!)}.` : ""}</p>
           <Rows rows={unlicensed} columns={store} sort={sort} onSort={setSort} label={title} wide empty="Every listing had a license or was already in HubSpot." />
         </>
       ) : (
