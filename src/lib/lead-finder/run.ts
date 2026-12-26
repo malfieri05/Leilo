@@ -151,6 +151,10 @@ export async function runLeadReport(filters: LeadFilters): Promise<LeadReport> {
 /** Drops the farthest leads until the report fits in one response. The page says how many of the total it shows. */
 export function fitReport(report: LeadReport, most = MAX_REPORT_BYTES): LeadReport {
   let fitted = report;
+  // The stores with no license found go first: they are not leads.
+  while (fitted.unlicensed?.length && Buffer.byteLength(JSON.stringify(fitted)) > most) {
+    fitted = { ...fitted, unlicensed: fitted.unlicensed.slice(0, Math.floor(fitted.unlicensed.length * 0.9)) };
+  }
   while (fitted.leads.length && Buffer.byteLength(JSON.stringify(fitted)) > most) {
     fitted = { ...fitted, leads: fitted.leads.slice(0, Math.floor(fitted.leads.length * 0.9)) };
   }

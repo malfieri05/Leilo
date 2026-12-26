@@ -41,7 +41,8 @@ export function webLink(value: string | null) {
 export function licenseText(license: Lead["license"], checked: boolean) {
   if (!checked) return "License not checked";
   if (!license) return "No active license found";
-  return `Active, ${license.type}, ${license.number}${license.expires ? `, expires ${day(license.expires)}` : ""}`;
+  // The name on the license, so a store shown under someone else's license can be spotted.
+  return `Active, ${license.type}, ${license.number}${license.name ? `, ${license.name}` : ""}${license.expires ? `, expires ${day(license.expires)}` : ""}`;
 }
 
 type Shared = Pick<Lead, "name" | "address" | "city" | "county" | "phone" | "website" | "license" | "customer" | "partners">;

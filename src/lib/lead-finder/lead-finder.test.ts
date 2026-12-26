@@ -10,7 +10,7 @@ import { parseCsv } from "@/lib/lead-finder/csv";
 import { areaFiltersFor, describeFilters, readFilters } from "@/lib/lead-finder/filters";
 import { LicenseBook } from "@/lib/lead-finder/license-book";
 import { firstZippedFile, isoDay } from "@/lib/lead-finder/licenses";
-import { addressKey, compareStores, streetParts } from "@/lib/lead-finder/match";
+import { addressKey, compareStores, streetParts, unitOf } from "@/lib/lead-finder/match";
 import { religionShares } from "@/lib/lead-finder/religion";
 import { fitReport, scaled } from "@/lib/lead-finder/run";
 import { buildReport, measureCoverage, partnersAt, type CompanyRow, type DoorRow, type PlaceRow } from "@/lib/lead-finder/report";
@@ -258,4 +258,67 @@ test("a license belongs to the store at its address, whatever order the listings
   for (const order of [places, [...places].reverse()]) {
     assert.deepEqual(report({ filters: { type: "Liquor Store", state: "FL" }, places: order, licenses }).leads.map((lead) => lead.id), ["b"]);
   }
+});
+
+test("two liquor stores at one street number keep their own licenses, in either order", () => {
+  const places = [place("ace", "Ace Liquors", "1200 Main St Ste 1"), place("zed", "Zed Wine and Spirits", "1200 Main St Ste 9")];
+  const licenses = [
+    { key: "1200|main|33602", number: "L1", type: "Package store", name: "ACE LIQUORS", expires: null },
+    { key: "1200|main|33602", number: "L2", type: "Package store", name: "ZED WINE AND SPIRITS", expires: null },
+  ];
+  for (const order of [places, [...places].reverse()]) {
+    const result = report({ filters: { type: "Liquor Store", state: "FL" }, places: order, licenses });
+    assert.deepEqual(result.leads.map((lead) => [lead.id, lead.license?.number]).sort(), [["ace", "L1"], ["zed", "L2"]]);
+    assert.equal(result.counts.repeats, 0);
+  }
+});
+
+test("an old listing at a license's address does not take the license of the store named on it", () => {
+  const places = [place("old", "Old Bob's Liquor", "4909 S US Hwy 1"), place("new", "New Liquor Outlet", "4909 South Dixie Hwy")];
+  const licenses = [{ key: addressKey("4909 S US Hwy 1", "33602")!, number: "L7", type: "Package store", name: "NEW LIQUOR OUTLET", expires: null }];
+  for (const order of [places, [...places].reverse()]) {
+    const result = report({ filters: { type: "Liquor Store", state: "FL" }, places: order, licenses });
+    assert.deepEqual(result.leads.map((lead) => [lead.id, lead.license?.number]), [["new", "L7"]]);
+  }
+  assert.match(storeColumns(true).find((column) => column.key === "license")!.text({ ...places[1], county: null, license: licenses[0], customer: null, partners: [] }), /NEW LIQUOR OUTLET/);
+});
+
+test("stores in one plaza with their own suite numbers are two stores", () => {
+  const result = report({ places: [place("a", "Cloud 9 Smoke", "1200 Main St Ste 1"), place("b", "Vape Kings", "1200 Main St Ste 9")] });
+  assert.equal(result.leads.length, 2);
+  assert.equal(report({ places: [place("a", "Cloud 9 Smoke", "1200 Main St"), place("b", "Cloud Nine Smoke", "1200 Main Street")] }).leads.length, 1);
+});
+
+test("a customer whose map pin is off is still found at its street address", () => {
+  const result = report({
+    places: [place("a", "Cloud 9 Smoke", "500 Elm St")],
+    companies: [company("c", "Smith Enterprises LLC", "500 Elm St", "Key Customer", { lat: 27.967, lng: -82.46 })],
+  });
+  assert.equal(result.leads.length, 0);
+  assert.deepEqual(result.possible.map((lead) => lead.maybe?.name), ["Smith Enterprises LLC"]);
+});
+
+test("a listed store with no license found is listed apart, unless HubSpot has it", () => {
+  const result = report({
+    filters: { type: "Liquor Store", state: "FL" },
+    places: [place("a", "Liquor Store", "4909 US Hwy 1", { lat: 28.3 }), place("b", "Bay Liquors", "20 Pine St")],
+    companies: [company("c", "Bay Liquors", "20 Pine St", "Key Customer")],
+  });
+  assert.equal(result.counts.noLicense, 2);
+  assert.deepEqual(result.unlicensed?.map((lead) => lead.id), ["a"]);
+  assert.equal(result.leads.length, 0);
+  assert.equal(report({ places: [place("a", "Cloud Nine", "10 Oak St")] }).unlicensed, undefined);
+});
+
+test("a distributor is not a current customer for distance", () => {
+  const near = { lat: 27.951, lng: -82.46 };
+  const result = report({
+    places: [place("a", "Cloud Nine", "10 Oak St")],
+    doors: [door("d", "Warehouse", { ...near, industry: "Sub-Distributor" }), door("s", "Shop", { lat: 28.2, lng: -82.46 })],
+  });
+  assert.equal(result.leads[0].customer?.name, "Shop");
+});
+
+test("units are read from an address, not road numbers", () => {
+  assert.deepEqual(["1200 Main St Ste 9", "1200 Main St, Unit B", "1200 Main St #12", "4909 US Hwy #1", "1200 Main St"].map(unitOf), ["9", "b", "12", null, null]);
 });

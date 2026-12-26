@@ -17,7 +17,7 @@ const n = (value: number) => value.toLocaleString("en-US");
 const NEAREST: Sort = { key: "miles", dir: "asc" };
 
 export function LeadResults({ saved, report, map }: { saved: SavedReport; report: LeadReport; map: ReactNode }) {
-  const [list, setList] = useState<"leads" | "possible" | "winBack">("leads");
+  const [list, setList] = useState<"leads" | "possible" | "unlicensed" | "winBack">("leads");
   const [view, setView] = useState<"table" | "map">("table");
   const [facts, setFacts] = useState<"store" | "area">("store");
   const [sort, setSort] = useState<Sort>(NEAREST);
@@ -31,11 +31,13 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
     setList(next);
     setSort(NEAREST);
   };
-  const title = list === "leads" ? "New leads" : list === "possible" ? "Possible existing accounts" : "Win back";
+  const unlicensed = report.unlicensed ?? [];
+  const title = list === "leads" ? "New leads" : list === "possible" ? "Possible existing accounts" : list === "unlicensed" ? "No license found" : "Win back";
   const download = () => {
     const rows =
       list === "leads" ? csvRows(sortRows(report.leads, [...store, ...area], sort), [...store, ...FILE_COLUMNS, ...area])
       : list === "possible" ? csvRows(sortRows(report.possible, possible, sort), [...possible, ...FILE_COLUMNS, ...area])
+      : list === "unlicensed" ? csvRows(sortRows(unlicensed, store, sort), [...store, ...FILE_COLUMNS, ...area])
       : csvRows(sortRows(report.winBack, winBack, sort), [...winBack, ...FILE_COLUMNS]);
     saveCsv(`${title} ${filters.type} ${filters.state}`, matrixCsv([rows]));
   };
@@ -52,7 +54,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
       <p className="text-sm text-muted">
         {n(counts.listings)} {checked ? "" : "open "}{filters.type} listings fit these filters.{" "}
         {[
-          checked ? `${n(counts.noLicense)} left out with no active license found at the address` : "",
+          checked ? `${n(counts.noLicense)} left out with no active license found at the address (those not in HubSpot are listed apart)` : "",
           counts.repeats ? `${n(counts.repeats)} repeats of the same store` : "",
           `${n(counts.inHubSpot)} already in HubSpot`,
           `${n(counts.pastCustomers)} matched to Past Customers`,
@@ -75,6 +77,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
             options={[
               { id: "leads" as const, label: `New leads (${n(report.leads.length)})` },
               { id: "possible" as const, label: `Possible existing account (${n(report.possible.length)})` },
+              ...(checked ? [{ id: "unlicensed" as const, label: `No license found (${n(unlicensed.length)})` }] : []),
               { id: "winBack" as const, label: `Win back (${n(report.winBack.length)})` },
             ]}
             onChange={pick}
@@ -98,7 +101,7 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
 
       {view === "map" ? (
         <>
-          <p className="text-sm text-muted">The map shows every list at once.</p>
+          <p className="text-sm text-muted">The map shows every list at once{checked ? ", except No license found" : ""}.</p>
           {map}
         </>
       ) : list === "leads" ? (
@@ -107,6 +110,11 @@ export function LeadResults({ saved, report, map }: { saved: SavedReport; report
         <>
           <p className="text-sm text-muted">These look like a company already in HubSpot, but the name or address is not a sure match. Check before calling.</p>
           <Rows rows={report.possible} columns={possible} sort={sort} onSort={setSort} label={title} wide empty="No uncertain matches." />
+        </>
+      ) : list === "unlicensed" ? (
+        <>
+          <p className="text-sm text-muted">Listed as open, not in HubSpot, but no active license was found for them in the state file, so they are not counted as leads. Some may be real stores the license file writes differently. Check before calling.</p>
+          <Rows rows={unlicensed} columns={store} sort={sort} onSort={setSort} label={title} wide empty="Every listing had a license or was already in HubSpot." />
         </>
       ) : (
         <>

@@ -95,6 +95,19 @@ export function addressKey(address: string | null | undefined, zip: string | nul
   return parts && code ? `${parts.number}|${parts.street}|${code}` : null;
 }
 
+/**
+ * The suite or unit, as "9" or "b": "1200 Main St Ste 9", "1200 Main St, Unit B", "1200 Main St #9". Null when there is
+ * none. Two listings at one street number with different units are two stores (a strip mall).
+ */
+export function unitOf(address: string | null | undefined) {
+  const text = (address ?? "").toLowerCase();
+  // "US Hwy #1" is a road, not a unit.
+  const unit = /(?:\b(?:ste|suite|unit|apt|space|spc|bldg|building)\b\.?\s*#?\s*|(?<!\b(?:us|hwy|highway|route|rte|rt|sr|cr|fm|rm)\s*)#\s*)([a-z]?\d+[a-z]?|[a-z])\b/.exec(
+    text.replace(/^\s*\d+\S*/, ""),
+  );
+  return unit ? unit[1] : null;
+}
+
 /** Words that say what a store sells or where it is, not whose it is. */
 const GENERIC = new Set(
   ("the and of inc llc co corp store stores shop shops liquor liquors spirits spirit wine wines beer package fine discount " +

@@ -1,7 +1,8 @@
+import { isDistributorIndustry } from "@/config/distributor-industries";
 import { LICENSE_STATES, MAX_LEADS, type LeadType } from "@/config/lead-finder";
 import type { LeadFilters } from "@/lib/lead-finder/filters";
 import { LicenseBook, type LicenseInfo } from "@/lib/lead-finder/license-book";
-import { addressKey, compareStores, milesBetween, PointGrid, sameAddress, streetParts, zip5, type Point } from "@/lib/lead-finder/match";
+import { addressKey, compareStores, milesBetween, PointGrid, sameAddress, streetParts, unitOf, zip5, type Point } from "@/lib/lead-finder/match";
 import type { Religion } from "@/lib/lead-finder/religion";
 
 /** The report itself, worked out from rows already read. No database access, so it can be tested alone. */
@@ -76,6 +77,11 @@ export type LeadReport = {
   filters: LeadFilters;
   leads: Lead[];
   possible: Lead[];
+  /**
+   * Listings of a license-checked type with no active license found, so not counted as leads. Shown in their own list
+   * so a real store the license file writes differently is not lost. Missing on reports saved before Dec 26, 2026.
+   */
+  unlicensed?: Lead[];
   winBack: WinBack[];
   /** Current customers around the area, for the map. */
   customers: { name: string; href: string | null; lat: number; lng: number }[];
@@ -141,7 +147,8 @@ export function buildReport(input: {
   const countyNames = new Map(input.counties.map((county) => [county.fips, county.name]));
   const licenses = new LicenseBook(input.licenses);
 
-  const current = located(input.doors.filter((door) => !door.past));
+  // Distributors and sub-distributors (by Industry Type) are not customers, the same rule as the customer count.
+  const current = located(input.doors.filter((door) => !door.past && !isDistributorIndustry(door.industry)));
   const customerGrid = new PointGrid(current, 0.25);
   const nearestCustomer = (at: Point): NearCustomer | null => {
     const hit = customerGrid.nearest(at, 1500);
@@ -163,13 +170,13 @@ export function buildReport(input: {
   };
   let unchecked = 0;
   let uncheckedNoState = 0;
+  // Every company, pinned or not: a pin can be off, so the same street address is checked whatever the distance.
   for (const company of input.companies) {
-    if (company.lat != null) continue;
     const zip = zip5(company.zip);
     const key = street(company.address);
     if (zip) byZip.set(zip, [...(byZip.get(zip) ?? []), company]);
     if (key) byStreet.set(key, [...(byStreet.get(key) ?? []), company]);
-    if (!zip && !key) {
+    if (company.lat == null && !zip && !key) {
       if (company.inState) unchecked += 1;
       else uncheckedNoState += 1;
     }
@@ -178,10 +185,13 @@ export function buildReport(input: {
   const counts = { listings: 0, noLicense: 0, repeats: 0, inHubSpot: 0, pastCustomers: 0, leads: 0 };
   const leads: Lead[] = [];
   const possible: Lead[] = [];
+  const unlicensed: Lead[] = [];
   const matchedPast = new Map<string, { place: PlaceRow; license: LicenseInfo | null }>();
-  const taken = new Map<string, PlaceRow[]>();
-  const usedLicenses = new Set<string>();
-  const claimed = new Set(needsLicense ? input.places.flatMap((place) => licenses.at(place)?.number ?? []) : []);
+  const taken = new Map<string, Taken[]>();
+  // Apart, so a listing with no license never makes a licensed store at its address a repeat.
+  const takenUnlicensed = new Map<string, Taken[]>();
+  // Each license goes to the one listing it fits best, worked out from every listing so the order does not matter.
+  const assigned = needsLicense ? licenses.assign(input.places) : null;
 
   for (const place of input.places) {
     const customer = nearestCustomer(place);
@@ -190,25 +200,29 @@ export function buildReport(input: {
     if (!allows(customer, covering)) continue;
     counts.listings += 1;
     const key = addressKey(place.address, place.zip);
-    const license = needsLicense ? licenses.find(place, claimed) : null;
-    if (needsLicense && !license) {
-      counts.noLicense += 1;
-      continue;
-    }
-    // One license is one store, however many times it is listed.
-    const usedLicense = license != null && usedLicenses.has(license.number);
-    if (license) usedLicenses.add(license.number);
-    if (usedLicense || isRepeat(taken, place, key, filters.type)) {
+    const held = assigned?.get(place.id) ?? null;
+    const license = held?.license ?? null;
+    const row = (): Lead => {
+      const lead: Lead & { countyFips?: unknown } = { ...place, county, license, customer, partners: covering.map((partner) => partner.name) };
+      delete lead.countyFips;
+      return lead;
+    };
+    const noLicense = needsLicense && !license;
+    if (noLicense) counts.noLicense += 1;
+    // One license is one store, however many times it is listed: the listing that fits it best keeps it.
+    else if ((held && !held.owner) || isRepeat(taken, { place, license }, key, filters.type)) {
       counts.repeats += 1;
       continue;
     }
     // A store trades under its listing name or the name on its license.
     const names = license?.name ? [place.name, license.name] : [place.name];
     const listing = { names, address: place.address, city: place.city, zip: place.zip };
-    const near: { miles: number | null; item: CompanyRow }[] = [
-      ...companyGrid.within(place, 1),
-      ...[...new Set([...(byZip.get(zip5(place.zip) ?? "") ?? []), ...(byStreet.get(street(place.address) ?? "") ?? [])])].map((item) => ({ miles: null, item })),
-    ].sort((a, b) => (a.miles ?? 9) - (b.miles ?? 9));
+    // A pinned company found by address counts only at the same street address, as if next door (miles 0): its pin may
+    // be off. One with no pin is compared by address and name alone (miles null).
+    const byAddress = [...new Set([...(byZip.get(zip5(place.zip) ?? "") ?? []), ...(byStreet.get(street(place.address) ?? "") ?? [])])].flatMap((item): { miles: number | null; item: CompanyRow }[] =>
+      item.lat == null ? [{ miles: null, item }] : sameAddress(item, place) ? [{ miles: 0, item }] : [],
+    );
+    const near: { miles: number | null; item: CompanyRow }[] = [...companyGrid.within(place, 1), ...byAddress].sort((a, b) => (a.miles ?? 9) - (b.miles ?? 9));
     const matches: CompanyRow[] = [];
     let maybe: CompanyRow | null = null;
     for (const { miles, item } of near) {
@@ -216,6 +230,11 @@ export function buildReport(input: {
       if (same === "match") matches.push(item);
       // A company at the same address is a likelier match than one that is only close by.
       else if (same === "maybe" && (!maybe || (!sameAddress(maybe, place) && sameAddress(item, place)))) maybe = item;
+    }
+    // A listing with no license is not a lead, but one that is no HubSpot company is listed apart, so it is not lost.
+    if (noLicense) {
+      if (!matches.length && !maybe && !isRepeat(takenUnlicensed, { place, license: null }, key, filters.type)) unlicensed.push(row());
+      continue;
     }
     if (matches.length) {
       const past = matches.filter((company) => isPast(company.type));
@@ -226,8 +245,7 @@ export function buildReport(input: {
       } else counts.inHubSpot += 1;
       continue;
     }
-    const lead: Lead & { countyFips?: unknown } = { ...place, county, license, customer, partners: covering.map((partner) => partner.name) };
-    delete lead.countyFips;
+    const lead = row();
     if (maybe) possible.push({ ...lead, maybe: { name: maybe.name, type: maybe.type, href: maybe.href } });
     else leads.push(lead);
   }
@@ -236,6 +254,7 @@ export function buildReport(input: {
     (a.customer?.miles ?? 1e6) - (b.customer?.miles ?? 1e6) || a.name.localeCompare(b.name);
   leads.sort(byDistance);
   possible.sort(byDistance);
+  unlicensed.sort(byDistance);
   counts.leads = leads.length;
 
   /* Win back: this area's Past Customers of the type, and any past customer matched to a listing of the type. */
@@ -268,7 +287,7 @@ export function buildReport(input: {
       lng: at?.lng ?? null,
       customer,
       partners: covering.map((partner) => partner.name),
-      license: match?.license ?? (needsLicense ? licenses.find(company, claimed) : null),
+      license: match?.license ?? (needsLicense ? licenses.find(company) : null),
       listed: match != null,
     });
   };
@@ -285,6 +304,7 @@ export function buildReport(input: {
     filters: { ...filters, countyName: filters.county ? countyNames.get(filters.county) : undefined, partnerName: partners.find((partner) => partner.id === filters.partner)?.name },
     leads: kept,
     possible: possible.slice(0, MAX_LEADS),
+    ...(needsLicense ? { unlicensed: unlicensed.slice(0, MAX_LEADS) } : {}),
     winBack,
     customers: customersNear(current, [...kept, ...possible]),
     counts,
@@ -302,13 +322,23 @@ export function buildReport(input: {
   };
 }
 
-/** The source often lists one store twice. Same address, or the same name within about 150 feet, is one store. */
-function isRepeat(taken: Map<string, PlaceRow[]>, place: PlaceRow, key: string | null, type: LeadType) {
+type Taken = { place: PlaceRow; license: LicenseInfo | null };
+
+/**
+ * The source often lists one store twice. Same address, or the same name within about 150 feet, is one store. Two
+ * listings with different suite numbers, or with different licenses, are two stores even at one street number.
+ */
+function isRepeat(taken: Map<string, Taken[]>, current: Taken, key: string | null, type: LeadType) {
+  const { place } = current;
+  const unit = unitOf(place.address);
   const spot = `${place.lat.toFixed(2)},${place.lng.toFixed(2)}`;
   const seen = [...(key ? (taken.get(key) ?? []) : []), ...(taken.get(spot) ?? [])];
   // Several bars or cafes can share one street number; two gas stations or liquor stores do not.
   const sharesAddress = type === "On-Premise" || type === "Cafe/Coffee Shop";
-  const repeat = seen.some((other) => {
+  const repeat = seen.some(({ place: other, license }) => {
+    if (license && current.license && license.number !== current.license.number) return false;
+    const otherUnit = unitOf(other.address);
+    if (unit && otherUnit && unit !== otherUnit) return false;
     const sameKey = key != null && addressKey(other.address, other.zip) === key;
     if (sameKey && !sharesAddress) return true;
     const like = compareStores(
@@ -318,7 +348,7 @@ function isRepeat(taken: Map<string, PlaceRow[]>, place: PlaceRow, key: string |
     );
     return like === "match" && (sameKey || milesBetween(other, place) <= 0.03);
   });
-  if (!repeat) for (const slot of key ? [key, spot] : [spot]) taken.set(slot, [...(taken.get(slot) ?? []), place]);
+  if (!repeat) for (const slot of key ? [key, spot] : [spot]) taken.set(slot, [...(taken.get(slot) ?? []), current]);
   return repeat;
 }
 
