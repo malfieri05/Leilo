@@ -192,6 +192,7 @@ export function buildReport(input: {
   const taken = new Map<string, Taken[]>();
   // Apart, so a listing with no license never makes a licensed store at its address a repeat.
   const takenUnlicensed = new Map<string, Taken[]>();
+  const noLicenseRows: { place: PlaceRow; key: string | null; lead: Lead }[] = [];
   // Each license goes to the one listing it fits best, worked out from every listing so the order does not matter.
   const assigned = needsLicense ? licenses.assign(input.places) : null;
   const placesById = new Map(input.places.map((place) => [place.id, place]));
@@ -245,17 +246,17 @@ export function buildReport(input: {
     let maybe = found.maybe;
     for (const id of license ? (assigned?.atAddress.get(license.number) ?? []) : []) {
       const other = placesById.get(id);
-      if (!other || other.id === place.id) continue;
-      const there = compare(other, [other.name, ...names]);
+      // Another suite at the street number is another store.
+      const units = [unitOf(place.address), unitOf(other?.address)];
+      if (!other || other.id === place.id || (units[0] && units[1] && units[0] !== units[1])) continue;
+      const there = compare(other, [other.name, ...(license?.name ? [license.name] : [])]);
       matches.push(...there.matches);
       maybe ??= there.maybe;
     }
     // A listing with no license is not a lead, but one that is no HubSpot company is listed apart, so it is not lost.
-    // It is a repeat only of a listing with the same name nearby.
     if (noLicense) {
-      if (!matches.length && !maybe && !isRepeat(taken, { place, license: null }, key, filters.type, { record: false, byName: true }) && !isRepeat(takenUnlicensed, { place, license: null }, key, filters.type)) {
-        unlicensed.push(row());
-      }
+      // Checked against the licensed stores after the loop, once all of them are known.
+      if (!matches.length && !maybe) noLicenseRows.push({ place, key, lead: row() });
       continue;
     }
     if (matches.length) {
@@ -276,6 +277,10 @@ export function buildReport(input: {
     (a.customer?.miles ?? 1e6) - (b.customer?.miles ?? 1e6) || a.name.localeCompare(b.name);
   leads.sort(byDistance);
   possible.sort(byDistance);
+  // It is a repeat only of a listing with the same name nearby.
+  for (const { place, key, lead } of noLicenseRows) {
+    if (!isRepeat(taken, { place, license: null }, key, filters.type, { record: false, byName: true }) && !isRepeat(takenUnlicensed, { place, license: null }, key, filters.type)) unlicensed.push(lead);
+  }
   unlicensed.sort(byDistance);
   counts.leads = leads.length;
 

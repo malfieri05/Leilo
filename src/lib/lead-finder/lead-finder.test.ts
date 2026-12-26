@@ -321,8 +321,8 @@ test("a distributor is not a current customer for distance", () => {
 
 test("units are read from an address, not road numbers", () => {
   assert.deepEqual(
-    ["1200 Main St Ste 9", "1200 Main St, Unit B", "1200 Main St #12", "4909 US Hwy #1", "1200 Main St", "1200 Old Dixie Hwy #4", "1200 State Road #7", "10 County Road #12", "1 Elm St Bldg 2 Ste 5", "1 Elm St Suite A-1", "5 Ranch Rd #5"].map(unitOf),
-    ["9", "b", "12", null, null, "4", null, null, "5", "a-1", "5"],
+    ["1200 Main St Ste 9", "1200 Main St, Unit B", "1200 Main St #12", "4909 US Hwy #1", "1200 Main St", "1200 Old Dixie Hwy #4", "1200 State Road #7", "10 County Road #12", "1 Elm St Bldg 2 Ste 5", "1 Elm St Suite A-1", "5 Ranch Rd #5", "200 E Main St Ste 100-B", "3 North US Hwy #1", "9 Route 66 #3"].map(unitOf),
+    ["9", "b", "12", null, null, "4", null, null, "5", "a-1", "5", "100-b", null, "3"],
   );
 });
 
@@ -358,4 +358,19 @@ test("a store of another name at a licensed store's address is listed apart, not
   assert.deepEqual(result.leads.map((lead) => lead.id), ["bob"]);
   assert.deepEqual(result.unlicensed?.map((lead) => lead.id), ["joe"]);
   assert.equal(result.counts.repeats, 0);
+});
+
+test("a customer in another suite at the street number does not hide a licensed store", () => {
+  const licenses = [{ key: "100|main|33602", number: "L1", type: "Package store", name: "BOBS LIQUORS", expires: null }];
+  const places = [place("bob", "Bob's Liquors", "100 Main St Ste 5"), place("corner", "Corner Wine", "100 Main St Ste 1")];
+  const companies = [company("c", "Corner Wine", "100 Main St Ste 1", "Key Customer", { lat: 27.952, lng: -82.46 })];
+  const result = report({ filters: { type: "Liquor Store", state: "FL" }, places, licenses, companies });
+  assert.deepEqual([...result.leads, ...result.possible].map((lead) => lead.id), ["bob"]);
+});
+
+test("the No license found list does not depend on the listings' order", () => {
+  const licenses = [{ key: "100|main|33602", number: "S1", type: "Package store", name: "SUNNY LIQUORS", expires: null }];
+  const places = [place("p1", "Sunny Liquors", "1 Oak Ave"), place("p2", "Sunny Liquors", "100 Main St")];
+  const lists = [places, [...places].reverse()].map((order) => report({ filters: { type: "Liquor Store", state: "FL" }, places: order, licenses }).unlicensed?.map((lead) => lead.id));
+  assert.deepEqual(lists[0], lists[1]);
 });

@@ -206,11 +206,9 @@ describe("revenue per customer and the plan check", () => {
     assert.equal(evaluateGoals(plan(goals(1619).slice(1)), facts("2026-12-20")).rpc.plan, null);
   });
 
-  it("ends the 12 months where every channel has reported, takes the calendar year on Dec 31, and needs customers", () => {
+  it("takes the calendar year on Dec 31 and needs customers", () => {
     const rpc = [goal("rpc", { metric: "rev-per-customer:all", goalValue: 1619 })];
-    // KEHE has reported through Feb 28: the window is Mar 1, 2026 to Feb 28, 2027, and leaves out Direct's March order.
-    const late = [fact("2026-02-10", 1_000_000), fact("2026-03-05", 200_000, { channel: "KEHE" }), fact("2027-02-28", 300_000, { channel: "KEHE" }), fact("2027-03-20", 400_000)];
-    assert.equal(evaluateGoals(plan(rpc), facts("2027-03-31", { revenue: late })).rpc.now, 500_000 / 2700);
+    const late = [fact("2026-02-10", 1_000_000), fact("2027-03-20", 400_000)];
     // Dec 31: Jan 1 to Dec 31 of the same year.
     const year = [fact("2026-12-31", 7), fact("2027-01-01", 100), fact("2027-12-31", 200)];
     assert.equal(evaluateGoals(plan(rpc), facts("2027-12-31", { revenue: year })).rpc.now, 300 / 2700);

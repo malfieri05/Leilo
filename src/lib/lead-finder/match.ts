@@ -103,8 +103,8 @@ export function unitOf(address: string | null | undefined) {
   // The street after the house number. A bare numbered road ("US Hwy #1", "SR #7", "County Road #12") is not a unit;
   // a named one with a number after it ("Old Dixie Hwy #4") is.
   let text = (address ?? "").split(",").slice(0, 2).join(" ").toLowerCase().replace(/^\s*\d+\S*\s*/, "");
-  text = text.replace(/^(?:[nsew]\s+)?(?:(?:u\s?s|state|county|st|co)\s+)?(?:hwy|highway|route|rte|rt|road|rd|sr|cr|fm|rm|us)\s*#\s*\d+/, " ");
-  const token = "([a-z]?\\d+[a-z]?(?:-\\d+)?|[a-z](?:-?\\d+)?)\\b";
+  text = text.replace(/^(?:(?:[nsew]|north|south|east|west)\s+)?(?:(?:u\s?s|state|county|st|co)\s+)?(?:hwy|highway|route|rte|rt|road|rd|sr|cr|fm|rm|us)\s*#\s*\d+/, " ");
+  const token = "([a-z]?\\d+[a-z]?(?:-[a-z0-9]+)?|[a-z](?:-?\\d+)?)\\b";
   for (const prefix of ["\\b(?:ste|suite|unit|apt|space|spc)\\b\\.?\\s*#?\\s*", "#\\s*", "\\b(?:bldg|building)\\b\\.?\\s*#?\\s*"]) {
     const unit = new RegExp(prefix + token).exec(text);
     if (unit) return unit[1];
