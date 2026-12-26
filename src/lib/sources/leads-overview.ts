@@ -88,11 +88,10 @@ export async function loadLeads(region: RegionKey, period: ResolvedPeriod): Prom
     const organizationId = await leiloOrganizationId(sql);
     await seedCompetitors(sql, organizationId);
     // The competitor list stays live: one added on this page shows at once. The lists are shared per data version.
+    // All time has no end date; its lists end today (UTC), so the day is part of the saved result's key.
+    const asOf = period.to ?? new Date().toISOString().slice(0, 10);
     const [lists, competitors] = await Promise.all([
-      // All time has no end date; its lists end today (UTC), so the day is part of the saved result's key.
-      dataGeneration().then((generation) =>
-        cachedLeadListsFor(generation, region, period, period.to ?? new Date().toISOString().slice(0, 10)),
-      ),
+      dataGeneration().then((generation) => cachedLeadListsFor(generation, region, period, asOf)),
       listCompetitors(sql, organizationId),
     ]);
     return { state: "ready", ...lists, competitors };
