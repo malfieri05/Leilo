@@ -6,6 +6,7 @@ import { countsLocations } from "@/lib/goals/metrics";
 import { Amount, GoalInfo, PaceChip, ProgressBar, SumCheckLine, SumCheckMark, TerritoryChip, shortDate } from "@/components/goals/goal-parts";
 import type { GoalResult } from "@/lib/goals/evaluate";
 import { formatGrowth, type Goal } from "@/lib/goals/model";
+import { PLAN_CHECK_TOLERANCE } from "@/config/goals";
 
 export type GoalItem = { goal: Goal; result: GoalResult };
 export type Frame = { year: number; started: boolean };
@@ -237,9 +238,9 @@ export function PlanChecks({ items }: { items: GoalItem[] }) {
               <span className={`ml-auto font-semibold ${match ? "text-up" : "text-warm"}`}>{match ? `Matches (${gap})` : `${gap} ${plan.status === "short" ? "short of" : "over"} the revenue goal`}</span>
             </p>
             <p className="mt-0.5 text-muted">
-              <Amount value={plan.customers} unit="count" className="text-ink" /> customers × <Amount value={plan.perCustomer} unit="usd" className="text-ink" /> ={" "}
+              <Amount value={plan.customers} unit="count" className="text-ink" /> customer locations × <Amount value={plan.perCustomer} unit="usd" className="text-ink" /> ={" "}
               <Amount value={plan.product} unit="usd" className="font-semibold text-ink" /> against the total revenue goal of{" "}
-              <Amount value={plan.revenue} unit="usd" className="font-semibold text-ink" />. Green within 1%.
+              <Amount value={plan.revenue} unit="usd" className="font-semibold text-ink" />. Green within {PLAN_CHECK_TOLERANCE * 100}%.
             </p>
           </div>
         );

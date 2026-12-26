@@ -6,7 +6,9 @@
  * 1. Adds "Revenue per customer" (goal $1,619) to "Customers, PODs and revenue per location", if it is not there yet.
  *    The seed adds it too on the first page load after a deploy; whichever comes first, it is added once.
  * 2. Renames "Average revenue per location" to "Avg store run rate", only if the name is still the seeded one.
- * 3. Moves "Revenue per customer" to just before it in that section, if both are there.
+ * 3. Moves "Revenue per customer" to just before it in that section, if both are there, in the same change as 1 or 2.
+ *
+ * Run it once, after the deploy (before it, the old code would show a goal it has no metric for).
  *
  * Nothing else is read or written: no goal value, growth, quarter target or note is touched, and a goal someone renamed,
  * archived or deleted is left alone. Without --yes it only says what it would do.
@@ -60,12 +62,14 @@ const result = await editGoals(sql, organizationId, ACTOR, (plan) => {
     said.push(`renamed "${OLD_NAME}" to "${NEW_NAME}"`);
   } else notes.push(`The run-rate goal is named "${runRate.name}" (not the seeded name), so it was not renamed.`);
 
-  // The order: the section's goals as they are, with the new goal moved to just before the run rate.
+  // The order: the section's goals as they are, with the new goal moved to just before the run rate. Only alongside the
+  // add or the rename, so a later run never undoes a move someone made on the page.
+  const first = said.length > 0;
   const here = plan.placements.filter((row) => row.sectionId === sectionId).map((row) => row.goalId);
   const order = here.filter((id) => id !== rpcId);
   const hasRpc = here.includes(rpcId) || (!exists && section != null);
   const at = order.indexOf(runRateId);
-  if (hasRpc && at >= 0 && here[here.indexOf(runRateId) - 1] !== rpcId) {
+  if (first && hasRpc && at >= 0 && here[here.indexOf(runRateId) - 1] !== rpcId) {
     order.splice(at, 0, rpcId);
     order.forEach((id, position) => edits.push({ table: "goal_placements", key: { goal_id: id, section_id: sectionId }, set: { position } }));
     said.push(`placed "${rpcRow.name}" before the run rate`);

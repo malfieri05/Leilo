@@ -206,6 +206,33 @@ describe("revenue per customer and the plan check", () => {
     assert.equal(evaluateGoals(plan(goals(1619).slice(1)), facts("2026-12-20")).rpc.plan, null);
   });
 
+  it("ends the 12 months where every channel has reported, takes the calendar year on Dec 31, and needs customers", () => {
+    const rpc = [goal("rpc", { metric: "rev-per-customer:all", goalValue: 1619 })];
+    // KEHE has reported through Feb 28: the window is Mar 1, 2026 to Feb 28, 2027, and leaves out Direct's March order.
+    const late = [fact("2026-02-10", 1_000_000), fact("2026-03-05", 200_000, { channel: "KEHE" }), fact("2027-02-28", 300_000, { channel: "KEHE" }), fact("2027-03-20", 400_000)];
+    assert.equal(evaluateGoals(plan(rpc), facts("2027-03-31", { revenue: late })).rpc.now, 500_000 / 2700);
+    // Dec 31: Jan 1 to Dec 31 of the same year.
+    const year = [fact("2026-12-31", 7), fact("2027-01-01", 100), fact("2027-12-31", 200)];
+    assert.equal(evaluateGoals(plan(rpc), facts("2027-12-31", { revenue: year })).rpc.now, 300 / 2700);
+    const none = evaluateGoals(plan(rpc), facts("2027-03-31", { revenue: late, now: levels("2027-03-31", 0), baseline: levels("2026-12-31", 0) }));
+    assert.equal(none.rpc.now, null);
+    assert.equal(none.rpc.baseline, null);
+  });
+
+  it("is green at exactly 1% off and not past it, and has no check without a revenue goal", () => {
+    const goals = (perCustomer: number, revenue: number | null) => [
+      goal("rev", { metric: "rev:all:all", goalValue: revenue }),
+      goal("cust", { metric: "customers:all", unit: "count", goalValue: 1000 }),
+      goal("rpc", { metric: "rev-per-customer:all", goalValue: perCustomer }),
+    ];
+    const check = (perCustomer: number, revenue: number | null = 1_000_000) => evaluateGoals(plan(goals(perCustomer, revenue)), facts("2026-12-20")).rpc.plan;
+    assert.equal(check(1010)!.status, "match");
+    assert.equal(check(990)!.status, "match");
+    assert.equal(check(1011)!.status, "over");
+    assert.equal(check(989)!.status, "short");
+    assert.equal(check(1000, null), null);
+  });
+
   it("names the run rate as store health, apart from the plan's number", () => {
     const options = { year: 2027, distributors: [] };
     assert.equal(metricOption("avg-rev:all", options)!.label, "Avg store run rate");

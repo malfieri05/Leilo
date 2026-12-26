@@ -263,8 +263,12 @@ function revenuePerCustomer(facts: GoalFacts): Reading {
   const last = facts.year - 1;
   const per = (revenue: number, customers: number) => (customers > 0 ? revenue / customers : null);
   const rows = facts.revenue.map((row) => ({ day: row.day, value: row.revenue }));
-  const through = min(facts.today, `${facts.year}-12-31`);
-  const now = facts.started ? per(total(rows, nextDay(sameDayIn(last, through)), through), facts.now.customers.all) : null;
+  // Distributor purchases arrive late, so the 12 months end at the day every channel has reported through: ending today
+  // would leave out their newest weeks while counting the full weeks a year ago.
+  const latest = new Map<string, string>();
+  for (const row of facts.revenue) if (row.day >= `${facts.year}-01-01` && row.day > (latest.get(row.channel) ?? "")) latest.set(row.channel, row.day);
+  const through = [...latest.values()].reduce((end, day) => min(end, day), min(facts.today, `${facts.year}-12-31`));
+  const now = facts.started && latest.size ? per(total(rows, nextDay(sameDayIn(last, through)), through), facts.now.customers.all) : null;
   const note = customerNote(facts);
   return {
     baseline: per(total(rows, `${last}-01-01`, `${last}-12-31`), facts.baseline.customers.all),

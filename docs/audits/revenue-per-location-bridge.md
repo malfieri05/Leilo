@@ -24,7 +24,7 @@ the customer count reads.
 | **Total** | **$3,896,104** |
 | Active customers (LOCATIONS, Total customers' count) | 2,554 |
 | KEHE store sales in KEHE's reports, 2026 (at $2.99 a can) | $1,008,447 |
-| DSD store sales in partner reports, 2026 (at $2.99 a can) | $993,028 |
+| DSD store sales in partner reports, 2026 (at $2.99 a can), not counting $8,468 at two companies with a distributor Industry Type | $993,028 |
 | Locations counted in the run rate | 3,404 |
 | Their run rates added up (annual) | $4,336,797 |
 
@@ -51,8 +51,8 @@ Each step changes one thing, in this order. The dollar change is per location.
    show stores buying $2.00M at the $2.99 wholesale price, which is $1.57M at Leilo's own price ($2.61 a can for KEHE,
    $2.09 typical for DSD; DSD partners' prices vary, so this is an estimate). The other $771K is stock still in their
    warehouses, stores that are not in the reports, and reports that run behind (KEHE's are a week or two late). Total
-   revenue counts it; no store does. $8,468 of store sales at two companies with a distributor Industry Type is also
-   left out here. Direct needs no change: every 2026 Direct order is on a store.
+   revenue counts it; no store does. The DSD figure already leaves out $8,468 of sales to two companies with a
+   distributor Industry Type, which the run rate does not count either. Direct needs no change: every 2026 Direct order is on a store.
 2. **Price basis, +$427K.** Distributor reports give units, which ARK values at the $2.99 a can stores pay
    (`docs/ark-brain.md`, Pricing Assumptions), not at what the distributor paid Leilo.
 3. **Window and annualizing, +$989K.** The run rate looks at the last 12 full months, not the calendar year (+$169K).

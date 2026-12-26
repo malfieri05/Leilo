@@ -9,7 +9,8 @@ One place for every 2027 goal, by territory. Every number in this doc is an inpu
 > * **KeHE by territory:** counted by KeHE warehouse (DC) location, the same way the ARK dashboard counts it.  
 > * **Total customers (locations):** HubSpot companies with Type \= New Customer, Mature Customer, Key Customer or At Risk Customer.  
 > * **POD:** per the ARK Brain, each account × SKU sold during the selected period counts as one POD.  
-> * **Average revenue per location:** total revenue ÷ total customers.  
+> * **Revenue per customer (locations):** total revenue ÷ total customers, the number the plan multiplies (customers × revenue per customer ≈ total revenue). Its 2027 goal is $1,619 ($6.00M ÷ 3,705).  
+* **Avg store run rate:** what a typical store buys in a year (store health). It does not add up to total revenue; `docs/audits/revenue-per-location-bridge.md` shows why it is lower.  
 > * **Southeast numbers** follow Zak's Southeast 2027 Plan wherever documents disagree. **California** goals are placeholders until James's plan is in.
 
  
