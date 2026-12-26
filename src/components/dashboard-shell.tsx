@@ -25,10 +25,13 @@ const STORAGE_KEY = "leilo-sidebar-collapsed";
 const EXPANDED_WIDTH = "16.5rem";
 const COLLAPSED_WIDTH = "4.25rem";
 /** The sign-in page's lockup, with the tagline. The collapsed rail is too narrow to read it, so it shows the wordmark. */
-const LOCKUP = { src: "/LeiloW2.png", alt: "Leilo. Lay low. Let loose.", box: [25, 118, 441, 266] } as const;
-const WORDMARK = { src: "/LeiloW1.png", alt: "Leilo", box: [45, 151, 410, 198] } as const;
+const LOCKUP = { src: "/LeiloW2.webp", alt: "Leilo. Lay low. Let loose.", box: [25, 118, 441, 266] } as const;
+const WORDMARK = { src: "/LeiloW1.webp", alt: "Leilo", box: [45, 151, 410, 198] } as const;
 
-/** The files are 500 px squares with empty space around the logo. This shows only `box` (x, y, width, height). */
+/**
+ * The files are 500 px squares with empty space around the logo. This shows only `box` (x, y, width, height). They are
+ * lossless WebP copies of the PNGs (same pixels, a quarter of the size); the PNGs stay for the login page.
+ */
 function SidebarLogo({ logo, width }: { logo: typeof LOCKUP | typeof WORDMARK; width: number }) {
   const [x, y, w, h] = logo.box;
   const scale = width / w;
@@ -37,6 +40,7 @@ function SidebarLogo({ logo, width }: { logo: typeof LOCKUP | typeof WORDMARK; w
       <img
         src={logo.src}
         alt={logo.alt}
+        fetchPriority="high"
         width={500}
         height={500}
         className="absolute max-w-none"

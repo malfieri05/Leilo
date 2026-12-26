@@ -7,6 +7,8 @@ export const PUBLIC_PATHS = [
   "/api/data-issues",
   "/LeiloW1.png",
   "/LeiloW2.png",
+  "/LeiloW1.webp",
+  "/LeiloW2.webp",
 ];
 
 export function isPublicPath(pathname: string) {
