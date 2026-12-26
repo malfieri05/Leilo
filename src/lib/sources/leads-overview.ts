@@ -89,7 +89,10 @@ export async function loadLeads(region: RegionKey, period: ResolvedPeriod): Prom
     await seedCompetitors(sql, organizationId);
     // The competitor list stays live: one added on this page shows at once. The lists are shared per data version.
     const [lists, competitors] = await Promise.all([
-      dataGeneration().then((generation) => cachedLeadListsFor(generation, region, period)),
+      // All time has no end date; its lists end today (UTC), so the day is part of the saved result's key.
+      dataGeneration().then((generation) =>
+        cachedLeadListsFor(generation, region, period, period.to ?? new Date().toISOString().slice(0, 10)),
+      ),
       listCompetitors(sql, organizationId),
     ]);
     return { state: "ready", ...lists, competitors };
@@ -99,7 +102,7 @@ export async function loadLeads(region: RegionKey, period: ResolvedPeriod): Prom
 }
 
 /** At Risk, Past, Shipper and Upsell lists for every channel. Fails rather than saving a half-loaded result. */
-async function cachedLeadListsFor(generation: number, region: RegionKey, period: ResolvedPeriod) {
+async function cachedLeadListsFor(generation: number, region: RegionKey, period: ResolvedPeriod, asOf: string) {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(SALES_REPORTS_TAG);
@@ -108,7 +111,7 @@ async function cachedLeadListsFor(generation: number, region: RegionKey, period:
   const organizationId = await leiloOrganizationId(sql);
   const skuNames = await loadSkuDisplayMap(sql, organizationId);
   const [channels, statusLookup] = await Promise.all([
-    Promise.all(CHANNELS.map((channel) => loadChannel(sql, organizationId, channel, region, period, skuNames))),
+    Promise.all(CHANNELS.map((channel) => loadChannel(sql, organizationId, channel, region, period, asOf, skuNames))),
     requireAccountStatusLookup(sql, organizationId),
   ]);
   const withStatus = <T extends { name: string }>(row: T) => ({
@@ -135,12 +138,13 @@ async function loadChannel(
   channel: LeadChannel,
   region: RegionKey,
   period: ResolvedPeriod,
+  asOf: string,
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
 ) {
   const [atRisk, past, assortment] = await Promise.all([
     cohort(sql, organizationId, channel, region, period, "at-risk"),
     cohort(sql, organizationId, channel, region, period, "past"),
-    assortmentLists(sql, organizationId, channel, region, period, skuNames),
+    assortmentLists(sql, organizationId, channel, region, period, asOf, skuNames),
   ]);
   return { atRisk, past, shippers: assortment.shippers, upsells: assortment.upsells };
 }
@@ -228,12 +232,12 @@ async function assortmentLists(
   channel: LeadChannel,
   region: RegionKey,
   period: ResolvedPeriod,
+  asOf: string,
   skuNames: Awaited<ReturnType<typeof loadSkuDisplayMap>>,
 ) {
   const accountParams: unknown[] = [organizationId];
   const accountWhere = channelWhere(channel, region, accountParams);
   const current = between("o.ship_date", period.from, period.to, accountParams);
-  const asOf = period.to ?? new Date().toISOString().slice(0, 10);
   const skuFrom = shiftMonths(asOf, -6);
   const skuFromSlot = bind(accountParams, skuFrom);
   const skuToSlot = bind(accountParams, asOf);

@@ -15,7 +15,7 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
 
   useEffect(() => {
     if (!open) return;
-    void loadAuthClient();
+    loadAuthClient().catch(() => undefined);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
@@ -78,11 +78,14 @@ export function ProfileMenu({ user }: { user: SessionUser | null }) {
               className="btn btn-secondary w-full"
               onClick={() => {
                 close();
-                void loadAuthClient()
-                  .then(({ authClient }) => authClient.signOut())
-                  .finally(() => {
-                    window.location.assign("/login");
-                  });
+                void loadAuthClient().then(
+                  ({ authClient }) =>
+                    authClient.signOut().finally(() => {
+                      window.location.assign("/login");
+                    }),
+                  // The library did not load (an old page after a deploy): reload, still signed in, so the next try works.
+                  () => window.location.reload(),
+                );
               }}
             >
               Sign out
