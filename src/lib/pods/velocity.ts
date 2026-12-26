@@ -93,6 +93,7 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
   const window = runRateWindow(to);
   const winFrom = bind(window.from);
   const winTo = bind(window.to);
+  const firstMonthSlot = bind(months[0].from);
   const monthSlot = bind(JSON.stringify(months.map(({ key, from, to: end }) => ({ key, a: from, b: end }))));
   const single = scope.grouping === "channel" && scope.channel !== "all";
   const group = scope.grouping === "distributor" ? DISTRIBUTOR_SQL : METHOD_SQL;
@@ -121,11 +122,14 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
          WHERE s.k <> 'period' AND p.g = 'all'
          GROUP BY 1, 2, 3, 4
        ),
+       -- The trend months are whole calendar months, the last one cut at the end date (every pl row is on or before it), so
+       -- a line's month key is its ship month: one pass instead of one pass per month.
        sold AS (
-         SELECT s.k, p.g, ${POD_KIND_SQL} AS kind, COALESCE(p.flavor, '') AS item, SUM(p.revenue) AS revenue, SUM(p.units) AS units,
+         SELECT to_char(p.ship_date, 'YYYY-MM') AS k, p.g, ${POD_KIND_SQL} AS kind, COALESCE(p.flavor, '') AS item,
+                SUM(p.revenue) AS revenue, SUM(p.units) AS units,
                 COALESCE(SUM(p.revenue) FILTER (WHERE p.units <= 0), 0) AS no_units
-         FROM pl p JOIN span s ON p.ship_date BETWEEN s.a AND s.b
-         WHERE ${CREDITS_POD_SQL} AND s.k <> 'period' AND p.g = 'all'
+         FROM pl p
+         WHERE ${CREDITS_POD_SQL} AND p.g = 'all' AND p.ship_date >= ${firstMonthSlot}::date
          GROUP BY 1, 2, 3, 4
        ),
        -- Per POD (location × flavor or product, per group): its clock starts at the location's first order of it.
@@ -212,6 +216,7 @@ export async function queryVelocity(sql: Sql, organizationId: string, scope: Vel
     }
   }
   out.rows.sort((a, b) => a.group.localeCompare(b.group) || a.kind.localeCompare(b.kind) || a.item.localeCompare(b.item));
-  out.trend = [...trend.values()].sort((a, b) => a.month.localeCompare(b.month));
+  // Month, then kind: a fixed order (the page looks rows up by both, so the order never shows).
+  out.trend = [...trend.values()].sort((a, b) => a.month.localeCompare(b.month) || a.kind.localeCompare(b.kind));
   return out;
 }
