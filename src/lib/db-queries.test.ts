@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { capped, type Sql } from "@/lib/db";
 
 /** A stand-in for the driver: query objects that run through `execute` when awaited, like the real ones. */
+/** The Date class when the file loaded, as a driver that captured it would use. */
+const DriverDate = Date;
+
 function fakeDriver(delayMs = 20) {
   const sent: string[] = [];
   let running = 0;
@@ -13,7 +16,7 @@ function fakeDriver(delayMs = 20) {
     most = Math.max(most, running);
     await new Promise((resolve) => setTimeout(resolve, delayMs));
     running -= 1;
-    return [{ query: data.query, params: data.params, at: sent.length }];
+    return [{ query: data.query, params: data.params, at: data.query.includes("now()") ? new DriverDate() : sent.length }];
   };
   const make = (data: { query: string; params: unknown[] }) => {
     const item = {
@@ -98,4 +101,20 @@ test("a read sent while a write runs is not shared, so the writer's next read go
   await write;
   await Promise.all([sql.query("SELECT v FROM t", []), other]);
   assert.equal(sent.filter((query) => query === "SELECT v FROM t").length, 2);
+});
+
+test("callers that joined get dates of the current Date class, so a test that replaces Date still sees dates", async () => {
+  const { sql } = fakeDriver();
+  const RealDate = Date;
+  class PinnedDate extends RealDate {}
+  globalThis.Date = PinnedDate as DateConstructor;
+  try {
+    const first = sql.query("SELECT now()", []).then((rows) => rows as Record<string, unknown>[]);
+    const joined = sql.query("SELECT now()", []).then((rows) => rows as Record<string, unknown>[]);
+    await first;
+    const [row] = await joined;
+    assert.ok(row.at instanceof PinnedDate);
+  } finally {
+    globalThis.Date = RealDate;
+  }
 });

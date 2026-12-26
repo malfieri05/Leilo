@@ -80,9 +80,20 @@ function readKey(text: string, params: unknown, options: unknown) {
   }
 }
 
-/** Each caller gets its own copy, so one caller changing its rows cannot change another's. */
+/**
+ * Each caller gets its own copy, so one caller changing its rows cannot change another's. Rows hold plain values, dates,
+ * arrays and JSON objects. Dates are rebuilt with the current `Date` (not `structuredClone`), so `instanceof Date`
+ * checks keep working when a test replaces `Date` to pin today.
+ */
 function copyOf<T>(value: T): T {
-  return structuredClone(value);
+  if (Array.isArray(value)) return value.map(copyOf) as T;
+  if (Object.prototype.toString.call(value) === "[object Date]") return new Date((value as Date).getTime()) as T;
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    const copy: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) copy[key] = copyOf(item);
+    return copy as T;
+  }
+  return value;
 }
 
 type SharedRead = { started: Promise<unknown>; joined: number; pristine?: unknown };
