@@ -61,7 +61,8 @@ export function sortFormats(formats: string[]) {
 /**
  * The crosswalk key for a stored line name. Must match `lineNameKey` in sku-crosswalk.ts. `order_lines.line_name_key` is
  * this expression saved by Postgres on every insert and update (a generated column, see schema.ts), so queries join on
- * the column instead of cleaning about 112,000 names on every run.
+ * the column instead of cleaning about 112,000 names on every run. The column is added only once (`IF NOT EXISTS`): if this
+ * expression ever changes, add a schema statement that drops and re-adds `line_name_key`, or the column keeps the old rule.
  */
 export function lineKeySql(column: string) {
   return `lower(regexp_replace(btrim(${column}), '\\s+', ' ', 'g'))`;
