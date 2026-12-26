@@ -127,10 +127,18 @@ function shared(key: string, run: () => Promise<unknown>) {
 function writing<T>(run: () => Promise<T>): Promise<T> {
   writesRunning += 1;
   readsInFlight.clear();
-  return run().finally(() => {
+  let running = true;
+  const done = () => {
+    if (!running) return;
+    running = false;
+    clearTimeout(timer);
     writesRunning -= 1;
     readsInFlight.clear();
-  });
+  };
+  // A write that never answers stops pausing shared reads when its slot is given up.
+  const timer = setTimeout(done, SLOT_HOLD_MS);
+  timer.unref?.();
+  return run().finally(done);
 }
 
 /**
