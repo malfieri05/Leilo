@@ -11,7 +11,7 @@ export async function rebuildReadModels(sql: Sql, organizationId: string, today?
   const d365 = addDays(day, -365);
   await rebuildIndustryLookup(sql, organizationId);
   await rebuildAccountCommerce(sql, organizationId, day, d90, d365);
-  await rebuildChannelRollups(sql, organizationId, d90, d365);
+  // account_channel_rollups is no longer rebuilt: nothing reads it (Dec 26 speed round). The table is left in place.
 }
 
 export async function readModelsReady(sql: Sql, organizationId: string) {
@@ -133,25 +133,5 @@ async function rebuildAccountCommerce(
      FROM packed
      WHERE c.organization_id = $1 AND c.account_id = packed.account_id`,
     [organizationId, HUBSPOT_ORDER_SOURCE, d365, today],
-  );
-}
-
-async function rebuildChannelRollups(sql: Sql, organizationId: string, d90: string, d365: string) {
-  await sql.query(`DELETE FROM account_channel_rollups WHERE organization_id = $1`, [organizationId]);
-  await sql.query(
-    `INSERT INTO account_channel_rollups (
-       organization_id, account_id, ordering_method, direction, last_ship, revenue_90, revenue_365, rebuilt_at
-     )
-     SELECT organization_id, account_id, ordering_method, direction,
-            MAX(ship_date),
-            COALESCE(SUM(revenue) FILTER (WHERE ship_date >= $2::date), 0),
-            COALESCE(SUM(revenue) FILTER (WHERE ship_date >= $3::date), 0),
-            now()
-     FROM orders
-     WHERE organization_id = $1
-       AND account_id IS NOT NULL
-       AND ship_date IS NOT NULL
-     GROUP BY organization_id, account_id, ordering_method, direction`,
-    [organizationId, d90, d365],
   );
 }
