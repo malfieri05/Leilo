@@ -40,6 +40,9 @@ Weston's prioritized list. Update the status here when an item's commit lands. H
 |---|---|
 | Find New Leads on Lead Gen (`docs/lead-finder.md`) | Merged Dec 26 (`e7776b6`, fixes `01694a9`, `74fd6df`); production needs one store data load |
 | Goals: Revenue per customer (plan metric) and Avg store run rate (store health) | Done Dec 26 (`cec6a2e`, `01d0108`); production needs the one-time Goals script after the deploy |
+| Speed round 2: audit fixes, refresh order, Lead Gen cache, smaller browser bundles (`docs/perf/after.md`) | Done Dec 26 (`4a068e5..`), not pushed yet |
+| Saved per-line facts for new custom ranges (`docs/perf/daily-totals-proposal.md`) | Proposal, waiting for Weston |
+| Cleanup round: old tables, Shopify copies, dead files and env vars (`docs/perf/speed-audit.md`, "Old code") | Open |
 
 ## Later
 

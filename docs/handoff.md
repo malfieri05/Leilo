@@ -33,6 +33,29 @@ Fixed on Dec 20, 2026 with Weston's OK (commit `9d362a3`). `npx tsc --noEmit -p 
 
 ## Done so far
 
+### Speed round 2 (Dec 26, 2026)
+Speed only: no number, label or design was meant to change (number snapshot: see `docs/perf/after.md`). Plan from
+agent 2's audit (`docs/perf/speed-audit.md`, merged as `ae4c1ce`). Commits `4a068e5..` on top of `b08e6d0`:
+- Browser pages no longer download the database driver or Node's crypto library (`4a068e5`; guarded by
+  `src/lib/sources/client-imports.test.ts`). The sign-out library loads when the profile menu opens. The sidebar logo
+  is a lossless WebP.
+- Sales placeholders reserve each band's height (layout shift fix, `9563364`; check on live).
+- DSD map points come from the new `place_geocodes` table, filled by the refresh job (one OpenStreetMap request a
+  second, 20 s per run). Pages never call a geocoder. Right after the first deploy the table is empty until the first
+  refresh (within 2 minutes): a DSD page opened in that window shows no metro circles until the next sync.
+- `order_lines.line_name_key`: a stored generated column with the crosswalk key (added by the schema check, about 1 s).
+  Changing `lineKeySql` needs the column dropped and re-added.
+- Faster queries: velocity months in one pass, the cohort chart, and the industry lookup (no fallback branch;
+  `hubspot_company_lookup` is rebuilt in one transaction).
+- `src/lib/db.ts`: at most 16 queries at once per server, and identical reads running at the same time are sent once
+  (never across a running write).
+- Refresh job order: YTD pages, Accounts, Locations, Reorder Radar, New Customers, Distributors, search, DSD, then publish
+  (about 42 s on 1 CU); then Goals, POD Gaps, Data Issues, Needs Attention, Stock Status, Chain Accounts, Retailer Map,
+  Lead Gen, MTD, QTD, All time, regions. About 139 s in all.
+- Lead Gen lists are in the shared cache; Customer Service tabs read only the board names.
+- `account_channel_rollups` is no longer rebuilt (nothing reads it; the table is kept).
+- Proposal only, not built: `docs/perf/daily-totals-proposal.md` (saved per-line facts for new custom ranges).
+
 ### Find New Leads (Dec 25, 2026, agent 2)
 A panel at the top of Lead Gen that lists open stores not in HubSpot, by Industry Type and state. It runs only on a click.
 The final scoring test (California C-stores) failed, so there is no score. Rules, sources, refresh and go-live steps:
